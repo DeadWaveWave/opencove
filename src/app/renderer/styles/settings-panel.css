@@ -87,20 +87,6 @@
   gap: 0;
 }
 
-.settings-panel__section {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  min-width: 0;
-  padding: 22px 0 8px;
-  border-top: 1px solid var(--cove-settings-row-divider);
-  scroll-margin-top: 20px;
-}
-
-.settings-panel__content > .settings-panel__section:first-child {
-  border-top: none;
-}
-
 /* --- Typography --- */
 .settings-panel__section-title {
   margin: 0 0 8px;
@@ -111,54 +97,6 @@
   color: var(--cove-settings-section-foreground);
 }
 
-.settings-panel__section-help {
-  max-width: 620px;
-  margin: -2px 0 10px;
-  font-size: calc(12px * var(--cove-ui-font-scale));
-  line-height: 1.5;
-  color: var(--cove-text-muted);
-}
-
-/* --- Setting Rows --- */
-.settings-panel__row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) fit-content(52%);
-  align-items: center;
-  gap: 20px;
-  min-width: 0;
-}
-
-.settings-panel__section > .settings-panel__row,
-.settings-panel__subsection > .settings-panel__row {
-  padding: 13px 0;
-  border-top: 1px solid var(--cove-settings-row-divider);
-}
-
-.settings-panel__section > .settings-panel__row:first-child {
-  border-top: none;
-}
-
-.settings-panel__row-label {
-  overflow-wrap: anywhere;
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.settings-panel__row-label strong {
-  font-size: calc(13px * var(--cove-ui-font-scale));
-  font-weight: 500;
-  color: var(--cove-text);
-}
-
-.settings-panel__row-label span {
-  font-size: calc(12px * var(--cove-ui-font-scale));
-  color: var(--cove-text-muted);
-  line-height: 1.45;
-}
-
-.settings-panel__row-label span[data-tone='warning'],
 .settings-panel .cove-setting-row__description [data-tone='warning'] {
   color: var(--cove-warning);
 }
@@ -173,18 +111,6 @@
   gap: 8px;
   width: max-content;
   max-width: 100%;
-}
-
-.settings-panel__control--stack {
-  flex-direction: column;
-  gap: 8px;
-  align-items: stretch;
-  width: 100%;
-}
-
-.settings-panel__row:has(.settings-panel__control--stack) {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
 }
 
 .settings-panel__range {
@@ -349,33 +275,6 @@
   gap: var(--cove-spacing-2);
 }
 
-/* --- Vertical Section Layout --- */
-.settings-panel__section--vertical {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-}
-
-.settings-panel__section--vertical .settings-panel__row {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-}
-
-/* Override for toggle rows that should stay horizontal */
-.settings-panel__section--vertical .settings-panel__row--horizontal {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-}
-
-.settings-panel__section--vertical .settings-panel__row--horizontal .settings-panel__control {
-  justify-content: flex-end;
-  width: auto;
-}
-
 .settings-panel [data-settings-search-target='true'] {
   border-radius: 10px;
   animation: settings-panel-search-target 1.6s ease-out;
@@ -395,21 +294,8 @@
 }
 
 @container settings-content (max-width: 440px) {
-  .settings-panel__row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 9px;
-  }
-
   .settings-panel__control {
     justify-self: start;
-  }
-
-  .settings-panel__row:has(.cove-toggle) {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .settings-panel__row:has(.cove-toggle) .settings-panel__control {
-    justify-self: end;
   }
 }
 

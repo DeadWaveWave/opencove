@@ -80,7 +80,7 @@ test.describe('Workspace Canvas - Root terminal admission', () => {
       try {
         await expect(
           restartedWindow.locator(`[data-testid="workspace-item-${activeWorkspaceId}"]`),
-        ).toHaveClass(/workspace-item--active/)
+        ).toHaveAttribute('aria-current', 'page')
         await expect(restartedWindow.locator('.terminal-node')).toHaveCount(1, {
           timeout: 30_000,
         })

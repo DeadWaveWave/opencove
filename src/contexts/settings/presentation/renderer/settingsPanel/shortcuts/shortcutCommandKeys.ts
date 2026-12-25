@@ -8,6 +8,8 @@ export function getCommandTitleKey(commandId: CommandId): string {
       return 'settingsPanel.shortcuts.commands.openSettings.title'
     case 'app.togglePrimarySidebar':
       return 'settingsPanel.shortcuts.commands.togglePrimarySidebar.title'
+    case 'app.nextAttention':
+      return 'settingsPanel.shortcuts.commands.nextAttention.title'
     case 'workspace.addProject':
       return 'settingsPanel.shortcuts.commands.addProject.title'
     case 'workspace.search':
@@ -20,6 +22,14 @@ export function getCommandTitleKey(commandId: CommandId): string {
       return 'settingsPanel.shortcuts.commands.workspaceCanvasCreateTerminal.title'
     case 'workspaceCanvas.createAgent':
       return 'settingsPanel.shortcuts.commands.workspaceCanvasCreateAgent.title'
+    case 'workspaceCanvas.zoomToFit':
+      return 'settingsPanel.shortcuts.commands.workspaceCanvasZoomToFit.title'
+    case 'workspaceCanvas.zoomToSelection':
+      return 'settingsPanel.shortcuts.commands.workspaceCanvasZoomToSelection.title'
+    case 'workspaceCanvas.cameraBack':
+      return 'settingsPanel.shortcuts.commands.workspaceCanvasCameraBack.title'
+    case 'workspaceCanvas.cameraForward':
+      return 'settingsPanel.shortcuts.commands.workspaceCanvasCameraForward.title'
     case 'workspaceCanvas.cycleSpacesForward':
       return 'settingsPanel.shortcuts.commands.workspaceCanvasCycleSpacesForward.title'
     case 'workspaceCanvas.cycleSpacesBackward':
@@ -59,6 +69,8 @@ export function getCommandHelpKey(commandId: CommandId): string {
       return 'settingsPanel.shortcuts.commands.openSettings.help'
     case 'app.togglePrimarySidebar':
       return 'settingsPanel.shortcuts.commands.togglePrimarySidebar.help'
+    case 'app.nextAttention':
+      return 'settingsPanel.shortcuts.commands.nextAttention.help'
     case 'workspace.addProject':
       return 'settingsPanel.shortcuts.commands.addProject.help'
     case 'workspace.search':
@@ -71,6 +83,14 @@ export function getCommandHelpKey(commandId: CommandId): string {
       return 'settingsPanel.shortcuts.commands.workspaceCanvasCreateTerminal.help'
     case 'workspaceCanvas.createAgent':
       return 'settingsPanel.shortcuts.commands.workspaceCanvasCreateAgent.help'
+    case 'workspaceCanvas.zoomToFit':
+      return 'settingsPanel.shortcuts.commands.workspaceCanvasZoomToFit.help'
+    case 'workspaceCanvas.zoomToSelection':
+      return 'settingsPanel.shortcuts.commands.workspaceCanvasZoomToSelection.help'
+    case 'workspaceCanvas.cameraBack':
+      return 'settingsPanel.shortcuts.commands.workspaceCanvasCameraBack.help'
+    case 'workspaceCanvas.cameraForward':
+      return 'settingsPanel.shortcuts.commands.workspaceCanvasCameraForward.help'
     case 'workspaceCanvas.cycleSpacesForward':
       return 'settingsPanel.shortcuts.commands.workspaceCanvasCycleSpacesForward.help'
     case 'workspaceCanvas.cycleSpacesBackward':

@@ -63,7 +63,6 @@ Popover 内的 Select、日期选择等 Portal 子层必须登记为同一 trans
 - `cove-window-backdrop`
 - `cove-window`
 - `cove-window__field-row`
-- `cove-window__checkbox`
 - `cove-window__actions`
 - `cove-window__action`
 - `cove-window__action--ghost|secondary|primary|danger`
@@ -71,7 +70,11 @@ Popover 内的 Select、日期选择等 Portal 子层必须登记为同一 trans
 
 ### 4.2 各窗口复用策略
 - 模态窗口复用 `Dialog`，外观通过 `cove-window-*` 与 `WindowHeading` 统一；不用手写 backdrop
-  重新实现焦点、Escape 或遮罩关闭。危险确认初始聚焦取消。
+  重新实现焦点、Escape 或遮罩关闭。危险确认初始聚焦取消；关闭或删除画布窗口的确认例外，初始聚焦确认按钮，
+  回车就完成刚才的动作；空格不算，误按关闭键后接着打字的人不该因此丢东西。
+- 关闭画布窗口时，只有会永久丢失东西才先问，用的就是 Delete 键的确认框，并用一句话说明会丢什么：还没做完这一轮的
+  Agent（工作中或在等你）、有文字的便签、任务、角色。空便签、普通终端、已完成或闲置的 Agent（会话可以恢复）、
+  网页、文档（自己负责保存）和图片直接关闭。窗口自己的关闭按钮与关闭快捷键是同一条规则（`nodeCloseLoss.ts`）。
 - Settings 使用同一视觉 token（内容面、分隔线、输入焦点），作为主区域页面而非模态窗口；
   页面导航、画布保留与焦点契约见 `docs/ui/README.md`。
 
@@ -79,7 +82,7 @@ Popover 内的 Select、日期选择等 Portal 子层必须登记为同一 trans
 
 - 菜单统一使用 `ViewportMenuSurface` 与 `--cove-menu-*`，8px 外框、4px 行圆角、30px
   桌面行高；触屏操作至少 44px。图标、文字、快捷键或子菜单箭头固定分列。
-- Space 使用四角 `Scan` 图标；具体 Agent 使用提供方品牌图标。颜色选择使用色板，已有
+- Space 使用四角框像素图标；具体 Agent 使用提供方品牌图标。颜色选择使用色板，已有
   选择用勾选和 `aria-pressed` 表达；危险操作独立分组。
 - 窄屏菜单在底部显示，实际子菜单通过 `isSubmenu` 表达父子关系，`onBack` 只表达返回动作。
   内联编辑可以返回，但仍拥有根菜单的画布输入锁。移动菜单焦点由 `Dialog` 管理，桌面菜单
@@ -97,10 +100,10 @@ Popover 内的 Select、日期选择等 Portal 子层必须登记为同一 trans
 - 折叠展示由 Renderer 的 view store 持有，按 workspace 缓存；折叠 ID 通过既有 app-state
   持久化 owner 写入 workspace 数据，并在启动读取时恢复到 view store。它不是 PTY 或 Agent
   的运行状态。Sidebar 隐藏、Sidebar 分组展开和画布折叠各自独立。
-- 所有节点通过同一个 presentation wrapper 显示桌面图标与标题，单击或 Enter/Space 展开，
-  拖动和 Shift 选择不能误触展开。所有图标统一使用 112×96 的展示与碰撞尺寸，Agent
-  不显示最新消息预览，也不为折叠状态读取或轮询消息；运行状态保留点阵及无障碍提示，
-  复制最新消息等显式操作继续使用原有独立接口。
+- 所有节点通过同一个 presentation wrapper 显示一张卡片，单击或 Enter/Space 展开，
+  拖动和 Shift 选择不能误触展开。所有卡片统一使用 252×80 的展示与碰撞尺寸，外观、像素堆与
+  状态动效见 [Spatial Pixel](./SPATIAL_PIXEL_THEME.md)。Agent 不显示最新消息预览，也不为折叠状态
+  读取或轮询消息；复制最新消息等显式操作继续使用原有独立接口。
 - Runtime subtree 必须保持挂载并保留完整 width/height。收起只把它设为 inert 与
   visibility:hidden、脱离可见布局；禁止 React Flow hidden、条件卸载或 display:none
   导致 PTY 测量归零。WebContentsView 只隐藏 host bounds，不能销毁 session 或改变 viewport。
@@ -116,19 +119,13 @@ Popover 内的 Select、日期选择等 Portal 子层必须登记为同一 trans
   选择按创建寻位流程移到空位展开。直接点击和导航均经同一展开 owner，
   用可见几何规划碰撞，再只提交位置与 Space 边框，不改变运行时尺寸或重启会话。
   寻位优先保留所在 Space，拥挤时扩展其边界。
-- Space 标题、分支和操作位于边框线上，标题与操作通过统一测量生成边框断线。
-  保留实色加粗四角，不增加内置标题栏的高度补偿，展示与拖动使用同一边框矩形。
-- 折叠图标统一使用无连续描边的柔和底座与四角渐隐像素。四角沿用节点主题渐变或标记色，
-  品牌图标和文字保持清晰；等待/错误/终端连接只改变少量提示像素，不覆盖身份色。
-  工作状态驱动四角点阵流动；终端仅在收到真实 PTY 输出时短暂流动，
-  空闲时保留静态连接提示，不将输出当作命令忙碌状态。动效跟随现有工作点阵开关与
-  reduced-motion，折叠图标不再叠加完整窗口的两侧流光。
-- Space 只提供 FoldVertical「收起并整理窗口」动作：成员变成真实 compact 节点，整理后
+- Space 标题在框外左上方，不占框内高度，展示与拖动使用同一边框矩形；规则见
+  [UI 规范](./README.md) 的「速览与远景」。
+- Space 只提供「收起并整理窗口」动作：成员变成真实 compact 节点，整理后
   收紧 Space 右侧与底边，左上标题锚点保持稳定。Space 仍可正常拖动和调整大小。
 - 手动调整 Space 大小时，实时预览与最终提交均按节点的可见尺寸计算包围边界；
   compact 节点不占用其展开尺寸，也不要求默认终端的最小空间。混合布局仍完整包住
-  展开的节点与子 Space。最小宽度和自动整理共用单图标的空间预算；窄框标题截断、
-  文件按钮改为纯图标，保留更多、分支和收起操作，不能用固定标题宽度撑大紧凑 Space。
+  展开的节点与子 Space。最小宽度和自动整理共用单张卡片的空间预算；标题不能撑大紧凑 Space。
 - “收起并整理”沿用显式共享布局写入；其他客户端接收位置变化，但保留自己的折叠偏好。
   更多菜单中的「恢复收起前布局」是会话内撤销：只在成员、归属、折叠偏好及几何未被
   后续独立修改时可用。整组平移可恢复相对布局；重复无变化的整理不覆盖首次快照。

@@ -29,6 +29,7 @@ it('distinguishes finished attention from blocked attention in visible and acces
     nodeId: 'a',
     projectName: 'Project',
     projectIconId: null,
+    sessionId: null,
     title: 'Agent',
     spaceName: null,
     provider: 'codex',

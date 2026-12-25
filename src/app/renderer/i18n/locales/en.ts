@@ -14,10 +14,15 @@ import { enSidebarView } from './en.sidebarView'
 import { enSidebarRail } from './en.sidebarRail'
 import { enCanvasCollapse } from './en.canvasCollapse'
 import { enEdgeBeacons } from './en.edgeBeacons'
-import { enCanvasHud } from './en.canvasHud'
+import { enGlance } from './en.glance'
+import { enCanvasNavigation } from './en.canvasNavigation'
+import { enFirstRun } from './en.firstRun'
+import { enCanvasNavigator } from './en.canvasNavigator'
 import { enControlCenter } from './en.controlCenter'
 import { enAgentAttention } from './en.agentAttention'
+import { enAgentReply } from './en.agentReply'
 import { enCommandCenter } from './en.commandCenter'
+import { enSpaceCards } from './en.spaceCards'
 import { enSpaceCollapse } from './en.spaceCollapse'
 
 export const en = {
@@ -37,10 +42,15 @@ export const en = {
   },
   ...enCanvasCollapse,
   ...enEdgeBeacons,
-  ...enCanvasHud,
+  ...enGlance,
+  ...enCanvasNavigation,
+  ...enFirstRun,
+  ...enCanvasNavigator,
   ...enControlCenter,
   ...enAgentAttention,
+  ...enAgentReply,
   ...enCommandCenter,
+  ...enSpaceCards,
   ...enSpaceCollapse,
   common: {
     workerStopNotOwned:
@@ -91,10 +101,10 @@ export const en = {
     urgent: 'Urgent',
   },
   taskStatuses: {
-    todo: 'TODO',
-    doing: 'DOING',
-    aiDone: 'AI_DONE',
-    done: 'DONE',
+    todo: 'To do',
+    doing: 'Doing',
+    aiDone: 'AI done',
+    done: 'Done',
   },
   sidebar: {
     ...enSidebarView,
@@ -104,41 +114,23 @@ export const en = {
     spaceMore: 'Space options',
     agentMore: 'Agent options',
     remoteProject: 'Remote project',
-    agentsNeedInput_one: '{{count}} agent needs input',
-    agentsNeedInput_other: '{{count}} agents need input',
-    projects: 'Projects',
-    addProject: 'Add',
-    pin: 'Pin Sidebar',
-    unpin: 'Unpin Sidebar',
-    defaultAgent: 'Default Agent',
+    agentsNeedInput_one: '{{count}} agent needs you',
+    agentsNeedInput_other: '{{count}} agents need you',
+    addProject: 'Add project',
     persistence: 'Persistence',
     noProjectYet: 'No project yet.',
-    settings: 'Settings',
     fallbackAgentLabel: 'Agent',
-    projectRoot: 'Project root',
     expandProjectTree: 'Expand project',
     collapseProjectTree: 'Collapse project',
-    expandProjectAgents: 'Expand project agents',
-    collapseProjectAgents: 'Collapse project agents',
     status: {
       working: 'Working',
       waiting: 'Needs your answer',
       standby: 'Standby',
     },
-    terminals_one: '{{count}} terminal',
-    terminals_other: '{{count}} terminals',
-    spaces_one: '{{count}} space',
-    spaces_other: '{{count}} spaces',
-    agents_one: '{{count}} agent',
-    agents_other: '{{count}} agents',
-    tasks_one: '{{count}} task',
-    tasks_other: '{{count}} tasks',
   },
   appHeader: {
-    togglePrimarySidebar: 'Toggle Primary Sidebar',
     commandCenter: 'Command Center',
     commandCenterHint: 'Command Center ({{shortcut}})',
-    commandCenterFallbackTitle: 'Search',
     enterFullscreen: 'Enter Full Screen',
     exitFullscreen: 'Exit Full Screen',
     updateAvailableShort: 'Update',
@@ -148,8 +140,6 @@ export const en = {
     restartToUpdateTitle: 'Version {{version}} is ready to install',
     agentsWaiting_one: '{{count}} needs you',
     agentsWaiting_other: '{{count}} need you',
-    agentsWorking_one: '{{count}} working',
-    agentsWorking_other: '{{count}} working',
   },
   whatsNew: {
     title: "What's New",
@@ -220,14 +210,8 @@ export const en = {
       all: 'All',
     },
   },
-  workspaceEmptyState: {
-    title: 'Add a project to start',
-    description: 'Each project has its own infinite canvas and terminals.',
-    action: 'Add Project',
-  },
   appStartupState: {
     title: 'Opening your workspace',
-    description: 'Restoring projects, spaces, and terminals…',
   },
   appMessage: {
     info: 'Info',
@@ -302,7 +286,7 @@ export const en = {
     requirement: 'Task Requirement',
     requirementPlaceholder: 'What needs doing? Drop files to add paths.',
     agents: 'Agent Sessions',
-    noSessionsHint: 'No sessions yet. Run to start one.',
+    noSessionsHint: 'No sessions yet',
     noSessions: 'No sessions',
     sessionCount_one: '{{count}} session',
     sessionCount_other: '{{count}} sessions',
@@ -332,6 +316,8 @@ export const en = {
     title: 'note',
     untitledTitle: 'Untitled note',
     titleInputLabel: 'Note title',
+    textInputLabel: 'Note text',
+    textPlaceholder: 'Write something. Markdown works.',
     deleteNote: 'Delete note',
     moreActions: 'Note actions',
     saveMarkdown: 'Save as Markdown',
@@ -457,13 +443,23 @@ export const en = {
     },
   },
   nodeDeleteDialog: {
-    deleteNodes_one: 'Delete {{count}} node?',
-    deleteNodes_other: 'Delete {{count}} nodes?',
-    deleteTask: 'Delete Task?',
-    deleteNode: 'Delete Node?',
-    multipleDescription: 'This will permanently remove {{count}} selected nodes.',
-    taskDescriptionPrefix: 'This will permanently remove',
-    nodeDescriptionPrefix: 'This will permanently remove this {{kind}}:',
+    deleteNodes_one: 'Delete {{count}} window?',
+    deleteNodes_other: 'Delete {{count}} windows?',
+    multipleDescription: 'All {{count}} selected windows will be gone for good.',
+    titles: {
+      window: 'Close this window?',
+      agentTurn: 'Close this agent?',
+      note: 'Delete this note?',
+      task: 'Delete this task?',
+      role: 'Delete this role?',
+    },
+    descriptions: {
+      window: '“{{title}}” leaves the canvas.',
+      agentTurn: 'Closing “{{title}}” now stops the agent in the middle of its turn.',
+      note: 'The text of “{{title}}” will be gone for good.',
+      task: 'The task “{{title}}” will be gone for good.',
+      role: 'The role “{{title}}” and its input will be gone for good.',
+    },
     emptySpaceWarningSingle: 'Deleting this last node will leave the space empty.',
     emptySpaceWarningMultiple: 'Deleting these last nodes will leave the space empty.',
   },

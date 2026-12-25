@@ -246,40 +246,79 @@ test.describe('Workspace Canvas - Background style', () => {
 })
 
 test.describe('Workspace Canvas - Work light', () => {
-  test('lights each window in its kind colour and turns neutral with window kind colours off', async ({
+  test('leaves a resting window dark and lights a terminal for a moment when it prints', async ({
     browserName,
   }) => {
     void browserName
     const { electronApp, window } = await launchApp()
     try {
-      await seed(window)
+      await window.emulateMedia({ reducedMotion: 'no-preference' })
+      await clearAndSeedWorkspace(
+        window,
+        [
+          {
+            id: 'light-note',
+            title: 'Resting note',
+            kind: 'note',
+            position: { x: 200, y: 160 },
+            width: 320,
+            height: 220,
+            task: { text: 'Nothing happens here.' },
+          },
+          {
+            id: 'light-terminal',
+            title: 'Light terminal',
+            position: { x: 560, y: 160 },
+            width: 520,
+            height: 320,
+          },
+        ],
+        { settings: { uiTheme: 'dark', ...PIXEL_EFFECTS_ENABLED, language: 'en' } },
+      )
       await expectPaintedWall(window)
-      const token = (name: string) =>
-        window.getByTestId('workspace-pixel-wall').evaluate((element, property) => {
-          const value = getComputedStyle(element).getPropertyValue(property).trim()
-          const hex = /^#([0-9a-f]{6})$/i.exec(value)?.[1]
-          return hex
-            ? [0, 2, 4].map(offset => Number.parseInt(hex.slice(offset, offset + 2), 16))
-            : value
-        }, name)
-      const noteLight = async () =>
-        (await window.evaluate(() => window.__opencovePixelWallTestApi?.getLights() ?? []))[0]
-          ?.light
-      const knowledge = await token('--cove-wall-light-knowledge')
-      const neutral = await token('--cove-wall-light-neutral')
-      expect(knowledge).not.toEqual(neutral)
-      await expect.poll(async () => (await noteLight())?.color).toEqual(knowledge)
-      // A note is not an agent: it rests at the idle level.
-      expect((await noteLight())?.intensity).toBeCloseTo(0.46)
-      // The note's frame is frosted glass on the wall.
-      expect(
-        await window.evaluate(() => window.__opencovePixelWallTestApi?.getGlassCount() ?? 0),
-      ).toBe(1)
+      const lights = () =>
+        window.evaluate(() =>
+          (window.__opencovePixelWallTestApi?.getLights() ?? []).map(rect => rect.light ?? null),
+        )
+      const terminal = window.locator('.react-flow__node[data-id="light-terminal"]')
+      await expect(terminal.locator('.terminal-node__transcript')).toContainText(/[>%$#]\s*$/)
+      // Both windows are frosted glass on the wall, and neither lights it.
+      expect(await window.evaluate(() => window.__opencovePixelWallTestApi?.getGlassCount())).toBe(
+        2,
+      )
+      await window.waitForTimeout(3_300)
+      await expect.poll(lights).toEqual([null, null])
 
-      await window.getByTestId('app-header-settings').click({ noWaitAfter: true })
-      await window.getByTestId('settings-section-nav-appearance').click()
-      await window.getByTestId('settings-window-kind-colors').setChecked(false)
-      await expect.poll(async () => (await noteLight())?.color).toEqual(neutral)
+      const working = await window.getByTestId('workspace-pixel-wall').evaluate(element => {
+        // Any CSS colour, as the wall reads it.
+        const probe = element.ownerDocument.createElement('i')
+        probe.style.color = 'var(--cove-wall-light-working)'
+        element.append(probe)
+        const color = getComputedStyle(probe).color
+        probe.remove()
+        return color.match(/\d+/g)!.slice(0, 3).map(Number)
+      })
+      // The light fades within two seconds; remember it as frames go by.
+      await window.evaluate(() => {
+        const target = window as Window & { __coveSeenLight?: readonly number[] }
+        const watch = () => {
+          const light = window.__opencovePixelWallTestApi?.getLights()[1]?.light
+          target.__coveSeenLight ??= light?.color
+          requestAnimationFrame(watch)
+        }
+        requestAnimationFrame(watch)
+      })
+      await terminal.locator('.xterm').click()
+      await window.keyboard.type('echo light')
+      await window.keyboard.press('Enter')
+      await expect
+        .poll(() =>
+          window.evaluate(
+            () => (window as Window & { __coveSeenLight?: readonly number[] }).__coveSeenLight,
+          ),
+        )
+        .toEqual(working)
+      await expect.poll(lights).toEqual([null, null])
     } finally {
       await electronApp.close()
     }
@@ -287,30 +326,29 @@ test.describe('Workspace Canvas - Work light', () => {
 })
 
 test.describe('Workspace Canvas - Wall first frame', () => {
-  test('starts from a static grid of the same cells the first frame paints', async ({
-    browserName,
-  }, testInfo) => {
+  test('starts from the resting dots the first frame paints', async ({ browserName }, testInfo) => {
     void browserName
     const { electronApp, window } = await launchApp()
     try {
       await seed(window)
       const wall = window.getByTestId('workspace-pixel-wall')
       await expect(wall).toBeVisible()
-      // The host itself carries the grid, so even a paint before any WebGL frame shows cells.
+      // The host itself carries the dots, so even a paint before any WebGL frame shows them.
       const base = await wall.evaluate(element => {
         const style = getComputedStyle(element)
         return {
           image: style.backgroundImage,
           size: style.backgroundSize,
           color: style.backgroundColor,
-          cell: style.getPropertyValue('--cove-pixel-cell').trim(),
         }
       })
-      expect(base.image.match(/linear-gradient/g)).toHaveLength(2)
+      expect(base.image).toContain('conic-gradient')
       expect(base.color).not.toBe('rgba(0, 0, 0, 0)')
       await expectPaintedWall(window)
-      const cell = Number(await wall.getAttribute('data-cove-wall-cell'))
-      expect(Number.parseFloat(base.size)).toBeCloseTo(cell, 1)
+      // 24 world units, as far apart as they are at this zoom.
+      const { zoom } = await readCanvasViewport(window)
+      const spacing = Number.parseFloat(base.size)
+      expect(Math.log2(spacing / (24 * zoom)) % 1).toBeCloseTo(0, 1)
       await testInfo.attach('wall-first-frame', {
         body: await window.screenshot(),
         contentType: 'image/png',
@@ -319,6 +357,7 @@ test.describe('Workspace Canvas - Wall first frame', () => {
       await electronApp.close()
     }
   })
+
   test('rests on one still frame while OpenCove is not the focused window and resumes on focus', async () => {
     const testInfo = test.info()
     const { electronApp, window } = await launchApp()

@@ -128,6 +128,7 @@
         "src/app/renderer/shell/utils/latestOnly.ts",
         "src/app/renderer/shell/showcase/showcaseMode.ts",
         "src/app/renderer/shell/shellWallLayer.ts",
+        "src/app/renderer/shell/shellSlots.ts",
         "src/app/renderer/shell/hooks/useTerminalProfiles.ts",
         "src/app/renderer/shell/hooks/useSystemFonts.ts",
         "src/app/renderer/shell/hooks/useReducedTransparency.ts",

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react'
 import type { Terminal } from '@xterm/xterm'
 import type { MutableRefObject } from 'react'
-import type { TerminalThemeMode } from './theme'
+import { resolveTerminalMinimumContrast, type TerminalThemeMode } from './theme'
 import { runTerminalRenderMutationSafely } from './renderServiceSafety'
 import { withTerminalBackgroundTransparency } from './terminalBackgroundTransparency'
 import {
@@ -80,6 +80,9 @@ export function useTerminalThemeApplier({
             terminal.options.theme = withTerminalBackgroundTransparency(
               { ...snapshot.xtermTheme },
               terminal.options.allowTransparency === true,
+            )
+            terminal.options.minimumContrastRatio = resolveTerminalMinimumContrast(
+              snapshot.terminalScheme,
             )
           },
           refresh: snapshot => {

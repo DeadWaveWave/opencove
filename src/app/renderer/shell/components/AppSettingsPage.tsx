@@ -32,6 +32,7 @@ export function AppSettingsPage({
   onCheckForUpdates,
   onDownloadUpdate,
   onInstallUpdate,
+  onReportIssue,
   onCloseSettings,
 }: {
   isSettingsOpen: boolean
@@ -51,6 +52,7 @@ export function AppSettingsPage({
   onCheckForUpdates: () => void
   onDownloadUpdate: () => void
   onInstallUpdate: () => void
+  onReportIssue: () => void
   onCloseSettings: () => void
 }): React.JSX.Element {
   // The settings sheet covers the canvas, except while it previews the focus zoom over it.
@@ -80,6 +82,7 @@ export function AppSettingsPage({
           onCheckForUpdates={onCheckForUpdates}
           onDownloadUpdate={onDownloadUpdate}
           onInstallUpdate={onInstallUpdate}
+          onReportIssue={onReportIssue}
           onClose={onCloseSettings}
         />
       ) : null}

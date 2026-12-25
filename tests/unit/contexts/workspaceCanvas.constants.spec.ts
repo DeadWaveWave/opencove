@@ -104,7 +104,7 @@ describe('workspace canvas default sizing', () => {
       },
       terminalGeometry: {
         cols: 62,
-        rows: 45,
+        rows: 44,
       },
     })
   })

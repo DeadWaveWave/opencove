@@ -170,7 +170,7 @@ test.describe('Workspace Canvas - Tasks (Card)', () => {
             .map(label => label.textContent),
         )
       expect(clipped).toEqual([])
-      await menu.getByRole('option', { name: 'TODO' }).click()
+      await menu.getByRole('option', { name: 'To do' }).click()
       await expect(status).toHaveValue('todo')
     } finally {
       await electronApp.close()
@@ -190,11 +190,10 @@ test.describe('Workspace Canvas - Tasks (Card)', () => {
       const title = card.getByTestId('task-node-title-display')
       const input = card.getByTestId('task-node-inline-title-input')
 
-      // The title is the bar between the tile and the controls; no drag space sits beside it.
-      await expect(card.locator('.task-node__header .cove-window-header__drag')).toHaveCount(0)
+      // The title is as wide as its words, and shows all of them while there is room.
       const titleBox = await box(title)
       const actions = await box(card.locator('.task-node__header-actions'))
-      expect(actions.x - (titleBox.x + titleBox.width)).toBeLessThanOrEqual(12)
+      expect(titleBox.x + titleBox.width).toBeLessThan(actions.x)
       expect(
         await title
           .locator('.node-title-editor__display-text')

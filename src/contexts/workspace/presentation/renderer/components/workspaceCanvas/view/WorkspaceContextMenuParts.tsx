@@ -2,15 +2,13 @@ import React from 'react'
 import { AgentProviderIcon } from '@app/renderer/components/AgentProviderIcon'
 import { ViewportMenuSurface } from '@app/renderer/components/ViewportMenuSurface'
 import { menuHoverHandler } from '@app/renderer/components/menuHoverHandler'
-import { MenuCheckboxItem, MenuItem } from '@app/renderer/components/ui/Menu'
+import { MenuItem, MenuSeparator } from '@app/renderer/components/ui/Menu'
 import {
-  FileTextIcon,
+  BookmarkIcon,
   FocusIcon,
   GlobeIcon,
   GridIcon,
-  MagnetIcon,
-  PlayIcon,
-  SlidersIcon,
+  NoteIcon,
   TaskIcon,
   TerminalIcon,
 } from '@app/renderer/components/ui/pixelIcons'
@@ -21,9 +19,10 @@ import {
   type AgentProvider,
   type QuickCommand,
 } from '@contexts/settings/domain/agentSettings'
-import { LABEL_COLORS, type NodeLabelColorOverride } from '@shared/types/labelColor'
-import { WorkspaceContextQuickMenuItems } from './WorkspaceContextMenuQuickMenuParts'
+import type { NodeLabelColorOverride } from '@shared/types/labelColor'
+import { QUICK_COMMAND_ICONS } from './WorkspaceContextQuickSubmenu'
 import { WorkspaceContextRoleMenuItems } from './WorkspaceContextRoleMenuParts'
+import { WorkspaceLabelColorChoices } from './WorkspaceLabelColorChoices'
 import { useLocalPluginContributions } from '@contexts/plugins/presentation/renderer/useLocalPluginContributions'
 import type { CanvasMenuShortcuts } from './useCanvasMenuShortcuts'
 
@@ -38,6 +37,7 @@ export function WorkspaceContextPaneMenuContent({
   roleButtonRef,
   openProjectRolesSubmenu,
   isProjectRolesSubmenuOpen,
+  defaultAgentProvider,
   openAgentLauncher,
   createSpaceFromContextMenu,
   canCreateSpace,
@@ -47,20 +47,14 @@ export function WorkspaceContextPaneMenuContent({
   isAgentProviderSubmenuOpen,
   pinnedQuickCommands,
   runQuickCommand,
-  quickCommandsButtonRef,
-  openQuickCommandsSubmenu,
-  isQuickCommandsSubmenuOpen,
-  quickPhrasesButtonRef,
-  openQuickPhrasesSubmenu,
-  isQuickPhrasesSubmenuOpen,
-  openQuickMenuSettings,
+  quickMenuButtonRef,
+  openQuickMenu,
+  isQuickMenuOpen,
   canArrangeCurrentScope,
   commitArrangeAndClose,
   arrangeByButtonRef,
   openArrangeSubmenu,
   isArrangeSubmenuOpen,
-  magneticSnappingEnabled,
-  onToggleMagneticSnapping,
 }: {
   shortcuts: CanvasMenuShortcuts
   createTerminalNode: () => Promise<void>
@@ -72,6 +66,7 @@ export function WorkspaceContextPaneMenuContent({
   roleButtonRef: React.RefObject<HTMLButtonElement | null>
   openProjectRolesSubmenu: () => void
   isProjectRolesSubmenuOpen: boolean
+  defaultAgentProvider: AgentProvider
   openAgentLauncher: () => void
   createSpaceFromContextMenu: () => void
   canCreateSpace: boolean
@@ -81,26 +76,40 @@ export function WorkspaceContextPaneMenuContent({
   isAgentProviderSubmenuOpen: boolean
   pinnedQuickCommands: QuickCommand[]
   runQuickCommand: (command: QuickCommand) => Promise<void>
-  quickCommandsButtonRef: React.RefObject<HTMLButtonElement | null>
-  openQuickCommandsSubmenu: () => void
-  isQuickCommandsSubmenuOpen: boolean
-  quickPhrasesButtonRef: React.RefObject<HTMLButtonElement | null>
-  openQuickPhrasesSubmenu: () => void
-  isQuickPhrasesSubmenuOpen: boolean
-  openQuickMenuSettings: () => void
+  quickMenuButtonRef: React.RefObject<HTMLButtonElement | null>
+  openQuickMenu: () => void
+  isQuickMenuOpen: boolean
   canArrangeCurrentScope: boolean
   commitArrangeAndClose: () => void
   arrangeByButtonRef: React.RefObject<HTMLButtonElement | null>
   openArrangeSubmenu: () => void
   isArrangeSubmenuOpen: boolean
-  magneticSnappingEnabled: boolean
-  onToggleMagneticSnapping: () => void
 }): React.JSX.Element {
   const { t } = useTranslation()
   const localPlugins = useLocalPluginContributions('contextMenu')
 
   return (
     <>
+      <div className="cove-menu-split">
+        <MenuItem
+          icon={<AgentProviderIcon provider={defaultAgentProvider} />}
+          shortcut={shortcuts.createAgent}
+          data-testid="workspace-context-run-default-agent"
+          onClick={openAgentLauncher}
+        >
+          {t('workspaceContextMenu.newAgent', {
+            agent: AGENT_PROVIDER_LABEL[defaultAgentProvider],
+          })}
+        </MenuItem>
+        <MenuItem
+          ref={agentProviderToggleRef}
+          data-testid="workspace-context-run-agent-provider-toggle"
+          aria-label={t('workspaceContextMenu.chooseAgent')}
+          submenu={{ open: isAgentProviderSubmenuOpen, loading: isLoadingInstalledProviders }}
+          onMouseEnter={menuHoverHandler(openAgentProviderSubmenu)}
+          onClick={openAgentProviderSubmenu}
+        />
+      </div>
       <MenuItem
         icon={<TerminalIcon />}
         shortcut={shortcuts.createTerminal}
@@ -112,12 +121,19 @@ export function WorkspaceContextPaneMenuContent({
         {t('workspaceContextMenu.newTerminal')}
       </MenuItem>
       <MenuItem
-        icon={<FileTextIcon />}
+        icon={<NoteIcon />}
         shortcut={shortcuts.createNote}
         data-testid="workspace-context-new-note"
         onClick={createNoteNodeFromContextMenu}
       >
         {t('workspaceContextMenu.newNote')}
+      </MenuItem>
+      <MenuItem
+        icon={<TaskIcon />}
+        data-testid="workspace-context-new-task"
+        onClick={createTaskFromContextMenu}
+      >
+        {t('workspaceContextMenu.newTask')}
       </MenuItem>
       {websiteWindowsEnabled ? (
         <MenuItem
@@ -138,38 +154,6 @@ export function WorkspaceContextPaneMenuContent({
           {plugin.displayName}
         </MenuItem>
       ))}
-      <MenuItem
-        icon={<TaskIcon />}
-        data-testid="workspace-context-new-task"
-        onClick={createTaskFromContextMenu}
-      >
-        {t('workspaceContextMenu.newTask')}
-      </MenuItem>
-
-      <WorkspaceContextRoleMenuItems
-        roleButtonRef={roleButtonRef}
-        openProjectRolesSubmenu={openProjectRolesSubmenu}
-        isProjectRolesSubmenuOpen={isProjectRolesSubmenuOpen}
-      />
-
-      <div className="cove-menu-split">
-        <MenuItem
-          icon={<PlayIcon />}
-          shortcut={shortcuts.createAgent}
-          data-testid="workspace-context-run-default-agent"
-          onClick={openAgentLauncher}
-        >
-          {t('workspaceContextMenu.runAgent')}
-        </MenuItem>
-        <MenuItem
-          ref={agentProviderToggleRef}
-          data-testid="workspace-context-run-agent-provider-toggle"
-          aria-label={t('workspaceContextMenu.chooseAgent')}
-          submenu={{ open: isAgentProviderSubmenuOpen, loading: isLoadingInstalledProviders }}
-          onMouseEnter={menuHoverHandler(openAgentProviderSubmenu)}
-          onClick={openAgentProviderSubmenu}
-        />
-      </div>
       {canCreateSpace ? (
         <MenuItem
           icon={<FocusIcon />}
@@ -179,46 +163,57 @@ export function WorkspaceContextPaneMenuContent({
           {t('workspaceContextMenu.createSpace')}
         </MenuItem>
       ) : null}
-      <WorkspaceContextQuickMenuItems
-        pinnedQuickCommands={pinnedQuickCommands}
-        runQuickCommand={runQuickCommand}
-        quickCommandsButtonRef={quickCommandsButtonRef}
-        openQuickCommandsSubmenu={openQuickCommandsSubmenu}
-        isQuickCommandsSubmenuOpen={isQuickCommandsSubmenuOpen}
-        quickPhrasesButtonRef={quickPhrasesButtonRef}
-        openQuickPhrasesSubmenu={openQuickPhrasesSubmenu}
-        isQuickPhrasesSubmenuOpen={isQuickPhrasesSubmenuOpen}
-        openQuickMenuSettings={openQuickMenuSettings}
+
+      <MenuSeparator />
+
+      <div className="cove-menu-split">
+        <MenuItem
+          icon={<GridIcon />}
+          data-testid="workspace-context-arrange"
+          disabled={!canArrangeCurrentScope}
+          onClick={commitArrangeAndClose}
+        >
+          {t('workspaceContextMenu.arrange')}
+        </MenuItem>
+        <MenuItem
+          ref={arrangeByButtonRef}
+          data-testid="workspace-context-arrange-by"
+          aria-label={t('workspaceContextMenu.arrangeBy')}
+          submenu={{ open: isArrangeSubmenuOpen }}
+          onMouseEnter={menuHoverHandler(openArrangeSubmenu)}
+          onClick={openArrangeSubmenu}
+        />
+      </div>
+
+      <MenuSeparator />
+
+      {pinnedQuickCommands.map(command => (
+        <MenuItem
+          key={command.id}
+          icon={QUICK_COMMAND_ICONS[command.kind]}
+          data-testid={`workspace-context-quick-command-pinned-${command.id}`}
+          onClick={() => {
+            void runQuickCommand(command)
+          }}
+        >
+          {command.title}
+        </MenuItem>
+      ))}
+      <WorkspaceContextRoleMenuItems
+        roleButtonRef={roleButtonRef}
+        openProjectRolesSubmenu={openProjectRolesSubmenu}
+        isProjectRolesSubmenuOpen={isProjectRolesSubmenuOpen}
       />
-
       <MenuItem
-        icon={<GridIcon />}
-        data-testid="workspace-context-arrange"
-        disabled={!canArrangeCurrentScope}
-        onClick={commitArrangeAndClose}
+        ref={quickMenuButtonRef}
+        icon={<BookmarkIcon />}
+        data-testid="workspace-context-quick-menu"
+        submenu={{ open: isQuickMenuOpen }}
+        onMouseEnter={menuHoverHandler(openQuickMenu)}
+        onClick={openQuickMenu}
       >
-        {t('workspaceContextMenu.arrange')}
+        {t('workspaceContextMenu.quickMenu')}
       </MenuItem>
-
-      <MenuItem
-        ref={arrangeByButtonRef}
-        icon={<SlidersIcon />}
-        data-testid="workspace-context-arrange-by"
-        submenu={{ open: isArrangeSubmenuOpen }}
-        onMouseEnter={menuHoverHandler(openArrangeSubmenu)}
-        onClick={openArrangeSubmenu}
-      >
-        {t('workspaceContextMenu.arrangeBy')}
-      </MenuItem>
-
-      <MenuCheckboxItem
-        icon={<MagnetIcon />}
-        data-testid="workspace-context-magnetic-snapping"
-        checked={magneticSnappingEnabled}
-        onCheckedChange={onToggleMagneticSnapping}
-      >
-        {t('workspaceArrangeMenu.magneticSnapping')}
-      </MenuCheckboxItem>
     </>
   )
 }
@@ -248,7 +243,7 @@ export function WorkspaceContextAgentProviderSubmenu({
       open={true}
       role="menu"
       aria-label={t('workspaceContextMenu.chooseAgent')}
-      mobileTitle={t('workspaceContextMenu.runAgent')}
+      mobileTitle={t('workspaceContextMenu.chooseAgent')}
       isSubmenu
       onBack={onBack}
       onDismiss={onDismiss}
@@ -322,63 +317,12 @@ export function WorkspaceContextLabelColorSubmenu({
       onMouseEnter={menuHoverHandler(keepSubmenuOpen)}
       onMouseLeave={scheduleSubmenuClose}
     >
-      <button
-        type="button"
-        data-testid="workspace-selection-label-color-auto-inherit"
-        onClick={() => {
-          setSelectedNodeLabelColorOverride(null)
+      <WorkspaceLabelColorChoices
+        onChoose={override => {
+          setSelectedNodeLabelColorOverride(override)
           closeContextMenu()
         }}
-      >
-        <span
-          className="workspace-context-menu__icon workspace-label-color-menu__dot workspace-label-color-menu__dot--auto"
-          aria-hidden="true"
-        />
-        <span className="workspace-context-menu__label">{t('labelColors.autoInherit')}</span>
-      </button>
-
-      <button
-        type="button"
-        data-testid="workspace-selection-label-color-none"
-        onClick={() => {
-          setSelectedNodeLabelColorOverride('none')
-          closeContextMenu()
-        }}
-      >
-        <span
-          className="workspace-context-menu__icon workspace-label-color-menu__dot workspace-label-color-menu__dot--none"
-          aria-hidden="true"
-        />
-        <span className="workspace-context-menu__label">{t('labelColors.none')}</span>
-      </button>
-
-      <div className="workspace-context-menu__separator" />
-      <div
-        className="workspace-label-color-menu__swatches"
-        role="group"
-        aria-label={t('labelColors.title')}
-      >
-        {LABEL_COLORS.map(color => (
-          <button
-            key={color}
-            type="button"
-            className="workspace-label-color-menu__swatch"
-            data-testid={`workspace-selection-label-color-${color}`}
-            aria-label={t(`labelColors.${color}`)}
-            title={t(`labelColors.${color}`)}
-            onClick={() => {
-              setSelectedNodeLabelColorOverride(color)
-              closeContextMenu()
-            }}
-          >
-            <span
-              className="workspace-label-color-menu__dot"
-              data-cove-label-color={color}
-              aria-hidden="true"
-            />
-          </button>
-        ))}
-      </div>
+      />
     </ViewportMenuSurface>
   )
 }

@@ -1,0 +1,103 @@
+/* The map and the zoom row (view/WorkspaceCanvasNavigator.tsx), in the sidebar or floating. */
+.workspace-canvas-navigator {
+  --cove-canvas-map-window: color-mix(in srgb, var(--cove-text) 16%, transparent);
+  --cove-canvas-map-working: color-mix(in srgb, var(--cove-status-working-text) 56%, transparent);
+  --cove-canvas-map-waiting: color-mix(in srgb, var(--cove-status-waiting) 80%, transparent);
+  --cove-canvas-map-failed: color-mix(in srgb, var(--cove-danger) 64%, transparent);
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--cove-spacing-2);
+  color: var(--cove-text-muted);
+}
+
+.workspace-canvas-navigator.workspace-canvas-slab {
+  width: 236px;
+  padding: var(--cove-spacing-2);
+}
+
+.workspace-sidebar__navigator {
+  flex: none;
+  padding: var(--cove-spacing-3) var(--cove-spacing-3) var(--cove-spacing-2);
+}
+
+.workspace-canvas-map {
+  cursor: pointer;
+  touch-action: none;
+}
+
+.workspace-canvas-map:active {
+  cursor: grabbing;
+}
+
+/* React Flow places the map as a panel and gives it a plate; here it is part of the layout and
+   draws only windows and the view's frame. */
+.workspace-canvas-map .workspace-canvas__minimap.react-flow__minimap {
+  position: static;
+  width: 100% !important;
+  height: auto !important;
+  margin: 0;
+  background: transparent;
+}
+
+.workspace-canvas-map .react-flow__minimap-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.workspace-canvas-map .react-flow__minimap-node {
+  transition: fill var(--cove-motion-normal) var(--cove-ease-standard);
+}
+
+.workspace-canvas-map .react-flow__minimap-mask {
+  fill: none;
+  stroke: var(--cove-text-muted);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.workspace-canvas-map:hover .react-flow__minimap-mask {
+  stroke: var(--cove-text);
+}
+
+.workspace-canvas-navigator__row,
+.workspace-canvas-navigator__zoom-controls {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+/* The row's glyphs, not their hit areas, line up with the map's edges. */
+.workspace-canvas-navigator__row {
+  margin-inline: calc(1px - var(--cove-spacing-2));
+}
+
+.workspace-canvas-navigator__spacer {
+  flex: 1 1 auto;
+}
+
+.workspace-canvas-navigator__button,
+.workspace-canvas-navigator__zoom {
+  border-color: transparent;
+}
+
+.workspace-canvas-navigator__button:not(:disabled):hover,
+.workspace-canvas-navigator__zoom:not(:disabled):hover {
+  border-color: transparent;
+}
+
+.workspace-canvas-navigator__zoom {
+  width: 44px;
+  padding: 0;
+  font-family: var(--cove-font-mono);
+  font-size: var(--cove-font-size-caption);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace-canvas-map .react-flow__minimap-node {
+    transition: none;
+  }
+}

@@ -18,7 +18,7 @@ const CANVAS_MENUS = 'view/WorkspaceCanvasMenus.tsx'
 const SELECTION_SYNC = 'view/NodesSelectionActiveSync.tsx'
 const CANVAS_EFFECTS = 'CanvasEffects.tsx'
 const COLLAPSE_PROVIDER = 'collapse/WorkspaceCollapseProvider.tsx'
-const MINIMAP_DOCK = 'view/WorkspaceMinimapDock.tsx'
+const NAVIGATOR = 'view/WorkspaceCanvasNavigator.tsx'
 const DOCUMENT_NAVIGATION = 'hooks/useWorkspaceDocumentNavigation.ts'
 const NODE_TYPES = 'nodeTypes.tsx'
 const TASK_NODE_TYPE = 'nodeTypes.task.tsx'
@@ -45,9 +45,11 @@ describe('canvas UI subscriptions', () => {
   // Decision 5 of #692, as S9 of #647 leaves it: the leaves that render a selection value subscribe
   // to the `selection` slice. They are the flow host (the node ids and the drag-surface mode, for
   // the decoration), the selection sync (the count), the menus (the one selected window), the Space
-  // overlay (the Space ids), the view (the mode) and the terminal viewport state. Scans every
-  // tracked source file, so a subscription in WorkspaceCanvasInner, in a hook or anywhere else fails.
-  it('useCanvasSelection is called only by the host, the effects (the selected ids, for the retain), the selection sync, the menus, the Space overlay, the view and the terminal viewport state', () => {
+  // overlay and the Space cards (the Space ids), the selection bar (both ids), the view (the mode, and
+  // whether a Space is selected)
+  // and the terminal viewport state. Scans every tracked source file, so a subscription in
+  // WorkspaceCanvasInner, in a hook or anywhere else fails.
+  it('useCanvasSelection is called only by the host, the effects (the selected ids, for the retain), the selection sync, the menus, the Space overlay, the Space cards, the selection bar, the view and the terminal viewport state', () => {
     const files = execFileSync('git', ['ls-files', 'src'], { encoding: 'utf8' })
       .split('\n')
       .filter(file => /\.tsx?$/.test(file) && !/\.(spec|test)\./.test(file))
@@ -62,6 +64,8 @@ describe('canvas UI subscriptions', () => {
         `${CANVAS_DIR}${SELECTION_SYNC}`,
         `${CANVAS_DIR}${CANVAS_MENUS}`,
         `${CANVAS_DIR}${SPACE_OVERLAY}`,
+        `${CANVAS_DIR}glance/WorkspaceSpaceCards.tsx`,
+        `${CANVAS_DIR}view/WorkspaceSelectionBar.tsx`,
         `${CANVAS_DIR}WorkspaceCanvasView.tsx`,
         'src/contexts/workspace/presentation/renderer/components/terminalNode/useTerminalViewportState.ts',
       ].sort(),
@@ -459,7 +463,7 @@ const DOCUMENT_SUBSCRIBERS = [
   FLOW_HOST,
   CANVAS_EFFECTS,
   COLLAPSE_PROVIDER,
-  MINIMAP_DOCK,
+  NAVIGATOR,
   DOCUMENT_NAVIGATION,
   NODE_TYPES,
   TASK_NODE_TYPE,

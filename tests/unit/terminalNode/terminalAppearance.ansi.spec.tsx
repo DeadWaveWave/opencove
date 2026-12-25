@@ -8,7 +8,7 @@ import type { Terminal } from '@xterm/xterm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   createTerminalAppearanceOwner,
-  resolveCurrentTerminalAppearanceValue,
+  resolveDesiredTerminalAppearanceValue,
   resolveTerminalAppearanceValue,
 } from '@/contexts/workspace/presentation/renderer/components/terminalNode/terminalAppearance'
 import { useTerminalThemeApplier } from '@/contexts/workspace/presentation/renderer/components/terminalNode/useTerminalThemeApplier'
@@ -90,24 +90,7 @@ describe('terminal ANSI appearance ownership', () => {
     )
   })
 
-  it('reads optional theme ANSI values but drops them for explicit dark terminal semantics', () => {
-    document.documentElement.dataset.coveTheme = 'light'
-    document.documentElement.dataset.coveThemeId = 'light'
-    document.documentElement.style.setProperty('--cove-terminal-ansi-red', '#934d5a')
-    document.documentElement.style.setProperty('--cove-terminal-ansi-bright-white', '#697480')
-    const light = resolveCurrentTerminalAppearanceValue({ terminalThemeMode: 'sync-with-ui' })
-    expect(light.xtermTheme.red).toBe('#934d5a')
-    expect(light.xtermTheme.brightWhite).toBe('#697480')
-    const dark = resolveCurrentTerminalAppearanceValue({
-      terminalThemeMode: 'dark',
-      xtermTheme: { ...lightTheme, red: '#934d5a', brightWhite: '#697480' },
-    })
-    expect(dark.terminalScheme).toBe('dark')
-    expect(dark.xtermTheme).not.toHaveProperty('red')
-    expect(dark.xtermTheme).not.toHaveProperty('brightWhite')
-  })
-
-  it('replaces ANSI overrides through the real theme applier and removes them on returning to dark', async () => {
+  it('replaces the ANSI palette through the real theme applier', async () => {
     const frames: FrameRequestCallback[] = []
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => {
       frames.push(callback)
@@ -132,29 +115,23 @@ describe('terminal ANSI appearance ownership', () => {
     document.documentElement.dataset.coveThemeId = 'dark'
     view.rerender(<Harness terminal={terminal} revision={2} />)
     act(() => frames.splice(0).forEach(frame => frame(performance.now())))
-    for (const [key] of TERMINAL_ANSI_THEME_ENTRIES) {
-      expect(terminal.options.theme).not.toHaveProperty(key)
-    }
+    expect(terminal.options.theme?.red).not.toBe(LIGHT_RED)
     expect(terminal.refresh).toHaveBeenCalledTimes(2)
     view.unmount()
   })
 })
 
-it('preserves contributed dark ANSI only when the terminal follows the interface', () => {
+it('lets a contributed theme set the ANSI palette of terminals that follow it', () => {
+  const generated = document.createElement('style')
+  generated.textContent =
+    ".terminal-node[data-cove-terminal-node-theme='dark'] { --cove-terminal-ansi-red: #ee8080; }"
+  document.head.append(generated)
   document.documentElement.dataset.coveTheme = 'dark'
   document.documentElement.dataset.coveThemeId = 'plugin:palette:dusk'
   document.documentElement.style.setProperty('--cove-terminal-ansi-red', '#f09099')
-  document.documentElement.style.setProperty('--cove-terminal-ansi-bright-white', '#edf2fa')
-  const value = resolveCurrentTerminalAppearanceValue({ terminalThemeMode: 'sync-with-ui' })
-  expect(value.terminalScheme).toBe('dark')
-  expect(value.xtermTheme.red).toBe('#f09099')
-  expect(value.xtermTheme.brightWhite).toBe('#edf2fa')
-  const independent = resolveCurrentTerminalAppearanceValue({ terminalThemeMode: 'dark' })
-  expect(independent.xtermTheme).not.toHaveProperty('red')
-  expect(independent.xtermTheme).not.toHaveProperty('brightWhite')
-  document.documentElement.dataset.coveTheme = 'light'
-  document.documentElement.dataset.coveThemeId = 'plugin:palette:dawn'
-  const forcedDark = resolveCurrentTerminalAppearanceValue({ terminalThemeMode: 'dark' })
-  expect(forcedDark.xtermTheme).not.toHaveProperty('red')
-  expect(forcedDark.xtermTheme).not.toHaveProperty('brightWhite')
+  const read = (terminalThemeMode: 'sync-with-ui' | 'dark') =>
+    resolveDesiredTerminalAppearanceValue({ terminalThemeMode }).xtermTheme.red
+  expect(read('sync-with-ui')).toBe('#f09099')
+  expect(read('dark')).toBe('#ee8080')
+  generated.remove()
 })

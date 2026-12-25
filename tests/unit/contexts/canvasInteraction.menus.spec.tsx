@@ -83,6 +83,7 @@ describe('the context menu snapping toggle', () => {
     // The app starts with snapping on; the test provider starts it off, so turn it on first.
     act(() => view.interaction.toggleMagneticSnapping())
     act(() => view.commands.openContextMenu({ kind: 'pane', x: 5, y: 5, flowX: 5, flowY: 5 }))
+    fireEvent.click(await screen.findByTestId('workspace-context-arrange-by'))
     const item = await screen.findByTestId('workspace-context-magnetic-snapping')
     expect(item.getAttribute('aria-checked')).toBe('true')
     projectNow()

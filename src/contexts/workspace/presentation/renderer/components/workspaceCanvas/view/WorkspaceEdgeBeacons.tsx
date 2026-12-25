@@ -1,19 +1,28 @@
 import React, { memo, useMemo } from 'react'
-import { ArrowRightIcon, RobotIcon } from '@app/renderer/components/ui/pixelIcons'
-import { useReactFlow, useStore, type Node, type ReactFlowState } from '@xyflow/react'
+import { ArrowRightIcon, PauseIcon } from '@app/renderer/components/ui/pixelIcons'
+import { useStore, type Node, type ReactFlowState } from '@xyflow/react'
 import { Button } from '@app/renderer/components/ui/Button'
-import { KindTile } from '@app/renderer/components/ui/KindTile'
 import { useTranslation } from '@app/renderer/i18n'
 import type { TerminalNodeData } from '../../../types'
 import { agentAttentionLabelKey } from '../../../utils/agentAttentionLabel'
 import { resolveAgentPresentation } from '../../../utils/agentPresentation'
-import { focusNodeInViewport } from '../helpers'
-import { showWindowFocus } from './windowSignals/windowFocus'
-import { resolveEdgeBeacons, type EdgeBeaconSide } from './edgeBeacons'
+import { openAgentWindow } from '../glance/openAgentWindow'
+import { EDGE_BEACON_SIZE, resolveEdgeBeacons, type EdgeBeaconSide } from './edgeBeacons'
+import { useAgentNameWords } from '../../../utils/useAgentNameWords'
+import { windowTileTitle } from './farTiles'
+import { useFloatingControlRects } from './useFloatingControlRects'
 
-/** How far beacons sit inside the canvas edges, in px: room for the pill's half width. */
-const INSET = { x: 132, y: 28 }
 const ARROW_ROTATION: Record<EdgeBeaconSide, number> = { right: 0, bottom: 90, left: 180, top: -90 }
+
+/** A beacon hugs its edge: only its inner end moves with the length of its title. */
+function beaconStyle({ x, y, side }: { x: number; y: number; side: EdgeBeaconSide }) {
+  const half = EDGE_BEACON_SIZE.width / 2
+  return {
+    left: side === 'left' ? x - half : side === 'right' ? x + half : x,
+    top: y,
+    maxWidth: EDGE_BEACON_SIZE.width,
+  }
+}
 
 type View = { x: number; y: number; zoom: number; width: number; height: number }
 
@@ -31,8 +40,8 @@ function sameView(left: View | null, right: View | null): boolean {
 }
 
 /**
- * Viewport edge beacons (Tide EdgeBeacon): a titled pill for each window waiting for you that
- * is out of view, five at most and the rest as "+N"; a click flies to it. Derived from agent
+ * Viewport edge beacons (Tide EdgeBeacon): a titled button for each window waiting for you that
+ * is out of view, three at most and the rest as "+N"; a click opens it. Derived from agent
  * state and the viewport, never stored. With no waiting windows it does not follow the view.
  */
 export const WorkspaceEdgeBeacons = memo(function WorkspaceEdgeBeacons({
@@ -43,12 +52,25 @@ export const WorkspaceEdgeBeacons = memo(function WorkspaceEdgeBeacons({
   nodes: Node<TerminalNodeData>[]
 }): React.JSX.Element | null {
   const { t } = useTranslation()
-  const reactFlow = useReactFlow<Node<TerminalNodeData>>()
+  const words = useAgentNameWords()
   const waiting = useMemo(
-    () => nodes.filter(node => resolveAgentPresentation(node.data).status === 'waiting'),
-    [nodes],
+    () =>
+      nodes.flatMap(node => {
+        const { status, observation } = resolveAgentPresentation(node.data)
+        return status === 'waiting'
+          ? [
+              {
+                node,
+                title: windowTileTitle(nodes, node, words) || t('sidebar.fallbackAgentLabel'),
+                reason: t(agentAttentionLabelKey({ blockedReason: observation?.blockedReason })),
+              },
+            ]
+          : []
+      }),
+    [nodes, t, words],
   )
   const hasWaiting = waiting.length > 0
+  const occupied = useFloatingControlRects(canvasRef, hasWaiting)
   const view = useStore(
     (state: ReactFlowState) =>
       hasWaiting
@@ -65,20 +87,11 @@ export const WorkspaceEdgeBeacons = memo(function WorkspaceEdgeBeacons({
   if (!view || view.width <= 0 || view.height <= 0) {
     return null
   }
-  const statusById = new Map(
-    waiting.map(node => [
-      node.id,
-      t(
-        agentAttentionLabelKey({
-          blockedReason: resolveAgentPresentation(node.data).observation?.blockedReason,
-        }),
-      ),
-    ]),
-  )
+  const reasonById = new Map(waiting.map(({ node, reason }) => [node.id, reason]))
   const { beacons, overflow } = resolveEdgeBeacons(
-    waiting.map(node => ({
+    waiting.map(({ node, title }) => ({
       id: node.id,
-      title: node.data.title || t('sidebar.fallbackAgentLabel'),
+      title,
       rect: {
         x: node.position.x * view.zoom + view.x,
         y: node.position.y * view.zoom + view.y,
@@ -87,19 +100,10 @@ export const WorkspaceEdgeBeacons = memo(function WorkspaceEdgeBeacons({
       },
     })),
     view,
-    INSET,
+    occupied,
   )
   if (beacons.length === 0 && !overflow) {
     return null
-  }
-  const flyTo = (id: string) => {
-    const node = waiting.find(candidate => candidate.id === id)
-    if (node) {
-      focusNodeInViewport(reactFlow, node, { zoom: Math.max(view.zoom, 0.6), duration: 320 })
-      if (canvasRef.current) {
-        showWindowFocus(canvasRef.current, node.id)
-      }
-    }
   }
   return (
     <div className="workspace-edge-beacons" role="group" aria-label={t('edgeBeacons.label')}>
@@ -111,22 +115,18 @@ export const WorkspaceEdgeBeacons = memo(function WorkspaceEdgeBeacons({
           className="workspace-edge-beacon nodrag nopan"
           data-testid={`workspace-edge-beacon-${beacon.id}`}
           data-side={beacon.side}
-          style={{ left: beacon.x, top: beacon.y }}
+          style={beaconStyle(beacon)}
           aria-label={t('edgeBeacons.go', {
             title: beacon.title,
-            status: statusById.get(beacon.id),
+            status: reasonById.get(beacon.id),
           })}
-          onClick={() => flyTo(beacon.id)}
+          onClick={() => openAgentWindow(beacon.id)}
         >
-          <span className="workspace-edge-beacon__dot" aria-hidden="true" />
-          <KindTile kind="ai" size="sm">
-            <RobotIcon />
-          </KindTile>
+          <PauseIcon className="workspace-edge-beacon__mark" />
           <span className="workspace-edge-beacon__title">{beacon.title}</span>
-          <span className="workspace-edge-beacon__status">· {statusById.get(beacon.id)}</span>
+          <span className="workspace-edge-beacon__status">{reasonById.get(beacon.id)}</span>
           <ArrowRightIcon
             className="workspace-edge-beacon__arrow"
-            size={18}
             style={{ transform: `rotate(${ARROW_ROTATION[beacon.side]}deg)` }}
           />
         </Button>
@@ -138,9 +138,9 @@ export const WorkspaceEdgeBeacons = memo(function WorkspaceEdgeBeacons({
           className="workspace-edge-beacon workspace-edge-beacon--more nodrag nopan"
           data-testid="workspace-edge-beacon-more"
           data-side={overflow.side}
-          style={{ left: overflow.x, top: overflow.y }}
+          style={beaconStyle(overflow)}
           aria-label={t('edgeBeacons.goMore', { count: overflow.count })}
-          onClick={() => flyTo(overflow.ids[0]!)}
+          onClick={() => openAgentWindow(overflow.ids[0]!)}
         >
           {t('edgeBeacons.more', { count: overflow.count })}
         </Button>

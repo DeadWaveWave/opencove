@@ -24,8 +24,7 @@ Each has its own switch in Settings › Notifications and a tile in the Control 
 
 An Agent whose card was shown and not yet answered **needs you**, though its runtime status is only
 standby. Everywhere the shell counts or labels Agents waiting for you, it is one of them, waiting
-since its card arrived: the pill and its list, the sidebar inbox, project tile badges, Agent rows
-and each Space's count and mini map. One rule decides it (`resolveNeedsYouSinceMs`); window
+since its card arrived: the pill and its list, and the sidebar's project, Space and Agent rows. One rule decides it (`resolveNeedsYouSinceMs`); window
 signals on the canvas keep following the runtime status.
 
 - The pending list is `useAgentAttentionStore`: transient, never persisted, newest first, at most 20.

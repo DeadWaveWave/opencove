@@ -68,7 +68,7 @@ async function sampleMinimapPoint(
   ratio: { x: number; y: number },
 ): Promise<MinimapPointSample> {
   const result = await page.evaluate(({ x, y }) => {
-    const minimap = document.querySelector('.workspace-canvas .react-flow__minimap')
+    const minimap = document.querySelector('.react-flow__minimap')
     const svg =
       minimap instanceof SVGSVGElement
         ? minimap
@@ -81,21 +81,17 @@ async function sampleMinimapPoint(
     }
 
     const rect = svg.getBoundingClientRect()
-    const viewBox = svg.viewBox.baseVal
-    if (rect.width <= 0 || rect.height <= 0 || viewBox.width <= 0 || viewBox.height <= 0) {
+    const screenToFlow = svg.getScreenCTM()?.inverse()
+    if (rect.width <= 0 || rect.height <= 0 || !screenToFlow) {
       throw new Error('Minimap SVG is not measurable')
     }
 
-    return {
-      clientPoint: {
-        x: rect.left + rect.width * x,
-        y: rect.top + rect.height * y,
-      },
-      flowPosition: {
-        x: viewBox.x + viewBox.width * x,
-        y: viewBox.y + viewBox.height * y,
-      },
-    }
+    // The drawing keeps its proportions inside the element, so its edges are not the element's.
+    const clientPoint = { x: rect.left + rect.width * x, y: rect.top + rect.height * y }
+    const { x: flowX, y: flowY } = new DOMPoint(clientPoint.x, clientPoint.y).matrixTransform(
+      screenToFlow,
+    )
+    return { clientPoint, flowPosition: { x: flowX, y: flowY } }
   }, ratio)
 
   return result
@@ -144,8 +140,8 @@ test.describe('Worker web canvas zoom anchor', () => {
     expect(Math.abs(after.flowAtAnchor.y - before.flowAtAnchor.y)).toBeLessThan(0.75)
   })
 
-  test('centers the minimap double-click target without changing zoom', async ({ page }) => {
-    const workspacePath = await createWorkspaceDir('minimap-double-click')
+  test('goes to a press on the minimap without changing zoom', async ({ page }) => {
+    const workspacePath = await createWorkspaceDir('minimap-press')
     await writeAppState(page.request, () =>
       buildAppState({
         workspacePath,
@@ -185,7 +181,7 @@ test.describe('Worker web canvas zoom anchor', () => {
 
     const canvas = page.locator('.workspace-canvas')
     await expect(canvas).toBeVisible()
-    await expect(page.locator('.workspace-canvas .react-flow__minimap')).toBeVisible()
+    await expect(page.locator('.react-flow__minimap')).toBeVisible()
 
     const canvasCenter = await sampleCanvasCenter(page)
     await page.mouse.move(canvasCenter.x, canvasCenter.y)
@@ -196,7 +192,7 @@ test.describe('Worker web canvas zoom anchor', () => {
     const before = await sampleViewportAt(page, canvasCenter)
     expect(before.viewport.zoom).toBeGreaterThan(1)
 
-    await page.mouse.dblclick(target.clientPoint.x, target.clientPoint.y)
+    await page.mouse.click(target.clientPoint.x, target.clientPoint.y)
 
     // The transition zooms out and back in on its way. Near its end the centre is already on
     // the target while the zoom is still returning, so both are checked on the same sample.

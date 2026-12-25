@@ -1,0 +1,86 @@
+/* Still ground in the colour of the canvas, with the shore the wall keeps around a window, so no dot
+   of the background touches the words. */
+.workspace-empty-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: var(--cove-z-canvas-pane);
+  display: flex;
+  width: fit-content;
+  height: fit-content;
+  margin: auto;
+  padding: 3px;
+  flex-direction: column;
+  align-items: center;
+  background: var(--cove-app-background);
+  pointer-events: none;
+  /* Late enough for a canvas that is about to receive its first window not to flash the rows. */
+  animation: workspace-empty-canvas-in var(--cove-motion-slow) var(--cove-ease-standard) 180ms both;
+}
+
+.app-shell__wall:has(> .workspace-pixel-wall) ~ * .workspace-empty-canvas {
+  background: var(--cove-pixel-cell);
+}
+
+@keyframes workspace-empty-canvas-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.workspace-empty-canvas__rows {
+  display: grid;
+  min-width: 280px;
+}
+
+.workspace-empty-canvas__row.cove-button {
+  width: 100%;
+  height: var(--cove-control-height-lg);
+  padding: 0 var(--cove-spacing-3);
+  border-color: transparent;
+  color: var(--cove-text-muted);
+  font-weight: var(--cove-font-weight-regular);
+  pointer-events: auto;
+}
+
+.workspace-empty-canvas__row.cove-button:not(:disabled):hover {
+  border-color: transparent;
+  color: var(--cove-text);
+}
+
+.workspace-empty-canvas__row .cove-button__content {
+  width: 100%;
+  justify-content: flex-start;
+  gap: var(--cove-spacing-3);
+}
+
+.workspace-empty-canvas__icon {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  color: var(--cove-text-faint);
+}
+
+.workspace-empty-canvas__row:hover .workspace-empty-canvas__icon {
+  color: inherit;
+}
+
+.workspace-empty-canvas__shortcut {
+  margin-left: auto;
+  color: var(--cove-text-faint);
+  font-family: var(--cove-font-mono);
+  font-size: var(--cove-font-size-caption);
+}
+
+.workspace-empty-canvas__hint {
+  margin-top: var(--cove-spacing-4);
+  color: var(--cove-text-faint);
+  font-size: var(--cove-font-size-secondary);
+  line-height: var(--cove-line-height-secondary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace-empty-canvas {
+    animation: none;
+  }
+}

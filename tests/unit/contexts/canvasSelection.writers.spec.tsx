@@ -618,12 +618,16 @@ describe('Space click selection in useWorkspaceCanvasSpaceDrag', () => {
         spaceIds: options.spaceIds ?? [],
       }),
     )
-    const down = (spaceId: string, point: { x: number; y: number }, shiftKey = false) =>
+    const down = (
+      spaceId: string,
+      point: { x: number; y: number },
+      key?: 'shiftKey' | 'metaKey' | 'ctrlKey',
+    ) =>
       act(() =>
         hook.result.current.drag.handleSpaceDragHandlePointerDown(
           {
             button: 0,
-            shiftKey,
+            ...(key ? { [key]: true } : {}),
             clientX: point.x,
             clientY: point.y,
             pointerId: 1,
@@ -668,7 +672,7 @@ describe('Space click selection in useWorkspaceCanvasSpaceDrag', () => {
     up({ x: 100, y: -40 })
     expect(result.current.readSelection()).toMatchObject({ nodeIds: [], spaceIds: ['s'] })
 
-    down('t', { x: 1600, y: 100 }, true)
+    down('t', { x: 1600, y: 100 }, 'shiftKey')
     up({ x: 1600, y: 100 })
     expect(result.current.readSelection()).toMatchObject({ nodeIds: [], spaceIds: ['s', 't'] })
     expectNoDocumentWrite(harness, nodesBefore)
@@ -683,24 +687,43 @@ describe('Space click selection in useWorkspaceCanvasSpaceDrag', () => {
     expect(result.current.readSelection()).toMatchObject({ nodeIds: ['b'], spaceIds: ['s'] })
   })
 
-  it('toggles a Space on with Shift on pointer up, keeping the selected windows', () => {
-    const { result, down, up } = setup({ flagged: ['b'], nodeIds: ['b'], spaceIds: ['t'] })
+  const onPlatform = (platform: string) =>
+    vi.spyOn(window.navigator, 'platform', 'get').mockReturnValue(platform)
 
-    down('s', { x: 100, y: -40 }, true)
-    expect(result.current.readSelection().spaceIds).toEqual(['t'])
+  // The three keys that add a window's card to the selection.
+  it.each(['shiftKey', 'metaKey', 'ctrlKey'] as const)(
+    'toggles a Space on with %s on pointer up, keeping the selected windows',
+    key => {
+      onPlatform('Win32')
+      const { result, down, up } = setup({ flagged: ['b'], nodeIds: ['b'], spaceIds: ['t'] })
+
+      down('s', { x: 100, y: -40 }, key)
+      expect(result.current.readSelection().spaceIds).toEqual(['t'])
+      up({ x: 100, y: -40 })
+
+      expect(result.current.readSelection()).toMatchObject({ nodeIds: ['b'], spaceIds: ['s', 't'] })
+      expect(result.current.readFlowFlags()).toEqual({
+        nodesSelectionActive: true,
+        coveDragSurfaceSelectionMode: true,
+      })
+    },
+  )
+
+  // There Control and a press open the Space's menu: it must not take the Space out of the selection.
+  it('selects the Space alone with Control on macOS, like a press without a key', () => {
+    onPlatform('MacIntel')
+    const { result, down, up } = setup({ spaceIds: ['s', 't'] })
+
+    down('s', { x: 100, y: -40 }, 'ctrlKey')
     up({ x: 100, y: -40 })
 
-    expect(result.current.readSelection()).toMatchObject({ nodeIds: ['b'], spaceIds: ['s', 't'] })
-    expect(result.current.readFlowFlags()).toEqual({
-      nodesSelectionActive: true,
-      coveDragSurfaceSelectionMode: true,
-    })
+    expect(result.current.readSelection()).toMatchObject({ nodeIds: [], spaceIds: ['s'] })
   })
 
   it('toggles a selected Space off with Shift and leaves the drag surface mode by what remains', () => {
     const { result, down, up } = setup({ spaceIds: ['s'] })
 
-    down('s', { x: 100, y: -40 }, true)
+    down('s', { x: 100, y: -40 }, 'shiftKey')
     up({ x: 100, y: -40 })
 
     expect(result.current.readSelection()).toMatchObject({ nodeIds: [], spaceIds: [] })

@@ -20,14 +20,12 @@
   width: 26px;
   height: 26px;
   border: 0;
-  border-radius: 0;
-  background: var(--cove-pixel-fill);
-  color: var(--cove-text);
-  clip-path: var(--cove-pixel-corners);
+  background: none;
+  color: var(--cove-text-muted);
 }
 
 .task-node__sessions .cove-icon-button.task-node__session:not(:disabled):hover {
-  background: var(--cove-pixel-fill-hover);
+  background: var(--cove-surface-hover);
   color: var(--cove-text);
 }
 
@@ -53,7 +51,7 @@
 }
 
 .task-node__session-light--working {
-  background: var(--cove-success);
+  background: var(--cove-status-working-text);
   animation: cove-pixel-blink 1s steps(1, end) infinite;
 }
 

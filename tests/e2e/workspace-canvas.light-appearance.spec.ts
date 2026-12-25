@@ -12,7 +12,6 @@ import {
   persistedLabels,
   printIdentityMarker,
   readNodeIdentity,
-  readSpaceIdentity,
   seedIdentityFixture,
   selectIdentityTheme,
   terminalIdentity,
@@ -29,7 +28,7 @@ import {
   stopPixelEffectProbe,
   setBackgroundStyle,
 } from './workspace-canvas.pixel-effects.helpers'
-import { expectSpaceFrameHeader } from './workspace-canvas.space-caption-border.helpers'
+import { expectSpaceNames } from './workspace-canvas.space-captions.helpers'
 import { wheelToZoom } from './workspace-canvas.zoom.helpers'
 import { expectStillWall } from './workspace-canvas.pixel-wall.helpers'
 
@@ -61,18 +60,14 @@ async function readLightPaint(page: Page) {
         }, 0)
     }
     const root = getComputedStyle(document.documentElement)
-    // Content is clear and reads on its window's plate, one layer under the whole window.
+    // Content is clear and reads on its window's slab.
     const terminal = getComputedStyle(
-      document.querySelector(
-        '[data-id="pixel-material-terminal"] [data-cove-part="window-plate"]',
-      )!,
+      document.querySelector('[data-id="pixel-material-terminal"] .terminal-node')!,
     )
     const monaco = getComputedStyle(
       document.querySelector('.document-node .monaco-editor-background')!,
     )
-    const plate = getComputedStyle(
-      document.querySelector('.document-node [data-cove-part="window-plate"]')!,
-    )
+    const slab = getComputedStyle(document.querySelector('.document-node')!)
     const background = terminal.backgroundColor
     const foreground = root.getPropertyValue('--cove-terminal-foreground').trim()
     const back = luminance(background)
@@ -85,9 +80,9 @@ async function readLightPaint(page: Page) {
         luminance: back,
         contrast: (Math.max(back, front) + 0.05) / (Math.min(back, front) + 0.05),
       },
-      monaco: luminance(plate.backgroundColor),
+      monaco: luminance(slab.backgroundColor),
       monacoBackground: monaco.backgroundColor,
-      // Window frames are a pre-composited tint; no header samples the canvas through a blur.
+      // Windows are solid; no header samples the canvas through a blur.
       blurredHeaders: [
         ...document.querySelectorAll('.react-flow__node [data-cove-part="window-header"]'),
       ].filter(element => getComputedStyle(element).backdropFilter !== 'none').length,
@@ -215,7 +210,6 @@ test.describe('Workspace Canvas - Light appearance', () => {
           expect(node.ribbonIsLabelColor).toBe(true)
         }
         if (node.kind !== 'image') {
-          expect(node.headerWash).toContain('linear-gradient')
           expect(node.contrast, `${node.kind} title`).toBeGreaterThanOrEqual(4.5)
         }
         if (node.label === null) {
@@ -245,7 +239,7 @@ test.describe('Workspace Canvas - Light appearance', () => {
           `${color.name} on ${paint.terminal.background}`,
         ).toBeGreaterThanOrEqual(4.5)
       }
-      await expectSpaceFrameHeader(page)
+      await expectSpaceNames(page, 'captions')
       await expect(page.getByTestId('workspace-pixel-layer')).toBeVisible()
       await expect.poll(() => readPixelEffects(page)).toEqual(PIXEL_EFFECTS_ENABLED)
       await printAnsiPalette(page)
@@ -260,12 +254,8 @@ test.describe('Workspace Canvas - Light appearance', () => {
         body: JSON.stringify({ paint, nodes }, null, 2),
         contentType: 'application/json',
       })
-      await wheelToZoom(page, 0.2)
-      await expectSpaceFrameHeader(page, 'far')
-      const spaces = await readSpaceIdentity(page)
-      expect(spaces.every(space => space.fill.alpha <= 0.02 && space.labelScreenFont >= 8)).toBe(
-        true,
-      )
+      await wheelToZoom(page, 0.18)
+      await expectSpaceNames(page, 'cards')
       const restore = await centerIdentityCanvas(page)
       await attachIdentityFrame(page, testInfo, 'light-overview')
       await restore()
@@ -398,13 +388,17 @@ test.describe('Workspace Canvas - Light appearance', () => {
         'Immediately ready in light.',
       )
       await note.locator('.note-node__close').click()
+      await page.getByTestId('workspace-node-delete-confirm').click()
       await expect(note).toHaveCount(0)
       await pixelFrame(page)
       const observed = await readPixelEffectProbe(page)
       expect(observed.created[id!]).toMatchObject({ focused: true, masked: false, rim: false })
       expect(observed.bursts).not.toContain(id)
       await expect.poll(() => readPixelEffects(page)).toEqual(PIXEL_EFFECTS_ENABLED)
-      await expect(page.locator('.workspace-selection-hint')).toHaveCount(0)
+      await expect(page.locator('.workspace-canvas')).toHaveAttribute(
+        'data-selected-node-count',
+        '0',
+      )
       await attachIdentityFrame(page, testInfo, 'light-reduced-motion')
     } catch (error) {
       await attachFailureFrame(page, test.info())

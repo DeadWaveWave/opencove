@@ -88,7 +88,9 @@ test.describe('Shortcuts', () => {
 
       await closeSettings(window)
 
-      await expect(window.locator('.app-header__command-center-keycap')).toHaveText(expectedKeycap)
+      await expect(window.getByTestId('app-header-search')).toHaveAccessibleName(
+        new RegExp(expectedKeycap),
+      )
 
       await window.keyboard.press(`${commandCenterModifier}+P`)
       await expect(window.locator('[data-testid="command-center"]')).toBeHidden()

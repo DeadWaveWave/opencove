@@ -10,7 +10,6 @@ import { AgentIsland } from './AgentIsland'
 import { AGENT_ISLAND_CARD_MS, AGENT_ISLAND_RETRACT_MS } from './AgentIslandCard'
 
 const PILL_RECT = { left: 600, top: 8, width: 80, height: 24 }
-const ICON_RECT = { left: 420, top: 60, width: 40, height: 40 }
 
 function rect({ left, top, width, height }: typeof PILL_RECT): DOMRect {
   return {
@@ -54,6 +53,7 @@ const summary: AgentActivitySummary = {
       workspaceId: 'alpha',
       projectName: 'Alpha',
       projectIconId: 'code',
+      sessionId: null,
       nodeId: 'n-1',
       title: 'codex · Fix tests',
       spaceName: 'PR Space',
@@ -157,7 +157,6 @@ function advance(ms: number): void {
 }
 
 const cards = () => Array.from(document.querySelectorAll<HTMLElement>('[data-island-card]'))
-const sparks = () => document.querySelector('[data-testid="agent-island-sparks"]')
 
 describe('AgentIsland', () => {
   beforeEach(() => {
@@ -178,7 +177,7 @@ describe('AgentIsland', () => {
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: Element,
     ) {
-      return rect(this.matches('[data-testid="pill"]') ? PILL_RECT : ICON_RECT)
+      return rect(PILL_RECT)
     })
   })
 
@@ -238,7 +237,7 @@ describe('AgentIsland', () => {
     const stack = screen.getByTestId('app-notifications')
     // happy-dom lays nothing out, so the stack is 0 wide and its left is the pill's right.
     expect(stack.style.left).toBe(`${PILL_RECT.left + PILL_RECT.width}px`)
-    expect(stack.style.top).toBe(`${PILL_RECT.top + PILL_RECT.height + 8}px`)
+    expect(stack.style.top).toBe(`${PILL_RECT.top + PILL_RECT.height + 12}px`)
     expect(stack.style.right).toBe('auto')
   })
 
@@ -381,35 +380,5 @@ describe('AgentIsland', () => {
 
     announce(notification('n-4', 'codex · Fourth', 4))
     expect(cards().map(card => card.dataset.islandCard)).toEqual(['standby:n-4:4'])
-  })
-
-  it('flies sparks into a new card once, on a canvas that leaves with the last spark', async () => {
-    seed([notification('n-1', 'codex · Fix tests', 1)])
-    const { rerender } = render(<Harness />)
-    await settle()
-
-    const canvas = sparks() as HTMLCanvasElement | null
-    expect(canvas).not.toBeNull()
-    // The canvas spans the pill and the icon, with room for the bow.
-    expect(Number.parseFloat(canvas!.style.left)).toBeLessThanOrEqual(ICON_RECT.left)
-    expect(Number.parseFloat(canvas!.style.top)).toBeLessThanOrEqual(PILL_RECT.top)
-
-    advance(4_000)
-    expect(sparks()).toBeNull()
-
-    // A re-render of the same card sends nothing more.
-    fireEvent.pointerEnter(screen.getByTestId('app-notifications'))
-    rerender(<Harness />)
-    expect(sparks()).toBeNull()
-  })
-
-  it('draws no sparks under reduced motion', async () => {
-    stubReducedMotion(true)
-    seed([notification('n-1', 'codex · Fix tests', 1)])
-    render(<Harness />)
-    await settle()
-
-    expect(cards()).toHaveLength(1)
-    expect(sparks()).toBeNull()
   })
 })

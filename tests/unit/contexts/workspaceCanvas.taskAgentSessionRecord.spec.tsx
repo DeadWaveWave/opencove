@@ -229,6 +229,8 @@ describe('WorkspaceCanvas task agent session record', () => {
     })
 
     fireEvent.click(screen.getByTestId('agent-close'))
+    // A session that is still at work is closed only after a question.
+    fireEvent.click(await screen.findByTestId('workspace-node-delete-confirm'))
 
     await waitFor(() => {
       expect(kill).toHaveBeenCalledWith({ sessionId: 'session-agent' })

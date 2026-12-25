@@ -62,7 +62,7 @@ export async function verifyTerminalQuickCommand(
       const pane = window.locator('.workspace-canvas .react-flow__pane')
       if (scope === 'mount') {
         await openPaneContextMenuInSpace(window, pane, 'quick-command-space')
-        await window.getByTestId('workspace-context-quick-commands').hover()
+        await window.getByTestId('workspace-context-quick-menu').hover()
         await window.getByTestId('workspace-context-quick-command-execution-probe').click()
       } else {
         await pane.click({ button: 'right', position: { x: 320, y: 220 } })

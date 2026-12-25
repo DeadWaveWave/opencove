@@ -14,6 +14,8 @@ import {
 } from './TerminalNodeAgentSessionActions'
 import { StatusPill } from '@app/renderer/components/ui/StatusPill'
 import { Tooltip } from '@app/renderer/components/ui/Tooltip'
+import { SessionElapsed } from '../workspaceCanvas/glance/SessionElapsed'
+import { useWorkingSince } from '../workspaceCanvas/glance/agentGlance'
 import { getStatusPillTone } from './status'
 import { InlineNodeTitleEditor } from '../shared/InlineNodeTitleEditor'
 import { NodeKindIcon } from '../shared/NodeKindIcon'
@@ -26,6 +28,8 @@ interface TerminalNodeHeaderProps {
   kind: WorkspaceNodeKind
   agentProvider?: AgentProvider | null
   status: AgentRuntimeStatus | null
+  /** The live session, whose running turn shows how long it has been going. */
+  sessionId?: string
   blockedReason?: import('@shared/contracts/dto/agentRunState').AgentRunSnapshot['blockedReason']
   agentStateDegraded?: boolean
   labelColor?: LabelColor | null
@@ -50,6 +54,7 @@ export function TerminalNodeHeader({
   kind,
   agentProvider = null,
   status,
+  sessionId = '',
   blockedReason,
   agentStateDegraded = false,
   labelColor,
@@ -217,6 +222,7 @@ export function TerminalNodeHeader({
                 <StatusPill tone={getStatusPillTone(status)} className="terminal-node__status">
                   {statusLabel}
                 </StatusPill>
+                {status === 'running' ? <TurnElapsed sessionId={sessionId} /> : null}
               </>
             ) : null}
           </div>
@@ -249,6 +255,7 @@ export function TerminalNodeHeader({
                   ? t('terminalNodeHeader.copyingLastMessage')
                   : t('terminalNodeHeader.copyLastMessage')
               }
+              aria-busy={isCopyingLastMessage || undefined}
               disabled={isCopyLastMessageDisabled}
               onClick={async event => {
                 event.stopPropagation()
@@ -281,6 +288,10 @@ export function TerminalNodeHeader({
       }}
     />
   )
+}
+
+function TurnElapsed({ sessionId }: { sessionId: string }): JSX.Element {
+  return <SessionElapsed state="working" since={useWorkingSince(sessionId)} />
 }
 
 function extractEditableTitle(title: string, fixedTitlePrefix: string | null): string {

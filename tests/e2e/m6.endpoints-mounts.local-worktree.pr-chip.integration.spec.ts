@@ -282,7 +282,7 @@ test.describe('M6 - Local mount worktree PR chip integration', () => {
       await expect(prChip).toBeVisible({ timeout: 15_000 })
       await expect(prChip).toHaveAttribute('href', 'https://example.com/pull/123')
       await expect(prChip).toHaveAttribute('target', '_blank')
-      await expect(prChip).toHaveAttribute('title', `Test PR for ${branchName} (#123)`)
+      await expect(prChip).toHaveAccessibleName(`Test PR for ${branchName} (#123)`)
     } finally {
       await electronApp.close().catch(() => undefined)
       await removePathWithRetry(repoBaseDir)

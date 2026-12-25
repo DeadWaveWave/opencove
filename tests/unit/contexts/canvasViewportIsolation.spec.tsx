@@ -273,13 +273,14 @@ describe('viewport projection without window renders', () => {
     act(() => result.current.store.setState({ transform: [0, 0, 0.2] }))
     act(() => vi.advanceTimersByTime(500))
     expect(result.current.native.isCanvasZoomFrozen).toBe(true)
-    act(() => result.current.store.setState({ transform: [0, 0, 0.27] }))
+    // A card stands for the window until 60%.
+    act(() => result.current.store.setState({ transform: [0, 0, 0.59] }))
     act(() => vi.advanceTimersByTime(500))
     expect(result.current.native.isCanvasZoomFrozen).toBe(true)
-    act(() => result.current.store.setState({ transform: [0, 0, 0.3] }))
+    act(() => result.current.store.setState({ transform: [0, 0, 0.62] }))
     act(() => vi.advanceTimersByTime(260))
     expect(result.current.native.isCanvasZoomFrozen).toBe(false)
-    act(() => result.current.store.setState({ transform: [0, 0, 0.4] }))
+    act(() => result.current.store.setState({ transform: [0, 0, 0.7] }))
     unmount()
     const calls = setBounds.mock.calls.length
     act(() => {

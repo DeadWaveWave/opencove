@@ -356,6 +356,10 @@
   width: min(var(--cove-contextual-surface-width), calc(100vw - 20px));
 }
 
+/* Popovers lie above dialogs, so this one would cover the dialog it opened. */
+.workspace-project-create-popover--behind-dialog {
+  visibility: hidden;
+}
 .workspace-project-create {
   display: grid;
   gap: 12px;
@@ -402,18 +406,6 @@
 
 .workspace-project-create .cove-window__label-row > label {
   font-size: calc(11px * var(--cove-ui-font-scale));
-}
-
-.workspace-project-create .cove-window__segmented {
-  padding: 2px;
-  border-radius: 8px;
-}
-
-.workspace-project-create .cove-window__segment {
-  min-height: 26px;
-  padding: 4px 9px;
-  border-radius: 6px;
-  font-size: calc(10px * var(--cove-ui-font-scale));
 }
 
 .workspace-project-create .cove-window__section-card {

@@ -1,4 +1,24 @@
 export const enWorkspaceCanvasNavigationShortcutCommands = {
+  nextAttention: {
+    title: 'Next Agent That Needs You',
+    help: 'Go to the next agent waiting for you, in any project, ready to type. Works inside a terminal.',
+  },
+  workspaceCanvasZoomToFit: {
+    title: 'Zoom to Fit',
+    help: 'Show every window. Press again to return.',
+  },
+  workspaceCanvasZoomToSelection: {
+    title: 'Zoom to Window',
+    help: 'Show the focused window, or everything selected. Press again to return. Double-clicking a window header does the same.',
+  },
+  workspaceCanvasCameraBack: {
+    title: 'Previous View',
+    help: 'Go back to where you were looking before.',
+  },
+  workspaceCanvasCameraForward: {
+    title: 'Next View',
+    help: 'Go forward again after going back.',
+  },
   workspaceCanvasNavigateNodeLeft: {
     title: 'Navigate Node Left',
     help: 'Move focus to the nearest node to the left (beam-first).',

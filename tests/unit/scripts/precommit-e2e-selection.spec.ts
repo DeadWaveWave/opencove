@@ -24,6 +24,8 @@ describe('local quick E2E selection', () => {
       liveViews: 'src/app/renderer/shell/hooks/useWorkerSyncStateUpdates.ts',
       windows:
         'src/contexts/workspace/presentation/renderer/components/shared/CanvasNodeWindow.tsx',
+      windowCards:
+        'src/contexts/workspace/presentation/renderer/components/workspaceCanvas/glance/GlanceCard.tsx',
       spaces: 'src/contexts/space/application/spaceLayout.ts',
       managedClaude: 'src/app/main/controlSurface/managedClaudeDeliveryRuntime.ts',
       connections: 'src/app/main/controlSurface/http/requestAuth.ts',
@@ -242,3 +244,15 @@ it.each(['boundedSpawning', 'cliLineageAgent'])(
     expect(select(path).tests).toContain('tests/e2e/cli.bounded-agent-spawning.spec.ts')
   },
 )
+
+it.each([
+  'src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/canvasLod.ts',
+  'src/app/renderer/styles/workspace-glance-view.css',
+])('covers windows drawn as cards when %s changes', path => {
+  expect(select(path).tests).toEqual(
+    expect.arrayContaining([
+      'tests/e2e/workspace-canvas.far-view.spec.ts',
+      'tests/e2e/workspace-canvas.window-cards.spec.ts',
+    ]),
+  )
+})

@@ -53,6 +53,23 @@ describe('settingsSearchIndex', () => {
   })
 
   it.each([
+    ['Report Issue', en],
+    ['上报问题', zhCN],
+  ] as const)(
+    'finds where to report an issue by the name of its button: %s',
+    (query, dictionary) => {
+      const entries = createSettingsSearchEntries({
+        t: createTranslator(dictionary),
+        workspaces: [],
+      })
+      expect(searchSettingsEntries(entries, query)[0]).toMatchObject({
+        pageId: 'advanced',
+        anchorId: 'settings-section-diagnostics',
+      })
+    },
+  )
+
+  it.each([
     { dictionary: en, query: 'extensions' },
     { dictionary: zhCN, query: '插件' },
   ])('finds the plugin manager using $query', ({ dictionary, query }) => {
@@ -66,11 +83,11 @@ describe('settingsSearchIndex', () => {
   it.each([
     ['Node Creation Effect', en, 'settings-node-creation-pixel-effect'],
     ['Node Closing Effect', en, 'settings-node-close-pixel-effect'],
-    ['Background Twinkle', en, 'settings-canvas-background-twinkle'],
+    ['Moving Background', en, 'settings-canvas-background-twinkle'],
     ['Minimal', en, 'settings-canvas-background-style'],
     ['创建效果', zhCN, 'settings-node-creation-pixel-effect'],
     ['关闭效果', zhCN, 'settings-node-close-pixel-effect'],
-    ['背景闪烁', zhCN, 'settings-canvas-background-twinkle'],
+    ['背景流动', zhCN, 'settings-canvas-background-twinkle'],
     ['简约', zhCN, 'settings-canvas-background-style'],
   ] as const)('finds the independent effect control %s', (query, dictionary, anchorId) => {
     const entries = createSettingsSearchEntries({

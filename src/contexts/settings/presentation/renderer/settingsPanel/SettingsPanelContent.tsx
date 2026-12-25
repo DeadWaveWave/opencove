@@ -38,6 +38,7 @@ type Props = Pick<
   | 'onCheckForUpdates'
   | 'onDownloadUpdate'
   | 'onInstallUpdate'
+  | 'onReportIssue'
 > & {
   activePageId: SettingsPageId
   canonicalPageId: SettingsPageId
@@ -57,6 +58,7 @@ export function SettingsPanelContent({
   onCheckForUpdates,
   onDownloadUpdate,
   onInstallUpdate,
+  onReportIssue,
   activePageId,
   canonicalPageId,
   activeWorkspace,
@@ -305,6 +307,7 @@ export function SettingsPanelContent({
           browserSearchEngine={settings.browserSearchEngine}
           websiteWindowPasteEnabled={settings.experimentalWebsiteWindowPasteEnabled}
           performanceMonitorHeaderButtonEnabled={settings.performanceMonitorHeaderButtonEnabled}
+          onReportIssue={onReportIssue}
           onChangeWebsiteWindowPolicy={updateWebsiteWindowPolicy}
           onChangeBrowserDefaultMode={updateBrowserDefaultMode}
           onChangeBrowserSearchEngine={updateBrowserSearchEngine}

@@ -44,4 +44,25 @@ describe('terminal body click routing', () => {
       })
     }
   })
+
+  it('takes the end of a text selection for no click, also on the window around the terminal', () => {
+    vi.useFakeTimers()
+    const onInteractionStart = vi.fn()
+    const { result } = renderHook(() => useTerminalBodyClickFallback(onInteractionStart))
+    const frame = document.createElement('div')
+    const body = frame.appendChild(document.createElement('div'))
+    body.className = 'terminal-node__terminal nodrag'
+    const at = (target: Element, clientY: number) =>
+      ({ target, button: 0, pointerId: 1, clientX: 20, clientY, shiftKey: false }) as never
+    act(() => {
+      result.current.handlePointerDownCapture(at(body, 80))
+      result.current.handlePointerMoveCapture(at(frame, 10))
+      result.current.handlePointerUp(at(frame, 10))
+    })
+    // The browser gives the click to what holds both ends: the window.
+    expect(result.current.consumeIgnoredClick(frame)).toBe(true)
+    act(() => vi.runOnlyPendingTimers())
+    expect(onInteractionStart).not.toHaveBeenCalled()
+    expect(result.current.consumeIgnoredClick(frame)).toBe(false)
+  })
 })

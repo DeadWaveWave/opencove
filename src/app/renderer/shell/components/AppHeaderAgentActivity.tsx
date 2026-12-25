@@ -1,23 +1,21 @@
 import React from 'react'
 import { Button } from '@app/renderer/components/ui/Button'
-import { KindTile } from '@app/renderer/components/ui/KindTile'
 import { Popover } from '@app/renderer/components/ui/Popover'
 import { useTranslation } from '@app/renderer/i18n'
-import { NodeKindIcon } from '@contexts/workspace/presentation/renderer/components/shared/NodeKindIcon'
 import type { AgentActivitySummary } from '../utils/agentActivitySummary'
+import { AgentStatusMark } from './AgentStatusMark'
 import { AgentActivityList, focusFirstAgentActivityRow } from './AgentActivityList'
 
 const HOVER_OPEN_DELAY_MS = 150
 // The pointer may cross a gap on its way from the pill into the list.
 const HOVER_CLOSE_DELAY_MS = 300
-const MAX_MARKS = 3
 
 /** How the list opened: a hover only previews it; a click or the keyboard keeps it. */
 type OpenedBy = 'hover' | 'pointer' | 'keyboard'
 
 /**
- * The top bar's agent pill: how many agents wait for you (amber, with their marks) or work
- * (neutral). Hovering it, clicking it or pressing Enter on it opens every agent as a list; any
+ * The top bar's agent pill: how many agents wait for you, or, when nobody does, how many work.
+ * Hovering it, clicking it or pressing Enter on it opens every agent as a list; any
  * line jumps to its agent. The pill is hidden while no agent waits or works.
  */
 export function AppHeaderAgentActivity({
@@ -109,7 +107,6 @@ export function AppHeaderAgentActivity({
   }
 
   const isWaiting = summary.waiting.length > 0
-  const marks = (isWaiting ? summary.waiting : []).slice(0, MAX_MARKS)
 
   return (
     <>
@@ -167,26 +164,12 @@ export function AppHeaderAgentActivity({
           }
         }}
       >
+        <AgentStatusMark state={isWaiting ? 'waiting' : 'working'} />
         {isWaiting ? (
-          <span className="agent-activity-pill__marks" aria-hidden="true">
-            {marks.map(item => (
-              <KindTile key={`${item.workspaceId}:${item.nodeId}`} kind="ai" size="sm">
-                <NodeKindIcon kind="agent" provider={item.provider} />
-              </KindTile>
-            ))}
-          </span>
+          t('appHeader.agentsWaiting', { count: summary.waiting.length })
         ) : (
-          <span className="cove-status-pill__dots" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-          </span>
+          <span className="agent-activity-pill__count">{summary.working.length}</span>
         )}
-        <span className="agent-activity-pill__label">
-          {isWaiting
-            ? t('appHeader.agentsWaiting', { count: summary.waiting.length })
-            : t('appHeader.agentsWorking', { count: summary.working.length })}
-        </span>
       </Button>
       <Popover
         ref={listRef}
@@ -194,7 +177,8 @@ export function AppHeaderAgentActivity({
         anchorRef={pillRef}
         side="bottom"
         align="end"
-        className="cove-pixel-window agent-activity-list"
+        offset={12}
+        className="agent-activity-list"
         data-testid="app-header-agent-activity-list"
         aria-label={t('agentActivity.title')}
         // A hover only previews: Escape stays with whatever has focus, and focus stays put.

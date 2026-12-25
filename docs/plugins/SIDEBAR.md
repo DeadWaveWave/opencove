@@ -18,8 +18,8 @@ item action performs work. The host owns disclosure, text, theme and focus style
 
 `itemsCommand` must name a declared backend command. A section provider receives
 `{ projectId }` as parameters and `{ surface: 'sidebar', projectId }` in its host
-context. This is the project whose Sidebar is being displayed, including a project
-being previewed in a collapsed Sidebar. Do not infer a different active project.
+context. This is the project at the top of the Sidebar; other projects show only
+their Spaces and Agents. Do not infer a different active project.
 
 The provider returns:
 

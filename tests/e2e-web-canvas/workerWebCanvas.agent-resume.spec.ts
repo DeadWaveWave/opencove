@@ -120,6 +120,7 @@ test.describe('Worker web canvas agent resume', () => {
     await fitViewButton.click()
     await expect(agentTerminal.locator('.terminal-node__close')).toBeInViewport()
     await agentTerminal.locator('.terminal-node__close').click()
+    await page.getByTestId('workspace-node-delete-confirm').click()
     await expect(page.locator('.terminal-node')).toHaveCount(0)
 
     const sessionRecord = taskNode

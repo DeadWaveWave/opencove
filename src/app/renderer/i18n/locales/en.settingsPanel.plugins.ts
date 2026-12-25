@@ -251,7 +251,7 @@ export const enSettingsPanelPlugins = {
     title: 'Show in',
     help: 'Choose where to show this plugin. Existing windows stay unchanged.',
     actionBar: 'Show in action bar',
-    actionBarDescription: 'On the right side of the canvas',
+    actionBarDescription: 'With the create tools in the top bar',
     contextMenu: 'Show in right-click menu',
     contextMenuDescription: 'In the menu on an empty canvas area',
   },

@@ -58,10 +58,10 @@ export async function startZoomClickEvidence(page: Page): Promise<void> {
           type,
           event => {
             const target = event.target instanceof Element ? event.target : null
-            const button = target?.closest<HTMLButtonElement>('.react-flow__controls button')
+            const button = target?.closest<HTMLButtonElement>('[class*="react-flow__controls-"]')
             if (button) {
               push(
-                `${type} ${button.className.replace('react-flow__controls-button ', '')} disabled=${button.disabled} attached=${button.isConnected} d3=${d3Zoom()}`,
+                `${type} ${button.className} disabled=${button.disabled} attached=${button.isConnected} d3=${d3Zoom()}`,
               )
             }
           },
@@ -80,9 +80,7 @@ export async function startZoomClickEvidence(page: Page): Promise<void> {
           viewport: sequence,
           zoomOutDisabled: button?.disabled ?? null,
           zoomOutOnTop: top === button || (top !== null && button?.contains(top) === true),
-          overview: document
-            .querySelector('.workspace-canvas')
-            ?.getAttribute('data-cove-space-overview'),
+          lod: document.querySelector('.workspace-canvas')?.getAttribute('data-cove-lod'),
         }
       }
       w[key] = { events, snapshot } satisfies ZoomEvidence

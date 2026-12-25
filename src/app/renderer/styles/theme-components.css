@@ -18,19 +18,13 @@
   height: var(--cove-node-icon-size);
 }
 
-/* One line at the theme's row height plus its 1px borders, like a Space row (Tide sidebar). */
-[data-cove-part='sidebar-agent'] {
-  min-height: calc(var(--cove-sidebar-row-height) + 2px);
-}
-
 :is(button, input, textarea, select) {
   font-family: inherit;
 }
 
 /* Even a compact desktop theme keeps native touch targets generous. */
 @media (pointer: coarse) {
-  [data-cove-part='sidebar-space'],
-  [data-cove-part='sidebar-agent'],
+  .workspace-sidebar__row,
   [data-cove-part='menu'] button {
     min-height: 44px;
   }

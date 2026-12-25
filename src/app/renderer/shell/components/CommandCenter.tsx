@@ -2,7 +2,6 @@ import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } f
 import {
   CheckIcon,
   CloseIcon,
-  FocusIcon,
   SearchIcon,
   ServerIcon,
 } from '@app/renderer/components/ui/pixelIcons'
@@ -10,7 +9,6 @@ import { useTranslation } from '@app/renderer/i18n'
 import { Dialog } from '@app/renderer/components/ui/Dialog'
 import { StatusPill } from '@app/renderer/components/ui/StatusPill'
 import { useCompactViewport } from '@app/renderer/components/useCompactViewport'
-import { ProjectIcon } from './ProjectIcon'
 import { normalizeQuery, rankCommandSections, type CommandCenterItem } from './commandCenterModel'
 import { useCommandCenterSections, type CommandCenterActions } from './useCommandCenterSections'
 import type { WorkspaceState } from '@contexts/workspace/presentation/renderer/types'
@@ -30,6 +28,8 @@ export function CommandCenter({
   onSelectWorkspace,
   onSelectSpace,
   onSelectNode,
+  onNextAttention,
+  onReportIssue,
 }: {
   isOpen: boolean
   activeWorkspace: WorkspaceState | null
@@ -45,6 +45,8 @@ export function CommandCenter({
   onSelectWorkspace: (workspaceId: string) => void
   onSelectSpace: (spaceId: string) => void
   onSelectNode: (workspaceId: string, nodeId: string) => void
+  onNextAttention: () => void
+  onReportIssue: () => void
 }): React.JSX.Element | null {
   const { t } = useTranslation()
   const compact = useCompactViewport()
@@ -58,8 +60,6 @@ export function CommandCenter({
   const itemRefs = useRef<Map<string, HTMLButtonElement>>(new Map())
   const interactionModeRef = useRef<'keyboard' | 'pointer'>('keyboard')
 
-  const activeSpace =
-    activeWorkspace?.spaces.find(space => space.id === activeWorkspace.activeSpaceId) ?? null
   const actions = useMemo<CommandCenterActions>(
     () => ({
       onOpenSettings,
@@ -70,12 +70,16 @@ export function CommandCenter({
       onSelectWorkspace,
       onSelectSpace,
       onSelectNode,
+      onNextAttention,
+      onReportIssue,
     }),
     [
       onAddWorkspace,
+      onNextAttention,
       onOpenSettings,
       onOpenSpaceArchives,
       onOpenWorkspaceSearch,
+      onReportIssue,
       onSelectNode,
       onSelectSpace,
       onSelectWorkspace,
@@ -126,10 +130,12 @@ export function CommandCenter({
     }
     const listRect = list.getBoundingClientRect()
     const itemRect = item.getBoundingClientRect()
+    // The list fades out over its bottom padding, so a row is only readable above it.
+    const listBottom = listRect.bottom - (parseFloat(getComputedStyle(list).paddingBottom) || 0)
     if (itemRect.top < listRect.top) {
       list.scrollTop -= listRect.top - itemRect.top
-    } else if (itemRect.bottom > listRect.bottom) {
-      list.scrollTop += itemRect.bottom - listRect.bottom
+    } else if (itemRect.bottom > listBottom) {
+      list.scrollTop += itemRect.bottom - listBottom
     }
   }, [isOpen, selectedItem])
 
@@ -157,7 +163,7 @@ export function CommandCenter({
       inertRootSelector=".app-shell"
     >
       <div className="command-center__input-row">
-        <SearchIcon size={18} className="command-center__search-icon" />
+        <SearchIcon className="command-center__search-icon" />
         <input
           ref={inputRef}
           className="command-center__input"
@@ -175,6 +181,8 @@ export function CommandCenter({
           onChange={event => {
             setQuery(event.target.value)
             setActiveItemId(null)
+            // The rows move under a resting pointer, which is not a choice.
+            interactionModeRef.current = 'keyboard'
           }}
           onKeyDown={event => {
             if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) {
@@ -233,29 +241,9 @@ export function CommandCenter({
           data-testid="command-center-close"
           onClick={onClose}
         >
-          <CloseIcon size={18} />
+          {compact ? <CloseIcon size={18} /> : <kbd aria-hidden="true">Esc</kbd>}
         </button>
       </div>
-      {activeWorkspace ? (
-        <div className="command-center__context">
-          <span>
-            <ProjectIcon iconId={activeWorkspace.iconId} isExpanded />
-            <span>{activeWorkspace.name}</span>
-          </span>
-          {activeSpace ? (
-            <>
-              <span className="command-center__context-divider" aria-hidden="true">
-                /
-              </span>
-              <span data-cove-label-color={activeSpace.labelColor ?? undefined}>
-                <FocusIcon size={18} />
-                <span>{activeSpace.name}</span>
-              </span>
-            </>
-          ) : null}
-        </div>
-      ) : null}
-
       <div
         className="command-center__results"
         ref={resultsRef}
@@ -284,6 +272,11 @@ export function CommandCenter({
               className="command-center__section-label"
             >
               {section.label}
+              {section.hiddenCount ? (
+                <span className="command-center__section-more">
+                  {t('commandCenter.moreByTyping', { count: section.hiddenCount })}
+                </span>
+              ) : null}
             </div>
             <div className="command-center__section-items">
               {section.items.map(item => {
@@ -294,7 +287,6 @@ export function CommandCenter({
                     id={`${resultsId}-${item.id}`}
                     tabIndex={-1}
                     data-cove-label-color={item.labelColor ?? undefined}
-                    data-tone={item.tone}
                     aria-keyshortcuts={item.shortcut?.ariaKeyShortcuts}
                     aria-current={item.isCurrent ? 'location' : undefined}
                     type="button"

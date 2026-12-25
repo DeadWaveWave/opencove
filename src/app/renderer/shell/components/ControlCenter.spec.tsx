@@ -15,6 +15,7 @@ const actions = {
   onChangeInAppNotifications: vi.fn(),
   onChangeSystemNotifications: vi.fn(),
   onChangeSound: vi.fn(),
+  onReportIssue: vi.fn(),
 }
 
 const openSettingsAt = vi.fn()
@@ -117,12 +118,11 @@ describe('Control Center surfaces', () => {
     setViewportWidth(originalWidth)
   })
 
-  it('keeps desktop nonmodal: an appearance, four quick switches and two lines into Settings', () => {
+  it('keeps desktop nonmodal: an appearance, four quick switches and its menu lines', () => {
     render(<Harness hasActiveWorkspace={false} />)
     openControls()
     const surface = screen.getByRole('dialog', { name: 'Control Center' })
     expect(surface.getAttribute('aria-modal')).toBeNull()
-    expect(surface).toHaveClass('cove-pixel-window')
 
     // Focus enters on the checked appearance.
     const dark = screen.getByRole('radio', { name: 'Dark' })
@@ -242,23 +242,32 @@ describe('Control Center surfaces', () => {
     const surface = screen.getByRole('dialog', { name: 'Control Center' })
     const dark = screen.getByRole('radio', { name: 'Dark' })
     expect(surface.getAttribute('aria-modal')).toBe('true')
-    expect(surface).toHaveClass('control-center--sheet', 'cove-pixel-window')
+    expect(surface).toHaveClass('control-center--sheet')
     expect(screen.getByTestId('app-shell').inert).toBe(true)
     expect(document.activeElement).toBe(dark)
     screen.getByRole('button', { name: 'Outside action' }).focus()
     expect(document.activeElement).toBe(dark)
     const close = screen.getByTestId('control-center-close')
-    const settings = screen.getByTestId('control-center-open-settings')
-    settings.focus()
-    fireEvent.keyDown(settings, { key: 'Tab' })
+    const last = screen.getByTestId('control-center-report-issue')
+    last.focus()
+    fireEvent.keyDown(last, { key: 'Tab' })
     expect(document.activeElement).toBe(close)
     fireEvent.keyDown(close, { key: 'Tab', shiftKey: true })
-    expect(document.activeElement).toBe(settings)
+    expect(document.activeElement).toBe(last)
     fireEvent.keyDown(document, { key: 'Escape' })
     act(() => vi.runOnlyPendingTimers())
     expect(screen.queryByTestId('control-center')).toBeNull()
     expect(screen.getByTestId('app-shell').inert).toBe(false)
     expect(document.activeElement).toBe(trigger)
+  })
+
+  it('closes and hands over to the issue report', () => {
+    setViewportWidth(1200)
+    render(<Harness />)
+    openControls()
+    fireEvent.click(screen.getByTestId('control-center-report-issue'))
+    expect(actions.onReportIssue).toHaveBeenCalledTimes(1)
+    expect(screen.queryByTestId('control-center')).toBeNull()
   })
 
   it.each([

@@ -3,10 +3,11 @@ import type { TranslateFn } from '@app/renderer/i18n'
 import { getTaskPriorityLabel, getTaskStatusLabel } from '@app/renderer/i18n/labels'
 import type { TaskRuntimeStatus, TerminalNodeData, WorkspaceNodeKind } from '../../../../types'
 import { resolveAgentPresentation } from '../../../../utils/agentPresentation'
-import { findLinkedTaskTitleForAgent, resolveAgentDisplayLabel } from '../../../../utils/agentTitle'
+import { findLinkedTaskTitleForAgent, resolveAgentName } from '../../../../utils/agentTitle'
 import { resolveAgentTreatedProvider } from '../../../../utils/terminalAgentOverlay'
 import { resolveWindowKindFamily, type WindowKindFamily } from '../../../../utils/windowKindFamily'
 import { decodeUriPathname } from '../../../DocumentNode.helpers'
+import { readGlanceLines } from '../../glance/glanceText'
 import { resolveSpaceSummaryStatus } from '../../view/spaceSummary'
 
 /**
@@ -86,11 +87,9 @@ export interface CardContentInput {
   t: TranslateFn
 }
 
+/** Texts are often Markdown; a card shows what the line says, not its markers. */
 const firstLine = (text: string | null | undefined): string =>
-  (text ?? '')
-    .split('\n')
-    .map(line => line.trim())
-    .find(Boolean) ?? ''
+  readGlanceLines(text ?? '')[0]?.text ?? ''
 
 const baseName = (path: string): string => path.replace(/\/+$/, '').split('/').pop() ?? path
 
@@ -149,12 +148,9 @@ function resolveKindContent({
       ? findLinkedTaskTitleForAgent([...nodes], id, data.agent.taskId ?? null)
       : null
     const title = provider
-      ? resolveAgentDisplayLabel({
-          provider,
-          linkedTaskTitle,
-          fallbackTitle: data.title,
-          preferFallbackTitle: data.titlePinnedByUser === true,
-          titleIsLiteral: data.titleIsLiteral === true,
+      ? resolveAgentName(data, provider, linkedTaskTitle, {
+          newSession: t('terminalNode.newSessionTitle'),
+          defaultModel: t('common.defaultModel'),
         })
       : data.title
     const summary = resolveSpaceSummaryStatus(data, t)

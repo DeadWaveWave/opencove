@@ -13,15 +13,14 @@
 }
 
 /*
- * The title moves its window (WindowHeader): it takes the header's free space, so the whole bar
- * between the tile and the controls is the title. The bar is one drag surface, so the title shows
- * the same grab cursor as the rest of it. A click still renames, and the pixel fill on hover is
- * what says so; a hold or a drag grabs the window. Only the field being edited shows the text
- * cursor.
+ * The title is as wide as its words: a click on them renames, and the bar beside them stays the
+ * window's (WindowHeader), to drag or to double-click. A hold or a drag on the title grabs the
+ * window too, so it shows the bar's grab cursor and says with its fill that it can be renamed.
+ * Only the field being edited shows the text cursor.
  */
 .node-title-editor__display,
 .node-title-editor__editable {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   display: inline-flex;
   align-items: center;
   align-self: center;
@@ -41,6 +40,7 @@
 }
 
 .node-title-editor__editable {
+  flex-grow: 1;
   cursor: text;
 }
 

@@ -44,17 +44,6 @@
   background: var(--cove-settings-group-surface);
 }
 
-.settings-panel__group-body > .settings-panel__row,
-.settings-panel__module-content > .settings-panel__row {
-  padding: 13px 0;
-  border-top: 1px solid var(--cove-settings-row-divider);
-}
-
-.settings-panel__group-body > .settings-panel__row:first-child,
-.settings-panel__module-content > .settings-panel__row:first-child {
-  border-top: none;
-}
-
 .settings-panel__module {
   min-width: 0;
   padding: 15px 0 0;
@@ -62,11 +51,6 @@
 
 .settings-panel__module + .settings-panel__module {
   margin-top: 1px;
-  border-top: 1px solid var(--cove-settings-row-divider);
-  padding-top: 16px;
-}
-
-.settings-panel__group-body > .settings-panel__row + .settings-panel__module {
   border-top: 1px solid var(--cove-settings-row-divider);
   padding-top: 16px;
 }
@@ -130,6 +114,11 @@
   margin-top: 16px;
 }
 
+/* Rows bring their own room; a block that ends the card gets the card's. */
+.settings-panel__group-body > .settings-panel__subsection:last-child {
+  padding-bottom: var(--cove-spacing-4);
+}
+
 @media (max-width: 760px) {
   .settings-panel__group,
   .settings-panel__group + .settings-panel__group {
@@ -138,11 +127,6 @@
 
   .settings-panel__group-header {
     margin-bottom: 8px;
-  }
-
-  .settings-panel__group-body > .settings-panel__row,
-  .settings-panel__module-content > .settings-panel__row {
-    padding: 13px 0;
   }
 }
 

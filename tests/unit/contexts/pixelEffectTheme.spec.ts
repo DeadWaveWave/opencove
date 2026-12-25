@@ -26,7 +26,7 @@ beforeAll(() => {
     'website-node.css',
     'image-node.css',
     'node-chrome.css',
-    'workspace-overlays.spaces.css',
+    'node-color-identity.css',
     'themes/generated/cove.css',
   ]
   const cssRoot = resolve(

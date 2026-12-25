@@ -33,26 +33,8 @@ export async function syntheticRebind(
   return nextId
 }
 
-/** Hide the minimap so it cannot cover node controls near the canvas corner. */
-async function hideMinimap(page: Page) {
-  const minimap = page.locator('.workspace-canvas__minimap')
-  if ((await minimap.count()) === 0) {
-    return
-  }
-  const dock = page.locator('.workspace-canvas__minimap-dock')
-  const toggle = page.locator('[data-testid="workspace-minimap-toggle"]')
-  // The toggle only shows while the dock is hovered; retry hover and click together.
-  await expect(async () => {
-    await dock.hover()
-    await expect(toggle).toBeVisible({ timeout: 2_000 })
-    await toggle.click({ timeout: 2_000 })
-    await expect(minimap).toHaveCount(0, { timeout: 2_000 })
-  }).toPass({ timeout: 20_000 })
-}
-
 /** Assert the client's visible Current marker, independently of PTY liveness and test probes. */
 export async function expectConversation(page: Page, nodeId: string, resumeSessionId: string) {
-  await hideMinimap(page)
   const node = page.locator(`[data-id="${nodeId}"]`)
   const control = node.getByTestId('terminal-node-session-list')
   const readHit = () =>
@@ -76,8 +58,32 @@ export async function expectConversation(page: Page, nodeId: string, resumeSessi
   // can leave Desktop's control beneath its docked sidebar (or outside its window).
   if (!(await readHit()).receivesPointer) {
     await page.locator('.react-flow__controls-fitview').click()
-    // Fit View's default padding can still put a header beneath the floating action bar.
-    await page.locator('.react-flow__controls-zoomout').click()
+    // From afar a card stands for the window, and from further away the card of its Space names it.
+    // Pressing either brings the window and its header close.
+    const card = page.getByTestId(`workspace-far-tile-${nodeId}`)
+    const spaceCardRow = page.getByTestId(`canvas-space-card-agent-${nodeId}`)
+    const readCamera = () =>
+      page.evaluate(() => document.querySelector('.react-flow__viewport')?.getAttribute('style'))
+    let camera: string | null | undefined = null
+    await expect
+      .poll(
+        async () => {
+          // What is under the pointer while the camera flies is not what it flies to.
+          const previous = camera
+          camera = await readCamera()
+          if (camera !== previous) {
+            return false
+          }
+          const target = (await spaceCardRow.count()) > 0 ? spaceCardRow : card
+          const box = (await target.count()) > 0 ? await target.boundingBox() : null
+          if (box) {
+            await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+          }
+          return (await readHit()).receivesPointer
+        },
+        { intervals: [500] },
+      )
+      .toBe(true)
   }
   await expect
     .poll(

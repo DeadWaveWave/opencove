@@ -25,6 +25,8 @@ test('canvas shortcut starts the default Agent once and preserves terminal and i
     })
     const canvas = window.locator('.workspace-canvas')
     const pane = canvas.locator('.react-flow__pane')
+    // An empty canvas has the keyboard without a click.
+    await expect(canvas).toBeFocused()
     await pane.click({ position: { x: 320, y: 220 } })
     await expect(canvas).toBeFocused()
     await window.keyboard.down(modifier)

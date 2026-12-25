@@ -4,7 +4,6 @@ import type {
   Size,
   TaskPriority,
   TerminalNodeData,
-  WorkspaceNodeKind,
   WorkspaceSpaceRect,
 } from '../../types'
 import type {
@@ -17,6 +16,7 @@ import type { LabelColor } from '@shared/types/labelColor'
 import type { SpaceBoundary } from '@shared/types/spaceBoundary'
 import type { TerminalPtyGeometryDisplayMetrics } from '@contexts/workspace/domain/terminalPtyGeometry'
 import type { CanvasCollapseState } from '../../utils/canvasCollapse'
+import type { NodeCloseLoss } from './nodeCloseLoss'
 import type { ManagedClaudeLifecycleReceipt } from '@shared/contracts/managedClaudeLaunch'
 
 export type WorkspaceCanvasMessageTone = 'info' | 'warning' | 'error'
@@ -166,7 +166,8 @@ export interface SpaceDragState {
   spaceId: string
   startFlow: Point
   startClient: Point
-  shiftKey: boolean
+  /** A press that does not become a drag adds the Space to the selection or takes it out. */
+  togglesSelection: boolean
   initialRect: WorkspaceSpaceRect
   allNodePositions: Map<string, Point>
   initialNodePositions: Map<string, Point>
@@ -225,8 +226,9 @@ export interface TaskEditorState {
 
 export interface NodeDeleteConfirmationState {
   nodeIds: string[]
-  primaryNodeKind: WorkspaceNodeKind
   primaryNodeTitle: string
+  /** What closing the primary window takes away for good. */
+  loss: NodeCloseLoss | null
   emptyingSpaces: Array<{
     id: string
     name: string

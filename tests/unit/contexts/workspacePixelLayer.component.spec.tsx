@@ -430,6 +430,20 @@ describe('workspace pixel layer lifecycle', () => {
     expect(frames.size).toBe(0)
   })
 
+  it('leaves working windows to the pixel wall when it lights them', () => {
+    const options = { background: true, creation: false, closing: false, working: true }
+    const node = pixelNode({ kind: 'agent', status: 'running' })
+    const view = render(<WorkspacePixelLayer nodes={[node]} options={options} patrol={false} />)
+    const canvas = view.getByTestId('workspace-pixel-layer')
+    tick(0)
+    expect(canvas).toHaveAttribute('data-cove-pixel-working-node-ids', '')
+    expect(frames.size).toBe(0)
+    view.rerender(<WorkspacePixelLayer nodes={[node]} options={options} patrol />)
+    tick(40)
+    expect(canvas).toHaveAttribute('data-cove-pixel-working-node-ids', node.id)
+    view.unmount()
+  })
+
   it('animates Working independently, stops on idle, reduced motion, hiding and disable', () => {
     const options = { background: false, creation: false, closing: false, working: true }
     const node = pixelNode({ kind: 'agent', status: 'running' })

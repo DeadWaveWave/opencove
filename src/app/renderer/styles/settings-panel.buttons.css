@@ -165,7 +165,6 @@
   width: 0;
 }
 
-.settings-panel__control--stack > :is(.cove-field, .cove-select),
 .settings-panel__input-row input {
   width: 100%;
 }

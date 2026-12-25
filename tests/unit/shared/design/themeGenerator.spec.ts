@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { contrastRatio, deltaE, mixOver, oklch, rgbToOklab, type Rgb } from '@shared/design/oklch'
-import {
-  acrylicBackgrounds,
-  contrastChecks,
-  glassBackgrounds,
-  kindSeparation,
-} from '../../../support/themeContrast'
+import { contrastRatio, deltaE, mixOver, oklch, rgbToOklab } from '@shared/design/oklch'
+import { acrylicBackgrounds, contrastChecks, kindSeparation } from '../../../support/themeContrast'
 import {
   ANSI_KEYS,
   GLASS,
@@ -59,38 +54,30 @@ describe('theme generator', () => {
     expect(acrylicBackgrounds(generateFamilyTheme('cove', 'dark', 0)).length).toBeGreaterThan(2)
   })
 
-  it('checks text on window and chrome glass under the full sheen and the mean grain', () => {
+  it('checks text on acrylic bare and under the mean of its grain', () => {
     for (const appearance of APPEARANCES) {
       const theme = generateFamilyTheme('cove', appearance, 0)
       const glass = GLASS[appearance]
-      const frameColor = appearance === 'dark' ? theme.neutral[1]! : theme.neutral[0]!
-      const backdrop = theme.roles.canvas
-      const frame = mixOver(frameColor, glass.frame, backdrop)
-      const chrome = mixOver(frameColor, glass.chrome, backdrop)
-      const backgrounds = glassBackgrounds(theme)
-      const lit = (color: Rgb) => mixOver([255, 255, 255], glass.sheen, color)
+      const tint = appearance === 'dark' ? theme.neutral[1]! : theme.neutral[0]!
+      const overBlack = mixOver(tint, glass.acrylic, [0, 0, 0])
+      const list = acrylicBackgrounds(theme)
+      expect(list).toContainEqual(overBlack)
       // One-pixel grey noise: text sees its mean.
-      const grained = (color: Rgb) => mixOver([127.5, 127.5, 127.5], glass.grain, color)
-      for (const [list, plain] of [
-        [backgrounds.frames, frame],
-        [backgrounds.chrome, chrome],
-      ] as const) {
-        expect(list).toContainEqual(plain)
-        expect(list).toContainEqual(lit(plain))
-        expect(list).toContainEqual(grained(plain))
-        expect(list).toContainEqual(lit(grained(plain)))
-      }
+      expect(list).toContainEqual(mixOver([127.5, 127.5, 127.5], glass.grain, overBlack))
     }
   })
 
-  it("checks text and the terminal palette on every window kind's plate", () => {
-    for (const appearance of APPEARANCES) {
-      const theme = generateFamilyTheme('cove', appearance, 0)
-      const { plates } = glassBackgrounds(theme)
-      for (const id of ['ai', 'shell', 'plan', 'knowledge', 'media', 'neutral'] as const) {
-        expect(plates, `${appearance} ${id}`).toContainEqual(kindRoles(theme, id).plate)
-      }
-    }
+  it('checks text, every status and the terminal palette on the window slab', () => {
+    const ids = contrastChecks(generateFamilyTheme('cove', 'dark', 0)).map(check => check.id)
+    expect(ids).toEqual(
+      expect.arrayContaining([
+        'secondary / window',
+        'faint / window',
+        'status pill waiting',
+        'kind ai glyph / window',
+        'ansi brightBlack / window',
+      ]),
+    )
   })
 
   it('keeps the five kind families apart for normal vision and red-green colour blindness', () => {

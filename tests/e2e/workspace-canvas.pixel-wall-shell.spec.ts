@@ -97,6 +97,10 @@ function near(actual: number[] | null | undefined, expected: number[] | null | u
   )
 }
 
+/** The dots stop 3px short of a window: a calm line all around it. */
+const withShore = (frame: number[] | null | undefined): number[] | null =>
+  frame ? [frame[0]! - 3, frame[1]! - 3, frame[2]! + 6, frame[3]! + 6] : null
+
 test.describe('Workspace Canvas - Pixel wall behind the shell', () => {
   test('fills the window, frosts the top bar and sidebar, and keeps glass on windows as the sidebar moves', async ({
     browserName,
@@ -109,22 +113,19 @@ test.describe('Workspace Canvas - Pixel wall behind the shell', () => {
       const pinned = await readShell(window)
       // The wall is the whole window; the canvas keeps its place in the layout.
       expect(pinned.wall).toEqual(pinned.shell)
-      // The top bar and sidebar are glass on the wall: no backdrop blur, a see-through tint.
+      // The top bar and sidebar are glass on the wall: no backdrop blur, one calm see-through tint.
       expect(pinned.headerFilter).toBe('none')
       expect(pinned.sidebarFilter).toBe('none')
       expect(pinned.headerAlpha).toBeLessThan(255)
-      expect(pinned.sidebarAlpha).toBeLessThan(255)
-      // Lit like window glass: a sheen fading down from the top edge, over the grain.
-      for (const image of [pinned.headerImage, pinned.sidebarImage]) {
-        expect(image).toMatch(/^linear-gradient\(rgba\(255, 255, 255, 0\.\d+\)/)
-        expect(image).toContain('url("blob:')
-      }
+      expect(pinned.sidebarAlpha).toBe(pinned.headerAlpha)
+      expect(pinned.headerImage).toBe('none')
+      expect(pinned.sidebarImage).toBe('none')
       // The wall frosts exactly the chrome around the canvas.
       await expect.poll(async () => (await readShell(window)).chrome.length).toBe(2)
       const chrome = (await readShell(window)).chrome
       near(chrome[0], pinned.header)
       near(chrome[1], [0, pinned.header![3]!, pinned.sidebar![2]!, pinned.sidebar![3]!])
-      near(pinned.glass[0], pinned.note)
+      near(pinned.glass[0], withShore(pinned.note))
       await testInfo.attach('shell-on-wall', {
         body: await window.screenshot(),
         contentType: 'image/png',
@@ -143,9 +144,10 @@ test.describe('Workspace Canvas - Pixel wall behind the shell', () => {
         .poll(async () => {
           const state = await readShell(window)
           const glass = state.glass[0] ?? []
+          const clear = withShore(state.note)!
           return (
             glass.length === 4 &&
-            glass.every((value, index) => Math.abs(value - state.note![index]!) <= 1)
+            glass.every((value, index) => Math.abs(value - clear[index]!) <= 1)
           )
         })
         .toBe(true)
@@ -174,7 +176,6 @@ test.describe('Workspace Canvas - Pixel wall behind the shell', () => {
       expect(minimal.header).toEqual(withWall.header)
       expect(minimal.sidebar).toEqual(withWall.sidebar)
       expect(minimal.main).toEqual(withWall.main)
-      expect(minimal.headerFilter).not.toBe('none')
 
       await seed(window, { windowMaterial: 'solid' })
       await expectPaintedWall(window)

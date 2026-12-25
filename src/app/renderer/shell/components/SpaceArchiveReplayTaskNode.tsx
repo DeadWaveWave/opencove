@@ -11,7 +11,6 @@ import type {
 } from '@contexts/workspace/presentation/renderer/types'
 import { providerLabel } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/helpers'
 import { NodeKindIcon } from '@contexts/workspace/presentation/renderer/components/shared/NodeKindIcon'
-import { WindowPlate } from '@contexts/workspace/presentation/renderer/components/shared/WindowPlate'
 import { TaskNodeLabels } from '@contexts/task/presentation/renderer/components/taskNode/TaskNodeLabels'
 import { TaskNodeSessionsReadout } from '@contexts/task/presentation/renderer/components/taskNode/TaskNodeSessionsReadout'
 import { TaskNodeStatusReadout } from '@contexts/task/presentation/renderer/components/taskNode/TaskNodeStatusSteps'
@@ -75,14 +74,12 @@ export function ArchivedTaskNode({ data }: NodeProps<ArchivedTaskNodeType>): Rea
           />
         ) : null}
         <KindTile kind="plan" className="cove-window-header__tile">
-          <NodeKindIcon kind="task" />
+          <NodeKindIcon kind="task" taskStatus={data.status} />
         </KindTile>
         <span className="task-node__title" data-cove-part="window-title">
           {data.title}
         </span>
       </div>
-
-      <WindowPlate kind="plan" />
       <div className="task-node__plate" data-cove-part="window-body">
         <div className="task-node__meta">
           <TaskNodeStatusReadout status={data.status} />

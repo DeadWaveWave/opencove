@@ -19,7 +19,6 @@ function renderHeader(overrides: Partial<React.ComponentProps<typeof AppHeader>>
       onToggleCommandCenter={() => undefined}
       onTogglePerformanceMonitor={() => undefined}
       onClosePerformanceMonitor={() => undefined}
-      onToggleIssueReport={() => undefined}
       onCloseIssueReport={() => undefined}
       onOpenSettings={() => undefined}
       onCheckForUpdates={() => undefined}

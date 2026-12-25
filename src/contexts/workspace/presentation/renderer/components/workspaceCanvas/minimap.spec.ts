@@ -15,29 +15,28 @@ function node(
 }
 
 describe('resolveWorkspaceMinimapNodeColor', () => {
-  it('paints windows in the same kind families as their header tiles', () => {
-    expect(resolveWorkspaceMinimapNodeColor(node('agent'))).toBe('var(--cove-minimap-kind-ai)')
-    expect(resolveWorkspaceMinimapNodeColor(node('role'))).toBe('var(--cove-minimap-kind-ai)')
-    expect(resolveWorkspaceMinimapNodeColor(node('terminal'))).toBe(
-      'var(--cove-minimap-kind-shell)',
-    )
-    expect(resolveWorkspaceMinimapNodeColor(node('task'))).toBe('var(--cove-minimap-kind-plan)')
-    expect(resolveWorkspaceMinimapNodeColor(node('note'))).toBe(
-      'var(--cove-minimap-kind-knowledge)',
-    )
-    expect(resolveWorkspaceMinimapNodeColor(node('website'))).toBe('var(--cove-minimap-kind-media)')
-    expect(resolveWorkspaceMinimapNodeColor(node('folder'))).toBe(
-      'var(--cove-minimap-kind-neutral)',
-    )
+  it('colours an agent by what it is doing', () => {
+    const color = (status: TerminalNodeData['status']) =>
+      resolveWorkspaceMinimapNodeColor(node('agent', { status }))
+    expect(color('running')).toBe('var(--cove-canvas-map-working)')
+    expect(color('waiting')).toBe('var(--cove-canvas-map-waiting)')
+    expect(color('failed')).toBe('var(--cove-canvas-map-failed)')
+    expect(color('exited')).toBe('var(--cove-canvas-map-window)')
   })
 
-  it('counts an agent running in a terminal as AI', () => {
+  it('keeps every other window neutral', () => {
+    for (const kind of ['terminal', 'task', 'note', 'website', 'folder'] as const) {
+      expect(resolveWorkspaceMinimapNodeColor(node(kind))).toBe('var(--cove-canvas-map-window)')
+    }
+  })
+
+  it('counts an agent running in a terminal as an agent', () => {
     expect(
       resolveWorkspaceMinimapNodeColor(
         node('terminal', {
           agentOverlay: { provider: 'codex', status: 'running' },
         } as Partial<TerminalNodeData>),
       ),
-    ).toBe('var(--cove-minimap-kind-ai)')
+    ).toBe('var(--cove-canvas-map-working)')
   })
 })

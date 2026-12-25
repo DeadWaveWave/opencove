@@ -3,9 +3,10 @@ import type { TranslateFn } from '@app/renderer/i18n'
 import { setWorkspaceActiveSpace } from '@contexts/workspace/presentation/renderer'
 import type { WorkspaceState } from '@contexts/workspace/presentation/renderer/types'
 import type { ListMountsResult } from '@shared/contracts/dto'
-import { useAgentAttentionStore } from '../store/useAgentAttentionStore'
+import { readAgentsNeedingYou, useAgentAttentionStore } from '../store/useAgentAttentionStore'
 import { useAppStore } from '../store/useAppStore'
 import { toErrorMessage } from '../utils/format'
+import { resolveNextAttention } from '../utils/nextAttention'
 import { isAbsolutePath } from '../utils/pathHelpers'
 import { removeWorkspace } from '../utils/removeWorkspace'
 
@@ -87,6 +88,19 @@ export function useAppShellWorkspaceActions({
     },
     [],
   )
+
+  const handleSelectNextAttention = useCallback((): void => {
+    const { workspaces, activeWorkspaceId, currentNodeId } = useAppStore.getState()
+    const target = resolveNextAttention(workspaces, readAgentsNeedingYou(), {
+      workspaceId: activeWorkspaceId,
+      nodeId: currentNodeId,
+    })
+    if (target) {
+      handleSelectAgentNode(target.workspaceId, target.nodeId)
+      return
+    }
+    showMessage(t('canvasNavigation.nobodyWaits'))
+  }, [handleSelectAgentNode, showMessage, t])
 
   const handleSelectSpace = useCallback(
     (workspaceId: string, spaceId: string, options?: { keepsCurrentNode?: boolean }): void => {
@@ -228,6 +242,7 @@ export function useAppShellWorkspaceActions({
     handleRemoveWorkspace,
     handleSelectWorkspace,
     handleSelectAgentNode,
+    handleSelectNextAttention,
     handleSelectSpace,
     handleSelectActiveWorkspaceSpace,
     handleRequestRemoveProject,

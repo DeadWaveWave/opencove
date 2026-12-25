@@ -74,7 +74,19 @@ export const CORE_SEARCH_ENTRY_DEFINITIONS: Array<CoreSettingsSearchEntryDefinit
     titleKey: 'settingsPanel.appearanceNext.farView',
     descriptionKey: 'settingsPanel.appearanceNext.farViewHelp',
     anchorId: 'settings-canvas-far-view',
-    keywords: ['far', 'zoom', 'overview', 'tile', 'level of detail', 'lod', '远景', '缩放', '方块'],
+    keywords: [
+      'card',
+      'far',
+      'zoom',
+      'overview',
+      'tile',
+      'level of detail',
+      'lod',
+      '速览',
+      '卡片',
+      '远景',
+      '缩放',
+    ],
   },
 
   {
@@ -484,6 +496,7 @@ export const CORE_SEARCH_ENTRY_DEFINITIONS: Array<CoreSettingsSearchEntryDefinit
       'settingsPanel.diagnostics.metrics.frameP95',
       'settingsPanel.diagnostics.metrics.jsHeap',
       'settingsPanel.diagnostics.headerMonitor.label',
+      'issueReport.open',
     ],
     keywords: [
       'performance',

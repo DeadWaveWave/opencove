@@ -34,14 +34,13 @@ describe('ToggleTile', () => {
     expect(onPressedChange).toHaveBeenLastCalledWith(false)
   })
 
-  it('keeps the icon and the light decorative, and the label fixed whatever the state', () => {
+  it('keeps the icon decorative, and the label fixed whatever the state', () => {
     const { container, rerender } = render(
       <ToggleTile label="Minimap" icon={<MapIcon />} pressed={false} onPressedChange={() => {}} />,
     )
     const face = container.querySelector('.cove-toggle-tile__face')!
     expect(face).toHaveAttribute('aria-hidden', 'true')
     expect(face.querySelector('svg')).not.toBeNull()
-    expect(face.querySelector('.cove-toggle-tile__light')).not.toBeNull()
     expect(container.querySelector('.cove-toggle-tile__label')).toHaveTextContent('Minimap')
 
     rerender(<ToggleTile label="Minimap" icon={<MapIcon />} pressed onPressedChange={() => {}} />)

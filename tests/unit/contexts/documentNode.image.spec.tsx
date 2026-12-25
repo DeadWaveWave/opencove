@@ -2,6 +2,7 @@ import React from 'react'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 import { DocumentNode } from '../../../src/contexts/workspace/presentation/renderer/components/DocumentNode'
+import { useDocumentPreviewStore } from '../../../src/contexts/workspace/presentation/renderer/store/useDocumentPreviewStore'
 
 const mocks = vi.hoisted(() => ({
   t: (key: string) => key,
@@ -88,10 +89,21 @@ describe('URI-backed image window', () => {
     expect(mocks.revokeUrl).toHaveBeenCalledExactlyOnceWith('blob:preview')
   })
 
+  it("lends its picture to the window's card, for as long as it has one", async () => {
+    const lent = () =>
+      useDocumentPreviewStore.getState().previewByNodeId[props.nodeId]?.picture?.url
+    const view = render(<DocumentNode {...props} />)
+    await screen.findByTestId('document-node-image')
+    await waitFor(() => expect(lent()).toBe('blob:preview'))
+    view.unmount()
+    expect(lent()).toBeUndefined()
+  })
+
   it('reports failed image decoding without falling back to editable text', async () => {
     render(<DocumentNode {...props} />)
     fireEvent.error(await screen.findByTestId('document-node-image'))
     expect(await screen.findByText('documentNode.imageUnsupportedTitle')).toBeVisible()
+    expect(useDocumentPreviewStore.getState().previewByNodeId).toEqual({})
     expect(screen.queryByTestId('editor')).toBeNull()
     expect(mocks.readFileText).not.toHaveBeenCalled()
   })

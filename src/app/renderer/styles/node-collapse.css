@@ -1,6 +1,7 @@
 .cove-node-presentation {
-  /* The surface that folds between a window and its card lands as the card's plate. */
-  --cove-collapsed-surface: var(--card-plate, var(--cove-window-surface));
+  /* A card is cut from the window's slab, and the surface that folds between them is it too. */
+  --card-plate: var(--cove-node-surface);
+  --cove-collapsed-surface: var(--card-plate);
   --cove-collapsed-shadow: var(--cove-card-shadow);
 }
 
@@ -46,89 +47,56 @@
   top: 10px;
   right: 40px;
   z-index: 2;
-  background: var(--cove-node-header-surface);
-  backdrop-filter: var(--cove-pixel-header-filter, blur(12px));
+  background: var(--cove-node-surface);
 }
 
 /* The card's ramp, set on the presentation so the folding surface can land as its plate. */
 .cove-node-presentation:has(> .cove-node-presentation__compact > [data-card-tone='ai']) {
-  --card-0: var(--cove-card-ai-0);
-  --card-1: var(--cove-card-ai-1);
-  --card-2: var(--cove-card-ai-2);
   --card-3: var(--cove-card-ai-3);
   --card-4: var(--cove-card-ai-4);
   --card-5: var(--cove-card-ai-5);
-  --card-plate: var(--cove-card-ai-plate);
 }
 
 .cove-node-presentation:has(> .cove-node-presentation__compact > [data-card-tone='shell']) {
-  --card-0: var(--cove-card-shell-0);
-  --card-1: var(--cove-card-shell-1);
-  --card-2: var(--cove-card-shell-2);
   --card-3: var(--cove-card-shell-3);
   --card-4: var(--cove-card-shell-4);
   --card-5: var(--cove-card-shell-5);
-  --card-plate: var(--cove-card-shell-plate);
 }
 
 .cove-node-presentation:has(> .cove-node-presentation__compact > [data-card-tone='plan']) {
-  --card-0: var(--cove-card-plan-0);
-  --card-1: var(--cove-card-plan-1);
-  --card-2: var(--cove-card-plan-2);
   --card-3: var(--cove-card-plan-3);
   --card-4: var(--cove-card-plan-4);
   --card-5: var(--cove-card-plan-5);
-  --card-plate: var(--cove-card-plan-plate);
 }
 
 .cove-node-presentation:has(> .cove-node-presentation__compact > [data-card-tone='knowledge']) {
-  --card-0: var(--cove-card-knowledge-0);
-  --card-1: var(--cove-card-knowledge-1);
-  --card-2: var(--cove-card-knowledge-2);
   --card-3: var(--cove-card-knowledge-3);
   --card-4: var(--cove-card-knowledge-4);
   --card-5: var(--cove-card-knowledge-5);
-  --card-plate: var(--cove-card-knowledge-plate);
 }
 
 .cove-node-presentation:has(> .cove-node-presentation__compact > [data-card-tone='media']) {
-  --card-0: var(--cove-card-media-0);
-  --card-1: var(--cove-card-media-1);
-  --card-2: var(--cove-card-media-2);
   --card-3: var(--cove-card-media-3);
   --card-4: var(--cove-card-media-4);
   --card-5: var(--cove-card-media-5);
-  --card-plate: var(--cove-card-media-plate);
 }
 
 .cove-node-presentation:has(> .cove-node-presentation__compact > [data-card-tone='neutral']) {
-  --card-0: var(--cove-card-neutral-0);
-  --card-1: var(--cove-card-neutral-1);
-  --card-2: var(--cove-card-neutral-2);
   --card-3: var(--cove-card-neutral-3);
   --card-4: var(--cove-card-neutral-4);
   --card-5: var(--cove-card-neutral-5);
-  --card-plate: var(--cove-card-neutral-plate);
 }
 
 .cove-node-presentation:has(> .cove-node-presentation__compact > [data-card-tone='waiting']) {
-  --card-0: var(--cove-card-waiting-0);
-  --card-1: var(--cove-card-waiting-1);
-  --card-2: var(--cove-card-waiting-2);
   --card-3: var(--cove-card-waiting-3);
   --card-4: var(--cove-card-waiting-4);
   --card-5: var(--cove-card-waiting-5);
-  --card-plate: var(--cove-card-waiting-plate);
 }
 
 .cove-node-presentation:has(> .cove-node-presentation__compact > [data-card-tone='failed']) {
-  --card-0: var(--cove-card-failed-0);
-  --card-1: var(--cove-card-failed-1);
-  --card-2: var(--cove-card-failed-2);
   --card-3: var(--cove-card-failed-3);
   --card-4: var(--cove-card-failed-4);
   --card-5: var(--cove-card-failed-5);
-  --card-plate: var(--cove-card-failed-plate);
 }
 
 @media (pointer: coarse) {

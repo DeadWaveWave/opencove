@@ -1,6 +1,5 @@
+import { INPUT_FOCUS_WAIT_MS, leavesPendingInputFocus } from './domTargets'
 import { focusPrimaryNodeContent } from './focusPrimaryNodeContent'
-
-const INPUT_FOCUS_WAIT_MS = 1000
 
 /** Wait for a navigated node's editor to mount without creating a canvas selection. */
 export function requestViewportNodeInputFocus(nodeId: string): () => void {
@@ -14,9 +13,14 @@ export function requestViewportNodeInputFocus(nodeId: string): () => void {
       frame = null
     }
     window.removeEventListener('pointerdown', cancel, true)
-    window.removeEventListener('keydown', cancel, true)
+    window.removeEventListener('keydown', handleKeyDown, true)
     window.removeEventListener('blur', cancel)
     document.removeEventListener('visibilitychange', handleVisibility)
+  }
+  const handleKeyDown = (event: KeyboardEvent) => {
+    if (leavesPendingInputFocus(event)) {
+      cancel()
+    }
   }
   const handleVisibility = () => {
     if (document.visibilityState === 'hidden') {
@@ -51,7 +55,7 @@ export function requestViewportNodeInputFocus(nodeId: string): () => void {
   }
 
   window.addEventListener('pointerdown', cancel, true)
-  window.addEventListener('keydown', cancel, true)
+  window.addEventListener('keydown', handleKeyDown, true)
   window.addEventListener('blur', cancel)
   document.addEventListener('visibilitychange', handleVisibility)
   frame = window.requestAnimationFrame(attempt)

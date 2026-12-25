@@ -12,14 +12,13 @@ export type CommandCenterItem = {
   remoteLabel?: string
   isCurrent?: boolean
   showCurrentMarker?: boolean
-  /** A second line, such as where a window lives. */
+  /** Said quietly after the title, such as where an agent works. */
   subtitle?: string
   /** Trailing text, such as the Space a window lives in. */
   trailing?: string
-  /** An agent's state, shown as a pill in place of the trailing text. */
+  /** An agent's state, in place of the trailing text. */
   status?: { tone: StatusPillTone; label: string }
   shortcut?: KeyChordDescription | null
-  tone?: 'waiting'
   onSelect: () => void
 }
 
@@ -27,23 +26,33 @@ export type CommandCenterSection = {
   id: string
   label: string
   items: CommandCenterItem[]
-  /** Stays first while searching, as "Needs you" does. */
+  /** Comes before sections that match no better, as "Needs you" does. */
   pinned?: boolean
+  /**
+   * How many items show before anything is typed: a canvas full of windows must not push the
+   * commands out of sight. Typing searches all of them.
+   */
+  browseLimit?: number
+  /** How many the limit leaves out. */
+  hiddenCount?: number
 }
+
+/** Full-width letters and digits, as an input method may leave them, are the letters they stand for. */
+const fold = (value: string): string => value.normalize('NFKC').toLowerCase()
+
+/** A name is the same name without its spaces: "Release0.8" is "Release 0.8". */
+const squeeze = (value: string): string => value.replace(/\s+/g, '')
 
 export function normalizeQuery(value: string): string {
-  return value.trim().toLowerCase()
+  return fold(value).trim()
 }
 
+/** How well the letters of `query` follow each other in `candidate`; null when one is missing. */
 function fuzzyScore(candidate: string, query: string): number | null {
-  if (!query) {
-    return 0
-  }
-  const haystack = candidate.toLowerCase()
   let lastIndex = -1
   let score = 0
   for (const needleChar of query) {
-    const nextIndex = haystack.indexOf(needleChar, lastIndex + 1)
+    const nextIndex = candidate.indexOf(needleChar, lastIndex + 1)
     if (nextIndex === -1) {
       return null
     }
@@ -51,32 +60,56 @@ function fuzzyScore(candidate: string, query: string): number | null {
     score += gap === 0 ? 15 : Math.max(2, 12 - gap)
     lastIndex = nextIndex
   }
-  if (haystack.startsWith(query)) {
-    score += 20
-  } else if (haystack.includes(query)) {
-    score += 12
-  }
   return score
 }
 
-type RankedItem = { item: CommandCenterItem; score: number }
+/** What a result matched by, weakest first: a name you typed beats what is only said about it. */
+const MATCH = { letters: 0, context: 1, title: 2, titleStart: 3, wholeTitle: 4 } as const
+
+type Match = { quality: number; score: number }
+
+function matchItem(item: CommandCenterItem, query: string): Match | null {
+  const title = fold(item.title)
+  const everything = fold([item.title, item.subtitle, item.keywords].filter(Boolean).join(' '))
+  const words = query.split(/\s+/)
+  // In any order, and from any of them, as in a project's name and its agent's.
+  const saysEveryWord = words.every(word => everything.includes(word))
+  const name = squeeze(title)
+  const typed = squeeze(query)
+  const letters = fuzzyScore(everything, typed)
+  if (letters === null && !saysEveryWord) {
+    return null
+  }
+  const score = letters ?? 0
+  // Over a space a Latin match has to start a word: "sec" is not in "Release checks".
+  const inName = /^[a-z]/.test(typed)
+    ? title.split(/\s+/).some((_, i, parts) => parts.slice(i).join('').startsWith(typed))
+    : name.includes(typed)
+  if (inName || words.every(word => title.includes(word))) {
+    const quality =
+      name === typed ? MATCH.wholeTitle : name.startsWith(typed) ? MATCH.titleStart : MATCH.title
+    return { quality, score }
+  }
+  return { quality: saysEveryWord ? MATCH.context : MATCH.letters, score }
+}
+
+type RankedItem = Match & { item: CommandCenterItem }
+
+const compareMatches = (left: Match, right: Match): number =>
+  right.quality - left.quality || right.score - left.score
 
 function filterAndRank(items: CommandCenterItem[], query: string): RankedItem[] {
   return items
-    .map(item => {
-      const score = fuzzyScore(
-        [item.title, item.subtitle, item.keywords].filter(Boolean).join(' '),
-        query,
-      )
-      return score === null ? null : { item, score }
+    .flatMap(item => {
+      const match = matchItem(item, query)
+      return match ? [{ item, ...match }] : []
     })
-    .filter((entry): entry is RankedItem => entry !== null)
-    .sort((left, right) => right.score - left.score)
+    .sort(compareMatches)
 }
 
 /**
- * Without a query sections keep their authored order. While searching, pinned sections stay
- * first and the rest follow their best match, so typing a Space's name leads with Spaces.
+ * Without a query sections keep their authored order. While searching they follow their best match,
+ * so typing a Space's name leads with Spaces; a pinned section leads those it matches as well as.
  */
 export function rankCommandSections(
   sections: CommandCenterSection[],
@@ -84,16 +117,30 @@ export function rankCommandSections(
 ): CommandCenterSection[] {
   const normalizedQuery = normalizeQuery(query)
   if (!normalizedQuery) {
-    return sections.filter(section => section.items.length > 0)
+    return sections
+      .filter(section => section.items.length > 0)
+      .map(section => {
+        const limit = section.browseLimit
+        return limit !== undefined && section.items.length > limit
+          ? {
+              ...section,
+              items: section.items.slice(0, limit),
+              hiddenCount: section.items.length - limit,
+            }
+          : section
+      })
   }
   const ranked = sections
     .map(section => ({ section, ranked: filterAndRank(section.items, normalizedQuery) }))
     .filter(entry => entry.ranked.length > 0)
-  const bestScore = (entry: (typeof ranked)[number]): number => entry.ranked[0]?.score ?? 0
-  return [
-    ...ranked.filter(entry => entry.section.pinned),
-    ...ranked
-      .filter(entry => !entry.section.pinned)
-      .sort((left, right) => bestScore(right) - bestScore(left)),
-  ].map(entry => ({ ...entry.section, items: entry.ranked.map(item => item.item) }))
+  return ranked
+    .toSorted((left, right) => {
+      const [a, b] = [left.ranked[0]!, right.ranked[0]!]
+      return (
+        b.quality - a.quality ||
+        Number(right.section.pinned ?? false) - Number(left.section.pinned ?? false) ||
+        b.score - a.score
+      )
+    })
+    .map(entry => ({ ...entry.section, items: entry.ranked.map(item => item.item) }))
 }

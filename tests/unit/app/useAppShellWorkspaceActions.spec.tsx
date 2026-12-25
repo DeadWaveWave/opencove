@@ -372,4 +372,41 @@ describe('useAppShellWorkspaceActions', () => {
 
     expect(openPath).not.toHaveBeenCalled()
   })
+  it('goes to the next agent that waits, in whichever project it is, or says that none does', () => {
+    const project = (id: string, status: 'waiting' | 'running') =>
+      ({
+        id,
+        name: id,
+        path: `/tmp/${id}`,
+        spaces: [],
+        activeSpaceId: null,
+        nodes: [
+          {
+            id: `${id}-agent`,
+            position: { x: 0, y: 0 },
+            data: { title: id, kind: 'agent', status, agent: null, startedAt: null },
+          },
+        ],
+      }) as never
+    useAppStore.setState({
+      workspaces: [project('a', 'running'), project('b', 'waiting')],
+      activeWorkspaceId: 'a',
+      currentNodeId: 'a-agent',
+    })
+    const { result } = renderHook(() =>
+      useAppShellWorkspaceActions({ requestPersistFlush: () => undefined, t, showMessage }),
+    )
+
+    act(() => result.current.handleSelectNextAttention())
+    expect(useAppStore.getState().activeWorkspaceId).toBe('b')
+    expect(useAppStore.getState().focusRequest).toMatchObject({
+      workspaceId: 'b',
+      nodeId: 'b-agent',
+    })
+    expect(showMessage).not.toHaveBeenCalled()
+
+    act(() => useAppStore.setState({ workspaces: [project('a', 'running')] }))
+    act(() => result.current.handleSelectNextAttention())
+    expect(showMessage).toHaveBeenCalledWith('canvasNavigation.nobodyWaits')
+  })
 })

@@ -3,14 +3,15 @@ import type { Rgb } from '@shared/design/oklch'
 export const RIPPLE_DURATION_MS = 1100
 export const RIPPLE_WINDOW_INTERVAL_MS = 700
 export const RIPPLE_LIMIT = 24
+/** Working agents on the plain dot grid, which has no light of its own. */
 export const SONAR_INTERVAL_MS = 2400
-export const BEACON_INTERVAL_MS = 1300
+export const BEACON_INTERVAL_MS = 3600
 
-/** Tide prototype RIPPLE (1539–1546); drawField (1948) uses the same 1.5 decay for all types. */
+/** World px, except time; every wave fades with the same curve. */
 export const RIPPLE_SHAPES = {
   output: { durationMs: 1100, reach: 240, width: 30, amp: 0.85 },
   sonar: { durationMs: 1600, reach: 200, width: 44, amp: 0.45 },
-  beacon: { durationMs: 1300, reach: 150, width: 28, amp: 0.9 },
+  beacon: { durationMs: 1800, reach: 170, width: 30, amp: 0.7 },
   complete: { durationMs: 2100, reach: 860, width: 56, amp: 1 },
   crest: { durationMs: 2100, reach: 900, width: 22, amp: 0.95 },
   fail: { durationMs: 820, reach: 190, width: 26, amp: 0.95 },
@@ -66,7 +67,7 @@ export function createRippleField() {
       }
     }
     for (const [key, at] of lastByWindow) {
-      if (now - at > SONAR_INTERVAL_MS) {
+      if (now - at > BEACON_INTERVAL_MS) {
         lastByWindow.delete(key)
       }
     }

@@ -61,26 +61,20 @@ export function useCollapseLayoutMotion(
         }
         return [{ node, element, transform }]
       })
-      const spaceFrames = spaces.flatMap(space => {
-        if (!space.rect) {
+      const spaceFrames = spaces.flatMap(({ id, rect }) => {
+        if (!rect) {
           return []
         }
-        const element = canvas.querySelector<HTMLElement>(
-          `[data-testid="workspace-space-region-${CSS.escape(space.id)}"]`,
-        )
-        if (!element) {
-          return []
-        }
-        const style = getComputedStyle(element)
-        return [
-          {
-            element,
-            rect: space.rect,
-            transform: style.transform,
-            width: style.width,
-            height: style.height,
-          },
-        ]
+        return ['region', 'caption'].flatMap(part => {
+          const element = canvas.querySelector<HTMLElement>(
+            `[data-testid="workspace-space-${part}-${CSS.escape(id)}"]`,
+          )
+          if (!element) {
+            return []
+          }
+          const { transform, width, height } = getComputedStyle(element)
+          return [{ element, rect, transform, width, height }]
+        })
       })
       cancel()
       const transition = readThemeTransition(kind === 'arrange' ? 'fold' : 'unfold')

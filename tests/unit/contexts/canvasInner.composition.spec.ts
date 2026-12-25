@@ -73,7 +73,7 @@ describe('WorkspaceCanvasInner is composition', () => {
     expect(text).not.toMatch(/\bnodeStore=\{nodeStore\}/)
     expect(text).not.toMatch(/\buseWorkspaceCanvasShortcutActions\b/)
     expect(text).not.toMatch(/\buseWorkspaceCanvasRoleUi\b/)
-    expect(text).not.toMatch(/\buseSelectedNodeLabelColorOverride\b/)
+    expect(text).not.toMatch(/\buseSelectionLabelColor\b/)
   })
 
   it('leaves the shortcuts to the effects component, which reads the commands', () => {

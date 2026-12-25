@@ -19,6 +19,8 @@ export interface AgentProviderCapabilities {
    * starts as `standby` and waits for an authoritative observation instead of claiming work.
    */
   readonly promptLaunchAssumesWorking: boolean
+  /** `agent.prompt` can hand it a message while it runs. */
+  readonly promptDelivery: boolean
 }
 
 export interface AgentProviderStaticDescriptor {
@@ -57,6 +59,7 @@ export const AGENT_PROVIDER_DESCRIPTORS = {
       experimental: false,
       terminalActivityShim: true,
       promptLaunchAssumesWorking: true,
+      promptDelivery: true,
     },
   },
   codex: {
@@ -76,6 +79,7 @@ export const AGENT_PROVIDER_DESCRIPTORS = {
       experimental: false,
       terminalActivityShim: true,
       promptLaunchAssumesWorking: true,
+      promptDelivery: true,
     },
   },
   opencode: {
@@ -95,6 +99,7 @@ export const AGENT_PROVIDER_DESCRIPTORS = {
       experimental: false,
       terminalActivityShim: true,
       promptLaunchAssumesWorking: true,
+      promptDelivery: false,
     },
   },
   pi: {
@@ -114,6 +119,7 @@ export const AGENT_PROVIDER_DESCRIPTORS = {
       experimental: false,
       terminalActivityShim: true,
       promptLaunchAssumesWorking: false,
+      promptDelivery: false,
     },
   },
   kimi: {
@@ -133,6 +139,7 @@ export const AGENT_PROVIDER_DESCRIPTORS = {
       experimental: false,
       terminalActivityShim: true,
       promptLaunchAssumesWorking: false,
+      promptDelivery: false,
     },
   },
   antigravity: {
@@ -152,6 +159,7 @@ export const AGENT_PROVIDER_DESCRIPTORS = {
       experimental: true,
       terminalActivityShim: true,
       promptLaunchAssumesWorking: false,
+      promptDelivery: false,
     },
   },
 } as const satisfies Readonly<Record<AgentProviderId, AgentProviderStaticDescriptor>>

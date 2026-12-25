@@ -5,7 +5,6 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { normalizeThemeStylesheet } from '../../helpers/themeStylesheet'
 import {
   readTerminalAnsiTheme,
-  resolveTerminalAnsiScheme,
   TERMINAL_ANSI_THEME_ENTRIES,
 } from '@/contexts/workspace/presentation/renderer/components/terminalNode/terminalAnsiTheme'
 
@@ -40,15 +39,13 @@ function readPalette() {
 }
 
 describe('Cove ANSI palette', () => {
-  it('reads all sixteen colours per appearance and drops them for dark terminal semantics', () => {
+  it('reads all sixteen colours per appearance', () => {
     applyTheme('light')
     const light = readPalette()
     expect(Object.keys(light)).toHaveLength(TERMINAL_ANSI_THEME_ENTRIES.length)
     for (const color of Object.values(light)) {
       expect(color).toMatch(/^#[0-9a-f]{6}$/)
     }
-    expect(resolveTerminalAnsiScheme(light, 'light')).toEqual(light)
-    expect(resolveTerminalAnsiScheme(light, 'dark')).toEqual({})
 
     applyTheme('dark')
     const dark = readPalette()
@@ -71,5 +68,17 @@ describe('Cove ANSI palette', () => {
     expect(readPalette()).toEqual(light)
     applyTheme('dark', 'plugin:custom-theme:light')
     expect(readPalette()).toEqual(dark)
+  })
+
+  it('keeps the dark palette in a dark terminal under a light shell', () => {
+    applyTheme('dark')
+    const dark = readPalette()
+    applyTheme('light')
+    const terminal = document.createElement('div')
+    terminal.className = 'terminal-node'
+    terminal.dataset.coveTerminalNodeTheme = 'dark'
+    document.body.append(terminal)
+    expect(readTerminalAnsiTheme(getComputedStyle(terminal))).toEqual(dark)
+    terminal.remove()
   })
 })

@@ -162,11 +162,21 @@ describe('the window commands reach the confirmation, the node store and the doc
     const unregister = registerWorkspaceDocumentPersistFlush(flushes)
     await mount()
 
-    await act(async () => commandsOf().window.close('b'))
+    await act(async () => commandsOf().window.close('w'))
     unregister()
 
-    expect(readWorkspaceDocument(A)!.nodes.map(node => node.id)).toEqual(['a', 'w'])
+    expect(readWorkspaceDocument(A)!.nodes.map(node => node.id)).toEqual(['a', 'b'])
     expect(flushes).toHaveBeenCalledTimes(1)
+  })
+
+  it('close asks about a note with text, and writes no document', async () => {
+    await mount()
+    const documentBefore = readWorkspaceDocument(A)!
+
+    await act(async () => commandsOf().window.close('b'))
+
+    expect(latest().readUi().nodeDeleteConfirmation).toMatchObject({ nodeIds: ['b'], loss: 'note' })
+    expect(readWorkspaceDocument(A)!.nodes).toBe(documentBefore.nodes)
   })
 
   // The flush follows a real change only: a website write of a window the document holds still

@@ -118,7 +118,7 @@ test.describe('Command Center', () => {
       const space = window.getByTestId('command-center-item-space:ui')
       await expect(space).toHaveAttribute('data-cove-label-color', 'blue')
       await expect(space).toHaveAttribute('aria-current', 'location')
-      await expect(space.locator('svg[data-cove-pixel-icon="focus"]')).toHaveCount(1)
+      await expect(space.locator('.command-center__space-mark')).toHaveCSS('width', '8px')
       const metrics = await center.evaluate(element => ({
         width: element.getBoundingClientRect().width,
         radius: getComputedStyle(element).borderTopLeftRadius,
@@ -126,7 +126,7 @@ test.describe('Command Center', () => {
         clientWidth: element.clientWidth,
       }))
       expect(metrics.width).toBeLessThanOrEqual(642)
-      expect(metrics.radius).toBe('8px')
+      expect(metrics.radius).toBe('10px')
       expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth)
       await testInfo.attach('command-center-dark', {
         body: await center.screenshot(),

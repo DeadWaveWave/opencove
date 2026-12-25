@@ -387,8 +387,7 @@ test.describe('M6 - Desktop endpoints/mounts integration', () => {
       }
 
       const terminalCountBefore = await window.locator('.terminal-node').count()
-      const spaceFilesPill = window.locator(`[data-testid="workspace-space-files-${spaceId}"]`)
-      const spaceRegion = window.locator('.workspace-space-region', { has: spaceFilesPill })
+      const spaceRegion = window.getByTestId(`workspace-space-region-${spaceId}`)
       await expect(spaceRegion).toBeVisible()
 
       const clamp = (value: number, min: number, max: number): number =>

@@ -130,6 +130,7 @@ export function WorkspaceCanvasMenus({
         createTaskFromContextMenu={create.taskFromMenu}
         openRoleCreator={roles.openCreator}
         openAgentLauncher={agents.openLauncher}
+        defaultAgentProvider={agentSettings.defaultProvider}
         agentProviderOrder={agentSettings.agentProviderOrder}
         agentExecutablePathOverrideByProvider={agentSettings.agentExecutablePathOverrideByProvider}
         openAgentLauncherForProvider={agents.openLauncherForProvider}

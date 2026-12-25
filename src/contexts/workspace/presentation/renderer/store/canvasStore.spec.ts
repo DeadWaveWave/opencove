@@ -53,8 +53,8 @@ const roleCreator: RoleCreatorState = {
 }
 const deleteConfirmation: NodeDeleteConfirmationState = {
   nodeIds: ['node-1'],
-  primaryNodeKind: 'note',
   primaryNodeTitle: 'Note',
+  loss: 'note',
   emptyingSpaces: [],
 }
 

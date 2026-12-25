@@ -83,6 +83,10 @@ export const enMessages = {
   nodeParentUnavailableHint:
     'Run "opencove node get --node @self" to inspect your lineage, then choose a recipient with "opencove node list".',
   agentLaunchFailed: 'Agent launch failed: {{message}}',
+  agentNotFound:
+    '{{agent}} was not found. Install it, or choose another agent in Settings → Agent.',
+  unnamedAgentNotFound:
+    'Its program was not found. Install it, or choose another agent in Settings → Agent.',
   agentResumeFailed: 'Agent resume failed: {{message}}',
   terminalAgentReexecFailed: 'Failed to restart the agent in this terminal: {{message}}',
   terminalAgentReexecTimeout:

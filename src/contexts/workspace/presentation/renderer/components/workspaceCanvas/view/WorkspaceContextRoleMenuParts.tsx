@@ -3,6 +3,7 @@ import { ViewportMenuSurface } from '@app/renderer/components/ViewportMenuSurfac
 import { menuHoverHandler } from '@app/renderer/components/menuHoverHandler'
 import { Button } from '@app/renderer/components/ui/Button'
 import { MenuItem } from '@app/renderer/components/ui/Menu'
+import { PixelGlyph } from '@app/renderer/components/ui/PixelGlyph'
 import {
   EditIcon,
   MoreIcon,
@@ -29,7 +30,7 @@ export function WorkspaceContextRoleMenuItems({
   return (
     <MenuItem
       ref={roleButtonRef}
-      icon={<RobotIcon />}
+      icon={<PixelGlyph name="role" />}
       data-testid="workspace-context-run-role"
       submenu={{ open: isProjectRolesSubmenuOpen }}
       onMouseEnter={menuHoverHandler(openProjectRolesSubmenu)}

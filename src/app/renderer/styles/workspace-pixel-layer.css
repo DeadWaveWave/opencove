@@ -28,12 +28,11 @@
   z-index: 5;
 }
 
-/* The pixel wall sits under the particle layer and every window. Before its first frame it is
-   a static grid of the theme's cells and seams, aligned with the view's cells (Tide 5.5), so the
-   first WebGL frame continues it instead of replacing a flat colour. */
+/* The wall sits under the particle layer and every window. Before its first frame CSS draws the
+   resting dots of this view, so the first WebGL frame continues them instead of replacing a flat
+   colour. */
 .workspace-pixel-wall {
-  --cove-wall-cell: 24px;
-  --cove-wall-gap: 2px;
+  --cove-wall-dots: 24px;
   --cove-wall-origin-x: -1px;
   --cove-wall-origin-y: -1px;
   position: absolute;
@@ -42,19 +41,13 @@
   z-index: 0;
   pointer-events: none;
   background-color: var(--cove-pixel-cell, var(--cove-app-background));
-  background-image:
-    linear-gradient(
-      to right,
-      var(--cove-pixel-gap, transparent) var(--cove-wall-gap),
-      transparent var(--cove-wall-gap)
-    ),
-    linear-gradient(
-      to bottom,
-      var(--cove-pixel-gap, transparent) var(--cove-wall-gap),
-      transparent var(--cove-wall-gap)
-    );
+  background-image: conic-gradient(
+    from 270deg at 2px 2px,
+    var(--cove-pixel-dot, transparent) 90deg,
+    transparent 0
+  );
   background-position: var(--cove-wall-origin-x) var(--cove-wall-origin-y);
-  background-size: var(--cove-wall-cell) var(--cove-wall-cell);
+  background-size: var(--cove-wall-dots) var(--cove-wall-dots);
 }
 
 .workspace-pixel-wall__surface {
@@ -65,29 +58,21 @@
   height: 100%;
 }
 
+/* Painted at one pixel per CSS pixel; the dots stay square on denser screens. */
+.workspace-pixel-wall__surface--2d {
+  image-rendering: pixelated;
+}
+
 .workspace-pixel-wall__surface[hidden],
 .workspace-pixel-wall[data-cove-wall-renderer='2d'] > .workspace-pixel-wall__surface--gl {
   display: none;
 }
 
-/* Work light and ripple colours. Generated families light each window by its kind;
-   hand-written themes fall back to their label colours. Waiting is yellow and failure red. */
+/* Light in the water says what a window does: it works, waits for you, failed, or just finished.
+   What kind of window it is stays on its icon. */
 :root {
-  --cove-wall-light-ai: var(--cove-kind-ai-solid, var(--cove-label-purple));
-  --cove-wall-light-shell: var(--cove-kind-shell-solid, var(--cove-label-green));
-  --cove-wall-light-plan: var(--cove-kind-plan-solid, var(--cove-label-orange));
-  --cove-wall-light-knowledge: var(--cove-kind-knowledge-solid, var(--cove-label-blue));
-  --cove-wall-light-media: var(--cove-kind-media-solid, var(--cove-label-red));
-  --cove-wall-light-neutral: var(--cove-kind-neutral-solid, var(--cove-label-gray));
+  --cove-wall-light-working: var(--cove-status-working-text, var(--cove-accent));
   --cove-wall-light-waiting: var(--cove-status-waiting, var(--cove-label-yellow));
   --cove-wall-light-failed: var(--cove-status-failed, var(--cove-label-red));
-}
-
-/* With window kind colours off every window casts the neutral light; status colours stay. */
-:root[data-cove-kind-colors='off'] {
-  --cove-wall-light-ai: var(--cove-wall-light-neutral);
-  --cove-wall-light-shell: var(--cove-wall-light-neutral);
-  --cove-wall-light-plan: var(--cove-wall-light-neutral);
-  --cove-wall-light-knowledge: var(--cove-wall-light-neutral);
-  --cove-wall-light-media: var(--cove-wall-light-neutral);
+  --cove-wall-light-done: var(--cove-text-muted);
 }

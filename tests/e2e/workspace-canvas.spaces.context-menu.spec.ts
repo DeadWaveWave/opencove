@@ -98,18 +98,18 @@ test.describe('Workspace Canvas - Spaces (Menu & Switch)', () => {
       await clickHeaderDragSurface(header)
       await clickCreateSpaceFromSelectionContextMenu(window, terminalNode)
 
-      const labelButton = window.locator('.workspace-space-region__label').first()
+      const labelButton = window.locator('.workspace-space-caption__name').first()
       await expect(labelButton).toBeVisible()
       await labelButton.click()
 
-      const renameInput = window.locator('.workspace-space-region__label-input').first()
+      const renameInput = window.locator('.workspace-space-caption__input').first()
       await expect(renameInput).toBeVisible()
       await renameInput.fill('Infra Core')
       await renameInput.press('Enter')
 
       await expect(window.locator('.workspace-space-switcher__item--active')).toHaveCount(0)
       await expect(window.locator('.workspace-space-region--active')).toHaveCount(0)
-      await expect(window.locator('.workspace-space-region__label').first()).toHaveText(
+      await expect(window.locator('.workspace-space-caption__name').first()).toHaveText(
         'Infra Core',
       )
       // The switcher lists only pinned Spaces, and a Space created from a selection is not pinned.
@@ -409,14 +409,16 @@ test.describe('Workspace Canvas - Spaces (Menu & Switch)', () => {
       }
 
       await clickHeaderDragSurface(window.locator('.terminal-node__header').first())
-      await expect(window.locator('.workspace-selection-hint')).toBeVisible()
+      await expect(window.locator('.workspace-canvas')).toHaveAttribute(
+        'data-selected-node-count',
+        '1',
+      )
 
       await expect
         .poll(async () => {
           return await window.evaluate(expectedLayout => {
             const container = document.querySelector('.workspace-space-switcher')
-            const hint = document.querySelector('.workspace-selection-hint')
-            if (!(container instanceof HTMLElement) || !(hint instanceof HTMLElement)) {
+            if (!(container instanceof HTMLElement)) {
               return false
             }
 
@@ -425,7 +427,6 @@ test.describe('Workspace Canvas - Spaces (Menu & Switch)', () => {
               items.map(item => (item instanceof HTMLElement ? item.offsetTop : 0)),
             ).size
             const switcherRect = container.getBoundingClientRect()
-            const hintRect = hint.getBoundingClientRect()
 
             return (
               rowCount > 1 &&
@@ -433,8 +434,7 @@ test.describe('Workspace Canvas - Spaces (Menu & Switch)', () => {
               container.scrollWidth <= container.clientWidth + 2 &&
               window.getComputedStyle(container).overflowX === 'hidden' &&
               Math.abs(switcherRect.top - expectedLayout.top) <= 1 &&
-              Math.abs(switcherRect.bottom - expectedLayout.bottom) <= 1 &&
-              switcherRect.bottom <= hintRect.top
+              Math.abs(switcherRect.bottom - expectedLayout.bottom) <= 1
             )
           }, switcherLayoutBeforeSelection)
         })

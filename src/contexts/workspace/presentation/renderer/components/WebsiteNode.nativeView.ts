@@ -10,7 +10,7 @@ import {
 } from './WebsiteNode.helpers'
 import { useWebsiteWindowStore } from '../store/useWebsiteWindowStore'
 import { deactivateWebsiteWindow } from '../websiteWindowApi'
-import { resolveCanvasLod } from './workspaceCanvas/view/canvasLod'
+import { resolveCanvasLod, resolveWindowLod } from './workspaceCanvas/view/canvasLod'
 
 const CANVAS_ZOOM_FREEZE_RELEASE_DELAY_MS = 260
 const VIEWPORT_FOCUS_SNAPSHOT_ENTER_RATIO = 0.8
@@ -24,9 +24,18 @@ function normalizeCanvasZoom(zoom: number): number {
   return Math.round(Math.min(2, Math.max(0.1, normalized)) * 1000) / 1000
 }
 
-/** Native views freeze on the canvas's far-view thresholds, whether or not far view is drawn. */
-function resolveCanvasZoomTooSmallForLiveView(nextZoom: number, wasTooSmall: boolean): boolean {
-  return resolveCanvasLod(nextZoom, wasTooSmall ? 'far' : 'near') === 'far'
+/**
+ * A native view lies over the page, so it gives way to its snapshot wherever a card stands for its
+ * window. With cards off it still freezes in far view, where a page is too small to use.
+ */
+function resolveCanvasZoomTooSmallForLiveView(
+  nextZoom: number,
+  wasTooSmall: boolean,
+  cardsEnabled: boolean,
+): boolean {
+  return cardsEnabled
+    ? resolveWindowLod(nextZoom, wasTooSmall ? 'glance' : 'live') !== 'live'
+    : resolveCanvasLod(nextZoom, wasTooSmall ? 'far' : 'near') === 'far'
 }
 
 export function useWebsiteNodeNativeView({
@@ -40,6 +49,7 @@ export function useWebsiteNodeNativeView({
   isOccluded,
   viewportRef,
   presentationHidden = false,
+  cardsEnabled = true,
 }: {
   nodeId: string
   desiredUrl: string
@@ -51,6 +61,8 @@ export function useWebsiteNodeNativeView({
   isOccluded: boolean
   viewportRef: React.RefObject<HTMLDivElement | null>
   presentationHidden?: boolean
+  /** Whether small windows are drawn as cards (the far view setting). */
+  cardsEnabled?: boolean
 }): { activate: (desiredUrl: string) => void; isCanvasZoomFrozen: boolean } {
   const desiredUrlRef = useRef(desiredUrl)
   useEffect(() => {
@@ -98,6 +110,7 @@ export function useWebsiteNodeNativeView({
       const tooSmall = resolveCanvasZoomTooSmallForLiveView(
         nextZoom,
         isCanvasZoomTooSmallForLiveViewRef.current,
+        cardsEnabled,
       )
       isCanvasZoomTooSmallForLiveViewRef.current = tooSmall
       if (tooSmall) {
@@ -120,7 +133,7 @@ export function useWebsiteNodeNativeView({
       clearTimeout(timer)
       unsubscribe()
     }
-  }, [isOccluded, lifecycle, store])
+  }, [cardsEnabled, isOccluded, lifecycle, store])
 
   const activate = useCallback(
     (nextUrl: string) => {

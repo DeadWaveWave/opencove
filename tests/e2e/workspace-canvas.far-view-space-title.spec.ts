@@ -21,20 +21,20 @@ interface Box {
   bottom: number
 }
 
-/** Every far name and Space frame on screen, by Space id. */
-async function readFarLayout(window: Page) {
+/** Every caption and Space frame on screen, by Space id. */
+async function readCaptions(window: Page) {
   return await window.evaluate(() => {
     const box = (element: Element) => {
       const rect = element.getBoundingClientRect()
       return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom }
     }
-    const prefix = 'workspace-far-space-label-'
+    const prefix = 'workspace-space-label-'
     return [...document.querySelectorAll<HTMLElement>(`[data-testid^="${prefix}"]`)].map(label => {
       const id = label.dataset.testid!.slice(prefix.length)
-      const name = label.querySelector<HTMLElement>('.workspace-far-space-label__name')!
+      const name = label.querySelector<HTMLElement>('.cove-button__content')!
       return {
         id,
-        label: box(label),
+        label: box(label.closest('.workspace-space-caption__row')!),
         frame: box(document.querySelector(`[data-testid="workspace-space-region-${id}"]`)!),
         truncated: name.scrollWidth > name.clientWidth + 1,
       }
@@ -89,18 +89,17 @@ test.describe('Workspace Canvas - Space names by level of detail', () => {
         { spaces },
       )
 
-      await expect(window.getByTestId('workspace-far-space-labels')).toHaveCount(0)
-      await setZoom(window, 0.12)
+      await setZoom(window, 0.23)
       await expect.poll(() => lodOf(window)).toBe('far')
-      await expect(window.getByTestId(`workspace-far-space-label-${TARGET}`)).toBeVisible()
-      const layout = await readFarLayout(window)
+      await expect(window.getByTestId(`workspace-space-label-${TARGET}`)).toBeVisible()
+      const layout = await readCaptions(window)
       expect(layout.map(entry => entry.id).sort()).toEqual(spaces.map(space => space.id).sort())
       const evidence = JSON.stringify(layout)
 
       for (const entry of layout) {
-        // Never wider than its own Space.
+        // Never wider than its own Space, but for the padding its square needs to line up.
         expect(entry.label.left, `${entry.id} left: ${evidence}`).toBeGreaterThanOrEqual(
-          entry.frame.left - 0.5,
+          entry.frame.left - 4.5,
         )
         expect(entry.label.right, `${entry.id} right: ${evidence}`).toBeLessThanOrEqual(
           entry.frame.right + 0.5,
@@ -130,12 +129,12 @@ test.describe('Workspace Canvas - Space names by level of detail', () => {
       // A long name is cut to its Space; pointing at it shows all of it, on top, in place.
       const long = byId.get('dense-0')!
       expect(long.truncated, evidence).toBe(true)
-      const longLabel = window.getByTestId('workspace-far-space-label-dense-0')
+      const longLabel = window.getByTestId('workspace-space-label-dense-0')
       await longLabel.hover()
       await expect
-        .poll(async () => (await readFarLayout(window)).find(entry => entry.id === long.id))
+        .poll(async () => (await readCaptions(window)).find(entry => entry.id === long.id))
         .toMatchObject({ truncated: false })
-      const hovered = (await readFarLayout(window)).find(entry => entry.id === long.id)!
+      const hovered = (await readCaptions(window)).find(entry => entry.id === long.id)!
       expect(Math.abs(hovered.label.left - long.label.left)).toBeLessThan(0.5)
       expect(Math.abs(hovered.label.top - long.label.top)).toBeLessThan(0.5)
       expect(hovered.label.right).toBeGreaterThan(long.frame.right)
@@ -147,31 +146,29 @@ test.describe('Workspace Canvas - Space names by level of detail', () => {
         }),
       ).toBe(true)
 
-      // Far away the Space caption, with its rename and its actions, is not there to point at or
-      // to reach with Tab; hovering the name does not bring it back.
-      const farName = window.getByTestId(`workspace-far-space-label-${TARGET}`)
+      // Far away the name flies to its Space; it is not a rename.
       const title = window.getByTestId(`workspace-space-label-${TARGET}`)
       const renameField = window.getByTestId(`workspace-space-label-input-${TARGET}`)
-      await expect(farName).toHaveAccessibleName('Agents and their sessions')
-      await farName.hover()
-      for (const control of [
-        title,
-        window.getByTestId(`workspace-space-files-${TARGET}`),
-        window.getByTestId(`workspace-space-menu-${TARGET}`),
-      ]) {
-        await expect(control).toBeHidden()
-      }
-
+      await expect(title).toHaveAccessibleName('Agents and their sessions')
       expect(await offCentre(window, TARGET)).toBeGreaterThan(60)
-      await farName.click()
+      await title.click()
       await expect(renameField).toHaveCount(0)
       await expect.poll(() => offCentre(window, TARGET)).toBeLessThan(24)
       await expect.poll(() => lodOf(window)).toBe('near')
-      await expect(farName).toHaveCount(0)
 
-      await title.click()
-      await expect(renameField).toBeVisible()
-      await expect(renameField).toBeFocused()
+      // From further away still, the Space's card does the same.
+      await setZoom(window, 0.12)
+      await window.getByTestId('canvas-space-card-dense-0').click({ position: { x: 40, y: 30 } })
+      await expect.poll(() => offCentre(window, 'dense-0')).toBeLessThan(24)
+      await expect(window.getByTestId('canvas-space-cards')).toHaveCount(0)
+      // Going there is all it does: the Space is not selected as well.
+      await expect(window.getByTestId('workspace-selection-bar')).toHaveCount(0)
+
+      const near = window.getByTestId('workspace-space-label-dense-0')
+      const nearField = window.getByTestId('workspace-space-label-input-dense-0')
+      await near.click()
+      await expect(nearField).toBeVisible()
+      await expect(nearField).toBeFocused()
     } finally {
       await electronApp.close()
     }

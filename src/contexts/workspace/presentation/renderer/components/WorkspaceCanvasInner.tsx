@@ -80,6 +80,7 @@ export function WorkspaceCanvasInner(props: WorkspaceCanvasInnerProps) {
     readAgentSettings,
     onShowMessage,
   })
+  const camera = hooks.useCanvasCameraCommands({ workspaceId, canvasRef, reactFlow, onShowMessage })
   const interactions = hooks.useWorkspaceCanvasInteractions({
     canvasRef,
     reactFlow,
@@ -93,6 +94,7 @@ export function WorkspaceCanvasInner(props: WorkspaceCanvasInnerProps) {
     focusNodeTargetZoom,
     readIsTrackpadCanvasMode: inputMode.readIsTrackpadCanvasMode,
     focusNodeOnClick: agentSettings.focusNodeOnClick,
+    zoomToWindow: camera.zoomToWindow,
     websiteWindowsEnabled: agentSettings.websiteWindowPolicy.enabled,
     websiteWindowPasteEnabled: agentSettings.experimentalWebsiteWindowPasteEnabled,
     defaultTerminalProfileId: agentSettings.defaultTerminalProfileId,
@@ -129,6 +131,7 @@ export function WorkspaceCanvasInner(props: WorkspaceCanvasInnerProps) {
     createTaskAtPoint: taskUi.createTaskAtPoint,
     createWebsiteAtPoint: interactions.createWebsiteNodeAtFlowPoint,
     createSpaceAtPoint: spacesApi.createEmptySpaceAtPoint,
+    createSpaceFromSelection: spacesApi.createSpaceFromSelectedNodes,
     createPluginNode: nodeStore.createPluginNode,
   })
   const createPluginNodeFromContextMenu = hooks.useWorkspaceCanvasPluginEntry({
@@ -158,6 +161,7 @@ export function WorkspaceCanvasInner(props: WorkspaceCanvasInnerProps) {
     agentSupport,
     roleActions,
     arrange,
+    camera,
     spacesApi,
     spaceDrag,
     spaceUi,

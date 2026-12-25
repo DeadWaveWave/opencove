@@ -51,20 +51,6 @@
   flex: 0 0 auto;
 }
 
-.settings-type-size-control {
-  align-items: center;
-  gap: 8px;
-}
-
-.settings-type-size-control input {
-  width: 80px;
-}
-
-.settings-type-size-control > span {
-  font-size: calc(12px * var(--cove-ui-font-scale));
-  color: var(--cove-text-muted);
-}
-
 .settings-pixel-preview-group {
   margin-bottom: 10px;
 }
@@ -151,20 +137,13 @@
 }
 
 .settings-pixel-preview__node {
-  /* Its reading plate (window-plate.css) rises through this preview's shorter header. */
-  --cove-window-plate-top: 30px;
   position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
   height: 118px;
   overflow: hidden;
-  border: 1px solid
-    color-mix(
-      in srgb,
-      var(--cove-pixel-blue) var(--cove-node-label-border-tint),
-      var(--cove-node-border)
-    );
+  border: 1px solid var(--cove-node-border);
   border-radius: var(--cove-node-radius);
   background: var(--cove-node-surface);
   color: var(--cove-text);
@@ -173,7 +152,6 @@
 }
 
 .settings-pixel-preview__header {
-  position: relative;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -182,24 +160,8 @@
   padding: 0 9px;
   overflow: hidden;
   border-radius: calc(var(--cove-node-radius) - 1px) calc(var(--cove-node-radius) - 1px) 0 0;
-  border-bottom: 1px solid var(--cove-node-header-border);
-  background: var(--cove-node-header-surface);
   font-size: calc(11px * var(--cove-ui-font-scale));
   white-space: nowrap;
-}
-
-.settings-pixel-preview__header::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  height: 2px;
-  background: linear-gradient(
-    90deg,
-    var(--cove-pixel-blue),
-    color-mix(in srgb, var(--cove-pixel-cyan) 50%, transparent) 42%,
-    color-mix(in srgb, var(--cove-pixel-mint) 25%, transparent) 65%,
-    transparent 90%
-  );
 }
 
 .settings-pixel-preview__header svg {
@@ -218,29 +180,13 @@
   white-space: pre-line;
 }
 
-.settings-pixel-preview__node--terminal,
-.settings-pixel-preview__node--terminal .settings-pixel-preview__body {
+.settings-pixel-preview__node--terminal {
   background: var(--cove-terminal-background);
   color: var(--cove-terminal-foreground);
 }
 
-.settings-pixel-preview__node--terminal .settings-pixel-preview__header {
-  background: var(--cove-terminal-node-header-surface);
-  background-image: linear-gradient(
-    100deg,
-    color-mix(
-      in srgb,
-      var(--cove-pixel-blue) var(--cove-node-label-header-tint),
-      var(--cove-terminal-node-header-surface)
-    ),
-    var(--cove-terminal-node-header-surface) 90%
-  );
-  backdrop-filter: var(--cove-pixel-header-filter, none);
-  color: var(--cove-terminal-foreground);
-}
-
-.settings-pixel-preview__node--terminal {
-  background: transparent;
+.settings-pixel-preview__node--terminal .settings-pixel-preview__body {
+  color: inherit;
 }
 
 .settings-pixel-preview__node--terminal svg {

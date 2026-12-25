@@ -181,7 +181,8 @@ test.describe('Workspace Canvas - Website Window', () => {
           const tick = () => {
             button.click()
             count += 1
-            if (count >= 4) {
+            // Three steps stay above the zoom at which windows turn into cards.
+            if (count >= 3) {
               resolve()
               return
             }

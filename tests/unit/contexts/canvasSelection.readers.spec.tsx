@@ -249,11 +249,11 @@ describe('spatial navigation in useWorkspaceCanvasShortcutActions', () => {
           canvasRef: { current: canvas },
           reactFlow,
           nodeCreation: {
+            atViewportCenter: vi.fn(),
             createNodeForSession: vi.fn(async () => null),
             createNoteNode: vi.fn(() => null),
           },
           launchAgentAtFlowPosition: vi.fn(async () => undefined),
-          createSpaceFromSelectedNodes: vi.fn(),
           activateSpace,
           setActiveSpaceIdFromNodeNavigation: vi.fn(),
           clearNodeSelection,

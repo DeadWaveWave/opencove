@@ -161,6 +161,10 @@ describe('collapsed card content', () => {
       secondLine: null,
       facts: ['canvasCollapse.card.untitled'],
     })
+    expect(
+      content({ kind: 'note', title: '便签', note: { text: '## **手感** 记录\n- 更多' } })
+        .secondLine,
+    ).toBe('手感 记录')
     expect(content({ kind: 'note', title: '便签', note: { text: '正文' } })).toMatchObject({
       title: '便签',
       untitled: false,
@@ -319,6 +323,12 @@ describe('collapsed card content', () => {
     expect(content(agent('running')).secondLine).toBe('/repo')
     const withTask = content(linked, { nodes: [taskNode] })
     expect(withTask.secondLine === '撤销重做' || withTask.title.includes('撤销重做')).toBe(true)
+  })
+
+  it('calls an Agent without a name of its own a new session, as its window does', () => {
+    const unnamed = { ...agent('running'), title: 'codex · common.defaultModel' }
+    expect(content(unnamed).title).toBe('terminalNode.newSessionTitle')
+    expect(content(agent('running')).title).toBe('整理画布')
   })
 
   it('turns every kind neutral when kind colours are off, but keeps waiting and failure', () => {

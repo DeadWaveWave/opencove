@@ -39,6 +39,7 @@ function WorkspacePixelLayerComponent({
   options = ALL_PIXEL_EFFECTS,
   ambient = true,
   ripples = false,
+  patrol = true,
 }: {
   nodes: Node<TerminalNodeData>[]
   options?: PixelLayerOptions
@@ -46,6 +47,8 @@ function WorkspacePixelLayerComponent({
   ambient?: boolean
   /** Draw output ripples through the dot grid: when no pixel wall draws them. */
   ripples?: boolean
+  /** Send pixels around working windows: when no pixel wall lights the water around them. */
+  patrol?: boolean
 }): React.JSX.Element {
   const store = useStoreApi<Node<TerminalNodeData>>()
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -55,6 +58,7 @@ function WorkspacePixelLayerComponent({
   const optionsRef = useRef(options)
   const ambientRef = useRef(ambient)
   const ripplesRef = useRef(ripples)
+  const patrolRef = useRef(patrol)
   const syncOptionsRef = useRef<(() => void) | null>(null)
   const { background, creation, closing, working } = options
   useLayoutEffect(() => {
@@ -64,8 +68,9 @@ function WorkspacePixelLayerComponent({
   useLayoutEffect(() => {
     ambientRef.current = ambient
     ripplesRef.current = ripples
+    patrolRef.current = patrol
     refreshRef.current?.()
-  }, [ambient, ripples])
+  }, [ambient, patrol, ripples])
   useLayoutEffect(() => {
     nodesRef.current = nodes
     refreshRef.current?.()
@@ -107,7 +112,6 @@ function WorkspacePixelLayerComponent({
       viewport.width > 0 &&
       viewport.height > 0
     const signalSparks = createPixelSignalSparks({
-      scope,
       enabled: () => isVisible() && !reducedMotion && currentEffects().working,
       readScene: () => ({ nodes: nodesRef.current, state: store.getState(), theme }),
       invalidate: () => scheduler.invalidate(),
@@ -181,12 +185,13 @@ function WorkspacePixelLayerComponent({
       draw: now => {
         const effects = currentEffects()
         const pending = new Set(assembly.pendingIds(now))
-        const workingWindows = effects.working
+        const showPatrol = effects.working && patrolRef.current
+        const workingWindows = showPatrol
           ? projected.filter(node => node.tone === 'working' && !pending.has(node.id))
           : []
         const workingNodes = reducedMotion ? [] : workingWindows
         if (ripplesRef.current) {
-          emitSonarRipples(rippleField, workingNodes, nodesRef.current, viewport, canvas, now)
+          emitSonarRipples(rippleField, workingNodes, viewport, canvas, now)
         }
         const showRipples =
           ripplesRef.current && effects.background && effects.working && !reducedMotion
@@ -205,7 +210,7 @@ function WorkspacePixelLayerComponent({
           ripples: dotWaves,
           rippleExclusions: frames.map(frame => frame.rect),
           sparks,
-          working: effects.working && readThemeEffect('working').preset === 'pixel',
+          working: showPatrol && readThemeEffect('working').preset === 'pixel',
           workingNow: (now * 1400) / Math.max(1, readThemeEffect('working').durationMs ?? 1400),
         })
         markDotRipples(canvas, dotWaves.length)

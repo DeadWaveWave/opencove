@@ -47,7 +47,7 @@ export const zhCNSettingsPanel = {
     terminalDisplayCalibration: zhCNTerminalDisplayCalibration,
     updates: {
       title: '更新',
-      help: '跟踪 GitHub Releases，并选择 OpenCove 如何应用应用更新。',
+      help: '跟踪 GitHub Releases，并选择 OpenCove 的更新方式。',
       currentVersionLabel: '当前版本',
       policyLabel: '更新方式',
       policyHelp: '忽略更新、提示后下载，或自动安装更新。',
@@ -227,7 +227,7 @@ export const zhCNSettingsPanel = {
     viewportTransitionHelp: '选择窗口节点与 Space 之间的视口移动效果，遵循系统减少动态效果设置。',
     viewportTransition: { fly: '缩放飞行', slide: '平滑移动' },
     focusOnClickLabel: '点击自动定位',
-    focusOnClickHelp: '点击节点时自动将画布居中到该节点。',
+    focusOnClickHelp: '点击窗口内容时，画布自动居中到该窗口；点击标题栏只选中它。',
     focusVisibleCenterLabel: '以可视画布居中',
     focusVisibleCenterHelp:
       '自动定位时以可视画布的中心为参照。打开左侧栏时，会在剩余右侧空间居中。',
@@ -318,7 +318,7 @@ export const zhCNSettingsPanel = {
     title: '快捷键',
     disableWhenTerminalFocusedLabel: '终端聚焦时禁用快捷键',
     disableWhenTerminalFocusedHelp:
-      '开启后，当 {{terminal}} 获得焦点时，OpenCove 不会捕获应用快捷键。',
+      '开启后，当 {{terminal}} 获得焦点时，OpenCove 不会捕获应用快捷键，命令中心和前往其他 Agent、窗口或视角的快捷键除外。',
     bindings: '快捷键绑定',
     bindingsHelp: '为常用操作设置快捷键。若冲突，会自动取消另一个操作的绑定。',
     unassigned: '未分配',
@@ -344,13 +344,13 @@ export const zhCNSettingsPanel = {
       },
       workspaceCanvas: {
         title: '工作区画布',
-        help: '用于在画布中创建节点和切换 Space 的快捷键。',
+        help: '用于在画布中创建窗口和移动视角的快捷键。',
       },
     },
     commands: {
       commandCenterToggle: {
         title: '命令中心',
-        help: '打开或关闭命令中心。',
+        help: '打开或关闭命令中心。在 Windows 和 Linux 上，按 Ctrl+Shift+P 也可以，在终端里同样有效；自己设置快捷键后以你的为准。',
       },
       openSettings: {
         title: '设置',
@@ -370,7 +370,7 @@ export const zhCNSettingsPanel = {
       },
       workspaceCanvasCreateSpace: {
         title: '创建 Space',
-        help: '基于当前选中内容创建一个 Space。',
+        help: '用选中的窗口创建一个 Space；没有选中窗口时，在视图中央新建一个空的。',
       },
       workspaceCanvasCreateNote: {
         title: '创建 Note',

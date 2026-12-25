@@ -1,6 +1,7 @@
 import React from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
+import { applyUiLanguage } from '@app/renderer/i18n'
 import type { WorkspaceSpaceState } from '@contexts/workspace/presentation/renderer/types'
 import { CanvasStoreTestProvider } from '../../support/canvasStoreTestHarness'
 import {
@@ -35,13 +36,7 @@ function renderOverlays(
   render(
     <CanvasStoreTestProvider>
       <CanvasCommandsProvider commands={commands}>
-        <WorkspaceCanvasTopOverlays
-          spaces={spaces}
-          usedLabelColors={[]}
-          activeLabelColorFilter={null}
-          onToggleLabelColorFilter={vi.fn()}
-          selectedNodeCount={0}
-        />
+        <WorkspaceCanvasTopOverlays spaces={spaces} />
       </CanvasCommandsProvider>
     </CanvasStoreTestProvider>,
   )
@@ -56,6 +51,16 @@ describe('WorkspaceSpaceSwitcher pin projection', () => {
     ])
 
     expect(screen.queryByTestId('workspace-space-switch-all')).toBeNull()
+  })
+
+  it('names the whole canvas in the language of the app', async () => {
+    await applyUiLanguage('zh-CN')
+    try {
+      renderOverlays([createSpace('pinned', { pinned: true })])
+      expect(screen.getByRole('button', { name: '全部' })).toBeInTheDocument()
+    } finally {
+      await applyUiLanguage('en')
+    }
   })
 
   it('shows only pinned root spaces in stable pin order', () => {

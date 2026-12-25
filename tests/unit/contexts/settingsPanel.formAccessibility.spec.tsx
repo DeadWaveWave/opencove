@@ -160,7 +160,7 @@ describe('Settings form accessible names', () => {
     expectNamedTestId('settings-ui-theme-mode-system', 'Follow System')
     expectNamedTestId('settings-node-creation-pixel-effect', 'Node Creation Effect')
     expectNamedTestId('settings-node-close-pixel-effect', 'Node Closing Effect')
-    expectNamedTestId('settings-canvas-background-twinkle', 'Background Twinkle')
+    expectNamedTestId('settings-canvas-background-twinkle', 'Moving Background')
     expect(screen.getByTestId('settings-canvas-background-style')).toHaveAccessibleName(
       'Background',
     )

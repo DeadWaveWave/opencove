@@ -19,6 +19,8 @@ export interface WebsiteNodeProps {
   browserMode: BrowserMode
   browserDefaultMode: BrowserMode
   browserSearchEngine: BrowserSearchEngineId
+  /** Whether the canvas draws small windows as cards (the far view setting). */
+  cardsEnabled?: boolean
   isFullscreen: boolean
   previousFrame: NodeFrame | null
   labelColor: LabelColor | null

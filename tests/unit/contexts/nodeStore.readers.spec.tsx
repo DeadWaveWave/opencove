@@ -283,7 +283,7 @@ describe('the focus of a created node', () => {
       () => {
         // The focus is `CanvasEffects`' since S9 of #647: the creator asks, the effect focuses.
         const nodes = useCanvasDocument(selectDocumentNodes)
-        useCreatedNodeFocus(useCanvasUi(selectPendingNodeFocusId), nodes)
+        useCreatedNodeFocus(useCanvasUi(selectPendingNodeFocusId), nodes, { current: null })
         return useWorkspaceCanvasNodesStore({
           workspaceId: A,
           workspacePath: `/tmp/${A}`,

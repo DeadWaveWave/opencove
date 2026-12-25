@@ -1,6 +1,5 @@
 import type { JSX, ReactNode } from 'react'
 import { useTranslation } from '@app/renderer/i18n'
-import { PlayIcon } from '@app/renderer/components/ui/pixelIcons'
 import { Button } from '@app/renderer/components/ui/Button'
 
 /** The task card's bottom row: the sessions on the left, the run button on the right. */
@@ -18,7 +17,6 @@ export function TaskNodeFooter({
       {sessions}
 
       <Button
-        variant="primary"
         size="sm"
         className="task-node__run-agent"
         data-testid="task-node-run-agent"
@@ -27,8 +25,7 @@ export function TaskNodeFooter({
           onRunAgent()
         }}
       >
-        <PlayIcon size={12} />
-        <span>{t('taskNode.runAgent')}</span>
+        {t('taskNode.runAgent')}
       </Button>
     </div>
   )

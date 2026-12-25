@@ -18,14 +18,14 @@ function colours(appearance: 'dark' | 'light') {
   return {
     frame: toCss(roles.frame),
     accent: toCss(roles.accent),
-    gap: toCss(theme.pixel.gap),
+    dot: toCss(theme.pixel.dot),
+    current: toCss(theme.pixel.currents[0]!),
     cell: toCss(theme.pixel.cell),
-    planTile: toCss(plan.tile),
-    planPlate: toCss(plan.plate),
+    slab: toCss(theme.roles.plate),
+    planGlyph: toCss(plan.glyph),
     planSolid: toCss(plan.solid),
-    planLine: toCss(plan.line),
-    aiTile: toCss(ai.tile),
-    aiPlate: toCss(ai.plate),
+    stepOff: toCss(theme.neutral[6]!),
+    aiGlyph: toCss(ai.glyph),
   }
 }
 
@@ -44,18 +44,19 @@ describe('appearanceThumbnail', () => {
       // The sidebar, its current item in accent.
       expect(grid[20]![4]).toBe(c.frame)
       expect(grid[6]![3]).toBe(c.accent)
-      // The pixel wall: cells parted by the gap colour.
-      expect(grid[26]![10]).toBe(c.gap)
-      expect(new Set(grid.flat())).toContain(c.cell)
-      // A task window: plan header, plan plate, three steps done of four.
-      expect(grid[7]![20]).toBe(c.planTile)
-      expect(grid[17]![20]).toBe(c.planPlate)
+      // The canvas: resting dots on the ground, and a current between the windows.
+      expect(grid[24]![12]).toBe(c.dot)
+      expect(grid[26]![13]).toBe(c.cell)
+      expect(grid.flat().filter(color => color === c.current).length).toBeGreaterThan(20)
+      // A task window: a neutral slab, its icon in the plan colour, three steps done of four.
+      expect(grid[7]![20]).toBe(c.slab)
+      expect(grid[7]![13]).toBe(c.planGlyph)
       expect(grid[16]![14]).toBe(c.planSolid)
       expect(grid[16]![20]).toBe(c.planSolid)
-      expect(grid[16]![23]).toBe(c.planLine)
-      // An agent window: AI header and plate, an accent cursor.
-      expect(grid[12]![34]).toBe(c.aiTile)
-      expect(grid[22]![35]).toBe(c.aiPlate)
+      expect(grid[16]![23]).toBe(c.stepOff)
+      // An agent window: a neutral slab, its icon in the AI colour, an accent cursor.
+      expect(grid[12]![28]).toBe(c.aiGlyph)
+      expect(grid[22]![35]).toBe(c.slab)
       expect(grid[20]![29]).toBe(c.accent)
     },
   )

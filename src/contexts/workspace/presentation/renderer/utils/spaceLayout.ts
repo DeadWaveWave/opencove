@@ -23,7 +23,8 @@ export type SpaceFrameHandle =
       edges: Partial<Record<'top' | 'right' | 'bottom' | 'left', true>>
     }
 
-export type SpaceFrameHandleMode = 'auto' | 'region'
+/** `move` never resizes: a caption or a Space card is held by its middle, whatever is near. */
+export type SpaceFrameHandleMode = 'auto' | 'region' | 'move'
 
 export function resolveSpaceFrameHandle({
   rect,
@@ -89,6 +90,10 @@ export function applySpaceFrameHandleMode(
   handle: SpaceFrameHandle,
   mode: SpaceFrameHandleMode = 'auto',
 ): SpaceFrameHandle {
+  if (mode === 'move') {
+    return { kind: 'move' }
+  }
+
   if (mode === 'region') {
     if (handle.kind !== 'resize') {
       return handle

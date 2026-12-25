@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { expect, test } from '@playwright/test'
 import { launchApp, removePathWithRetry } from './workspace-canvas.helpers'
+import { addProjectButton } from './add-project.helpers'
 
 test.describe('Add project wizard inline endpoint registration', () => {
   test('preserves the parent wizard across Escape, cancel, and successful registration', async ({
@@ -29,7 +30,7 @@ test.describe('Add project wizard inline endpoint registration', () => {
       expect(seeded.ok).toBe(true)
       await window.reload({ waitUntil: 'domcontentloaded' })
 
-      await window.locator('[data-testid="workspace-sidebar-add-project"]').click()
+      await addProjectButton(window).click()
       const wizard = window.locator('[data-testid="workspace-project-create-window"]')
       await expect(wizard).toBeVisible()
       await window

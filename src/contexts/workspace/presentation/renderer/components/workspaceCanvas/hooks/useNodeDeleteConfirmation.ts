@@ -1,7 +1,11 @@
 import { useCallback } from 'react'
 import type { Node } from '@xyflow/react'
 import type { TerminalNodeData, WorkspaceSpaceState } from '../../../types'
+import type { AgentNameWords } from '../../../utils/agentTitle'
+import { useAgentNameWords } from '../../../utils/useAgentNameWords'
 import type { NodeDeleteConfirmationState } from '../types'
+import { resolveNodeCloseLoss } from '../nodeCloseLoss'
+import { windowTileTitle } from '../view/farTiles'
 import {
   useCanvasUiCommands,
   useReadCanvasDocument,
@@ -20,10 +24,12 @@ function resolveNodeDeleteConfirmationState({
   nodeIds,
   nodes,
   spaces,
+  words,
 }: {
   nodeIds: readonly string[]
   nodes: Node<TerminalNodeData>[]
   spaces: WorkspaceSpaceState[]
+  words: AgentNameWords
 }): NodeDeleteConfirmationState | null {
   const normalizedNodeIds = uniqNodeIds(nodeIds).filter(nodeId =>
     nodes.some(node => node.id === nodeId),
@@ -55,8 +61,8 @@ function resolveNodeDeleteConfirmationState({
 
   return {
     nodeIds: normalizedNodeIds,
-    primaryNodeKind: primaryNode.data.kind,
-    primaryNodeTitle: primaryNode.data.title,
+    primaryNodeTitle: windowTileTitle(nodes, primaryNode, words),
+    loss: resolveNodeCloseLoss(primaryNode.data),
     emptyingSpaces,
   }
 }
@@ -71,20 +77,21 @@ export function useWorkspaceCanvasNodeDeleteConfirmation({
   const ui = useCanvasUiCommands()
   const readUi = useReadCanvasUi()
   const readDocument = useReadCanvasDocument()
+  const words = useAgentNameWords()
 
   // The nodes and the Spaces are read when a request is made, not subscribed to: the list is the
   // one the user sees at the moment they ask.
   const requestNodeDelete = useCallback(
     (nodeIds: readonly string[]) => {
       const { nodes, spaces } = readDocument()
-      const nextConfirmation = resolveNodeDeleteConfirmationState({ nodeIds, nodes, spaces })
+      const nextConfirmation = resolveNodeDeleteConfirmationState({ nodeIds, nodes, spaces, words })
       if (!nextConfirmation) {
         return
       }
 
       ui.openDialog('nodeDeleteConfirmation', nextConfirmation)
     },
-    [readDocument, ui],
+    [readDocument, ui, words],
   )
 
   const confirmNodeDelete = useCallback(async () => {
@@ -108,14 +115,19 @@ export function useWorkspaceCanvasNodeDeleteConfirmation({
         nodeIds: [nodeId],
         nodes,
         spaces,
+        words,
       })
       if (!nextConfirmation) {
+        return
+      }
+      if (nextConfirmation.loss) {
+        ui.openDialog('nodeDeleteConfirmation', nextConfirmation)
         return
       }
 
       await closeNode(nodeId)
     },
-    [closeNode, readDocument],
+    [closeNode, readDocument, ui, words],
   )
 
   return {

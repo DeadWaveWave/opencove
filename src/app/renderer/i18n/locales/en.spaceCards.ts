@@ -1,0 +1,25 @@
+/** What a Space card says about the windows it does not list. */
+export const enSpaceCards = {
+  spaceCards: {
+    agent_one: '{{count}} agent',
+    agent_other: '{{count}} agents',
+    terminal_one: '{{count}} terminal',
+    terminal_other: '{{count}} terminals',
+    note_one: '{{count}} note',
+    note_other: '{{count}} notes',
+    task_one: '{{count}} task',
+    task_other: '{{count}} tasks',
+    role_one: '{{count}} role',
+    role_other: '{{count}} roles',
+    website_one: '{{count}} page',
+    website_other: '{{count}} pages',
+    image_one: '{{count}} image',
+    image_other: '{{count}} images',
+    document_one: '{{count}} document',
+    document_other: '{{count}} documents',
+    folder_one: '{{count}} folder',
+    folder_other: '{{count}} folders',
+    plugin_one: '{{count}} plugin',
+    plugin_other: '{{count}} plugins',
+  },
+} as const

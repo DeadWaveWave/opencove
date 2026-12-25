@@ -5,7 +5,11 @@ import { useTranslation } from '@app/renderer/i18n'
 import { toErrorMessage } from '@app/renderer/shell/utils/format'
 import { DocumentNodeChrome } from './DocumentNodeChrome'
 import { createMediaObjectUrl } from './DocumentNode.media'
-import type { DocumentNodeUnsupportedKind, LoadedDocumentMediaSource } from './DocumentNode.shared'
+import {
+  resolveDocumentPicture,
+  type DocumentNodeUnsupportedKind,
+  type LoadedDocumentMediaSource,
+} from './DocumentNode.shared'
 import {
   useDocumentNodeExternalRefresh,
   type DocumentNodeExternalRefreshState,
@@ -20,6 +24,7 @@ import { useNodeFrameResize } from '../utils/nodeFrameResize'
 import { resolveFilesystemApiForMount } from '../utils/mountAwareFilesystemApi'
 import { resolveCanonicalNodeMinSize } from '../utils/workspaceNodeSizing'
 import { usePublishDocumentDirty } from '../store/useDocumentDirtyStore'
+import { usePublishDocumentPreview } from '../store/useDocumentPreviewStore'
 
 const DOCUMENT_NODE_AUTO_SAVE_DELAY_MS = 650
 // Keep disk refresh ahead of auto-save so dirty drafts can enter conflict state
@@ -62,6 +67,11 @@ export function DocumentNode({
 
   const isDirty = content !== savedContent
   usePublishDocumentDirty(nodeId, isDirty)
+  const picture = useMemo(
+    () => (mediaLoadError ? null : resolveDocumentPicture(mediaSource)),
+    [mediaLoadError, mediaSource],
+  )
+  usePublishDocumentPreview(nodeId, savedContent, picture)
   const displayPath = useMemo(() => decodeUriPathname(uri), [uri])
   const loadMessages = useMemo(
     () => ({

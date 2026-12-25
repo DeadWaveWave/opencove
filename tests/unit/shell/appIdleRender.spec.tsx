@@ -41,7 +41,6 @@ function AppUnderTest({
       onToggleCommandCenter={noop}
       onTogglePerformanceMonitor={noop}
       onClosePerformanceMonitor={noop}
-      onToggleIssueReport={noop}
       onCloseIssueReport={noop}
       onOpenSettings={noop}
       onCheckForUpdates={noop}

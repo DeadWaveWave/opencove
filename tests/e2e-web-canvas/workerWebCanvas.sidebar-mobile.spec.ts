@@ -84,9 +84,11 @@ for (const theme of ['dark', 'light']) {
     const projectButton = page.locator('.workspace-item').filter({ hasText: 'Design system' })
     await projectButton.click()
     await expect(drawer).toBeVisible()
-    await expect(page.locator('.workspace-item--active')).toContainText('Design system')
+    await expect(page.locator('.workspace-item[aria-current="page"]')).toContainText(
+      'Design system',
+    )
     await page.locator('.workspace-item').filter({ hasText: 'OpenCove' }).click()
-    await expect(page.locator('.workspace-item--active')).toContainText('OpenCove')
+    await expect(page.locator('.workspace-item[aria-current="page"]')).toContainText('OpenCove')
     const icon = drawer.locator('.workspace-agent-item [data-cove-node-kind-icon="agent"]')
     await expect(icon).toBeVisible()
     await expect(icon).toHaveAttribute('data-agent-provider', 'codex')
@@ -170,7 +172,7 @@ for (const theme of ['dark', 'light']) {
     await expect(page.locator('.workspace-sidebar--docked')).toBeVisible()
     await expect
       .poll(async () => (await page.getByTestId('workspace-sidebar').boundingBox())?.width)
-      .toBe(332)
+      .toBe(260)
     await expect(page.getByTestId('primary-sidebar-open')).toHaveCount(0)
     await testInfo.attach(`sidebar-${theme}-desktop`, {
       body: await page.screenshot(),

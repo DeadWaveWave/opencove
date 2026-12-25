@@ -2,10 +2,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@app/renderer/components/ui/Button'
 import { SettingRow } from '@app/renderer/components/ui/SettingRow'
 import { Toggle } from '@app/renderer/components/ui/Toggle'
-import { CopyIcon, RefreshIcon } from '@app/renderer/components/ui/pixelIcons'
+import { BugIcon, CopyIcon, RefreshIcon } from '@app/renderer/components/ui/pixelIcons'
 import { useTranslation } from '@app/renderer/i18n'
 import {
   formatBytes,
+  formatClockTime,
   formatInteger,
   formatMs,
   formatSignedBytes,
@@ -24,11 +25,13 @@ import { SettingsGroup, SettingsGroupBody } from './SettingsGroup'
 export function DiagnosticsSection({
   headerButtonEnabled,
   onChangeHeaderButtonEnabled,
+  onReportIssue,
 }: {
   headerButtonEnabled: boolean
   onChangeHeaderButtonEnabled: (enabled: boolean) => void
+  onReportIssue: () => void
 }): React.JSX.Element {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [copyStatus, setCopyStatus] = useState<string | null>(null)
   const copyStatusTimerRef = useRef<number | null>(null)
   const {
@@ -122,6 +125,14 @@ export function DiagnosticsSection({
           <CopyIcon size={18} />
           {t('settingsPanel.diagnostics.copy')}
         </Button>
+        <Button
+          variant="secondary"
+          data-testid="settings-diagnostics-report-issue"
+          onClick={onReportIssue}
+        >
+          <BugIcon size={18} />
+          {t('issueReport.open')}
+        </Button>
         {copyStatus ? <span className="settings-panel__value">{copyStatus}</span> : null}
       </div>
 
@@ -167,7 +178,9 @@ export function DiagnosticsSection({
           <strong>{t('settingsPanel.diagnostics.processTotals')}</strong>
           <span>
             {snapshot
-              ? t('settingsPanel.diagnostics.capturedAt', { time: snapshot.capturedAt })
+              ? t('settingsPanel.diagnostics.capturedAt', {
+                  time: formatClockTime(snapshot.capturedAt, i18n.language),
+                })
               : t('common.loading')}
           </span>
         </div>

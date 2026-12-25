@@ -3,6 +3,7 @@ import { createServer } from 'node:net'
 import { closeSettings } from './m6.endpoints-mounts.integration.helpers'
 import { selectCoveOption } from './workspace-canvas.helpers'
 import { withManagedSshProgress } from './managed-ssh-progress.fixture'
+import { addProjectButton } from './add-project.helpers'
 
 test('Picker reopens an accepted cold bootstrap and automatically loads home when ready', async ({
   browserName,
@@ -12,7 +13,7 @@ test('Picker reopens an accepted cold bootstrap and automatically loads home whe
   await withManagedSshProgress({ uiTheme: 'dark', language: 'en' }, async h => {
     const { window } = h
     await closeSettings(window)
-    await window.getByTestId('workspace-sidebar-add-project').click()
+    await addProjectButton(window).click()
     await window.getByTestId('workspace-project-create-default-location-remote').click()
     await selectCoveOption(window, 'workspace-project-create-default-remote-endpoint', h.endpointId)
     const browse = window.getByTestId('workspace-project-create-default-remote-browse')

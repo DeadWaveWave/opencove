@@ -1,5 +1,9 @@
-import type { WorkspaceState } from '@contexts/workspace/presentation/renderer/types'
-import { useViewportSpaceStore } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/viewportSpace'
+import {
+  useAgentNameWords,
+  useViewportSpaceStore,
+  type AgentNameWords,
+  type WorkspaceState,
+} from '@contexts/workspace/presentation/renderer'
 import { useAgentsNeedingYou } from '../store/useAgentAttentionStore'
 import { findActiveWorkspace, useAppStoreSelection } from '../store/appStoreSelectors'
 import { useAppStore } from '../store/useAppStore'
@@ -11,15 +15,22 @@ import { isDeepEqual } from '../utils/isDeepEqual'
 let lastSummary: {
   workspaces: readonly WorkspaceState[]
   needsYou: ReadonlyMap<string, number>
+  words: AgentNameWords
   summary: AgentActivitySummary
 } | null = null
 
 export function summarizeAgentActivityOnce(
   workspaces: readonly WorkspaceState[],
   needsYou: ReadonlyMap<string, number>,
+  words: AgentNameWords,
 ): AgentActivitySummary {
-  if (lastSummary?.workspaces !== workspaces || lastSummary.needsYou !== needsYou) {
-    lastSummary = { workspaces, needsYou, summary: summarizeAgentActivity(workspaces, needsYou) }
+  if (
+    lastSummary?.workspaces !== workspaces ||
+    lastSummary.needsYou !== needsYou ||
+    lastSummary.words !== words
+  ) {
+    const summary = summarizeAgentActivity(workspaces, needsYou, words)
+    lastSummary = { workspaces, needsYou, words, summary }
   }
   return lastSummary.summary
 }
@@ -30,8 +41,9 @@ export function summarizeAgentActivityOnce(
  */
 export function useAgentActivitySummary(): AgentActivitySummary {
   const needsYou = useAgentsNeedingYou()
+  const words = useAgentNameWords()
   return useAppStoreSelection(
-    state => summarizeAgentActivityOnce(state.workspaces, needsYou),
+    state => summarizeAgentActivityOnce(state.workspaces, needsYou, words),
     isDeepEqual,
   )
 }

@@ -73,7 +73,7 @@ describe('useCanvasViewportCommit', () => {
     const rendered = renderInCanvasDocument(
       () => {
         const store = useStoreApi()
-        useCanvasViewportCommit({ suspended: isSuspended })
+        useCanvasViewportCommit({ workspaceId: current, suspended: isSuspended })
         return store
       },
       { workspaceId: () => current },
@@ -201,7 +201,7 @@ describe('useCanvasViewportCommit', () => {
         const store = useStoreApi()
         const workspaceId = current
         useBEntry(store, workspaceId, entryFirst)
-        useCanvasViewportCommit({ suspended: false })
+        useCanvasViewportCommit({ workspaceId, suspended: false })
         useBEntry(store, workspaceId, !entryFirst)
         return store
       },

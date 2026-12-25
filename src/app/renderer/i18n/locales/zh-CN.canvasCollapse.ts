@@ -1,6 +1,5 @@
 export const zhCNCanvasCollapse = {
   canvasCollapse: {
-    fitCanvas: '显示整个画布',
     collapseWindow: '收起窗口',
     expandWindow: '展开窗口',
     sessionRunning: '会话运行中',

@@ -17,9 +17,7 @@ export async function selectSpaceLabelColorWithRetry(
   )
   const spaceSwitcher =
     payload.verification === 'region'
-      ? window.locator('.workspace-space-region', {
-          has: window.getByTestId(`workspace-space-label-${payload.spaceId}`),
-        })
+      ? window.getByTestId(`workspace-space-region-${payload.spaceId}`)
       : window.locator(`[data-testid="workspace-space-switch-${payload.spaceId}"]`)
   const maxAttempts = payload.attempts ?? 3
 

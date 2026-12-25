@@ -7,20 +7,19 @@ test('waiting frames pulse only opacity and retain static status with motion or 
   try {
     await send('<test-hook-initial-working>')
     await expect(node.locator('.terminal-node__status')).toContainText('Working')
-    const workingRow = window.locator(
-      '.workspace-agent-item--sidebar .workspace-agent-item__status--working',
-    )
-    await expect(workingRow).toContainText('Working')
-    await expect(workingRow.locator('svg')).toHaveCount(0)
-    const textColour = await workingRow.evaluate(el => {
+    const row = window.locator('.workspace-sidebar .workspace-agent-item')
+    await expect(row).toContainText('Working')
+    const mark = row.locator('.agent-status-mark')
+    await expect(mark).toHaveAttribute('data-state', 'working')
+    const workingColour = await mark.evaluate(el => {
       const probe = document.createElement('span')
-      probe.style.color = 'var(--cove-accent-text)'
+      probe.style.color = 'var(--cove-status-working-text)'
       el.append(probe)
       const color = getComputedStyle(probe).color
       probe.remove()
       return color
     })
-    await expect(workingRow).toHaveCSS('color', textColour)
+    await expect(mark).toHaveCSS('color', workingColour)
     await expect(node.locator('.cove-window-halo')).toHaveCount(0)
     await send('<test-hook-waiting>')
     await expect(node).toHaveAttribute('data-cove-window-status', 'waiting')
@@ -126,10 +125,15 @@ for (const mode of ['animated', 'reduced', 'off'] as const) {
         await expect
           .poll(async () => (await records()).flatMap(r => r.animations).map(a => a.name))
           .toContain(name)
-        const glyph = await node.evaluate(el =>
-          getComputedStyle(el).getPropertyValue('--cove-kind-ai-glyph').trim(),
-        )
-        expect((await records()).find(r => r.signal === 'complete')?.color).toBe(glyph)
+        // Finished work flashes in its own pale light, whatever kind of window it ran in.
+        const done = await window.getByTestId('workspace-pixel-wall').evaluate(element => {
+          const probe = element.appendChild(document.createElement('i'))
+          probe.style.color = 'var(--cove-wall-light-done)'
+          const channels = getComputedStyle(probe).color.match(/\d+/g)!.slice(0, 3)
+          probe.remove()
+          return `rgb(${channels.join(' ')})`
+        })
+        expect((await records()).find(r => r.signal === 'complete')?.color).toBe(done)
         const flash = (await records()).flatMap(r => r.animations).find(a => a.name === name)!
         expect(flash.duration).toBe(mode === 'reduced' ? 600 : 1000)
         expect(flash.frames.map(f => f.opacity)).toEqual(

@@ -20,7 +20,7 @@ export const enSettingsPanelAppearanceNext = {
   terminalShell: 'Shell',
   terminalBackground: 'Terminal Background',
   terminalBackgroundHelp:
-    'Transparent puts terminal text on the window’s reading plate. Auto is transparent on macOS and opaque on Windows and Linux. Terminals are always opaque when windows are solid.',
+    'Transparent puts terminal text straight on the window. Auto is transparent on macOS and opaque on Windows and Linux. Terminals are always opaque when panels are solid.',
   terminalBackgroundAuto: 'Auto',
   terminalBackgroundTransparent: 'Transparent',
   terminalBackgroundOpaque: 'Opaque',
@@ -29,14 +29,14 @@ export const enSettingsPanelAppearanceNext = {
   windows: 'Windows',
   windowKindColors: 'Window Kind Colours',
   windowKindColorsHelp:
-    'Colour each window’s icon tile and header by what it is: agents, terminals, tasks, notes and documents, websites and images. Your colour labels stay on the window frame either way.',
-  windowMaterial: 'Window Material',
+    'Colour each window’s icon by what it is: agents, terminals, tasks, notes and documents, websites and images. Your colour labels stay on the window frame either way.',
+  windowMaterial: 'Panel Material',
   windowMaterialHelp:
-    'Glass lets the canvas show through windows, menus and panels; Solid uses opaque colours with no blur. Windows are always solid while the system reduces transparency.',
-  windowMaterialSystemHelp: 'Your system reduces transparency, so windows are solid.',
+    'Glass lets the canvas show through menus and panels; Solid uses opaque colours with no blur. Panels are always solid while the system reduces transparency.',
+  windowMaterialSystemHelp: 'Your system reduces transparency, so panels are solid.',
   windowMaterial_glass: 'Glass',
   windowMaterial_solid: 'Solid',
-  farView: 'Far View',
+  farView: 'Window Cards',
   farViewHelp:
-    'Below 25% zoom, each window becomes a tile with its kind, title and status, and comes back above 28%. Terminals, editors and pages keep running.',
+    'Below 55% zoom, each window becomes a card with its title, status and latest content, and comes back at 60%. Terminals, editors and pages keep running.',
 }

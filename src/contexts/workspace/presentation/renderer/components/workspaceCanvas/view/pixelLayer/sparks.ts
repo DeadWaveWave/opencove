@@ -1,9 +1,8 @@
 import type { PixelRect, PixelViewport } from './geometry'
 import { pointOnFrame } from './perimeter'
 
-export type PixelSparkKind = 'lod' | 'complete' | 'fail'
+export type PixelSparkKind = 'complete' | 'fail'
 const SPECS = {
-  lod: { count: 10, speed: 40, life: 260, gravity: 0 },
   complete: { count: 26, speed: 260, life: 700, gravity: 0 },
   fail: { count: 14, speed: 150, life: 560, gravity: 320 },
 } as const

@@ -219,7 +219,8 @@ export const enSettingsPanel = {
       'Choose how the canvas moves between windows and spaces. Respects reduced motion in system settings.',
     viewportTransition: { fly: 'Zoom Flight', slide: 'Smooth Slide' },
     focusOnClickLabel: 'Auto-focus on Click',
-    focusOnClickHelp: 'Center the canvas on a node when it is clicked.',
+    focusOnClickHelp:
+      'Center the canvas on a window when you click inside it. A click on its header only selects it.',
     focusVisibleCenterLabel: 'Center Within Visible Canvas',
     focusVisibleCenterHelp:
       'When focusing, use the center of the visible canvas. If the left sidebar is open, focus within the remaining space.',
@@ -321,7 +322,7 @@ export const enSettingsPanel = {
     title: 'Shortcuts',
     disableWhenTerminalFocusedLabel: 'Disable shortcuts when terminal is focused',
     disableWhenTerminalFocusedHelp:
-      'When enabled, OpenCove won’t capture app shortcuts while the {{terminal}} is focused.',
+      'When enabled, OpenCove won’t capture app shortcuts while the {{terminal}} is focused, except the Command Center and the ones that take you to another agent, window or view.',
     bindings: 'Keybindings',
     bindingsHelp:
       'Set shortcuts for common actions. Conflicts are resolved by unassigning the other action.',
@@ -348,13 +349,13 @@ export const enSettingsPanel = {
       },
       workspaceCanvas: {
         title: 'Workspace Canvas',
-        help: 'Canvas shortcuts for creating nodes and switching spaces.',
+        help: 'Canvas shortcuts for creating windows and moving around.',
       },
     },
     commands: {
       commandCenterToggle: {
         title: 'Command Center',
-        help: 'Open or close the Command Center.',
+        help: 'Open or close the Command Center. On Windows and Linux, Ctrl+Shift+P does too, even from a terminal, until you choose a key of your own.',
       },
       openSettings: {
         title: 'Settings',
@@ -374,7 +375,7 @@ export const enSettingsPanel = {
       },
       workspaceCanvasCreateSpace: {
         title: 'Create Space',
-        help: 'Create a space from the current selection.',
+        help: 'Make a Space around the selected windows, or an empty one in the centre of the view.',
       },
       workspaceCanvasCreateNote: {
         title: 'Create Note',

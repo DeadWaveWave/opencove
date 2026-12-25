@@ -108,9 +108,7 @@ test.describe('Workspace Canvas - Label Colors', () => {
         window.locator('[data-testid="workspace-space-switch-space-color"]'),
       ).toHaveAttribute('data-cove-label-color', 'blue')
 
-      const region = window.locator('.workspace-space-region', {
-        has: window.locator('[data-testid="workspace-space-label-space-color"]'),
-      })
+      const region = window.getByTestId('workspace-space-region-space-color')
       await expect(region).toHaveAttribute('data-cove-label-color', 'blue')
       await expect(window.locator('.terminal-node__header .cove-label-dot')).toHaveCount(0)
 
@@ -270,7 +268,8 @@ test.describe('Workspace Canvas - Label Colors', () => {
       await expect(blueWrapper).toHaveCSS('pointer-events', 'none')
       await expect(blueWrapper).toHaveCSS('opacity', '0.28')
 
-      await window.locator('[data-testid="workspace-label-color-filter-clear"]').click()
+      await window.locator('[data-testid="workspace-label-color-filter"]').click()
+      await window.locator('[data-testid="workspace-label-color-filter-all"]').click()
       await expect(blueWrapper).not.toHaveClass(/cove-node--filtered-out/)
     } finally {
       await electronApp.close()

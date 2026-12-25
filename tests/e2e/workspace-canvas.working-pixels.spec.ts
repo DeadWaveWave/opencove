@@ -139,6 +139,11 @@ test('uses Cove by default and shows theme-adaptive, switchable Working rims fro
     await window.locator('.settings-panel__close').click()
     await expect(layer).toHaveAttribute('data-cove-pixel-working-node-ids', /.+/)
     await agent.locator('.terminal-node__close').click()
+    await expect(window.getByTestId('workspace-node-delete-confirmation')).toContainText(
+      'in the middle of its turn',
+    )
+    await window.keyboard.press('Enter')
+    await expect(agent).toHaveCount(0)
     await expect(layer).toHaveAttribute('data-cove-pixel-working-node-ids', '')
   } finally {
     await electronApp.close()

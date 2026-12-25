@@ -22,13 +22,20 @@ vi.mock('@xyflow/react', async importOriginal => ({
 
 const selectPendingNodeFocusId = (ui: CanvasUiState) => ui.pendingNodeFocusId
 
-afterEach(() => vi.useRealTimers())
+const canvas = document.createElement('div')
+
+afterEach(() => {
+  vi.useRealTimers()
+  canvas.removeAttribute('data-cove-window-lod')
+})
 
 function renderNodesStore() {
   seedWorkspaceCanvasStore()
   return renderInCanvasDocument(() => {
     // The creator asks for the focus and `CanvasEffects` does it (S9 of #647).
-    useCreatedNodeFocus(useCanvasUi(selectPendingNodeFocusId), useWorkspaceCanvasStoreNodes())
+    useCreatedNodeFocus(useCanvasUi(selectPendingNodeFocusId), useWorkspaceCanvasStoreNodes(), {
+      current: canvas,
+    })
     return useWorkspaceCanvasNodesStore({
       workspaceId: 'workspace-1',
       workspacePath: '',
@@ -92,5 +99,28 @@ describe('created node viewport readiness', () => {
     expect(setCenter).toHaveBeenCalledTimes(1)
     expect(setCenter.mock.calls[0][0]).toBeGreaterThan(2400)
     expect(setCenter.mock.calls[0][1]).toBeGreaterThan(1800)
+  })
+
+  it('opens a new window at a size to use where windows are drawn as cards', () => {
+    vi.useFakeTimers()
+    const setCenter = vi.fn(async () => true)
+    currentFlow.value = {
+      viewportInitialized: true,
+      getViewport: () => ({ x: 0, y: 0, zoom: 0.4 }),
+      setCenter,
+    }
+    const { result } = renderNodesStore()
+    act(() => {
+      result.current.createNoteNode({ x: 300, y: 200 })
+    })
+    act(() => vi.runOnlyPendingTimers())
+    expect(setCenter.mock.calls.at(-1)).toMatchObject({ 2: { zoom: 0.4 } })
+
+    canvas.setAttribute('data-cove-window-lod', 'glance')
+    act(() => {
+      result.current.createNoteNode({ x: 2400, y: 1800 })
+    })
+    act(() => vi.runOnlyPendingTimers())
+    expect(setCenter.mock.calls.at(-1)).toMatchObject({ 2: { zoom: 0.6 } })
   })
 })

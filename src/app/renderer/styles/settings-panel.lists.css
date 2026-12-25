@@ -108,61 +108,11 @@
   margin: 0;
 }
 
-.settings-provider-card {
-  padding: 18px;
-  border: 1px solid var(--cove-border-subtle);
-  border-radius: 14px;
-  background: var(--cove-field);
-}
-
-.settings-provider-card:last-child {
-  border-bottom: 1px solid var(--cove-border-subtle);
-}
-
-.settings-provider-card__header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 18px;
-  gap: 12px;
-}
-
-.settings-provider-card__title {
-  font-size: calc(14px * var(--cove-ui-font-scale));
-  font-weight: 600;
-  color: var(--cove-text);
-}
-
-.settings-provider-card__error {
-  margin-top: 12px;
-  font-size: calc(11px * var(--cove-ui-font-scale));
-  color: var(--cove-label-red);
-}
-
 .settings-agent-list-block {
   display: flex;
   flex-direction: column;
   gap: 10px;
   width: 100%;
-}
-
-.settings-agent-list-block__header {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.settings-agent-list-block__header strong {
-  color: var(--cove-text);
-  font-size: calc(13px * var(--cove-ui-font-scale));
-  font-weight: 600;
-}
-
-.settings-agent-list-block__header span {
-  color: var(--cove-text-muted);
-  font-size: calc(12px * var(--cove-ui-font-scale));
-  line-height: 1.35;
 }
 
 .settings-agent-list-item {
@@ -178,52 +128,6 @@
   gap: 12px;
   min-height: 58px;
   padding: 8px 10px 8px 8px;
-}
-
-.settings-agent-default-choice {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex: 1 1 220px;
-  min-width: 0;
-  cursor: pointer;
-}
-
-.settings-agent-default-choice input {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.settings-agent-default-choice__visual {
-  width: 14px;
-  height: 14px;
-  flex: 0 0 14px;
-  border: 1px solid var(--cove-border);
-  border-radius: 999px;
-  background: transparent;
-  box-shadow: inset 0 0 0 3px var(--cove-field);
-}
-
-.settings-agent-default-choice input:checked + .settings-agent-default-choice__visual {
-  border-color: var(--cove-accent);
-  background: var(--cove-accent);
-}
-
-.settings-agent-default-choice input:focus-visible + .settings-agent-default-choice__visual {
-  outline: 2px solid var(--cove-settings-focus-ring);
-  outline-offset: 2px;
-}
-
-.settings-agent-default-choice__label {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
 }
 
 .settings-agent-list-row__name {
@@ -276,10 +180,6 @@
   min-width: 92px;
 }
 
-.settings-panel button.settings-agent-configure__button {
-  min-width: 86px;
-}
-
 .settings-panel button.settings-agent-install__button[data-status='available'] {
   border-color: transparent;
   color: var(--cove-label-green);
@@ -309,19 +209,6 @@
   border: 1px solid var(--cove-border-subtle);
   border-radius: 10px;
   background: var(--cove-surface);
-}
-
-.settings-agent-configure-panel__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.settings-agent-configure-panel__header strong {
-  color: var(--cove-text);
-  font-size: calc(13px * var(--cove-ui-font-scale));
-  font-weight: 600;
 }
 
 .settings-agent-configure-panel__section {
@@ -381,10 +268,6 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-}
-
-.settings-provider-card .settings-list-item__left {
-  color: var(--cove-text);
 }
 
 .settings-panel .settings-list-item__remove.secondary {

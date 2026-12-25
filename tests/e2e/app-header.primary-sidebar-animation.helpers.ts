@@ -6,15 +6,10 @@ export interface SidebarAnimationSample {
   sidebarVisibility: string
   canvasLeft: number
   shellLeft: number
-  railWidth: number
-  sameRail: boolean
   sameWorkspaceItem: boolean
-  sameProjectIcon: boolean
-  projectIconCenterX: number
-  projectIconCenterY: number
+  workspaceItemLeft: number
+  workspaceItemTop: number
   panelCount: number
-  railSpaceCount: number
-  railAgentCount: number
 }
 
 export interface SidebarAnimationResult {
@@ -42,41 +37,29 @@ export async function sampleSidebarToggle(
 ): Promise<SidebarAnimationResult> {
   return await page.evaluate(async id => {
     const sidebar = document.querySelector('.workspace-sidebar')
-    const railBefore = document.querySelector('[data-testid="workspace-project-rail"]')
     const itemBefore = document.querySelector(`[data-testid="workspace-item-${id}"]`)
-    const iconBefore = itemBefore?.querySelector('.workspace-item__folder-icon')
     const toggle = document.querySelector('[data-testid="app-header-sidebar-toggle"]')
     if (
       !(sidebar instanceof HTMLElement) ||
-      !(railBefore instanceof HTMLElement) ||
       !(itemBefore instanceof HTMLElement) ||
-      !(iconBefore instanceof SVGElement) ||
       !(toggle instanceof HTMLElement)
     ) {
-      throw new Error('Sidebar project rail is not ready for animation measurement')
+      throw new Error('Sidebar is not ready for animation measurement')
     }
 
     const readSample = (): SidebarAnimationSample => {
-      const rail = document.querySelector('[data-testid="workspace-project-rail"]')
       const item = document.querySelector(`[data-testid="workspace-item-${id}"]`)
-      const icon = item?.querySelector('.workspace-item__folder-icon')
-      const iconRect = (icon ?? iconBefore).getBoundingClientRect()
       return {
         sidebarTransition: sidebar.dataset.coveSidebarTransition ?? 'idle',
         sidebarWidth: sidebar.getBoundingClientRect().width,
         sidebarVisibility: getComputedStyle(sidebar).visibility,
         canvasLeft: document.querySelector('.workspace-canvas')!.getBoundingClientRect().left,
         shellLeft: document.querySelector('.app-shell')!.getBoundingClientRect().left,
-        railWidth: rail?.getBoundingClientRect().width ?? 0,
-        sameRail: rail === railBefore,
         sameWorkspaceItem: item === itemBefore,
-        sameProjectIcon: icon === iconBefore,
-        projectIconCenterX: iconRect.x + iconRect.width / 2,
-        projectIconCenterY: iconRect.y + iconRect.height / 2,
+        workspaceItemLeft: itemBefore.getBoundingClientRect().left,
+        workspaceItemTop: itemBefore.getBoundingClientRect().top,
         panelCount: document.querySelectorAll('[data-testid="workspace-sidebar-navigation"]')
           .length,
-        railSpaceCount: rail?.querySelectorAll('.workspace-space-group').length ?? 0,
-        railAgentCount: rail?.querySelectorAll('.workspace-agent-item').length ?? 0,
       }
     }
 

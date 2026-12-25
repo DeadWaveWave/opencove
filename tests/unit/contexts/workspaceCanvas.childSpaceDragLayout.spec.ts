@@ -66,7 +66,7 @@ function makeMoveDragState(options: {
     spaceId: options.spaceId,
     startFlow: { x: 0, y: 0 },
     startClient: { x: 0, y: 0 },
-    shiftKey: false,
+    togglesSelection: false,
     initialRect: options.initialRect,
     allNodePositions: new Map(
       options.nodes.map(node => [node.id, { x: node.position.x, y: node.position.y }]),
@@ -97,7 +97,7 @@ function makeResizeDragState(options: {
     spaceId: options.spaceId,
     startFlow: { x: 0, y: 0 },
     startClient: { x: 0, y: 0 },
-    shiftKey: false,
+    togglesSelection: false,
     initialRect: options.initialRect,
     allNodePositions: new Map(),
     initialNodePositions: new Map(),

@@ -48,7 +48,6 @@ test.describe('Primary Sidebar Toggle', () => {
       })
       const sidebar = window.getByTestId('workspace-sidebar')
       const toggle = window.getByTestId('app-header-sidebar-toggle')
-      const rail = window.getByTestId('workspace-project-rail')
       const settings = sidebar.getByTestId('app-header-settings')
       const footer = sidebar.getByTestId('workspace-sidebar-footer')
       await expect(toggle).toHaveAttribute('aria-expanded', 'true')
@@ -56,14 +55,12 @@ test.describe('Primary Sidebar Toggle', () => {
       await expect(toggle).not.toHaveAttribute('aria-haspopup')
       await expect(settings).toBeVisible()
       await expect(window.locator('.app-header').getByTestId('app-header-settings')).toHaveCount(0)
-      expect(
-        await footer.evaluate(element => element.parentElement?.lastElementChild === element),
-      ).toBe(true)
+      await expect(footer).toBeVisible()
       const bottomGap = await sidebar.evaluate(element => {
         const footerElement = element.querySelector('.workspace-sidebar__footer')!
         return element.getBoundingClientRect().bottom - footerElement.getBoundingClientRect().bottom
       })
-      expect(bottomGap).toBeLessThanOrEqual(12)
+      expect(bottomGap).toBeLessThanOrEqual(1)
       await settings.click()
       await expect(window.getByTestId('settings-panel-search')).toBeFocused()
       await window.getByTestId('settings-panel-close').click()
@@ -72,7 +69,7 @@ test.describe('Primary Sidebar Toggle', () => {
         body: await window.screenshot(),
         contentType: 'image/png',
       })
-      await expect(rail.locator('.workspace-project-rail__project')).toHaveCount(2)
+      await expect(sidebar.locator('.workspace-item')).toHaveCount(2)
       await expect(
         window.getByTestId('workspace-project-navigation-workspace-toggle-a'),
       ).toBeVisible()

@@ -20,7 +20,7 @@ export const zhCNSettingsPanelAppearanceNext = {
   terminalShell: 'Shell',
   terminalBackground: '终端背景',
   terminalBackgroundHelp:
-    '透明时，终端文字直接显示在窗口的阅读底板上。自动：macOS 透明，Windows 和 Linux 不透明。窗口是实色时，终端总是不透明。',
+    '透明时，终端文字直接显示在窗口上。自动：macOS 透明，Windows 和 Linux 不透明。面板是实色时，终端总是不透明。',
   terminalBackgroundAuto: '自动',
   terminalBackgroundTransparent: '透明',
   terminalBackgroundOpaque: '不透明',
@@ -29,14 +29,14 @@ export const zhCNSettingsPanelAppearanceNext = {
   windows: '窗口',
   windowKindColors: '窗口类别色',
   windowKindColorsHelp:
-    '按窗口的类别给图标方块和标题栏着色：Agent、终端、任务、笔记与文档、网页与图片。无论开关，你设置的颜色标记都显示在窗口外框上。',
-  windowMaterial: '窗口材质',
+    '按窗口的类别给图标着色：Agent、终端、任务、笔记与文档、网页与图片。无论开关，你设置的颜色标记都显示在窗口外框上。',
+  windowMaterial: '面板材质',
   windowMaterialHelp:
-    '玻璃让画布透过窗口、菜单和面板；实色使用不透明的颜色、不做模糊。系统开启「减少透明度」时窗口总是实色。',
-  windowMaterialSystemHelp: '系统已开启减少透明度，窗口使用实色。',
+    '玻璃让画布透过菜单和面板；实色使用不透明的颜色、不做模糊。系统开启「减少透明度」时面板总是实色。',
+  windowMaterialSystemHelp: '系统已开启减少透明度，面板使用实色。',
   windowMaterial_glass: '玻璃',
   windowMaterial_solid: '实色',
-  farView: '远景',
+  farView: '速览卡片',
   farViewHelp:
-    '缩小到 25% 以下时，每个窗口变成带类别、标题和状态的方块，放大到 28% 以上恢复。终端、编辑器和网页照常运行。',
+    '缩小到 55% 以下时，每个窗口变成一张卡片，显示标题、状态和最新内容，放大到 60% 恢复。终端、编辑器和网页照常运行。',
 }

@@ -81,9 +81,9 @@ test('restores sidebar and arrange preferences after a cold restart', async ({
     const preserveWindowSizes = window.locator(
       '[data-testid="workspace-context-arrange-preserve-window-sizes"]',
     )
-    await expect(preserveWindowSizes.locator('svg')).toHaveCount(0)
+    await expect(preserveWindowSizes).toHaveAttribute('aria-checked', 'false')
     await preserveWindowSizes.click()
-    await expect(preserveWindowSizes.locator('svg')).toHaveCount(1)
+    await expect(preserveWindowSizes).toHaveAttribute('aria-checked', 'true')
 
     await quitApp(electronApp)
     electronApp = null
@@ -96,10 +96,8 @@ test('restores sidebar and arrange preferences after a cold restart', async ({
     await expect(window.locator('.app-shell--sidebar-collapsed')).toHaveCount(1)
     await openArrangeMenu(window)
     await expect(
-      window
-        .locator('[data-testid="workspace-context-arrange-preserve-window-sizes"]')
-        .locator('svg'),
-    ).toHaveCount(1)
+      window.locator('[data-testid="workspace-context-arrange-preserve-window-sizes"]'),
+    ).toHaveAttribute('aria-checked', 'true')
 
     await window.keyboard.press('Escape')
     await window.locator('.react-flow__controls-fitview').click()
@@ -107,8 +105,8 @@ test('restores sidebar and arrange preferences after a cold restart', async ({
     await expect(spaceMenu).toBeInViewport()
     await spaceMenu.click()
     await expect(
-      window.locator('[data-testid="workspace-space-action-preserve-window-sizes"] svg'),
-    ).toHaveCount(1)
+      window.locator('[data-testid="workspace-space-action-preserve-window-sizes"]'),
+    ).toHaveAttribute('aria-pressed', 'true')
 
     await testInfo.attach('restored-ui-preferences', {
       body: await window.screenshot(),

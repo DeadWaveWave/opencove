@@ -17,6 +17,7 @@ import {
   lodOf,
   setZoom,
   SYNC_REFRESH_NAME,
+  windowLodOf,
 } from './workspace-canvas.far-view.helpers'
 import {
   closeWebsiteTestServer,
@@ -97,6 +98,14 @@ test('far view draws windows as tiles and leaves running terminals untouched', a
     expect(await lodOf(window)).toBe('far')
     await setZoom(window, 0.3)
     await expect.poll(() => lodOf(window)).toBe('near')
+    // Cards stand for the windows until they are large enough to use again, at 60%.
+    await setZoom(window, 0.58)
+    expect(await windowLodOf(window)).toBe('glance')
+    await expect(noteTile).toContainText('Release notes')
+    await expect(runtime).toHaveCSS('content-visibility', 'hidden')
+    expect(await readTerminal(window)).toEqual(before)
+    await setZoom(window, 0.62)
+    await expect.poll(() => windowLodOf(window)).toBe('live')
     await expect(window.getByTestId('workspace-far-view')).toHaveCount(0)
     await expect(runtime).toHaveCSS('content-visibility', 'visible')
 
@@ -168,6 +177,7 @@ test('far view draws windows as tiles and leaves running terminals untouched', a
     await window.getByTestId('settings-panel-close').click()
     await setZoom(window, 0.15)
     expect(await lodOf(window)).toBe('near')
+    expect(await windowLodOf(window)).toBe('live')
     await expect(window.getByTestId('workspace-far-view')).toHaveCount(0)
   } finally {
     await electronApp.close()
@@ -353,8 +363,9 @@ async function checkZoomWindowCommits(reducedTransparency: boolean) {
     expect(await readTerminal(window)).toEqual(terminalBefore)
 
     // An active native website deliberately swaps to a snapshot once, and back once. Its header
-    // may commit at these real presentation transitions, never at every zoom frame.
-    await setZoom(window, 0.7)
+    // may commit at these real presentation transitions, never at every zoom frame. The gesture
+    // ends above 60%, where no card stands for the window.
+    await setZoom(window, 1)
     await enableWebsiteWindowPolicy(window)
     await window.locator('.website-node__viewport').click({ position: { x: 50, y: 50 } })
     await expect

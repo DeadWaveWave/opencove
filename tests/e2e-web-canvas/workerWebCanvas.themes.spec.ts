@@ -179,7 +179,7 @@ test('remote theme assets, typography and iframe context survive switches, recov
     })
 
     await selectTheme(page, 'light')
-    await expect(header).toHaveCSS('height', '34px')
+    await expect(header).toHaveCSS('height', '36px')
     await expect(icon).toHaveCSS('background-image', 'none')
     await expect(icon.locator(':scope > *').first()).toHaveCSS('visibility', 'visible')
     await expect(page.locator('style[data-cove-theme-stylesheet]')).toHaveCount(0)
@@ -200,7 +200,7 @@ test('remote theme assets, typography and iframe context survive switches, recov
     // An unavailable plugin theme falls back to the default theme, Cove dark.
     await expect(page.locator('html')).toHaveAttribute('data-cove-theme-id', 'dark')
     await expect(page.locator('style[data-cove-theme-stylesheet]')).toHaveCount(0)
-    await expect(header).toHaveCSS('height', '34px')
+    await expect(header).toHaveCSS('height', '36px')
     await expect(page.getByTestId('control-center-current-theme')).toHaveCount(0)
     await expect(page.getByTestId('control-center').getByRole('status')).toContainText(
       'unavailable',

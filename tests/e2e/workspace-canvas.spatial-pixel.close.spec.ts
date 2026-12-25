@@ -127,6 +127,9 @@ async function closeAndObserveBurst(
   const expected = await readKindEffectColors(page, kind === 'note' ? 'knowledge' : 'shell')
   await installPixelDrawProbe(page, 'workspace-pixel-assembly')
   await node(page, id).locator(`.${kind}-node__close`).click()
+  if (kind === 'note') {
+    await page.getByTestId('workspace-node-delete-confirm').click()
+  }
   // The renderer records removal and painted scatter together. A Playwright round-trip
   // can outlast the 420ms burst on a loaded runner, so poll the retained observation.
   try {
@@ -273,6 +276,7 @@ test.describe('Workspace Canvas - Spatial Pixel Close', () => {
       await seedCloseScene(page)
       await observeBursts(page)
       await node(page, NOTE_ID).locator('.note-node__close').click()
+      await page.getByTestId('workspace-node-delete-confirm').click()
       await expect(node(page, NOTE_ID)).toHaveCount(0)
       await node(page, TERMINAL_ID).locator('.terminal-node__close').click()
       await expect(node(page, TERMINAL_ID)).toHaveCount(0)

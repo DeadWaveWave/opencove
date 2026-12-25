@@ -2,6 +2,7 @@ import React from 'react'
 import type { Edge, Node } from '@xyflow/react'
 import { LABEL_COLORS, type LabelColor } from '@shared/types/labelColor'
 import type { TerminalNodeData, WorkspaceSpaceState } from '../../../types'
+import { windowCardNameIds } from '../view/farTiles'
 
 type NodeWithEffectiveLabelColor = Node<TerminalNodeData> & {
   data: TerminalNodeData & { effectiveLabelColor?: LabelColor | null }
@@ -44,10 +45,13 @@ export function useWorkspaceCanvasLabelColorFilter({
         data = { ...node.data, effectiveLabelColor }
         dataCache.set(node.data, data)
       }
+      const cardName = windowCardNameIds(node.id)
       const projected = {
         ...node,
         domAttributes: {
           ...node.domAttributes,
+          // While it is a card a window hides its content, so it is called what the card says.
+          'aria-labelledby': `${cardName.title} ${cardName.state}`,
           'data-cove-label-color': effectiveLabelColor ?? undefined,
         },
         data,

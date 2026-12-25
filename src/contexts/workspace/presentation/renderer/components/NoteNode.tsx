@@ -10,11 +10,11 @@ import { shouldStopWheelPropagation } from './taskNode/helpers'
 import { resolveCanonicalNodeMinSize } from '../utils/workspaceNodeSizing'
 import { normalizeMarkdownFileName } from './NoteNode.markdown'
 import { InlineNodeTitleEditor } from './shared/InlineNodeTitleEditor'
+import { NoteNodeBody } from './NoteNodeBody'
 import { NoteNodeActionsMenu } from './NoteNodeActionsMenu'
 import { NodeKindIcon } from './shared/NodeKindIcon'
 import { WindowHeader } from './shared/WindowHeader'
-import { WindowPlate } from './shared/WindowPlate'
-import { isWindowTitleGesture } from './shared/windowTitleGesture'
+import { isWindowHeader, isWindowTitleGesture } from './shared/windowTitleGesture'
 
 interface NoteNodeInteractionOptions {
   normalizeViewport?: boolean
@@ -168,7 +168,10 @@ export function NoteNode({
         }
 
         event.stopPropagation()
-        onInteractionStart?.({ shiftKey: event.shiftKey })
+        onInteractionStart?.({
+          normalizeViewport: !isWindowHeader(targetElement),
+          shiftKey: event.shiftKey,
+        })
       }}
       onWheel={event => {
         if (shouldStopWheelPropagation(event.currentTarget)) {
@@ -206,26 +209,7 @@ export function NoteNode({
         }
         close={{ label: t('noteNode.deleteNote'), className: 'note-node__close', onClose }}
       />
-
-      <WindowPlate kind="knowledge" />
-      <textarea
-        data-cove-part="window-body"
-        className="note-node__textarea nodrag nowheel"
-        data-testid="note-node-textarea"
-        value={text}
-        onPointerDownCapture={event => {
-          event.stopPropagation()
-        }}
-        onPointerDown={event => {
-          event.stopPropagation()
-        }}
-        onClick={event => {
-          event.stopPropagation()
-        }}
-        onChange={event => {
-          onTextChange(event.target.value)
-        }}
-      />
+      <NoteNodeBody text={text} onTextChange={onTextChange} />
 
       <NodeResizeHandles
         classNamePrefix="task-node"

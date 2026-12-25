@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Dialog } from '@app/renderer/components/ui/Dialog'
 import { applyUiLanguage } from '@app/renderer/i18n'
 import type { WorkspaceState } from '@contexts/workspace/presentation/renderer/types'
+import { useViewportSpaceStore } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/viewportSpace'
 import { CommandCenter } from './CommandCenter'
 
 vi.mock('../hooks/useWorkspaceMountSummaries', () => ({
@@ -50,6 +51,8 @@ const actions = {
   onTogglePrimarySidebar: vi.fn(),
   onAddWorkspace: vi.fn(),
   onSelectNode: vi.fn(),
+  onNextAttention: vi.fn(),
+  onReportIssue: vi.fn(),
 }
 
 function Harness() {
@@ -136,6 +139,21 @@ describe('Command Center interaction', () => {
     expect(screen.getByTestId('app-shell').inert).toBe(false)
   })
 
+  it('scrolls the selected result clear of the fade at the end of the list', () => {
+    render(<Harness />)
+    const input = openCommands()
+    const list = screen.getByRole('listbox')
+    list.style.paddingBottom = '20px'
+    vi.spyOn(list, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 600, 200))
+    const next = screen.getAllByRole('option')[1]!
+    vi.spyOn(next, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 190, 600, 32))
+
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+
+    expect(next).toHaveAttribute('aria-selected', 'true')
+    expect(list.scrollTop).toBe(42)
+  })
+
   it('does not execute IME Enter or a stale selection after the query has no matches', () => {
     render(<Harness />)
     const input = openCommands()
@@ -154,6 +172,7 @@ describe('Command Center interaction', () => {
   })
 
   it('retains searchable paths without displaying them, along with project and Space identity', () => {
+    useViewportSpaceStore.getState().report('local', 'ui')
     render(<Harness />)
     const input = openCommands()
     const dialog = screen.getByTestId('command-center')
@@ -198,5 +217,23 @@ describe('Command Center interaction', () => {
     fireEvent.click(screen.getByTestId('command-center-close'))
     act(() => vi.runOnlyPendingTimers())
     expect(document.activeElement).toBe(screen.getByTestId('app-header-command-center'))
+  })
+
+  it('reports an issue, also while there is no project yet', () => {
+    render(
+      <CommandCenter
+        {...actions}
+        isOpen
+        activeWorkspace={null}
+        workspaces={[]}
+        isPrimarySidebarCollapsed={false}
+        onClose={() => undefined}
+        onOpenSettings={() => undefined}
+      />,
+    )
+    const input = screen.getByRole('combobox')
+    fireEvent.change(input, { target: { value: 'report' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(actions.onReportIssue).toHaveBeenCalledOnce()
   })
 })

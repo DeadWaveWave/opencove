@@ -1,0 +1,191 @@
+/*
+ * A line to an agent (SessionReplyField): the field, then one quiet row that says whether the
+ * message arrived. In screen px like the card it sits on.
+ */
+.session-reply {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-family: var(--cove-font-ui);
+  font-size: var(--cove-font-size-secondary);
+  line-height: calc(18px * var(--cove-ui-font-scale));
+  cursor: default;
+}
+
+.session-reply__field {
+  display: flex;
+  align-items: flex-end;
+  border: 1px solid var(--cove-border-subtle);
+  border-radius: var(--cove-radius-xs);
+  background: color-mix(in srgb, var(--cove-text) 4%, transparent);
+  transition: border-color 120ms var(--cove-ease-standard);
+}
+
+.session-reply__field:hover {
+  border-color: var(--cove-border);
+}
+
+.session-reply__field:focus-within {
+  border-color: var(--cove-focus-ring);
+}
+
+/* Grows with the text from one line to four, then scrolls. */
+.session-reply__input {
+  flex: 1;
+  box-sizing: content-box;
+  min-width: 0;
+  height: 1lh;
+  max-height: 4lh;
+  padding: 0 var(--cove-spacing-2);
+  overflow-y: auto;
+  /* Space that scrolled text does not show in, as it does in padding. */
+  border: 0 solid transparent;
+  border-block-width: 5px;
+  outline: none;
+  background: none;
+  color: var(--cove-text);
+  font: inherit;
+  resize: none;
+  scrollbar-width: none;
+  cursor: text;
+}
+
+@supports (field-sizing: content) {
+  .session-reply__input {
+    height: auto;
+    field-sizing: content;
+  }
+}
+
+.session-reply__input::placeholder {
+  color: var(--cove-text-faint);
+  opacity: 1;
+}
+
+.session-reply__input:read-only {
+  color: var(--cove-text-muted);
+}
+
+/* There is nothing to send yet: the place stays, so typing moves nothing. */
+.session-reply__send {
+  flex: none;
+  margin: var(--cove-spacing-1);
+  transition: opacity 120ms var(--cove-ease-standard);
+}
+
+.session-reply__send:disabled {
+  opacity: 0;
+}
+
+.session-reply__note,
+.session-reply__target {
+  display: flex;
+  align-items: center;
+  gap: var(--cove-spacing-2);
+  min-width: 0;
+  min-height: 24px;
+}
+
+.session-reply__note:empty {
+  display: none;
+}
+
+.session-reply__field + .session-reply__note {
+  margin-top: var(--cove-spacing-1);
+}
+
+.session-reply__text {
+  display: flex;
+  align-items: center;
+  gap: var(--cove-spacing-2);
+  min-width: 0;
+  color: var(--cove-text-muted);
+}
+
+.session-reply__note > .session-reply__text {
+  flex: 1;
+  text-wrap: pretty;
+}
+
+.session-reply__text > svg {
+  flex: none;
+}
+
+.session-reply__text--waiting > svg {
+  color: var(--cove-status-waiting-text);
+}
+
+.session-reply__open {
+  flex: none;
+  margin-inline-end: calc(-1 * var(--cove-spacing-2));
+  color: var(--cove-text);
+  font-weight: var(--cove-font-weight-medium);
+}
+
+.session-reply__targets {
+  max-height: 152px;
+  margin: var(--cove-spacing-2) 0 0;
+  padding: 0 0 0 var(--cove-spacing-1);
+  overflow-y: auto;
+  list-style: none;
+  scrollbar-width: none;
+}
+
+.session-reply__target {
+  min-height: 28px;
+}
+
+.session-reply__target > svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+/* What happened to a message may wrap; whom it went to stays readable. */
+.session-reply__title {
+  flex: 1 0 40%;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--cove-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.session-reply__mark {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.session-reply__mark > i {
+  width: 3px;
+  height: 3px;
+  background: var(--cove-status-working-text);
+  animation: session-reply-step 1.2s steps(1) infinite;
+}
+
+.session-reply__mark > i:nth-child(2) {
+  animation-delay: 200ms;
+}
+
+.session-reply__mark > i:nth-child(3) {
+  animation-delay: 400ms;
+}
+
+@keyframes session-reply-step {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .session-reply__mark > i {
+    animation: none;
+  }
+}
+
+/* To several agents at once, above the selection bar (MessageSelectedAgents). */
+.message-selected-agents {
+  box-sizing: border-box;
+  width: min(440px, calc(100vw - 32px));
+  padding: var(--cove-spacing-3);
+}

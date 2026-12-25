@@ -15,7 +15,10 @@ import { enforceSingleInstance } from './singleInstance'
 import { setRuntimeIconTestState } from './iconTestHarness'
 import { installSystemNotificationTestHarness } from '../../contexts/system/presentation/main-ipc/systemNotifications'
 import { boundDockIconImage, resolveRuntimeIconPath } from './runtimeIcon'
-import { resolveTitleBarOverlay } from './ipc/registerWindowChromeIpcHandlers'
+import {
+  resolveTitleBarOverlay,
+  TRAFFIC_LIGHT_POSITION,
+} from './ipc/registerWindowChromeIpcHandlers'
 import { createApprovedWorkspaceStore } from '../../contexts/workspace/infrastructure/approval/ApprovedWorkspaceStore'
 import { resolveHomeWorkerEndpoint } from './worker/resolveHomeWorkerEndpoint'
 import { createHomeWorkerEndpointResolver } from './worker/homeWorkerEndpointResolver'
@@ -29,6 +32,7 @@ import { createRendererFailureContext, getProcessFailureContext } from './proces
 import { scheduleRendererRecovery } from './rendererCrashRecovery'
 import { registerQuickPhrasesContextMenu } from './contextMenu/registerQuickPhrasesContextMenu'
 import { registerQuitCoordinator } from './quitCoordinator'
+import { resolveApplicationMenu } from './applicationMenu'
 import { registerApplicationShortcuts } from './applicationShortcuts'
 import { broadcastWindowFullScreen } from './ipc/windowFullScreen'
 import { broadcastWindowFocus } from './ipc/windowFocus'
@@ -173,7 +177,9 @@ function createWindow(): void {
     ...(keepRendererActiveWhenHidden ? { paintWhenInitiallyHidden: true } : {}),
     ...(placeWindowOffscreen ? { x: E2E_OFFSCREEN_COORDINATE, y: E2E_OFFSCREEN_COORDINATE } : {}),
     autoHideMenuBar: true,
-    ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset' } : {}),
+    ...(process.platform === 'darwin'
+      ? { titleBarStyle: 'hiddenInset', trafficLightPosition: TRAFFIC_LIGHT_POSITION }
+      : {}),
     ...(process.platform === 'win32'
       ? {
           titleBarStyle: 'hidden',
@@ -351,44 +357,7 @@ app.whenReady().then(async () => {
   // Set app user model id for windows
   electronApp.setAppUserModelId(resolveAppUserModelId())
 
-  // Custom macOS menu: zoom roles (resetZoom/zoomIn/zoomOut) are intentionally omitted.
-  // Those roles call webContents.setZoomLevel() on the main window, which changes the
-  // page zoom factor. Page zoom breaks native WebContentsView positioning (same coordinate
-  // mismatch as visual zoom — see setVisualZoomLevelLimits comment above). Canvas zoom
-  // is handled by the renderer's trackpad/wheel gesture handlers instead.
-  if (process.platform === 'darwin') {
-    Menu.setApplicationMenu(
-      Menu.buildFromTemplate([
-        {
-          role: 'appMenu',
-          submenu: [
-            { role: 'about' },
-            { type: 'separator' },
-            { role: 'services' },
-            { type: 'separator' },
-            { role: 'hide' },
-            { role: 'hideOthers' },
-            { role: 'unhide' },
-            { type: 'separator' },
-            { role: 'quit', accelerator: '' },
-          ],
-        },
-        { role: 'fileMenu', submenu: [] },
-        { role: 'editMenu' },
-        {
-          label: 'View',
-          submenu: [
-            { role: 'reload' },
-            { role: 'forceReload' },
-            { role: 'toggleDevTools' },
-            { type: 'separator' },
-            { role: 'togglefullscreen' },
-          ],
-        },
-        { role: 'windowMenu' },
-      ]),
-    )
-  }
+  Menu.setApplicationMenu(Menu.buildFromTemplate(resolveApplicationMenu(process.platform)))
 
   // Default open or close DevTools by F12 in development
   // and ignore CommandOrControl + R in production.

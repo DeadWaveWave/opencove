@@ -1,5 +1,5 @@
 import React from 'react'
-import { CheckIcon } from '@app/renderer/components/ui/pixelIcons'
+import { MenuCheckboxItem, MenuSeparator } from '@app/renderer/components/ui/Menu'
 import { ViewportMenuSurface } from '@app/renderer/components/ViewportMenuSurface'
 import { useTranslation } from '@app/renderer/i18n'
 import type { WorkspaceSpaceState } from '../../../types'
@@ -9,20 +9,6 @@ import type {
 } from '../../../utils/workspaceArrange'
 
 export type ArrangeScope = 'all' | 'canvas' | 'space'
-
-function renderMark(checked: boolean): React.JSX.Element {
-  return checked ? (
-    <CheckIcon className="workspace-context-menu__mark" />
-  ) : (
-    <span className="workspace-context-menu__mark" aria-hidden="true" />
-  )
-}
-
-// Arrange options communicate their current value with the checkmark in the
-// leading gutter. Keep the pressed state for assistive technology, while
-// opting out of the generic menu selected outline (which is useful for other
-// toggle menus but makes this dense settings list look like a set of cards).
-const CHECKMARK_ONLY_CLASS = 'workspace-context-menu__checkmark-only'
 
 export function WorkspaceContextArrangeBySubmenu({
   submenuRef,
@@ -35,10 +21,12 @@ export function WorkspaceContextArrangeBySubmenu({
   arrangeOrder,
   arrangeSpaceFit,
   preserveWindowSizes,
+  magneticSnappingEnabled,
   onSelectScope,
   onSelectOrder,
   onSelectSpaceFit,
   onSelectPreserveWindowSizes,
+  onToggleMagneticSnapping,
   onBack,
   onDismiss,
 }: {
@@ -52,10 +40,12 @@ export function WorkspaceContextArrangeBySubmenu({
   arrangeOrder: WorkspaceArrangeOrder
   arrangeSpaceFit: WorkspaceArrangeSpaceFit
   preserveWindowSizes: boolean
+  magneticSnappingEnabled: boolean
   onSelectScope: (scope: ArrangeScope) => void
   onSelectOrder: (order: WorkspaceArrangeOrder) => void
   onSelectSpaceFit: (fit: WorkspaceArrangeSpaceFit) => void
   onSelectPreserveWindowSizes: (enabled: boolean) => void
+  onToggleMagneticSnapping: () => void
   onBack: () => void
   onDismiss: () => void
 }): React.JSX.Element {
@@ -64,6 +54,8 @@ export function WorkspaceContextArrangeBySubmenu({
   return (
     <ViewportMenuSurface
       open={true}
+      role="menu"
+      aria-label={t('workspaceContextMenu.arrangeBy')}
       mobileTitle={t('workspaceContextMenu.arrangeBy')}
       isSubmenu
       onBack={onBack}
@@ -80,136 +72,80 @@ export function WorkspaceContextArrangeBySubmenu({
         maxHeight: style.maxHeight,
       }}
     >
-      <button
-        type="button"
-        className={CHECKMARK_ONLY_CLASS}
+      <MenuCheckboxItem
         data-testid="workspace-context-arrange-scope-all"
-        aria-pressed={arrangeScope === 'all'}
+        checked={arrangeScope === 'all'}
         disabled={!canArrangeAll}
-        onClick={() => {
-          onSelectScope('all')
-        }}
+        onCheckedChange={() => onSelectScope('all')}
       >
-        {renderMark(arrangeScope === 'all')}
-        <span className="workspace-context-menu__label">{t('workspaceArrangeMenu.scopeAll')}</span>
-      </button>
-      <button
-        type="button"
-        className={CHECKMARK_ONLY_CLASS}
+        {t('workspaceArrangeMenu.scopeAll')}
+      </MenuCheckboxItem>
+      <MenuCheckboxItem
         data-testid="workspace-context-arrange-scope-canvas"
-        aria-pressed={arrangeScope === 'canvas'}
+        checked={arrangeScope === 'canvas'}
         disabled={!canArrangeCanvas}
-        onClick={() => {
-          onSelectScope('canvas')
-        }}
+        onCheckedChange={() => onSelectScope('canvas')}
       >
-        {renderMark(arrangeScope === 'canvas')}
-        <span className="workspace-context-menu__label">
-          {t('workspaceArrangeMenu.scopeCanvas')}
-        </span>
-      </button>
+        {t('workspaceArrangeMenu.scopeCanvas')}
+      </MenuCheckboxItem>
       {hitSpace ? (
-        <button
-          type="button"
-          className={CHECKMARK_ONLY_CLASS}
+        <MenuCheckboxItem
           data-testid="workspace-context-arrange-scope-space"
-          aria-pressed={arrangeScope === 'space'}
+          checked={arrangeScope === 'space'}
           disabled={!canArrangeHitSpace}
-          onClick={() => {
-            onSelectScope('space')
-          }}
+          onCheckedChange={() => onSelectScope('space')}
         >
-          {renderMark(arrangeScope === 'space')}
-          <span className="workspace-context-menu__label">
-            {t('workspaceArrangeMenu.scopeSpace')}
-          </span>
-        </button>
+          {t('workspaceArrangeMenu.scopeSpace')}
+        </MenuCheckboxItem>
       ) : null}
 
-      <div className="workspace-context-menu__separator" />
-
-      <button
-        type="button"
-        className={CHECKMARK_ONLY_CLASS}
+      <MenuSeparator />
+      <MenuCheckboxItem
         data-testid="workspace-context-arrange-order-position"
-        aria-pressed={arrangeOrder === 'position'}
-        onClick={() => {
-          onSelectOrder('position')
-        }}
+        checked={arrangeOrder === 'position'}
+        onCheckedChange={() => onSelectOrder('position')}
       >
-        {renderMark(arrangeOrder === 'position')}
-        <span className="workspace-context-menu__label">
-          {t('workspaceArrangeMenu.orderPosition')}
-        </span>
-      </button>
-      <button
-        type="button"
-        className={CHECKMARK_ONLY_CLASS}
+        {t('workspaceArrangeMenu.orderPosition')}
+      </MenuCheckboxItem>
+      <MenuCheckboxItem
         data-testid="workspace-context-arrange-order-created"
-        aria-pressed={arrangeOrder === 'createdAt'}
-        onClick={() => {
-          onSelectOrder('createdAt')
-        }}
+        checked={arrangeOrder === 'createdAt'}
+        onCheckedChange={() => onSelectOrder('createdAt')}
       >
-        {renderMark(arrangeOrder === 'createdAt')}
-        <span className="workspace-context-menu__label">
-          {t('workspaceArrangeMenu.orderCreatedAt')}
-        </span>
-      </button>
+        {t('workspaceArrangeMenu.orderCreatedAt')}
+      </MenuCheckboxItem>
 
-      <div className="workspace-context-menu__separator" />
-      <div className="workspace-context-menu__section-title">
-        {t('workspaceArrangeMenu.windowSize')}
-      </div>
-
-      <button
-        type="button"
-        className={CHECKMARK_ONLY_CLASS}
-        data-testid="workspace-context-arrange-preserve-window-sizes"
-        aria-pressed={preserveWindowSizes}
-        onClick={() => {
-          onSelectPreserveWindowSizes(!preserveWindowSizes)
-        }}
-      >
-        {renderMark(preserveWindowSizes)}
-        <span className="workspace-context-menu__label">
-          {t('workspaceArrangeMenu.preserveWindowSizes')}
-        </span>
-      </button>
-
-      <div className="workspace-context-menu__separator" />
-      <div className="workspace-context-menu__section-title">
-        {t('workspaceArrangeMenu.spaceFit')}
-      </div>
-
-      <button
-        type="button"
-        className={CHECKMARK_ONLY_CLASS}
+      <MenuSeparator />
+      <MenuCheckboxItem
         data-testid="workspace-context-arrange-space-fit-tight"
-        aria-pressed={arrangeSpaceFit === 'tight'}
-        onClick={() => {
-          onSelectSpaceFit('tight')
-        }}
+        checked={arrangeSpaceFit === 'tight'}
+        onCheckedChange={() => onSelectSpaceFit('tight')}
       >
-        {renderMark(arrangeSpaceFit === 'tight')}
-        <span className="workspace-context-menu__label">
-          {t('workspaceArrangeMenu.spaceFitTight')}
-        </span>
-      </button>
-      <button
-        type="button"
-        className={CHECKMARK_ONLY_CLASS}
+        {t('workspaceArrangeMenu.spaceFitTight')}
+      </MenuCheckboxItem>
+      <MenuCheckboxItem
         data-testid="workspace-context-arrange-space-fit-keep"
-        aria-pressed={arrangeSpaceFit === 'keep'}
-        onClick={() => {
-          onSelectSpaceFit('keep')
-        }}
+        checked={arrangeSpaceFit === 'keep'}
+        onCheckedChange={() => onSelectSpaceFit('keep')}
       >
-        {renderMark(arrangeSpaceFit === 'keep')}
-        <span className="workspace-context-menu__label">
-          {t('workspaceArrangeMenu.spaceFitKeep')}
-        </span>
-      </button>
+        {t('workspaceArrangeMenu.spaceFitKeep')}
+      </MenuCheckboxItem>
+
+      <MenuSeparator />
+      <MenuCheckboxItem
+        data-testid="workspace-context-arrange-preserve-window-sizes"
+        checked={preserveWindowSizes}
+        onCheckedChange={onSelectPreserveWindowSizes}
+      >
+        {t('workspaceArrangeMenu.preserveWindowSizes')}
+      </MenuCheckboxItem>
+      <MenuCheckboxItem
+        data-testid="workspace-context-magnetic-snapping"
+        checked={magneticSnappingEnabled}
+        onCheckedChange={onToggleMagneticSnapping}
+      >
+        {t('workspaceArrangeMenu.magneticSnapping')}
+      </MenuCheckboxItem>
     </ViewportMenuSurface>
   )
 }

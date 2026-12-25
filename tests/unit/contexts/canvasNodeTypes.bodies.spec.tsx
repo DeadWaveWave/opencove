@@ -469,6 +469,20 @@ describe('a window body reaches the command it names', () => {
     expect((readers.selection!() as { nodeIds: string[] }).nodeIds).toEqual([])
   })
 
+  it('a press on the header of a plugin window selects it and leaves the camera alone', async () => {
+    await mountWithWebSelected()
+    const press = async (id: string) => {
+      await act(async () => {
+        ;(leafProps[id]!.onInteractionStart as (options: unknown) => void)({ shiftKey: false })
+      })
+    }
+    await press('A-doc')
+    expect(setCenterCalls).toHaveLength(1)
+    await press('A-plugin')
+    expect((readers.selection!() as { nodeIds: string[] }).nodeIds).toEqual(['A-plugin'])
+    expect(setCenterCalls).toHaveLength(1)
+  })
+
   it('the Delete key opens the delete confirmation for the selected windows', async () => {
     await mountWithWebSelected()
     await act(async () => {

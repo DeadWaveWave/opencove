@@ -1,11 +1,22 @@
 import React from 'react'
-import { PixelGlyph } from '@app/renderer/components/ui/PixelGlyph'
-import { PluginIcon } from '@contexts/plugins/presentation/renderer/PluginIcon'
+import { createPortal } from 'react-dom'
+import { useAppState } from '@app/renderer/appStatePort/appStatePort'
 import { AgentProviderIcon } from '@app/renderer/components/AgentProviderIcon'
+import { Button } from '@app/renderer/components/ui/Button'
+import { classNames } from '@app/renderer/components/ui/classNames'
+import type { MenuItemShortcut } from '@app/renderer/components/ui/Menu'
+import { PixelGlyph } from '@app/renderer/components/ui/PixelGlyph'
+import { Tooltip } from '@app/renderer/components/ui/Tooltip'
 import { useTranslation } from '@app/renderer/i18n'
+import { useShellSlot } from '@app/renderer/shell/shellSlots'
+import { PluginIcon } from '@contexts/plugins/presentation/renderer/PluginIcon'
+import { useLocalPluginContributions } from '@contexts/plugins/presentation/renderer/useLocalPluginContributions'
+import { AGENT_PROVIDER_LABEL } from '@contexts/settings/domain'
 import type { AgentNodeData } from '../../../types'
 import { useCanvasCommands } from '../canvasCommands.context'
-import { useLocalPluginContributions } from '@contexts/plugins/presentation/renderer/useLocalPluginContributions'
+import { useCanvasMenuShortcuts } from './useCanvasMenuShortcuts'
+import { WorkspaceCanvasPluginTools } from './WorkspaceCanvasPluginTools'
+import { WorkspaceCanvasToolTip } from './WorkspaceCanvasToolTip'
 
 export type WorkspaceCanvasActionKind =
   | 'agent'
@@ -21,7 +32,15 @@ interface WorkspaceCanvasActionBarProps {
   defaultAgentProvider: AgentNodeData['provider']
 }
 
-interface DragState {
+export interface CreateTool {
+  kind: WorkspaceCanvasActionKind
+  label: string
+  hint: string
+  icon: React.ReactNode
+  shortcut?: MenuItemShortcut | null
+}
+
+interface ToolDrag {
   kind: WorkspaceCanvasActionKind
   pointerId: number
   startX: number
@@ -32,222 +51,255 @@ interface DragState {
 }
 
 const DRAG_THRESHOLD = 6
+/** Plugins past this many share one menu, so the tools keep their width. */
+const INLINE_PLUGIN_LIMIT = 3
 
+const BUTTON_SELECTOR = '.workspace-canvas__action-bar-button'
+
+/** Whether the pointer has gone far enough to be dragging the tool, now or before. */
+function hasLeftPress(drag: ToolDrag, { clientX, clientY }: React.PointerEvent): boolean {
+  return drag.moved || Math.hypot(clientX - drag.startX, clientY - drag.startY) >= DRAG_THRESHOLD
+}
+
+/** Whether a screen point shows the canvas itself, not a bar or a panel in front of it. */
+function isCanvasPoint(canvas: HTMLElement | null, x: number, y: number): boolean {
+  const hit = canvas ? document.elementFromPoint(x, y) : null
+  return hit !== null && canvas !== null && canvas.contains(hit)
+}
+
+/**
+ * The create tools: press one to create at the centre of the view, or drag it onto the canvas to
+ * create where it is dropped. They sit in the top bar, or float at the bottom of the canvas while
+ * the shell has no place for them.
+ */
 export function WorkspaceCanvasActionBar({
   canvasRef,
   defaultAgentProvider,
 }: WorkspaceCanvasActionBarProps): React.JSX.Element {
   const { t } = useTranslation()
-  const {
-    atViewportCenter: onCreateAtCenter,
-    atPoint: onCreateAtPoint,
-    clearTransientUi: onInteractionStart,
-    resolveDropTargetLabel,
-  } = useCanvasCommands().create
-  const localPlugins = useLocalPluginContributions('actionBar')
-  const dragRef = React.useRef<DragState | null>(null)
-  const [dragState, setDragState] = React.useState<DragState | null>(null)
+  const { atViewportCenter, atPoint, clearTransientUi, resolveDropTargetLabel } =
+    useCanvasCommands().create
+  const plugins = useLocalPluginContributions('actionBar')
+  const shortcuts = useCanvasMenuShortcuts(useAppState(state => state.agentSettings.keybindings))
+  const hasWebsiteWindows = useAppState(state => state.agentSettings.websiteWindowPolicy.enabled)
+  const slot = useShellSlot('canvas-tools')
+  const [drag, setDrag] = React.useState<ToolDrag | null>(null)
+  const [tabStop, setTabStop] = React.useState<WorkspaceCanvasActionKind>('agent')
 
-  const clearDrag = React.useCallback(() => {
-    dragRef.current = null
-    setDragState(null)
-  }, [])
-
+  const isDragging = drag !== null
   React.useEffect(() => {
-    const handlePointerMove = (event: PointerEvent) => {
-      const current = dragRef.current
-      if (!current || current.pointerId !== event.pointerId) {
-        return
-      }
-
-      const moved =
-        current.moved ||
-        Math.hypot(event.clientX - current.startX, event.clientY - current.startY) >= DRAG_THRESHOLD
-      const next = {
-        ...current,
-        clientX: event.clientX,
-        clientY: event.clientY,
-        moved,
-      }
-      dragRef.current = next
-      setDragState(next)
+    if (!isDragging) {
+      return
     }
-
-    const handlePointerUp = (event: PointerEvent) => {
-      const current = dragRef.current
-      if (!current || current.pointerId !== event.pointerId) {
-        return
+    const cancel = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        event.stopPropagation()
+        setDrag(null)
       }
-
-      const rect = canvasRef.current?.getBoundingClientRect() ?? null
-      const hitTarget = document.elementFromPoint(event.clientX, event.clientY)
-      const insideCanvas =
-        rect !== null &&
-        !(hitTarget instanceof Element && hitTarget.closest('.workspace-canvas__action-bar')) &&
-        event.clientX >= rect.left &&
-        event.clientX <= rect.right &&
-        event.clientY >= rect.top &&
-        event.clientY <= rect.bottom
-
-      if (!current.moved) {
-        void onCreateAtCenter(current.kind)
-      } else if (insideCanvas) {
-        void onCreateAtPoint(current.kind, { x: event.clientX, y: event.clientY })
-      }
-      clearDrag()
     }
+    window.addEventListener('keydown', cancel, true)
+    return () => window.removeEventListener('keydown', cancel, true)
+  }, [isDragging])
 
-    window.addEventListener('pointermove', handlePointerMove)
-    window.addEventListener('pointerup', handlePointerUp, true)
-    window.addEventListener('pointercancel', clearDrag, true)
-    window.addEventListener('blur', clearDrag)
-    return () => {
-      window.removeEventListener('pointermove', handlePointerMove)
-      window.removeEventListener('pointerup', handlePointerUp, true)
-      window.removeEventListener('pointercancel', clearDrag, true)
-      window.removeEventListener('blur', clearDrag)
-    }
-  }, [canvasRef, clearDrag, onCreateAtCenter, onCreateAtPoint])
-
-  const actions: Array<{
-    kind: WorkspaceCanvasActionKind
-    label: string
-    hint: string
-    icon: React.ReactNode
-  }> = [
+  const placeHint = t('workspaceCanvas.actionBar.placeHint')
+  const tools: CreateTool[] = [
     {
       kind: 'agent',
-      label: t('workspaceCanvas.actionBar.agent'),
-      hint: t('workspaceCanvas.actionBar.agentHint'),
+      label: t('workspaceCanvas.actionBar.agent', {
+        agent: AGENT_PROVIDER_LABEL[defaultAgentProvider],
+      }),
+      hint: placeHint,
       icon: <AgentProviderIcon provider={defaultAgentProvider} />,
+      shortcut: shortcuts.createAgent,
     },
     {
       kind: 'terminal',
       label: t('workspaceCanvas.actionBar.terminal'),
-      hint: t('workspaceCanvas.actionBar.terminalHint'),
+      hint: placeHint,
       icon: <PixelGlyph name="terminal" />,
+      shortcut: shortcuts.createTerminal,
     },
     {
       kind: 'note',
       label: t('workspaceCanvas.actionBar.note'),
-      hint: t('workspaceCanvas.actionBar.noteHint'),
+      hint: placeHint,
       icon: <PixelGlyph name="note" />,
+      shortcut: shortcuts.createNote,
     },
     {
       kind: 'task',
       label: t('workspaceCanvas.actionBar.task'),
-      hint: t('workspaceCanvas.actionBar.taskHint'),
+      hint: placeHint,
       icon: <PixelGlyph name="task" />,
     },
-    {
-      kind: 'website',
-      label: t('workspaceCanvas.actionBar.website'),
-      hint: t('workspaceCanvas.actionBar.websiteHint'),
-      icon: <PixelGlyph name="website" />,
-    },
+    // An experiment that starts off; until it is turned on, the tool would create nothing.
+    ...(hasWebsiteWindows
+      ? [
+          {
+            kind: 'website' as const,
+            label: t('workspaceCanvas.actionBar.website'),
+            hint: placeHint,
+            icon: <PixelGlyph name="website" />,
+          },
+        ]
+      : []),
     {
       kind: 'space',
       label: t('workspaceCanvas.actionBar.space'),
       hint: t('workspaceCanvas.actionBar.spaceHint'),
       icon: <PixelGlyph name="space" />,
+      shortcut: shortcuts.createSpace,
     },
   ]
-  for (const plugin of localPlugins) {
-    actions.push({
-      kind: `plugin:${plugin.id}`,
-      label: plugin.displayName,
-      hint: plugin.description,
-      icon: <PluginIcon pluginId={plugin.id} />,
-    })
+  const pluginTools: CreateTool[] = plugins.map(plugin => ({
+    kind: `plugin:${plugin.id}`,
+    label: plugin.displayName,
+    hint: plugin.description || placeHint,
+    icon: <PluginIcon pluginId={plugin.id} />,
+  }))
+  const foldPlugins = pluginTools.length > INLINE_PLUGIN_LIMIT
+  if (!foldPlugins) {
+    tools.push(...pluginTools)
+  }
+  // A plugin that goes away must not take the only tab stop with it.
+  const tabStopKind = tools.some(tool => tool.kind === tabStop) ? tabStop : 'agent'
+
+  const finishDrag = (event: React.PointerEvent): void => {
+    if (!drag || drag.pointerId !== event.pointerId) {
+      return
+    }
+    setDrag(null)
+    // The last move may come in the same task as the release, before it is rendered.
+    if (!hasLeftPress(drag, event)) {
+      void atViewportCenter(drag.kind)
+    } else if (isCanvasPoint(canvasRef.current, event.clientX, event.clientY)) {
+      void atPoint(drag.kind, { x: event.clientX, y: event.clientY })
+    }
   }
 
-  const previewRect = canvasRef.current?.getBoundingClientRect() ?? null
-  const previewInsideCanvas =
-    dragState !== null &&
-    previewRect !== null &&
-    dragState.clientX >= previewRect.left &&
-    dragState.clientX <= previewRect.right &&
-    dragState.clientY >= previewRect.top &&
-    dragState.clientY <= previewRect.bottom
-  const activeAction = actions.find(action => action.kind === dragState?.kind) ?? null
-  const dropTargetLabel =
-    dragState && previewInsideCanvas
-      ? (resolveDropTargetLabel({ x: dragState.clientX, y: dragState.clientY }) ??
-        t('workspaceCanvas.actionBar.targetCanvas'))
-      : null
+  const moveFocus = (event: React.KeyboardEvent<HTMLElement>): void => {
+    const buttons = [...event.currentTarget.querySelectorAll<HTMLElement>(BUTTON_SELECTOR)]
+    const index = buttons.findIndex(button => button === document.activeElement)
+    const next = {
+      ArrowRight: (index + 1) % buttons.length,
+      ArrowLeft: (index - 1 + buttons.length) % buttons.length,
+      Home: 0,
+      End: buttons.length - 1,
+    }[event.key]
+    if (next === undefined || index < 0) {
+      return
+    }
+    event.preventDefault()
+    event.stopPropagation()
+    buttons[next]?.focus()
+  }
+
+  const dragged = drag?.moved ? tools.find(tool => tool.kind === drag.kind) : undefined
+  const canvasRect =
+    drag && dragged && isCanvasPoint(canvasRef.current, drag.clientX, drag.clientY)
+      ? canvasRef.current?.getBoundingClientRect()
+      : undefined
+
+  const bar = (
+    <div
+      className={classNames(
+        'workspace-canvas__action-bar',
+        slot ? 'workspace-canvas__action-bar--docked' : 'workspace-canvas-slab',
+      )}
+      data-testid="workspace-canvas-action-bar"
+      data-cove-action-bar-dragging={drag?.moved ? 'true' : undefined}
+      role="toolbar"
+      aria-label={t('workspaceCanvas.actionBar.title')}
+      onKeyDown={moveFocus}
+    >
+      {tools.map(tool => (
+        <Tooltip
+          key={tool.kind}
+          side={slot ? 'bottom' : 'top'}
+          content={
+            <WorkspaceCanvasToolTip name={tool.label} shortcut={tool.shortcut} hint={tool.hint} />
+          }
+        >
+          <Button
+            variant="ghost"
+            size="sm"
+            className="workspace-canvas__action-bar-button"
+            data-testid={`workspace-canvas-action-bar-new-${tool.kind}`}
+            data-active={drag?.kind === tool.kind ? '' : undefined}
+            aria-label={tool.label}
+            aria-keyshortcuts={tool.shortcut?.ariaKeyShortcuts}
+            tabIndex={tool.kind === tabStopKind ? 0 : -1}
+            onFocus={() => setTabStop(tool.kind)}
+            onPointerDown={event => {
+              if (event.button !== 0) {
+                return
+              }
+              // Keep the focus where the person was working until the new window takes it.
+              event.preventDefault()
+              clearTransientUi()
+              event.currentTarget.setPointerCapture?.(event.pointerId)
+              setDrag({
+                kind: tool.kind,
+                pointerId: event.pointerId,
+                startX: event.clientX,
+                startY: event.clientY,
+                clientX: event.clientX,
+                clientY: event.clientY,
+                moved: false,
+              })
+            }}
+            onPointerMove={event => {
+              const { clientX, clientY } = event
+              setDrag(current =>
+                current?.pointerId === event.pointerId
+                  ? { ...current, clientX, clientY, moved: hasLeftPress(current, event) }
+                  : current,
+              )
+            }}
+            onPointerUp={finishDrag}
+            onPointerCancel={() => setDrag(null)}
+            onClick={event => {
+              // The pointer creates on release; a click without one comes from assistive technology.
+              if (event.detail === 0) {
+                void atViewportCenter(tool.kind)
+              }
+            }}
+            onKeyDown={event => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault()
+                void atViewportCenter(tool.kind)
+              }
+            }}
+          >
+            {tool.icon}
+          </Button>
+        </Tooltip>
+      ))}
+      {foldPlugins ? (
+        <WorkspaceCanvasPluginTools
+          tools={pluginTools}
+          tooltipSide={slot ? 'bottom' : 'top'}
+          onOpen={clearTransientUi}
+          onCreate={kind => void atViewportCenter(kind)}
+        />
+      ) : null}
+    </div>
+  )
 
   return (
     <>
-      <aside
-        className="workspace-canvas__action-bar"
-        data-testid="workspace-canvas-action-bar"
-        data-cove-action-bar-dragging={dragState?.moved ? 'true' : undefined}
-        aria-label={t('workspaceCanvas.actionBar.title')}
-        onPointerDown={event => event.stopPropagation()}
-      >
-        <div className="workspace-canvas__action-bar-tools" role="toolbar">
-          {actions.map(action => (
-            <button
-              key={action.kind}
-              type="button"
-              className="workspace-canvas__action-bar-button"
-              data-testid={`workspace-canvas-action-bar-new-${action.kind}`}
-              aria-label={action.label}
-              title={`${action.label} · ${action.hint}`}
-              onPointerDown={event => {
-                if (event.button !== 0) {
-                  return
-                }
-                event.preventDefault()
-                event.stopPropagation()
-                onInteractionStart()
-                event.currentTarget.setPointerCapture?.(event.pointerId)
-                const next = {
-                  kind: action.kind,
-                  pointerId: event.pointerId,
-                  startX: event.clientX,
-                  startY: event.clientY,
-                  clientX: event.clientX,
-                  clientY: event.clientY,
-                  moved: false,
-                }
-                dragRef.current = next
-                setDragState(next)
-              }}
-              onKeyDown={event => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault()
-                  void onCreateAtCenter(action.kind)
-                }
-              }}
-            >
-              <span className="workspace-canvas__action-bar-icon" aria-hidden="true">
-                {action.icon}
-              </span>
-              <span className="workspace-canvas__action-bar-label">{action.label}</span>
-            </button>
-          ))}
-        </div>
-        <div className="workspace-canvas__action-bar-footer" aria-hidden="true">
-          <span />
-          <span />
-          <span />
-        </div>
-      </aside>
-
-      {dragState?.moved && previewInsideCanvas && previewRect && activeAction ? (
+      {slot ? createPortal(bar, slot) : bar}
+      {drag && dragged && canvasRect ? (
         <div
-          className="workspace-canvas__action-bar-drop-preview"
+          className="workspace-canvas-drop-preview workspace-canvas-slab"
           data-testid="workspace-canvas-action-bar-drop-preview"
-          style={{
-            left: dragState.clientX - previewRect.left,
-            top: dragState.clientY - previewRect.top,
-          }}
+          style={{ left: drag.clientX - canvasRect.left, top: drag.clientY - canvasRect.top }}
           aria-hidden="true"
         >
-          <span className="workspace-canvas__action-bar-drop-preview-pixel" />
-          <span className="workspace-canvas__action-bar-drop-preview-label">
-            {activeAction.label} · {dropTargetLabel}
+          {dragged.icon}
+          <span className="workspace-canvas-drop-preview__target">
+            {resolveDropTargetLabel({ x: drag.clientX, y: drag.clientY }) ??
+              t('workspaceCanvas.actionBar.targetCanvas')}
           </span>
         </div>
       ) : null}

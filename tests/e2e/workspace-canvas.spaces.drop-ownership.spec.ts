@@ -53,10 +53,7 @@ test.describe('Workspace Canvas - Spaces (Drop Ownership)', () => {
         Math.max(min, Math.min(max, value))
 
       const paneBox = await readLocatorClientRect(pane)
-      const spaceRegion = window
-        .locator('.workspace-space-region')
-        .filter({ hasText: 'Ownership Scope' })
-        .first()
+      const spaceRegion = window.getByTestId('workspace-space-region-space-ownership')
       const spaceBox = await readLocatorClientRect(spaceRegion)
 
       const rootNode = window.locator('.terminal-node').filter({ hasText: 'terminal-root' }).first()
@@ -280,7 +277,7 @@ test.describe('Workspace Canvas - Spaces (Drop Ownership)', () => {
       })
       // The drop aims left of the Space (x = 350 in the pane), so x is clamped to the Space's left
       // edge (340) plus its 24 px padding; y follows the drag and stays inside the Space.
-      expect(finalPosition).toEqual({ x: 364, y: 323 })
+      expect(finalPosition).toEqual({ x: 364, y: 322 })
     } finally {
       await electronApp.close()
     }
@@ -331,10 +328,7 @@ test.describe('Workspace Canvas - Spaces (Drop Ownership)', () => {
       const paneBox = await readLocatorClientRect(pane)
       const clamp = (value: number, min: number, max: number): number =>
         Math.max(min, Math.min(max, value))
-      const spaceRegion = window
-        .locator('.workspace-space-region')
-        .filter({ hasText: 'Overlap Scope' })
-        .first()
+      const spaceRegion = window.getByTestId('workspace-space-region-space-overlap')
       await expect(spaceRegion).toBeVisible()
       const draggedNode = window.locator('.note-node').filter({ hasText: 'drag note' }).first()
       await expect(draggedNode).toBeVisible()

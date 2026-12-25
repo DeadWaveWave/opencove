@@ -94,7 +94,9 @@ test('Space fold arranges real compact windows and leaves an ordinary movable re
     await expect(window.getByTestId(`collapsed-node-${EXPANSION_TERMINAL}`)).toBeVisible()
     await expect(window.getByTestId(`collapsed-node-${EXPANSION_PEER}`)).toBeVisible()
     await expect(
-      window.locator(spaceSelector).locator('[data-cove-pixel-icon="fold"]'),
+      window
+        .getByTestId(`workspace-space-collapse-arrange-${MOTION_SPACE}`)
+        .locator('[data-cove-pixel-icon="fold"]'),
     ).toBeVisible()
 
     const compactBeforeDrag = await readNodeFrame(window, EXPANSION_TERMINAL)
@@ -141,6 +143,7 @@ test('Space fold arranges real compact windows and leaves an ordinary movable re
     const note = window.getByTestId(`collapsed-node-${EXPANSION_PEER}`)
     await note.getByTestId('node-expand').click({ button: 'right' })
     await window.getByTestId('workspace-node-close').click()
+    await window.getByTestId('workspace-node-delete-confirm').click()
     await expect(window.locator(`.react-flow__node[data-id="${EXPANSION_PEER}"]`)).toHaveCount(0)
     await window.getByTestId(`workspace-space-collapse-arrange-${MOTION_SPACE}`).click()
     await expect

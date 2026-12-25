@@ -3,6 +3,7 @@ import type { WorkspaceCanvasProps } from '../types'
 import type {
   CanvasAgentCommands,
   CanvasArrangeCommands,
+  CanvasCameraCommands,
   CanvasCommands,
   CanvasCreateCommands,
   CanvasDropCommands,
@@ -14,6 +15,7 @@ import type {
   CanvasTaskWindowCommands,
   CanvasWorktreeCommands,
 } from '../canvasCommands'
+import { useReadCanvasSelection } from '../../../store/canvasStoreContext'
 import { openQuickMenuSettings } from '../openQuickMenuSettings'
 import type { useWorkspaceCanvasActionBar } from './useCanvasActionBarActions'
 import type { useWorkspaceCanvasAgentSupport } from './useCanvasAgentSupport'
@@ -29,7 +31,7 @@ import type { useWorkspaceCanvasSpaceUi } from './useSpaceUi'
 import type { useWorkspaceCanvasTaskUi } from './useCanvasTaskUi'
 import type { WorkspaceCanvasSpaceExplorerResult } from './useSpaceExplorer.types'
 import type { UseWorkspaceCanvasNodesStoreResult } from './useNodesStore.types'
-import { useSelectedNodeLabelColorOverride } from './useSelectedNodeLabelColor'
+import { useSelectionLabelColor } from './useSelectionLabelColor'
 
 type Result<Hook extends (...args: never[]) => unknown> = ReturnType<Hook>
 
@@ -49,6 +51,7 @@ export interface CanvasCommandSources {
   interactions: Pick<
     Result<typeof useWorkspaceCanvasInteractions>,
     | 'clearNodeSelection'
+    | 'toggleNodeSelection'
     | 'createTerminalNode'
     | 'createNoteNodeFromContextMenu'
     | 'createWebsiteNodeFromContextMenu'
@@ -76,8 +79,10 @@ export interface CanvasCommandSources {
   >
   arrange: Pick<
     Result<typeof useWorkspaceCanvasArrange>,
-    'arrangeAll' | 'arrangeCanvas' | 'arrangeInSpace'
+    'arrangeAll' | 'arrangeCanvas' | 'arrangeInSpace' | 'arrangeSelection'
   >
+  /** Already a family: the hook makes the commands and nothing else. */
+  camera: CanvasCameraCommands
   spacesApi: Pick<
     Result<typeof useWorkspaceCanvasSpaces>,
     | 'createSpaceFromSelectedNodes'
@@ -132,6 +137,7 @@ export interface CanvasCommandSources {
     | 'generateTaskEditorTitle'
     | 'saveTaskEdits'
     | 'confirmNodeDelete'
+    | 'requestNodeDelete'
   >
   ownership: Pick<
     Result<typeof useWorkspaceCanvasSpaceOwnership>,
@@ -162,6 +168,7 @@ export function useComposedCanvasCommands({
   },
   interactions: {
     clearNodeSelection,
+    toggleNodeSelection,
     createTerminalNode,
     createNoteNodeFromContextMenu,
     createWebsiteNodeFromContextMenu,
@@ -180,7 +187,8 @@ export function useComposedCanvasCommands({
     createRole,
     createRoleFromTemplate,
   },
-  arrange: { arrangeAll, arrangeCanvas, arrangeInSpace },
+  arrange: { arrangeAll, arrangeCanvas, arrangeInSpace, arrangeSelection },
+  camera,
   spacesApi: {
     createSpaceFromSelectedNodes,
     createSpaceFromNodeDirectory,
@@ -225,11 +233,16 @@ export function useComposedCanvasCommands({
     generateTaskEditorTitle,
     saveTaskEdits,
     confirmNodeDelete,
+    requestNodeDelete,
   },
   ownership: { cancelSpaceWorktreeMismatchDropWarning, continueSpaceWorktreeMismatchDropWarning },
   shell: { onShowMessage, onOpenSpaceContextMenu, onChangePreserveWindowSizesOnArrange },
 }: CanvasCommandSources): CanvasCommands {
-  const setLabelColorOverride = useSelectedNodeLabelColorOverride(setNodeLabelColorOverride)
+  const readSelection = useReadCanvasSelection()
+  const setLabelColorOverride = useSelectionLabelColor(
+    setNodeLabelColorOverride,
+    setSpaceLabelColor,
+  )
 
   const create = useMemo<CanvasCreateCommands>(
     () => ({
@@ -297,9 +310,16 @@ export function useComposedCanvasCommands({
       all: arrangeAll,
       canvas: arrangeCanvas,
       inSpace: arrangeInSpace,
+      selection: arrangeSelection,
       setPreserveSizes: onChangePreserveWindowSizesOnArrange,
     }),
-    [arrangeAll, arrangeCanvas, arrangeInSpace, onChangePreserveWindowSizesOnArrange],
+    [
+      arrangeAll,
+      arrangeCanvas,
+      arrangeInSpace,
+      arrangeSelection,
+      onChangePreserveWindowSizesOnArrange,
+    ],
   )
   const spaces = useMemo<CanvasSpaceCommands>(
     () => ({
@@ -390,10 +410,19 @@ export function useComposedCanvasCommands({
   const selection = useMemo<CanvasSelectionCommands>(
     () => ({
       clear: clearNodeSelection,
+      toggleWindow: toggleNodeSelection,
       convertSelectedNote: convertSelectedNoteToTask,
       setLabelColorOverride,
+      requestClose: () => requestNodeDelete(readSelection().nodeIds),
     }),
-    [clearNodeSelection, convertSelectedNoteToTask, setLabelColorOverride],
+    [
+      clearNodeSelection,
+      convertSelectedNoteToTask,
+      readSelection,
+      requestNodeDelete,
+      setLabelColorOverride,
+      toggleNodeSelection,
+    ],
   )
   const tasks = useMemo<CanvasTaskWindowCommands>(
     () => ({
@@ -422,6 +451,7 @@ export function useComposedCanvasCommands({
       agents,
       roles,
       arrange: arrangeCommands,
+      camera,
       spaces,
       worktrees,
       explorer: explorerCommands,
@@ -433,6 +463,7 @@ export function useComposedCanvasCommands({
     [
       agents,
       arrangeCommands,
+      camera,
       create,
       drops,
       explorerCommands,

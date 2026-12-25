@@ -1,18 +1,14 @@
 import { useCallback, type Dispatch, type SetStateAction } from 'react'
-
-interface AddProjectWizardAnchor {
-  x: number
-  y: number
-}
+import type { AddProjectRequest } from './useShellOverlayState'
 
 export function useAddProjectRequest(
-  openAddProjectWizard: (anchor?: AddProjectWizardAnchor) => void,
+  openAddProjectWizard: (request?: AddProjectRequest) => void,
   setIsFocusNodeTargetZoomPreviewing: Dispatch<SetStateAction<boolean>>,
-): (anchor?: AddProjectWizardAnchor) => void {
+): (request?: AddProjectRequest) => void {
   return useCallback(
-    (anchor?: AddProjectWizardAnchor): void => {
+    (request?: AddProjectRequest): void => {
       setIsFocusNodeTargetZoomPreviewing(false)
-      openAddProjectWizard(anchor)
+      openAddProjectWizard(request)
     },
     [openAddProjectWizard, setIsFocusNodeTargetZoomPreviewing],
   )

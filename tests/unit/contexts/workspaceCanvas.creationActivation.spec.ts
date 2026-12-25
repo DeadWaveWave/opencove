@@ -170,6 +170,28 @@ describe('input activation after successful local creation', () => {
     },
   )
 
+  it('still reaches a slow window when its shortcut is held or text is typed ahead', () => {
+    nodes = [{ ...pixelNode({ kind: 'note' }), id: 'note' }]
+    activation.request('note')
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', ctrlKey: true, repeat: true }))
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'b' }))
+    vi.advanceTimersByTime(3000)
+    const note = mount('note', '<textarea data-testid="note-node-textarea"></textarea>')
+    mutation()
+    flush()
+    expect(document.activeElement).toBe(note.querySelector('textarea'))
+
+    nodes.push({ ...pixelNode({ kind: 'note' }), id: 'second' })
+    activation.request('second')
+    // The same letter typed into another editor is meant for that editor.
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'b' }))
+    mount('second', '<textarea data-testid="note-node-textarea"></textarea>')
+    mutation()
+    flush()
+    expect(document.activeElement).toBe(note.querySelector('textarea'))
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
   it('keeps Terminal/Agent autofocus with their existing owner and rejects background or expired requests', () => {
     for (const kind of ['terminal', 'agent'] as const) {
       nodes.push({ ...pixelNode({ kind }), id: kind })
@@ -190,7 +212,7 @@ describe('input activation after successful local creation', () => {
     expect(document.activeElement).not.toBe(note.querySelector('textarea'))
     nodes.push({ ...pixelNode({ kind: 'document' }), id: 'late' })
     activation.request('late')
-    vi.advanceTimersByTime(1001)
+    vi.advanceTimersByTime(5001)
     const late = mount('late', '<textarea data-testid="document-node-editor-input"></textarea>')
     mutation()
     flush()

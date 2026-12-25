@@ -116,6 +116,42 @@ describe('registerRemoteAgentIpcHandlers', () => {
     )
   })
 
+  it('finds and installs agents on this computer only when the Worker runs here', async () => {
+    const { handlers, ipcMain } = createIpcHarness()
+    vi.doMock('electron', () => ({ ipcMain }))
+    const { registerRemoteAgentIpcHandlers } =
+      await import('../../../src/app/main/ipc/registerRemoteAgentIpcHandlers')
+    const { registerInstalledAgentIpcHandlers } =
+      await import('../../../src/contexts/agent/presentation/main-ipc/register')
+    const options = { endpointResolver: async () => null, ptyRuntime: {} as never }
+    const list = (payload?: unknown) =>
+      invokeHandledIpc(handlers.get(IPC_CHANNELS.agentListInstalledProviders), null, payload)
+    const install = () =>
+      invokeHandledIpc(handlers.get(IPC_CHANNELS.agentInstallProvider), null, { provider: 'pi' })
+
+    registerRemoteAgentIpcHandlers(options)
+    await expect(list()).resolves.toMatchObject({
+      providers: ['claude-code', 'codex', 'opencode', 'pi', 'kimi', 'antigravity'],
+    })
+    await expect(install()).rejects.toMatchObject({ code: 'common.unavailable' })
+
+    const found = { providers: ['claude-code'], availabilityByProvider: {}, fetchedAt: 'now' }
+    const installed = { provider: 'pi', command: 'npm' }
+    const localAgents = {
+      listInstalledProviders: vi.fn(async () => found as never),
+      installProvider: vi.fn(async () => installed as never),
+    }
+    registerRemoteAgentIpcHandlers({
+      ...options,
+      registerInstalledAgents: () => registerInstalledAgentIpcHandlers(localAgents),
+    })
+    const overrides = { executablePathOverrideByProvider: { 'claude-code': '/opt/claude' } }
+    await expect(list(overrides)).resolves.toEqual(found)
+    expect(localAgents.listInstalledProviders).toHaveBeenCalledExactlyOnceWith(overrides)
+    await expect(install()).resolves.toEqual(installed)
+    expect(localAgents.installProvider).toHaveBeenCalledExactlyOnceWith('pi')
+  })
+
   it('forwards launch override and geometry to the worker agent launch command', async () => {
     const { handlers, ipcMain } = createIpcHarness()
     const invokeControlSurface = vi.fn(async () => ({

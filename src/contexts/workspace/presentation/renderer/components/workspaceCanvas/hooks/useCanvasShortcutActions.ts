@@ -3,6 +3,7 @@ import type { Edge, Node, ReactFlowInstance } from '@xyflow/react'
 import type { AgentSettings } from '@contexts/settings/domain/agentSettings'
 import type { TerminalPtyGeometryDisplayMetrics } from '@contexts/workspace/domain/terminalPtyGeometry'
 import type { TerminalNodeData } from '../../../types'
+import type { CanvasCameraCommands } from '../canvasCommands'
 import type { CreateNodeInput } from '../types'
 import {
   createNoteNodeAtFlowPosition,
@@ -119,14 +120,14 @@ export function useWorkspaceCanvasShortcutActions({
   environmentVariables,
   canvasRef,
   reactFlow,
-  nodeCreation: { createNodeForSession, createNoteNode },
+  nodeCreation: { atViewportCenter, createNodeForSession, createNoteNode },
   launchAgentAtFlowPosition,
-  createSpaceFromSelectedNodes,
   activateSpace,
   setActiveSpaceIdFromNodeNavigation,
   clearNodeSelection,
   onShowMessage,
   terminalDisplayMetrics,
+  camera,
 }: {
   closeNode: (nodeId: string) => Promise<void>
   enabled: boolean
@@ -146,16 +147,17 @@ export function useWorkspaceCanvasShortcutActions({
   canvasRef: React.RefObject<HTMLDivElement | null>
   reactFlow: ReactFlowInstance<Node<TerminalNodeData>, Edge>
   nodeCreation: {
+    atViewportCenter: (kind: 'space') => void | Promise<void>
     createNodeForSession: (input: CreateNodeInput) => Promise<Node<TerminalNodeData> | null>
     createNoteNode: (anchor: { x: number; y: number }) => Node<TerminalNodeData> | null
   }
   launchAgentAtFlowPosition: (anchor: { x: number; y: number }) => Promise<void>
-  createSpaceFromSelectedNodes: () => void
   activateSpace: (spaceId: string) => void
   setActiveSpaceIdFromNodeNavigation: (spaceId: string | null) => void
   clearNodeSelection: () => void
   onShowMessage?: (message: string, level: 'info' | 'warning' | 'error') => void
   terminalDisplayMetrics: TerminalPtyGeometryDisplayMetrics
+  camera: CanvasCameraCommands
 }): void {
   const ui = useCanvasUiCommands()
   const documentCommands = useCanvasDocumentCommands()
@@ -164,13 +166,23 @@ export function useWorkspaceCanvasShortcutActions({
   const readUi = useReadCanvasUi()
   const { updateCanvasDocument } = useCanvasNodeWriter()
 
+  const platform =
+    typeof window !== 'undefined' && window.opencoveApi?.meta?.platform
+      ? window.opencoveApi.meta.platform
+      : undefined
+
   useCloseSelectedNodeShortcut({
     enabled,
+    platform,
     canvasRef,
     closeNode,
     onShowMessage,
   })
   const selectNode = useWorkspaceCanvasSelectNode()
+
+  const createSpace = useCallback((): void => {
+    void atViewportCenter('space')
+  }, [atViewportCenter])
 
   const createNoteAtViewportCenter = useCallback((): void => {
     const canvas = canvasRef.current
@@ -358,14 +370,11 @@ export function useWorkspaceCanvasShortcutActions({
 
   useWorkspaceCanvasShortcuts({
     enabled,
-    platform:
-      typeof window !== 'undefined' && window.opencoveApi?.meta?.platform
-        ? window.opencoveApi.meta.platform
-        : undefined,
+    platform,
     disableWhenTerminalFocused: agentSettings.disableAppShortcutsWhenTerminalFocused,
     keybindings: agentSettings.keybindings,
     activeSpaceId,
-    createSpaceFromSelectedNodes,
+    createSpace,
     createNoteAtViewportCenter,
     createTerminalAtViewportCenter,
     createAgentAtViewportCenter,
@@ -373,5 +382,6 @@ export function useWorkspaceCanvasShortcutActions({
     activateSpace,
     navigateNode,
     navigateSpace,
+    camera,
   })
 }

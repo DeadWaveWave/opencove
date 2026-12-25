@@ -119,7 +119,10 @@ test.describe('Workspace Canvas - Selection', () => {
 
       await terminalBody.click({ position: { x: 48, y: 48 } })
       await expect(window.locator('.react-flow__node.selected')).toHaveCount(0)
-      await expect(window.locator('.workspace-selection-hint')).toHaveCount(0)
+      await expect(window.locator('.workspace-canvas')).toHaveAttribute(
+        'data-selected-node-count',
+        '0',
+      )
 
       await window.keyboard.down('Shift')
       try {
@@ -128,7 +131,10 @@ test.describe('Workspace Canvas - Selection', () => {
         await window.keyboard.up('Shift')
       }
       await expect(window.locator('.react-flow__node.selected')).toHaveCount(1)
-      await expect(window.locator('.workspace-selection-hint')).toContainText('已选中 1 个窗口。')
+      await expect(window.locator('.workspace-canvas')).toHaveAttribute(
+        'data-selected-node-count',
+        '1',
+      )
     } finally {
       await electronApp.close()
     }

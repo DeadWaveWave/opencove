@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react'
 import { ServerIcon } from '@app/renderer/components/ui/pixelIcons'
 import { useTranslation } from '@app/renderer/i18n'
+import { IconButton } from '@app/renderer/components/ui/IconButton'
 import { Popover } from '@app/renderer/components/ui/Popover'
 import type { WorkspaceMountDetails } from '../hooks/useWorkspaceMountSummaries'
 
@@ -30,19 +31,19 @@ export function SidebarRemoteDetails({
 
   return (
     <>
-      <button
-        type="button"
+      <IconButton
         ref={triggerRef}
-        className="workspace-sidebar__more workspace-sidebar__remote"
+        size="xs"
+        className="workspace-sidebar__remote"
         data-testid="workspace-sidebar-remote"
-        aria-label={t('sidebar.remoteProject')}
+        label={t('sidebar.remoteProject')}
+        title={`${remote.displayName}\n${remote.rootPath}`}
         aria-expanded={isOpen}
         aria-controls={isOpen ? detailsId : undefined}
-        title={`${remote.displayName}\n${remote.rootPath}`}
         onClick={() => setIsOpen(value => !value)}
       >
         <ServerIcon size={18} />
-      </button>
+      </IconButton>
       <Popover
         open={isOpen}
         anchorRef={triggerRef}

@@ -16,23 +16,38 @@ export function createApplicationShortcutPolicy(platform: string, now = () => pe
   let armedAt: number | null = null
   let quitting = false
 
+  const isMac = platform === 'darwin'
+
   const reset = (): void => {
     armedAt = null
   }
 
+  /**
+   * Ctrl+W deletes a word in a terminal, and only the page knows whether one has the focus, so
+   * there the key is the page's. Ctrl+Shift+W means nothing to a terminal and closes from anywhere.
+   */
+  const closesNode = (key: string, shift: boolean, inPage: boolean): boolean =>
+    key === 'w' && (isMac ? !shift : shift || !inPage)
+
   return {
     reset,
     hasPendingQuit: (): boolean => armedAt !== null,
-    handle(input: ShortcutInput): {
+    /** `inPage` is false for a key pressed in a native website view, which has a page of its own. */
+    handle(
+      input: ShortcutInput,
+      { inPage }: { inPage: boolean },
+    ): {
       consumed: boolean
       action?: ShortcutAction
       cancelled?: boolean
     } {
       const key = input.key.toLowerCase()
-      const modifier =
-        platform === 'darwin' ? input.meta && !input.control : input.control && !input.meta
-      const chord = modifier && !input.alt && !input.shift
-      if (chord && (key === 'w' || (key === 'q' && platform === 'darwin'))) {
+      const modifier = isMac ? input.meta && !input.control : input.control && !input.meta
+      const chord = modifier && !input.alt
+      if (
+        chord &&
+        (closesNode(key, input.shift, inPage) || (key === 'q' && isMac && !input.shift))
+      ) {
         if (input.type !== 'keyDown' || input.isAutoRepeat || quitting) {
           return { consumed: true }
         }

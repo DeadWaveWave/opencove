@@ -13,20 +13,16 @@ import {
   type AgentIslandCardLayout,
   type AgentIslandLiveAgent,
 } from './AgentIslandCard'
-import { AgentIslandSparks, type AgentIslandSparksHandle } from './AgentIslandSparks'
 
-/** The gap between the pill and the stack, and between expanded cards. */
+/** The gap between the pill and the stack, past the header's edge. */
+const PILL_GAP_PX = 12
+/** The gap between expanded cards. */
 const GAP_PX = 8
 /** How much of each tucked card shows below the one in front. */
 const PEEK_PX = 8
 const TUCK_SCALE_STEP = 0.04
 /** The stack keeps this far from the window's edges. */
 const EDGE_PX = 12
-const SPARK_FALLBACK_COLORS = ['#a78bfa', '#f5c451']
-
-function prefersReducedMotion(): boolean {
-  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-}
 
 function findLive(
   summary: AgentActivitySummary,
@@ -55,24 +51,16 @@ function placeStack(stack: HTMLElement, pill: HTMLElement | null): void {
   const left = Math.max(EDGE_PX, Math.min(rect.right - width, window.innerWidth - EDGE_PX - width))
   stack.style.left = `${Math.round(left)}px`
   stack.style.right = 'auto'
-  stack.style.top = `${Math.round(rect.bottom + GAP_PX)}px`
+  stack.style.top = `${Math.round(rect.bottom + PILL_GAP_PX)}px`
 }
 
 function sameKeys(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
   return a.size === b.size && [...a].every(key => b.has(key))
 }
 
-function sparkColors(stack: HTMLElement): string[] {
-  const style = window.getComputedStyle(stack)
-  return ['--cove-kind-ai-glyph', '--cove-status-waiting'].map(
-    (name, index) => style.getPropertyValue(name).trim() || SPARK_FALLBACK_COLORS[index]!,
-  )
-}
-
 /**
  * The agent island's cards (docs/ui/AGENT_ISLAND.md): each Agent that ends a turn you have not
- * answered grows a card out of the pill, with sparks flying from the pill into its icon. At
- * most three show, the older ones tucked behind the newest; pointing at or focusing the stack
+ * answered brings a card down from the pill. At most three show, the older ones tucked behind the newest; pointing at or focusing the stack
  * fans them out and holds every countdown, as does OpenCove being behind another app.
  * A card that runs out, or that a newer one pushes past the third, retracts into the pill: the
  * Agent still waits there. Opening the pill's list folds every card into it the same way.
@@ -97,12 +85,10 @@ export function AgentIsland({
   onActivate: (notification: AgentStandbyNotification) => void
   /** ✕: answers the Agent where it is. */
   onDismiss: (id: string) => void
-}): React.JSX.Element {
+}): React.JSX.Element | null {
   const { t } = useTranslation()
   const isWindowFocused = useWindowFocused()
   const stackRef = React.useRef<HTMLElement | null>(null)
-  const sparksRef = React.useRef<AgentIslandSparksHandle | null>(null)
-  const announcedRef = React.useRef(new Set<string>())
   const [isHovered, setIsHovered] = React.useState(false)
   const [hasFocusWithin, setHasFocusWithin] = React.useState(false)
   const [heights, setHeights] = React.useState<ReadonlyMap<string, number>>(() => new Map())
@@ -165,42 +151,14 @@ export function AgentIsland({
     )
   }, [])
 
-  // Place the stack before paint, then send sparks into a newly arrived front card's icon.
+  // Before paint, and again with the pill, whose width changes with its count.
   React.useLayoutEffect(() => {
     const stack = stackRef.current
-    const announced = announcedRef.current
-    const present = new Set(cards.map(islandCardKey))
-    announced.forEach(id => {
-      if (!present.has(id)) {
-        announced.delete(id)
-      }
-    })
     if (!stack) {
       return undefined
     }
-
     const place = () => placeStack(stack, pillRef.current)
     place()
-
-    const front = cards[0]
-    const fresh = cards.filter(card => !announced.has(islandCardKey(card)))
-    fresh.forEach(card => announced.add(islandCardKey(card)))
-    if (front && fresh.includes(front) && !prefersReducedMotion()) {
-      const pill = pillRef.current
-      const icon = stack.querySelector<HTMLElement>(
-        `[data-island-card="${CSS.escape(islandCardKey(front))}"] .agent-activity-mark`,
-      )
-      const from = pill?.isConnected ? pill.getBoundingClientRect() : null
-      const to = icon?.getBoundingClientRect() ?? null
-      if (from && to && from.width > 0 && to.width > 0) {
-        sparksRef.current?.spawn(
-          from,
-          { x: to.left + to.width / 2, y: to.top + to.height / 2 },
-          sparkColors(stack),
-        )
-      }
-    }
-
     window.addEventListener('resize', place)
     return () => window.removeEventListener('resize', place)
   }, [cards, pillRef])
@@ -219,44 +177,39 @@ export function AgentIsland({
   })
   const stackHeight = isFanned ? offset - GAP_PX : frontHeight + PEEK_PX * (cards.length - 1)
 
-  return (
-    <>
-      {cards.length > 0 ? (
-        <section
-          ref={stackRef}
-          className="app-notifications agent-island"
-          data-testid="app-notifications"
-          data-fanned={isFanned ? 'true' : 'false'}
-          data-paused={paused ? 'true' : 'false'}
-          aria-label={t('agentIsland.region')}
-          aria-live="polite"
-          style={{ height: stackHeight }}
-          onPointerEnter={() => setIsHovered(true)}
-          onPointerLeave={() => setIsHovered(false)}
-          onFocus={() => setHasFocusWithin(true)}
-          onBlur={event => {
-            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-              setHasFocusWithin(false)
-            }
-          }}
-        >
-          {cards.map((card, index) => (
-            <AgentIslandCard
-              key={islandCardKey(card)}
-              notification={card}
-              live={findLive(summary, card)}
-              contextVisibility={contextVisibility}
-              layout={layouts[index]!}
-              paused={paused}
-              onHeight={handleHeight}
-              onActivate={onActivate}
-              onRetract={handleRetract}
-              onDismiss={handleDismiss}
-            />
-          ))}
-        </section>
-      ) : null}
-      <AgentIslandSparks ref={sparksRef} />
-    </>
+  return cards.length === 0 ? null : (
+    <section
+      ref={stackRef}
+      className="app-notifications agent-island"
+      data-testid="app-notifications"
+      data-fanned={isFanned ? 'true' : 'false'}
+      data-paused={paused ? 'true' : 'false'}
+      aria-label={t('agentIsland.region')}
+      aria-live="polite"
+      style={{ height: stackHeight }}
+      onPointerEnter={() => setIsHovered(true)}
+      onPointerLeave={() => setIsHovered(false)}
+      onFocus={() => setHasFocusWithin(true)}
+      onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          setHasFocusWithin(false)
+        }
+      }}
+    >
+      {cards.map((card, index) => (
+        <AgentIslandCard
+          key={islandCardKey(card)}
+          notification={card}
+          live={findLive(summary, card)}
+          contextVisibility={contextVisibility}
+          layout={layouts[index]!}
+          paused={paused}
+          onHeight={handleHeight}
+          onActivate={onActivate}
+          onRetract={handleRetract}
+          onDismiss={handleDismiss}
+        />
+      ))}
+    </section>
   )
 }

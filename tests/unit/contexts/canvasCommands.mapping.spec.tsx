@@ -38,6 +38,7 @@ const TABLE: Array<[string, string, string, string]> = [
   ['arrange', 'all', 'arrange', 'arrangeAll'],
   ['arrange', 'canvas', 'arrange', 'arrangeCanvas'],
   ['arrange', 'inSpace', 'arrange', 'arrangeInSpace'],
+  ['arrange', 'selection', 'arrange', 'arrangeSelection'],
   ['arrange', 'setPreserveSizes', 'shell', 'onChangePreserveWindowSizesOnArrange'],
   ['spaces', 'createFromSelection', 'spacesApi', 'createSpaceFromSelectedNodes'],
   ['spaces', 'createFromDirectory', 'spacesApi', 'createSpaceFromNodeDirectory'],
@@ -73,7 +74,13 @@ const TABLE: Array<[string, string, string, string]> = [
   ['explorer', 'dismissQuickPreview', 'explorer', 'dismissQuickPreview'],
   ['explorer', 'materializeQuickPreview', 'explorer', 'materializeQuickPreview'],
   ['explorer', 'beginQuickPreviewDrag', 'explorer', 'beginQuickPreviewDrag'],
+  ['camera', 'zoomToFit', 'camera', 'zoomToFit'],
+  ['camera', 'zoomToWindow', 'camera', 'zoomToWindow'],
+  ['camera', 'zoomToSelection', 'camera', 'zoomToSelection'],
+  ['camera', 'back', 'camera', 'back'],
+  ['camera', 'forward', 'camera', 'forward'],
   ['selection', 'clear', 'interactions', 'clearNodeSelection'],
+  ['selection', 'toggleWindow', 'interactions', 'toggleNodeSelection'],
   ['selection', 'convertSelectedNote', 'noteToTask', 'convertSelectedNoteToTask'],
   ['tasks', 'closeEditor', 'taskUi', 'closeTaskEditor'],
   ['tasks', 'generateEditorTitle', 'taskUi', 'generateTaskEditorTitle'],
@@ -96,6 +103,8 @@ function makeSources() {
   const group = (name: string) =>
     new Proxy({}, { get: (_target, member: string) => fn(`${name}.${member}`) })
   const sources: Record<string, unknown> = {
+    // The one family that is a source as it stands.
+    camera: {},
     createPluginNodeFromContextMenu: fn('$root.createPluginNodeFromContextMenu'),
   }
   for (const [, , name] of TABLE) {
@@ -117,7 +126,7 @@ describe('the canvas commands are the functions of their sources', () => {
     expect(commands[family][command]).toBe(fn(`${group}.${member}`))
   })
 
-  it('covers every command of every family but the two made by the composition', () => {
+  it('covers every command of every family but the three made by the composition', () => {
     const { sources } = makeSources()
     const { result } = renderHook(() => useComposedCanvasCommands(sources as never), {
       wrapper: CanvasStoreTestProvider,
@@ -130,8 +139,18 @@ describe('the canvas commands are the functions of their sources', () => {
 
     expect(actual.filter(name => !listed.has(name)).sort()).toEqual([
       'create.openQuickMenuSettings',
+      'selection.requestClose',
       'selection.setLabelColorOverride',
     ])
+  })
+
+  it('passes the camera commands on as they are', () => {
+    const { sources } = makeSources()
+    const { result } = renderHook(() => useComposedCanvasCommands(sources as never), {
+      wrapper: CanvasStoreTestProvider,
+    })
+
+    expect(result.current.camera).toBe(sources.camera)
   })
 
   it('binds create.openQuickMenuSettings to the module function', () => {

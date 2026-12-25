@@ -128,7 +128,7 @@ describe('useWorkspaceCanvasShortcuts', () => {
         keybindings={{}}
         disableWhenTerminalFocused={false}
         activeSpaceId={null}
-        createSpaceFromSelectedNodes={() => undefined}
+        createSpace={() => undefined}
         createNoteAtViewportCenter={() => undefined}
         createTerminalAtViewportCenter={async () => undefined}
         createAgentAtViewportCenter={async () => undefined}
@@ -158,7 +158,7 @@ describe('useWorkspaceCanvasShortcuts', () => {
         keybindings={{}}
         disableWhenTerminalFocused={false}
         activeSpaceId="space-idle-a"
-        createSpaceFromSelectedNodes={() => undefined}
+        createSpace={() => undefined}
         createNoteAtViewportCenter={() => undefined}
         createTerminalAtViewportCenter={async () => undefined}
         createAgentAtViewportCenter={async () => undefined}
@@ -192,7 +192,7 @@ describe('useWorkspaceCanvasShortcuts', () => {
         keybindings={{}}
         disableWhenTerminalFocused
         activeSpaceId={null}
-        createSpaceFromSelectedNodes={() => undefined}
+        createSpace={() => undefined}
         createNoteAtViewportCenter={() => undefined}
         createTerminalAtViewportCenter={async () => undefined}
         createAgentAtViewportCenter={async () => undefined}
@@ -254,7 +254,7 @@ describe('useWorkspaceCanvasShortcuts', () => {
         platform: 'darwin',
         keybindings: {},
         disableWhenTerminalFocused: false,
-        createSpaceFromSelectedNodes: () => undefined,
+        createSpace: () => undefined,
         createNoteAtViewportCenter: () => undefined,
         createTerminalAtViewportCenter: async () => undefined,
         createAgentAtViewportCenter: async () => undefined,
@@ -362,5 +362,66 @@ describe('useWorkspaceCanvasShortcuts', () => {
 
       expect(keydownSubscriptions()).toBe(before)
     })
+  })
+  it('moves the camera from inside a terminal, which never sees the keys', () => {
+    const camera = {
+      zoomToFit: vi.fn(),
+      zoomToWindow: vi.fn(),
+      zoomToSelection: vi.fn(),
+      back: vi.fn(),
+      forward: vi.fn(),
+    }
+    const createNote = vi.fn()
+    render(
+      <ShortcutHarness
+        enabled
+        platform="darwin"
+        keybindings={{}}
+        disableWhenTerminalFocused
+        activeSpaceId={null}
+        createSpace={() => undefined}
+        createNoteAtViewportCenter={createNote}
+        createTerminalAtViewportCenter={async () => undefined}
+        createAgentAtViewportCenter={async () => undefined}
+        canvasRef={{ current: null }}
+        activateSpace={() => undefined}
+        navigateNode={() => undefined}
+        navigateSpace={() => undefined}
+        camera={camera}
+      />,
+    )
+    const terminal = document.createElement('div')
+    terminal.dataset.coveFocusScope = 'terminal'
+    const input = document.createElement('textarea')
+    input.className = 'xterm-helper-textarea'
+    terminal.append(input)
+    document.body.append(terminal)
+    input.focus()
+    const reachedTerminal = vi.fn()
+    input.addEventListener('keydown', reachedTerminal)
+    const press = (code: string, shiftKey = true) =>
+      input.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          code,
+          metaKey: true,
+          shiftKey,
+          bubbles: true,
+          cancelable: true,
+        }),
+      )
+
+    press('Digit1')
+    press('Digit2')
+    press('Comma')
+    press('Period')
+    expect(camera.zoomToFit).toHaveBeenCalledOnce()
+    expect(camera.zoomToSelection).toHaveBeenCalledOnce()
+    expect(camera.back).toHaveBeenCalledOnce()
+    expect(camera.forward).toHaveBeenCalledOnce()
+    expect(reachedTerminal).not.toHaveBeenCalled()
+
+    press('KeyN', false)
+    expect(createNote).not.toHaveBeenCalled()
+    expect(reachedTerminal).toHaveBeenCalledOnce()
   })
 })

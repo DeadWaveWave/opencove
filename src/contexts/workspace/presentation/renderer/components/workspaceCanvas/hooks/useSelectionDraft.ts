@@ -271,10 +271,7 @@ export function useWorkspaceCanvasSelectionDraft({
 
       if (
         event.target.closest('.workspace-space-region__drag-handle') ||
-        event.target.closest('.workspace-space-region__label-group') ||
-        event.target.closest('.workspace-far-space-label') ||
-        event.target.closest('.workspace-space-region__label-input') ||
-        event.target.closest('.workspace-space-region__menu')
+        event.target.closest('.workspace-space-caption__row, .canvas-space-card')
       ) {
         return
       }

@@ -100,6 +100,26 @@
   text-overflow: ellipsis;
 }
 
+/* The tint is blanked when the system picks the colours; its own selection colours stay. Only what
+   the segment holds gives up the system's ink and the plate behind text: the segment itself keeps
+   them for its focus ring, which goes around the fill, because on its edge it would not show. */
+@media (forced-colors: active) {
+  .cove-segmented .cove-segmented__option[data-state='on'] {
+    background: Highlight;
+  }
+
+  .cove-segmented
+    .cove-segmented__option[data-state='on']
+    > :is(.cove-segmented__icon, .cove-segmented__label) {
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+
+  .cove-segmented .cove-segmented__option:has(.cove-segmented__input:focus-visible) {
+    outline-offset: 0;
+  }
+}
+
 @media (pointer: coarse) {
   .cove-segmented .cove-segmented__option {
     min-width: 44px;

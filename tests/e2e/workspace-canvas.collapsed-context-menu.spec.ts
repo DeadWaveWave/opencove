@@ -86,6 +86,7 @@ test('compact windows retain the expanded selection menu and close through their
       })
     }
     await window.getByTestId('workspace-node-close').click()
+    await window.getByTestId('workspace-node-delete-confirm').click()
     await expect(note).toHaveCount(0)
     await expect(window.locator('.react-flow__node')).toHaveCount(MATERIAL_NODE_KINDS.length - 1)
   } catch (error) {

@@ -23,13 +23,8 @@ const CAMERA_CALLS = new Set([
   'zoomOut',
   'focusNodeInViewport',
   'fitCanvasPresentation',
-  'centerFlowPositionInViewportPreservingZoom',
 ])
-const HELPERS_OF_CAMERA = new Set([
-  'focusNodeInViewport',
-  'fitCanvasPresentation',
-  'centerFlowPositionInViewportPreservingZoom',
-])
+const HELPERS_OF_CAMERA = new Set(['focusNodeInViewport', 'fitCanvasPresentation'])
 
 const ALLOWED_RAW_CAMERA_CALLS: Record<string, string> = {
   'src/app/renderer/shell/components/SpaceArchiveReplayCanvas.tsx':
@@ -47,11 +42,6 @@ const ALLOWED_RAW_CAMERA_CALLS: Record<string, string> = {
   [`${CANVAS_DIR}hooks/useFocusTargetZoomPreview.ts`]:
     'layout effects inside the canvas lifetime, restored by their own cleanup',
   [`${CANVAS_DIR}view/WorkspaceCanvasBackground.tsx`]: 'the test-only zoom action',
-  [`${CANVAS_DIR}view/WorkspaceCanvasHud.tsx`]: 'a click handler of the shown canvas, no await',
-  [`${CANVAS_DIR}view/WorkspaceMinimapDock.tsx`]: 'a click handler of the shown canvas, no await',
-  [`${CANVAS_DIR}view/WorkspaceEdgeBeacons.tsx`]: 'a click handler of the shown canvas, no await',
-  [`${CANVAS_DIR}collapse/WorkspaceCanvasControls.tsx`]:
-    'a click handler of the shown canvas, no await',
   [`${CANVAS_DIR}collapse/useCanvasCollapse.ts`]:
     'reveal after a click or a shortcut of the shown canvas, synchronous',
   [`${CANVAS_DIR}hooks/useInteractions.nodeClick.ts`]:
@@ -110,7 +100,7 @@ function cameraBindings(source: ts.SourceFile): Set<string> {
 }
 
 const CAMERA_PATTERN =
-  /\b(setViewport|setCenter|fitView|fitBounds|zoomTo|zoomIn|zoomOut|focusNodeInViewport|fitCanvasPresentation|centerFlowPositionInViewportPreservingZoom)\b/
+  /\b(setViewport|setCenter|fitView|fitBounds|zoomTo|zoomIn|zoomOut|focusNodeInViewport|fitCanvasPresentation)\b/
 
 /**
  * The uses of a camera method in a source text that do not go through a camera from

@@ -193,7 +193,7 @@ export const zhCNSettingsPanelPlugins = {
     title: '显示位置',
     help: '选择显示插件入口的位置，不影响已有窗口。',
     actionBar: '在操作栏中显示',
-    actionBarDescription: '在画布右侧显示',
+    actionBarDescription: '和新建工具一起显示在顶栏',
     contextMenu: '在右键菜单中显示',
     contextMenuDescription: '在画布空白处的菜单中显示',
   },

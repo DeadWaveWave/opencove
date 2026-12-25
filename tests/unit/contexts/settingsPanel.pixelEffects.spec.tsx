@@ -75,7 +75,7 @@ describe('independent Pixel effect controls in Appearance', () => {
       }
       expect(backgroundStyle(legacyPixel ? 'Pixel' : 'Off')).toBeChecked()
       // Twinkle belongs to the pixel wall.
-      const twinkle = screen.getByRole('switch', { name: 'Background Twinkle' })
+      const twinkle = screen.getByRole('switch', { name: 'Moving Background' })
       expect(twinkle).toBeChecked()
       expect(twinkle).toHaveProperty('disabled', !legacyPixel)
     },
@@ -86,7 +86,7 @@ describe('independent Pixel effect controls in Appearance', () => {
     render(<Harness initial={normalizeAgentSettings({ uiTheme: 'pixel' })} onChange={onChange} />, {
       wrapper: EndpointOverviewProvider,
     })
-    fireEvent.click(screen.getByRole('switch', { name: 'Background Twinkle' }))
+    fireEvent.click(screen.getByRole('switch', { name: 'Moving Background' }))
     fireEvent.click(backgroundStyle('Minimal'))
     fireEvent.click(screen.getByRole('switch', { name: 'Node Closing Effect' }))
     fireEvent.click(screen.getByRole('switch', { name: 'Agent Working Effect' }))
@@ -94,7 +94,7 @@ describe('independent Pixel effect controls in Appearance', () => {
     expect(screen.getByRole('switch', { name: 'Node Creation Effect' })).toBeChecked()
     expect(screen.getByRole('switch', { name: 'Node Closing Effect' })).not.toBeChecked()
     expect(backgroundStyle('Minimal')).toBeChecked()
-    expect(screen.getByRole('switch', { name: 'Background Twinkle' })).toBeDisabled()
+    expect(screen.getByRole('switch', { name: 'Moving Background' })).toBeDisabled()
     expect(onChange).toHaveBeenLastCalledWith(
       expect.objectContaining({
         uiTheme: 'light',
@@ -120,13 +120,13 @@ describe('independent Pixel effect controls in Appearance', () => {
     expect(screen.getByRole('switch', { name: '创建效果' })).toBeVisible()
     expect(screen.getByRole('switch', { name: '关闭效果' })).toBeVisible()
     expect(screen.getByRole('switch', { name: 'Agent 工作效果' })).toBeVisible()
-    expect(screen.getByRole('switch', { name: '背景闪烁' })).toBeVisible()
+    expect(screen.getByRole('switch', { name: '背景流动' })).toBeVisible()
     const group = screen.getByRole('radiogroup', { name: '背景' })
     for (const name of ['像素', '简约', '关闭']) {
       expect(within(group).getByRole('radio', { name })).toBeVisible()
     }
     expect(screen.getByText('普通点阵，没有背景效果。')).toBeVisible()
     fireEvent.click(within(group).getByRole('radio', { name: '像素' }))
-    expect(screen.getByText(/一面玻璃像素墙/)).toBeVisible()
+    expect(screen.getByText(/细密的点阵/)).toBeVisible()
   })
 })

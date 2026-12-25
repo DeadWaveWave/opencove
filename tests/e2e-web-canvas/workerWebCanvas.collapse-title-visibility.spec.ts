@@ -99,7 +99,6 @@ test('restores window titles after persisted, interrupted, and push-away expansi
   const samples: unknown[] = []
   try {
     for (const scenario of ['persisted', 'settled', 'interrupted', 'reversed']) {
-      await page.locator('.react-flow__controls-fitview').click()
       for (const node of scenario === 'persisted' ? [] : [document, peer]) {
         // Dispatch through the real controls without Playwright waiting for the
         // moving shell to settle before the interruption or rapid reversal.

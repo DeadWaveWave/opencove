@@ -16,6 +16,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: 10px;
+  margin-block: var(--cove-spacing-3) var(--cove-spacing-4);
 }
 
 .settings-panel__diagnostics-metric {
@@ -64,6 +65,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+  margin-bottom: var(--cove-spacing-2);
   padding: 8px 10px;
   border: 1px solid var(--cove-border-subtle);
   border-radius: 8px;
@@ -80,6 +82,7 @@
 }
 
 .settings-panel__diagnostics-error {
+  margin-top: var(--cove-spacing-3);
   color: var(--cove-label-red);
   font-size: calc(12px * var(--cove-ui-font-scale));
 }
@@ -88,6 +91,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+  margin-top: var(--cove-spacing-3);
   color: var(--cove-text-faint);
   font-size: calc(11px * var(--cove-ui-font-scale));
   line-height: 1.4;

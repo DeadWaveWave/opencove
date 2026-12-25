@@ -30,7 +30,8 @@ test.describe('Workspace Canvas - dedicated Agent provider exit', () => {
         await window.keyboard.press('Control+C')
         await expect(transcript).toContainText(`${provider} provider-exit`)
         await expect(status).toHaveText('Exited')
-        await expect(window.locator('.workspace-agent-item__status--agent')).toHaveText('Standby')
+        // The sidebar says what the window says.
+        await expect(window.locator('.workspace-agent-item__status-label')).toHaveText('Exited')
         await expect(terminal.getByTestId('terminal-node-reload-session')).toBeVisible()
         await testInfo.attach(`${provider}-pty-exited`, {
           body: await terminal.screenshot({ path: testInfo.outputPath(`${provider}-exit.png`) }),

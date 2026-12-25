@@ -1,4 +1,5 @@
 import React from 'react'
+import { useTranslation } from '@app/renderer/i18n'
 import type { WorkspaceSpaceState } from '../../../types'
 import { useCanvasUiCommands } from '../../../store/canvasStoreContext'
 
@@ -15,6 +16,7 @@ export function WorkspaceSpaceSwitcher({
   activateAllSpaces,
   onOpenSpaceContextMenu,
 }: WorkspaceSpaceSwitcherProps): React.JSX.Element | null {
+  const { t } = useTranslation()
   const ui = useCanvasUiCommands()
 
   if (spaces.length === 0) {
@@ -37,7 +39,7 @@ export function WorkspaceSpaceSwitcher({
           ui.cancelSpaceRename()
         }}
       >
-        All
+        {t('canvasNavigator.allSpaces')}
       </button>
       {spaces.map(space => (
         <button

@@ -1,0 +1,25 @@
+/** What a Space card says about the windows it does not list. */
+export const zhCNSpaceCards = {
+  spaceCards: {
+    agent_one: '{{count}} Agent',
+    agent_other: '{{count}} Agent',
+    terminal_one: '{{count}} 终端',
+    terminal_other: '{{count}} 终端',
+    note_one: '{{count}} 便签',
+    note_other: '{{count}} 便签',
+    task_one: '{{count}} 任务',
+    task_other: '{{count}} 任务',
+    role_one: '{{count}} 角色',
+    role_other: '{{count}} 角色',
+    website_one: '{{count}} 网页',
+    website_other: '{{count}} 网页',
+    image_one: '{{count}} 图片',
+    image_other: '{{count}} 图片',
+    document_one: '{{count}} 文档',
+    document_other: '{{count}} 文档',
+    folder_one: '{{count}} 文件夹',
+    folder_other: '{{count}} 文件夹',
+    plugin_one: '{{count}} 插件',
+    plugin_other: '{{count}} 插件',
+  },
+} as const

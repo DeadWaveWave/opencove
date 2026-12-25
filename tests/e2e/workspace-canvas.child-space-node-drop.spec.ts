@@ -170,8 +170,9 @@ test.describe('Workspace Canvas - Child Space Node Drop', () => {
       const dragNode = window.locator('.note-node').filter({ hasText: 'note-child-drop' }).first()
       await expect(dragNode).toBeVisible()
 
+      // By its icon: the buttons take the rest of so narrow a header.
       await dragHeaderDragSurfaceTo(window, dragNode.locator('.note-node__header'), pane, {
-        sourcePosition: { x: 60, y: 16 },
+        sourcePosition: { x: 20, y: 16 },
         targetPosition: await flowPointToPanePosition(window, { x: 492, y: 360 }),
         steps: 16,
       })
@@ -199,7 +200,7 @@ test.describe('Workspace Canvas - Child Space Node Drop', () => {
         })
 
       await dragHeaderDragSurfaceTo(window, dragNode.locator('.note-node__header'), pane, {
-        sourcePosition: { x: 60, y: 16 },
+        sourcePosition: { x: 20, y: 16 },
         targetPosition: await flowPointToPanePosition(window, { x: 630, y: 370 }),
         steps: 16,
       })

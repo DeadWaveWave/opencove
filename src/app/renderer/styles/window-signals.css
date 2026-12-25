@@ -5,7 +5,7 @@
   border-radius: var(--cove-node-radius);
 }
 
-/* Tide 412–414: a constant screen-sized glow; only opacity animates. */
+/* Tide 412–414: a constant screen-sized line; only opacity animates. */
 .cove-window-flash {
   position: absolute;
   inset: -1px;
@@ -13,10 +13,7 @@
   pointer-events: none;
   z-index: 4;
   opacity: 0;
-  box-shadow:
-    0 0 0 calc(2px / var(--cove-canvas-zoom, 1)) var(--cove-signal-color),
-    0 0 calc(54px / var(--cove-canvas-zoom, 1)) calc(8px / var(--cove-canvas-zoom, 1))
-      color-mix(in srgb, var(--cove-signal-color) 55%, transparent);
+  box-shadow: 0 0 0 calc(1px / var(--cove-canvas-zoom, 1)) var(--cove-signal-color);
   animation: cove-signal-complete 1s ease-out;
 }
 
@@ -108,18 +105,16 @@
   }
 }
 
-/* Tide 408–411: a screen-sized halo, independent of the glass rim on chrome ::before. */
+/* Tide 408–411: a screen-sized line on the frame's own hairline. The light around it is the canvas's. */
 .cove-window-halo {
   position: absolute;
-  inset: -1px;
+  inset: 0;
   border-radius: var(--cove-node-radius);
   pointer-events: none;
   z-index: 4;
   opacity: 0.8;
-  box-shadow:
-    0 0 0 calc(1px / var(--cove-canvas-zoom, 1)) var(--cove-status-waiting, var(--cove-warning)),
-    0 0 calc(28px / var(--cove-canvas-zoom, 1)) calc(3px / var(--cove-canvas-zoom, 1))
-      color-mix(in srgb, var(--cove-status-waiting, var(--cove-warning)) 42%, transparent);
+  box-shadow: inset 0 0 0 calc(1px / var(--cove-canvas-zoom, 1))
+    var(--cove-status-waiting, var(--cove-warning));
 }
 
 [data-cove-frame-signals='on'] .cove-window-halo {
@@ -180,11 +175,10 @@
   box-shadow:
     0 0 0 1.5px var(--cove-label-color, transparent),
     0 0 0 1px var(--cove-navigation-accent),
-    0 0 26px 2px color-mix(in srgb, var(--cove-navigation-accent) 26%, transparent),
     var(--cove-node-shadow);
 }
 
-/* Tide 415–420: unlike signal glows, these brackets are world pixels, matching Space corners. */
+/* Tide 415–420: unlike the signal lines, these brackets are world pixels. */
 .cove-window-focus-brackets {
   position: absolute;
   inset: -7px;

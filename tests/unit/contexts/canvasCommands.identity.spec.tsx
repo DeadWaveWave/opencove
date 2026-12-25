@@ -43,6 +43,7 @@ const FAMILIES = [
   'tasks',
   'drops',
   'shell',
+  'camera',
 ] as const satisfies readonly (keyof CanvasCommands)[]
 
 const seenCommands: CanvasCommands[] = []

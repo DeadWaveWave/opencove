@@ -203,6 +203,7 @@ test.describe('Workspace Canvas - Task Selection Interactions', () => {
         taskNode,
         '--cove-node-selection-border',
       )
+      const focusBorderColor = await readComputedColorToken(taskNode, '--cove-node-border-focus')
       const defaultBorderColor = await readComputedColorToken(taskNode, '--cove-node-border')
 
       const normalizeColor = (value: string) => value.replaceAll(/\s+/g, '').toLowerCase()
@@ -230,7 +231,9 @@ test.describe('Workspace Canvas - Task Selection Interactions', () => {
       await requirementInput.type(' - test typing')
 
       const borderAfterFocus = normalizeColor(await readBorderColor())
-      expect(borderAfterFocus).toBe(normalizeColor(selectionBorderColor))
+      // The window you work in wears a neutral line; the accent stays with a selection.
+      expect(borderAfterFocus).toBe(normalizeColor(focusBorderColor))
+      expect(borderAfterFocus).not.toBe(normalizeColor(selectionBorderColor))
       expect(borderAfterFocus).not.toBe(normalizeColor(defaultBorderColor))
     } finally {
       await electronApp.close()

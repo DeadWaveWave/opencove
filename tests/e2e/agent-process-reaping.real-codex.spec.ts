@@ -148,6 +148,7 @@ test.describe('managed Agent tool process reaping with real Codex', () => {
         })
         if (action === 'close') {
           await agent.locator('.terminal-node__close').click()
+          await window.getByTestId('workspace-node-delete-confirm').click()
         } else {
           await window.evaluate(async id => {
             await window.opencoveApi.controlSurface.invoke({

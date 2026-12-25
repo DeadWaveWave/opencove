@@ -156,7 +156,7 @@ test.describe('Workspace Canvas - Agent Status Watcher', () => {
       const agentNode = window.locator('.terminal-node').first()
       const nodeStatus = agentNode.locator('.terminal-node__status')
       const sidebarStatus = window
-        .locator('.workspace-sidebar .workspace-agent-item .workspace-agent-item__status--agent')
+        .locator('.workspace-sidebar .workspace-agent-item .workspace-agent-item__status-label')
         .first()
       const taskStatus = taskNode.locator('[data-testid="task-node-status-select"]')
 
@@ -208,16 +208,16 @@ test.describe('Workspace Canvas - Agent Status Watcher', () => {
       const workspaceAGroup = window.getByTestId('workspace-project-navigation-workspace-a')
 
       const workspaceAStatus = workspaceAGroup
-        .locator('.workspace-agent-item__status--agent')
+        .locator('.workspace-agent-item__status-label')
         .first()
 
       await expect(workspaceAStatus).toHaveText('Working')
 
       await window.getByTestId('workspace-item-workspace-b').click()
-      await expect(window.locator('.workspace-item.workspace-item--active')).toContainText(
+      await expect(window.locator('.workspace-item[aria-current="page"]')).toContainText(
         'workspace-b',
       )
-      await window.getByTestId('workspace-item-workspace-a').hover()
+      await window.getByTestId('workspace-project-unfold-workspace-a').click()
 
       await expect(workspaceAStatus).toHaveText('Finished', { timeout: 15_000 })
       await expect(window.getByTestId('workspace-item-workspace-b')).toHaveAttribute(
@@ -231,7 +231,7 @@ test.describe('Workspace Canvas - Agent Status Watcher', () => {
       await expect(notification).toBeVisible()
 
       await window.getByTestId('workspace-item-workspace-a').click()
-      await expect(window.locator('.workspace-item.workspace-item--active')).toContainText(
+      await expect(window.locator('.workspace-item[aria-current="page"]')).toContainText(
         'workspace-a',
       )
       await window.locator('.react-flow__controls-fitview').click()
@@ -247,12 +247,12 @@ test.describe('Workspace Canvas - Agent Status Watcher', () => {
       await window.screenshot({ path: testInfo.outputPath('notification-agent-before.png') })
 
       await window.getByTestId('workspace-item-workspace-b').click()
-      await expect(window.locator('.workspace-item.workspace-item--active')).toContainText(
+      await expect(window.locator('.workspace-item[aria-current="page"]')).toContainText(
         'workspace-b',
       )
       await notification.click()
 
-      await expect(window.locator('.workspace-item.workspace-item--active')).toContainText(
+      await expect(window.locator('.workspace-item[aria-current="page"]')).toContainText(
         'workspace-a',
       )
       await expect(window.locator('[data-testid="app-notifications"]')).toHaveCount(0)
@@ -323,16 +323,16 @@ test.describe('Workspace Canvas - Agent Status Watcher', () => {
       const workspaceAGroup = window.getByTestId('workspace-project-navigation-workspace-a')
 
       const workspaceAStatus = workspaceAGroup
-        .locator('.workspace-agent-item__status--agent')
+        .locator('.workspace-agent-item__status-label')
         .first()
 
       await expect(workspaceAStatus).toHaveText('Working')
 
       await window.getByTestId('workspace-item-workspace-b').click()
-      await expect(window.locator('.workspace-item.workspace-item--active')).toContainText(
+      await expect(window.locator('.workspace-item[aria-current="page"]')).toContainText(
         'workspace-b',
       )
-      await window.getByTestId('workspace-item-workspace-a').hover()
+      await window.getByTestId('workspace-project-unfold-workspace-a').click()
 
       await expect(workspaceAStatus).toHaveText('Standby', { timeout: 15_000 })
       await expect(window.getByTestId('workspace-item-workspace-b')).toHaveAttribute(
@@ -343,7 +343,7 @@ test.describe('Workspace Canvas - Agent Status Watcher', () => {
       await expect(window.locator('.app-notification')).toHaveCount(0)
       await window.getByTestId('workspace-item-workspace-a').click()
 
-      await expect(window.locator('.workspace-item.workspace-item--active')).toContainText(
+      await expect(window.locator('.workspace-item[aria-current="page"]')).toContainText(
         'workspace-a',
       )
       await expect(window.locator('[data-testid="app-notifications"]')).toHaveCount(0)

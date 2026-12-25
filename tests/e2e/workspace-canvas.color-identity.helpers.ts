@@ -124,7 +124,7 @@ export async function readNodeIdentity(page: Page) {
         agent: '.terminal-node__terminal',
         task: '[data-testid="task-node-inline-requirement-input"]',
         document: '.document-node__body',
-        note: '.note-node__textarea',
+        note: '.note-node__body',
         role: '.role-node__input',
         website: '.website-node__body',
         image: '.image-node__img',
@@ -151,24 +151,8 @@ export async function readNodeIdentity(page: Page) {
           header ??
           frame
         const titleColor = getComputedStyle(title).color
-        const headerBase =
-          headerStyle.getPropertyValue('--cove-node-label-header-base').trim() ||
-          headerStyle
-            .getPropertyValue(
-              kind === 'terminal' || kind === 'agent'
-                ? '--cove-terminal-node-header-surface'
-                : '--cove-node-header-surface',
-            )
-            .trim()
-        const underlay = rgba(style.getPropertyValue('--cove-app-background').trim())
-        const surface = composite(rgba(headerBase), underlay)
         const identityColor = headerStyle.getPropertyValue('--cove-node-identity-color').trim()
-        const labelColor = composite(rgba(identityColor), underlay)
-        const tint =
-          Number.parseFloat(headerStyle.getPropertyValue('--cove-node-label-header-tint')) / 100
-        const tintedSurface = surface.map(
-          (channel, index) => channel * (1 - tint) + labelColor[index] * tint,
-        )
+        const surface = rgba(style.backgroundColor)
         const text = rgba(titleColor)
         const icon = wrapper.querySelector<SVGElement>('[data-cove-node-kind-icon]')
         return {
@@ -184,8 +168,6 @@ export async function readNodeIdentity(page: Page) {
           ),
           labelColor: headerStyle.getPropertyValue('--cove-label-color').trim(),
           headerImage: header ? headerStyle.backgroundImage : null,
-          // Generated families wash the header in its kind colour from a layer under its content.
-          headerWash: header ? getComputedStyle(header, '::after').backgroundImage : null,
           ribbonImage: ribbon.backgroundImage,
           ribbonIsLabelColor:
             rgba(ribbon.backgroundColor).join() ===
@@ -205,8 +187,8 @@ export async function readNodeIdentity(page: Page) {
             background: bodyStyle.backgroundColor,
             image: bodyStyle.backgroundImage,
           },
-          contrast: Math.min(contrast(text, surface), contrast(text, tintedSurface)),
-          contrastSource: { titleColor, headerBase },
+          contrast: contrast(text, surface),
+          contrastSource: { titleColor, surface: style.backgroundColor },
           aiGlyphColor: rgba(
             style.getPropertyValue('--cove-kind-ai-glyph').trim() ||
               style.getPropertyValue('--cove-text-muted').trim(),
@@ -293,182 +275,50 @@ export async function attachIdentityFrame(page: Page, testInfo: TestInfo, name: 
   await testInfo.attach(name, { path: screenshot, contentType: 'image/png' })
 }
 
+/** Each Space as it is drawn now: its plane, and its caption or its card. Boxes are in screen px. */
 export async function readSpaceIdentity(page: Page) {
   return await page.locator('.workspace-space-region').evaluateAll(regions =>
     regions.map(region => {
-      const style = getComputedStyle(region)
-      const rect = region.getBoundingClientRect()
-      const color = (value: string) => {
-        const numbers = value.match(/-?(?:\d*\.)?\d+(?:e[-+]?\d+)?/gi)?.map(Number) ?? []
-        return { rgb: numbers.slice(0, 3), alpha: numbers[3] ?? 1, css: value }
+      const id = (region as HTMLElement).dataset.testid!.replace('workspace-space-region-', '')
+      const find = (testId: string) =>
+        document.querySelector<HTMLElement>(`[data-testid="${testId}-${id}"]`)
+      const box = (element: Element) => {
+        const rect = element.getBoundingClientRect()
+        return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom }
       }
-      const edge = getComputedStyle(region, '::before')
-      // The identity colour as the region paints it, for comparing with its corner brackets.
-      const probe = document.createElement('span')
-      probe.style.color = 'var(--cove-space-identity-color)'
-      region.append(probe)
-      const identityPaint = getComputedStyle(probe).color
-      probe.remove()
-      const zoom = rect.width / Number.parseFloat((region as HTMLElement).style.width)
-      const clipPoints = edge.clipPath.startsWith('polygon(')
-        ? edge.clipPath
-            .slice(8, -1)
-            .split(',')
-            .map(value => {
-              const match = value.trim().match(/^([\d.]+)(px|%)\s+([\d.]+)(px|%)$/)
-              if (!match) {
-                throw new Error(`Unexpected Space border clip point: ${value}`)
-              }
-              return {
-                x:
-                  match[2] === '%'
-                    ? (Number(match[1]) / 100) * rect.width
-                    : Number(match[1]) * zoom,
-                y:
-                  match[4] === '%'
-                    ? (Number(match[3]) / 100) * rect.height
-                    : Number(match[3]) * zoom,
-              }
-            })
-        : []
-      const gaps = clipPoints.flatMap((point, index) => {
-        const next = clipPoints[index + 1]
-        return next &&
-          point.y > 0 &&
-          point.y < rect.height / 2 &&
-          next.y === point.y &&
-          next.x > point.x
-          ? [{ left: rect.left + point.x, right: rect.left + next.x, depth: point.y }]
-          : []
-      })
-      const captions = [
-        ...region.querySelectorAll<HTMLElement>('[data-cove-space-caption]'),
-      ].flatMap(caption => {
-        const captionRect = caption.getBoundingClientRect()
-        const box = {
-          left: captionRect.left,
-          right: captionRect.right,
-          top: captionRect.top,
-          bottom: captionRect.bottom,
-        }
-        for (
-          let ancestor: HTMLElement | null = caption;
-          ancestor && ancestor !== region;
-          ancestor = ancestor.parentElement
-        ) {
-          const paint = getComputedStyle(ancestor)
-          if (
-            ancestor.hidden ||
-            paint.display === 'none' ||
-            paint.visibility === 'hidden' ||
-            paint.opacity === '0' ||
-            paint.clipPath === 'inset(50%)'
-          ) {
-            return []
-          }
-          if (ancestor !== caption) {
-            const bounds = ancestor.getBoundingClientRect()
-            if (['hidden', 'clip', 'auto', 'scroll'].includes(paint.overflowX)) {
-              box.left = Math.max(box.left, bounds.left)
-              box.right = Math.min(box.right, bounds.right)
-            }
-            if (['hidden', 'clip', 'auto', 'scroll'].includes(paint.overflowY)) {
-              box.top = Math.max(box.top, bounds.top)
-              box.bottom = Math.min(box.bottom, bounds.bottom)
-            }
-          }
-        }
-        const regionTop = rect.top
-        return box.right > box.left &&
-          box.bottom > box.top &&
-          box.top <= regionTop + Number.parseFloat(edge.borderTopWidth) * zoom &&
-          box.bottom >= regionTop
-          ? [{ kind: caption.dataset.coveSpaceCaption, left: box.left, right: box.right }]
-          : []
-      })
-      const label = region.querySelector<HTMLElement>('[data-testid^="workspace-space-label-"]')!
-      const titleBounds = label.getBoundingClientRect()
-      // The Space's name as drawn: its caption up close, its far label far away.
-      const shownName =
-        label.getClientRects().length > 0
-          ? label
-          : (document.querySelector<HTMLElement>(
-              `[data-testid="${label.dataset.testid!.replace('workspace-space-label-', 'workspace-far-space-label-')}"]`,
-            ) ?? label)
-      const branch = region.querySelector<HTMLElement>(
-        '[data-testid^="workspace-space-worktree-branch-"]',
-      )
-      const branchStyle = branch ? getComputedStyle(branch) : null
+      const screenFont = (element: HTMLElement) =>
+        (Number.parseFloat(getComputedStyle(element).fontSize) *
+          element.getBoundingClientRect().height) /
+        element.offsetHeight
+      const style = getComputedStyle(region)
+      const caption = find('workspace-space-caption')!
+      const row = caption.querySelector<HTMLElement>('.workspace-space-caption__row')!
+      const name = find('workspace-space-label')
+      const branch = find('workspace-space-worktree-branch')
+      const card = find('canvas-space-card')
       return {
-        id: label.dataset.testid?.replace('workspace-space-label-', ''),
+        id,
         label: (region as HTMLElement).dataset.coveLabelColor ?? null,
-        identityColor: style.getPropertyValue('--cove-space-identity-color').trim(),
-        defaultIdentityColor: style.getPropertyValue('--cove-pixel-cyan').trim(),
-        fill: color(style.backgroundColor),
-        bracket: color(getComputedStyle(region, '::after').borderTopColor),
-        identityPaint: color(identityPaint),
         background: style.backgroundImage,
         blur: style.backdropFilter,
         shadow: style.boxShadow,
-        edge: {
-          color: color(edge.borderTopColor),
-          width: Number.parseFloat(edge.borderTopWidth),
-          configuredScale: style.getPropertyValue('--cove-space-stroke-scale').trim(),
-          actualScale: rect.width / (region as HTMLElement).offsetWidth,
-          dpr: window.devicePixelRatio,
-          clip: edge.clipPath,
-          clipPoints,
-          gaps,
-          captions,
-          preservesOtherEdges:
-            edge.clipPath === 'none' ||
-            (clipPoints.some(
-              point =>
-                Math.abs(point.x - rect.width) <= 0.001 && Math.abs(point.y - rect.height) <= 0.001,
-            ) &&
-              clipPoints.some(
-                point => Math.abs(point.x) <= 0.001 && Math.abs(point.y - rect.height) <= 0.001,
-              )),
+        frame: box(region),
+        caption: {
+          visible: getComputedStyle(row).visibility === 'visible',
+          box: box(row),
+          font: name ? screenFont(name) : null,
+          square: getComputedStyle(caption.querySelector('.workspace-space-caption__square')!)
+            .backgroundColor,
         },
-        rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
-        title: {
-          top: titleBounds.top,
-          bottom: titleBounds.bottom,
-          visibility: getComputedStyle(label).visibility,
-          opacity: getComputedStyle(label).opacity,
-        },
-        labelScreenFont:
-          (Number.parseFloat(getComputedStyle(shownName).fontSize) *
-            shownName.getBoundingClientRect().height) /
-          shownName.offsetHeight,
-        groups: [
-          ...region.querySelectorAll<HTMLElement>('.workspace-space-region__label-group'),
-        ].map(group => {
-          const box = group.getBoundingClientRect()
-          return {
-            left: box.left,
-            right: box.right,
-            width: box.width,
-            side: group.classList.contains('workspace-space-region__label-group--right')
-              ? 'right'
-              : 'left',
-            visibility: getComputedStyle(group).visibility,
-            display: getComputedStyle(group).display,
-          }
-        }),
-        branch:
-          branch && branchStyle
-            ? {
-                kind: branch.dataset.branchKind,
-                value: branch.querySelector('.workspace-space-region__branch-badge-value')
-                  ?.textContent,
-                fill: color(branchStyle.backgroundColor),
-                shadow: branchStyle.boxShadow,
-                icon: Boolean(
-                  branch.querySelector('.workspace-space-region__branch-icon[aria-hidden="true"]'),
-                ),
-              }
-            : null,
+        card: card
+          ? {
+              box: box(card),
+              font: screenFont(find('canvas-space-card-open')!),
+              square: getComputedStyle(card.querySelector('.canvas-space-card__square')!)
+                .backgroundColor,
+            }
+          : null,
+        branch: branch ? { kind: branch.dataset.branchKind, value: branch.textContent } : null,
       }
     }),
   )

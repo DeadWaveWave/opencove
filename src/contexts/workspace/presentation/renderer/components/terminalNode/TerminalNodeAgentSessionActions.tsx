@@ -123,6 +123,7 @@ export function TerminalNodeAgentSessionActions({
               ? t('terminalNodeHeader.reloadingSession')
               : t('terminalNodeHeader.reloadSession')
           }
+          aria-busy={isReloading || undefined}
           disabled={isBusy}
           onClick={async event => {
             event.stopPropagation()
@@ -159,6 +160,8 @@ export function TerminalNodeAgentSessionActions({
               ? t('terminalNodeHeader.loadingSessions')
               : t('terminalNodeHeader.sessionList')
           }
+          aria-haspopup="menu"
+          aria-expanded={sessionMenuPoint !== null}
           disabled={isBusy}
           onClick={async event => {
             event.stopPropagation()

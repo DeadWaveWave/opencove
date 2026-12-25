@@ -1,15 +1,13 @@
 /**
- * Two levels of detail for the canvas (Tide phase 4). Below 25% every expanded window is drawn as
- * a glass tile with its kind, title and status; above 28% windows are themselves again. The gap
- * keeps the view from flickering at the boundary. Website windows freeze their native view on
- * the same thresholds, so the canvas has one notion of "far".
+ * The canvas's own two levels: `far` begins below 25% and ends above 28%, so the view does not
+ * flicker at the boundary. What a window is drawn as has more steps of its own (`WindowLod` below).
  */
 export const CANVAS_FAR_ENTER_ZOOM = 0.25
 export const CANVAS_FAR_EXIT_ZOOM = 0.28
 
 export type CanvasLod = 'near' | 'far'
 
-/** Clicking a tile flies at least this close, so the window is readable when it lands. */
+/** Clicking a card flies at least this close, so the window is itself when it lands. */
 export const FAR_VIEW_FLY_MIN_ZOOM = 0.6
 
 /** The canvas root carries the current level; useSpaceVisualScale is its only writer. */
@@ -22,6 +20,48 @@ export function resolveCanvasLod(zoom: number, previous: CanvasLod, enabled = tr
   return zoom <= (previous === 'far' ? CANVAS_FAR_EXIT_ZOOM : CANVAS_FAR_ENTER_ZOOM)
     ? 'far'
     : 'near'
+}
+
+/**
+ * What an expanded window is drawn as. Up close it is the window itself. Too small to read, it is
+ * a glance card of the same size whose text keeps its screen size. Further out a tile holds only
+ * icon, title and status, and from far away each Space is one card that stands for its windows.
+ */
+export type WindowLod = 'live' | 'glance' | 'tile' | 'space'
+export const WINDOW_LOD_ATTRIBUTE = 'data-cove-window-lod'
+export const GLANCE_ENTER_ZOOM = 0.55
+export const GLANCE_EXIT_ZOOM = 0.6
+/** A whole project on a laptop is often just under 25%: its cards still have room for a few lines. */
+export const TILE_ENTER_ZOOM = 0.22
+export const TILE_EXIT_ZOOM = 0.24
+export const SPACE_CARD_ENTER_ZOOM = 0.2
+export const SPACE_CARD_EXIT_ZOOM = 0.22
+/** Opening a Space card goes at least this close, so that its windows take the card's place. */
+export const SPACE_CARD_LEAVE_ZOOM = 0.23
+const WINDOW_LADDER: readonly { lod: WindowLod; enter: number; exit: number }[] = [
+  { lod: 'space', enter: SPACE_CARD_ENTER_ZOOM, exit: SPACE_CARD_EXIT_ZOOM },
+  { lod: 'tile', enter: TILE_ENTER_ZOOM, exit: TILE_EXIT_ZOOM },
+  { lod: 'glance', enter: GLANCE_ENTER_ZOOM, exit: GLANCE_EXIT_ZOOM },
+]
+const WINDOW_RANK: Record<WindowLod, number> = { space: 0, tile: 1, glance: 2, live: 3 }
+
+/** The setting that turns cards off keeps every window live. */
+export function resolveWindowLod(zoom: number, previous: WindowLod, enabled = true): WindowLod {
+  if (!enabled || !Number.isFinite(zoom) || zoom <= 0) {
+    return 'live'
+  }
+  for (const step of WINDOW_LADDER) {
+    const limit = WINDOW_RANK[previous] <= WINDOW_RANK[step.lod] ? step.exit : step.enter
+    if (step.lod === 'glance' ? zoom < limit : zoom <= limit) {
+      return step.lod
+    }
+  }
+  return 'live'
+}
+
+/** Whether windows are drawn as cards now: a card stands for its whole window under the pointer. */
+export function areWindowsCards(scope: Element | null): boolean {
+  return (scope?.getAttribute(WINDOW_LOD_ATTRIBUTE) ?? 'live') !== 'live'
 }
 
 /**

@@ -23,7 +23,7 @@ test('reveals a new Claude Code Agent when its first output arrives late', async
     })
     await clearAndSeedWorkspace(window, [], { settings: { defaultProvider: 'claude-code' } })
     const pane = window.locator('.workspace-canvas .react-flow__pane')
-    await pane.click({ button: 'right' })
+    await pane.click({ button: 'right', position: { x: 320, y: 220 } })
     await window.getByTestId('workspace-context-run-default-agent').click()
 
     const agent = window

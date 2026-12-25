@@ -7,9 +7,11 @@ export type IconButtonSize = 'xs' | 'sm' | 'md'
 
 export interface IconButtonProps extends Omit<
   React.ButtonHTMLAttributes<HTMLButtonElement>,
-  'aria-label'
+  'aria-label' | 'title'
 > {
   label: string
+  /** The tooltip, where it says more than the label. */
+  title?: React.ReactNode
   variant?: IconButtonVariant
   size?: IconButtonSize
 }

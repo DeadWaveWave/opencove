@@ -10,9 +10,9 @@
   :is(
     .app-header,
     .workspace-sidebar,
-    .workspace-canvas-hud,
-    .workspace-canvas__controls,
-    .workspace-canvas__minimap-dock
+    .workspace-canvas-chrome,
+    .workspace-empty-canvas,
+    .workspace-edge-beacons
   ) {
   display: none;
 }

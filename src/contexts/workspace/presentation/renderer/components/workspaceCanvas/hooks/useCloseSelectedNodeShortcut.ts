@@ -1,14 +1,36 @@
 import { useEffect, useRef, type RefObject } from 'react'
 import { useTranslation } from '@app/renderer/i18n'
 import { useReadCanvasDocument, useReadCanvasSelection } from '../../../store/canvasStoreContext'
+import { isTerminalDomTarget } from '../domTargets'
+import { resolveFocusedNodeId } from './useCanvasCameraCommands'
+import { isCanvasBlocked } from './useShortcuts.scope'
+
+/**
+ * The close key that Main leaves to the page. On Windows and Linux Ctrl+W deletes a word in a
+ * terminal, so the terminal that has the focus keeps it. macOS closes with Cmd+W, in Main.
+ */
+function isPageCloseKey(event: KeyboardEvent, platform: string | undefined): boolean {
+  return (
+    platform !== 'darwin' &&
+    event.key.toLowerCase() === 'w' &&
+    event.ctrlKey &&
+    !event.shiftKey &&
+    !event.altKey &&
+    !event.metaKey &&
+    !event.isComposing &&
+    !isTerminalDomTarget(event.target)
+  )
+}
 
 export function useCloseSelectedNodeShortcut({
   enabled,
+  platform,
   canvasRef,
   closeNode,
   onShowMessage,
 }: {
   enabled: boolean
+  platform: string | undefined
   canvasRef: RefObject<HTMLDivElement | null>
   closeNode: (nodeId: string) => Promise<void>
   onShowMessage?: (message: string, level: 'info' | 'warning' | 'error') => void
@@ -22,17 +44,15 @@ export function useCloseSelectedNodeShortcut({
       return
     }
     let active = true
-    const unsubscribe = window.opencoveApi?.lifecycle?.onApplicationShortcut?.(event => {
-      if (event !== 'close-selected-node') {
+    const closeTarget = (): void => {
+      // The key again, while its own question is open, is not about another window.
+      if (canvasRef.current && isCanvasBlocked(canvasRef.current)) {
         return
       }
       const selected = readSelection().nodeIds
-      const focusedElement = document.activeElement?.closest('.react-flow__node')
-      const focusedId = canvasRef.current?.contains(focusedElement ?? null)
-        ? focusedElement?.getAttribute('data-id')
-        : null
       // Terminal/editor input focus is independent of canvas multiselection.
-      const nodeId = focusedId ?? (selected.length === 1 ? selected[0] : null)
+      const nodeId =
+        resolveFocusedNodeId(canvasRef.current) ?? (selected.length === 1 ? selected[0] : null)
       if (!nodeId) {
         if (selected.length > 1) {
           onShowMessage?.(t('common.closeShortcutSelectWindow'), 'warning')
@@ -60,10 +80,27 @@ export function useCloseSelectedNodeShortcut({
           }
         })
         .finally(() => pending.delete(nodeId))
+    }
+    const unsubscribe = window.opencoveApi?.lifecycle?.onApplicationShortcut?.(event => {
+      if (event === 'close-selected-node') {
+        closeTarget()
+      }
     })
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (!isPageCloseKey(event, platform)) {
+        return
+      }
+      event.preventDefault()
+      event.stopPropagation()
+      if (!event.repeat) {
+        closeTarget()
+      }
+    }
+    document.addEventListener('keydown', handleKeyDown, { capture: true })
     return () => {
       active = false
       unsubscribe?.()
+      document.removeEventListener('keydown', handleKeyDown, { capture: true })
     }
-  }, [enabled, canvasRef, readDocument, readSelection, closeNode, onShowMessage, t])
+  }, [enabled, platform, canvasRef, readDocument, readSelection, closeNode, onShowMessage, t])
 }

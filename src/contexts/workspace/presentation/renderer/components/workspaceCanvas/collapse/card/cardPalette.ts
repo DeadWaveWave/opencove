@@ -12,7 +12,7 @@ import type { CardTone } from './cardContent'
 export interface CardPalette {
   version: number
   appearance: 'dark' | 'light'
-  ramps: Record<CardTone, { levels: readonly Rgb[]; plate: Rgb }>
+  ramps: Record<CardTone, readonly Rgb[]>
 }
 
 /** Cove dark neutral, for a document without the tokens (a test page, a print preview). */
@@ -32,12 +32,9 @@ function readPalette(id: number): CardPalette {
     parseWallColor(style.getPropertyValue(token)) ?? fallback
   const ramps = {} as CardPalette['ramps']
   for (const tone of CARD_TONES) {
-    ramps[tone] = {
-      levels: FALLBACK_LEVELS.map((color, level) => read(`--cove-card-${tone}-${level}`, color)),
-      plate: read(`--cove-card-${tone}-plate`, FALLBACK_PLATE),
-    }
+    ramps[tone] = FALLBACK_LEVELS.map((color, level) => read(`--cove-card-${tone}-${level}`, color))
   }
-  const [r, g, b] = ramps.neutral.plate
+  const [r, g, b] = read('--cove-node-surface', FALLBACK_PLATE)
   const appearance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.5 ? 'light' : 'dark'
   return { version: id, appearance, ramps }
 }

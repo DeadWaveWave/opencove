@@ -28,4 +28,12 @@ describe('workspace canvas edge styles', () => {
       '.workspace-canvas .workspace-task-agent-edge--active .react-flow__edge-path',
     )
   })
+
+  it('gives a cable no glow, which its running dashes would blur again on every frame', () => {
+    const cables = workspaceCanvasCss.match(
+      /^\.workspace-canvas \.workspace-[a-z-]+-agent-edge.*\{[^}]*\}/gm,
+    )
+    expect(cables?.length).toBeGreaterThan(0)
+    expect(cables?.filter(rule => /filter|shadow/.test(rule))).toEqual([])
+  })
 })

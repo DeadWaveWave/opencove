@@ -93,6 +93,7 @@ function renderSettingsPanel(overrides: Partial<React.ComponentProps<typeof Sett
       onCheckForUpdates={() => undefined}
       onDownloadUpdate={() => undefined}
       onInstallUpdate={() => undefined}
+      onReportIssue={() => undefined}
       onClose={() => undefined}
       {...overrides}
     />,
@@ -462,8 +463,9 @@ describe('SettingsPanel', () => {
       },
     } as Window['opencoveApi']
 
+    const onReportIssue = vi.fn()
     mockTerminalProfiles()
-    renderSettingsPanel()
+    renderSettingsPanel({ onReportIssue })
 
     fireEvent.click(screen.getByTestId('settings-section-nav-experimental'))
 
@@ -478,6 +480,9 @@ describe('SettingsPanel', () => {
     fireEvent.click(screen.getByTestId('settings-diagnostics-copy'))
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1))
     expect(writeText.mock.calls[0]?.[0]).toContain('external-agent-codex')
+
+    fireEvent.click(screen.getByTestId('settings-diagnostics-report-issue'))
+    expect(onReportIssue).toHaveBeenCalledTimes(1)
   })
 })
 

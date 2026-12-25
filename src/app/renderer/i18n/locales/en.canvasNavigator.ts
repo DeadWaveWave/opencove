@@ -1,0 +1,26 @@
+export const enCanvasNavigator = {
+  canvasNavigator: {
+    label: 'Canvas navigator',
+    allSpaces: 'All',
+    map: 'Canvas map: click or drag to move the view',
+    zoom: 'Zoom {{percent}}%, reset to 100%',
+    resetZoom: 'Reset to 100%',
+    zoomIn: 'Zoom in',
+    zoomOut: 'Zoom out',
+    zoomToFit: 'Zoom to Fit',
+    zoomToFitHint: 'Shows every window. Press again to return.',
+    filter: 'Filter by label',
+    filteredBy: 'Showing {{color}}',
+  },
+  selectionBar: {
+    label: 'Selection',
+    spaces_one: '{{count}} Space',
+    spaces_other: '{{count}} Spaces',
+    windows_one: '{{count}} window',
+    windows_other: '{{count}} windows',
+    arrange: 'Arrange',
+    color: 'Color',
+    createSpace: 'Create Space',
+    close: 'Close',
+  },
+} as const

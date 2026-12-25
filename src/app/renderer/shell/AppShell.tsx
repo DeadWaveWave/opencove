@@ -1,5 +1,5 @@
 import { subscribePluginCommandFeedback } from '@contexts/plugins/presentation/renderer/pluginCommandFeedback'
-import React, { useCallback, useEffect, useRef } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from '@app/renderer/i18n'
 import { toPersistedState } from '@contexts/workspace/presentation/renderer/utils/persistence'
 import { useCanvasCommitProbe } from '@contexts/workspace/presentation/renderer'
@@ -40,11 +40,24 @@ import { usePrimarySidebar } from './hooks/usePrimarySidebar'
 import { useWebsiteWindowOcclusionSync } from './hooks/useWebsiteWindowOcclusionSync'
 import { useCommandCenterShortcutHint } from './hooks/useCommandCenterShortcutHint'
 import { useAppStore } from './store/useAppStore'
-import { selectWorkspaceIds, useAppStoreSelection } from './store/appStoreSelectors'
+import {
+  selectIsFirstRun,
+  selectWorkspaceIds,
+  useAppStoreSelection,
+} from './store/appStoreSelectors'
 import { useAgentWaitingSinceTracker } from './hooks/useAgentWaitingSince'
 import { shallow } from 'zustand/shallow'
 import { useSettingsPageNavigation } from './hooks/useSettingsPageNavigation'
 import { useIssueReportUiDiagnostics } from './hooks/useIssueReportUiDiagnostics'
+
+/** Centres the add-project popover, 360px wide, under a button. */
+function anchorUnder(button: HTMLElement | null): { x: number; y: number } | undefined {
+  if (!button) {
+    return undefined
+  }
+  const rect = button.getBoundingClientRect()
+  return { x: Math.round(rect.left + rect.width / 2 - 180), y: Math.round(rect.bottom + 12) }
+}
 
 export default function App(): React.JSX.Element {
   useIssueReportUiDiagnostics()
@@ -55,6 +68,7 @@ export default function App(): React.JSX.Element {
   // header, the sidebar, the canvas host, the open dialogs) and by handlers when they run.
   const activeWorkspaceId = useAppStore(state => state.activeWorkspaceId)
   const workspaceIds = useAppStoreSelection(selectWorkspaceIds, shallow)
+  const isFirstRun = useAppStoreSelection(selectIsFirstRun)
   const projectContextMenu = useAppStore(state => state.projectContextMenu)
   const projectMountManager = useAppStore(state => state.projectMountManager)
   const projectDeleteConfirmation = useAppStore(state => state.projectDeleteConfirmation)
@@ -140,6 +154,7 @@ export default function App(): React.JSX.Element {
     isAddProjectWizardOpen,
     isAgentActivityOpen,
     addProjectWizardAnchor,
+    addProjectWizardLocalPath,
     hasBlockingOverlay,
     toggleCommandCenter,
     closeCommandCenter,
@@ -163,6 +178,7 @@ export default function App(): React.JSX.Element {
     hasBlockingOverlay || projectMountManager !== null || projectDeleteConfirmation !== null
 
   const sidebar = usePrimarySidebar({
+    isAvailable: !isFirstRun,
     isCollapsed: isPrimarySidebarCollapsed,
     hasBlockingOverlay: hasBlockingShellOverlay || isAddProjectWizardOpen,
     onTogglePinned: toggleSidebarPinned,
@@ -194,6 +210,10 @@ export default function App(): React.JSX.Element {
     onTogglePrimarySidebar: () => {
       closeTransientOverlays()
       sidebar.toggle()
+    },
+    onNextAttention: () => {
+      closeTransientOverlays()
+      handleSelectNextAttention()
     },
     onAddProject: () => {
       closeTransientOverlays()
@@ -238,10 +258,24 @@ export default function App(): React.JSX.Element {
 
   const requestAddWorkspace = useAddProjectRequest(openAddProjectWizard, setFocusNodeZoomPreviewing)
   // Stable across the shell's renders, so the memoized workspace main does not re-render for it.
-  const handleAddWorkspace = useCallback(() => {
-    handleCloseSettings()
-    requestAddWorkspace()
-  }, [handleCloseSettings, requestAddWorkspace])
+  const firstRunAddButtonRef = useRef<HTMLButtonElement | null>(null)
+  const handleAddWorkspace = useCallback(
+    (anchor?: { x: number; y: number }) => {
+      handleCloseSettings()
+      requestAddWorkspace({ anchor: anchor ?? anchorUnder(firstRunAddButtonRef.current) })
+    },
+    [handleCloseSettings, requestAddWorkspace],
+  )
+  const firstRunActions = useMemo(
+    () => ({
+      addProjectButtonRef: firstRunAddButtonRef,
+      onAddProject: () => handleAddWorkspace(),
+      onDropFolder: (localPath: string) =>
+        requestAddWorkspace({ anchor: anchorUnder(firstRunAddButtonRef.current), localPath }),
+      onRejectDrop: (message: string) => handleShowMessage(message, 'warning'),
+    }),
+    [handleAddWorkspace, handleShowMessage, requestAddWorkspace],
+  )
 
   const {
     handleWorkspaceMinimapVisibilityChange,
@@ -254,6 +288,7 @@ export default function App(): React.JSX.Element {
     handleRemoveWorkspace,
     handleSelectWorkspace,
     handleSelectAgentNode,
+    handleSelectNextAttention,
     handleSelectSpace,
     handleSelectActiveWorkspaceSpace,
     handleRequestRemoveProject,
@@ -272,8 +307,14 @@ export default function App(): React.JSX.Element {
   return (
     <AppShellBootBoundary isBootReady={isPersistReady}>
       <EndpointOverviewProvider>
-        <AppShellFrame isSidebarCollapsed={isPrimarySidebarCollapsed} sidebar={sidebar}>
+        <AppShellFrame
+          isFirstRun={isFirstRun}
+          isSidebarCollapsed={isPrimarySidebarCollapsed}
+          sidebar={sidebar}
+        >
           <ConnectedAppHeader
+            isFirstRun={isFirstRun}
+            onOpenSettings={handleOpenSettings}
             sidebarTriggerRef={sidebarTriggerRef}
             sidebarIsDrawer={sidebar.isMobile}
             isSidebarOpen={sidebar.isOpen}
@@ -294,34 +335,35 @@ export default function App(): React.JSX.Element {
             onToggleCommandCenter={toggleCommandCenter}
             onTogglePerformanceMonitor={togglePerformanceMonitor}
             onClosePerformanceMonitor={closePerformanceMonitor}
-            onToggleIssueReport={toggleIssueReport}
             onCloseIssueReport={closeIssueReport}
             onCheckForUpdates={checkForUpdates}
             onDownloadUpdate={downloadUpdate}
             onInstallUpdate={installUpdate}
           />
 
-          <AppPrimarySidebar
-            controller={sidebar}
-            isMenuOpen={projectContextMenu !== null}
-            triggerRef={sidebarTriggerRef}
-            onAddProject={handleAddWorkspace}
-            onOpenSettings={handleOpenSettings}
-            onSelectWorkspace={handleSelectWorkspace}
-            onSelectSpace={(workspaceId, spaceId) => {
-              handleSelectSpace(workspaceId, spaceId)
-              sidebar.close()
-            }}
-            onOpenProjectContextMenu={setProjectContextMenu}
-            onSelectAgentNode={(workspaceId, nodeId) => {
-              handleSelectAgentNode(workspaceId, nodeId, { focusInput: !sidebar.isMobile })
-              sidebar.close()
-            }}
-            currentNodeId={currentNodeId}
-            onReorderWorkspaces={handleReorderWorkspaces}
-            onReorderWorkspaceRootSpaces={handleReorderWorkspaceRootSpaces}
-            onReorderWorkspaceSidebarAgents={handleReorderWorkspaceSidebarAgents}
-          />
+          {isFirstRun ? null : (
+            <AppPrimarySidebar
+              controller={sidebar}
+              isMenuOpen={projectContextMenu !== null}
+              triggerRef={sidebarTriggerRef}
+              onAddProject={handleAddWorkspace}
+              onOpenSettings={handleOpenSettings}
+              onSelectWorkspace={handleSelectWorkspace}
+              onSelectSpace={(workspaceId, spaceId) => {
+                handleSelectSpace(workspaceId, spaceId)
+                sidebar.close()
+              }}
+              onOpenProjectContextMenu={setProjectContextMenu}
+              onSelectAgentNode={(workspaceId, nodeId) => {
+                handleSelectAgentNode(workspaceId, nodeId, { focusInput: !sidebar.isMobile })
+                sidebar.close()
+              }}
+              currentNodeId={currentNodeId}
+              onReorderWorkspaces={handleReorderWorkspaces}
+              onReorderWorkspaceRootSpaces={handleReorderWorkspaceRootSpaces}
+              onReorderWorkspaceSidebarAgents={handleReorderWorkspaceSidebarAgents}
+            />
+          )}
 
           <ConnectedWorkspaceMain
             agentSettings={agentSettings}
@@ -332,7 +374,7 @@ export default function App(): React.JSX.Element {
             shortcutsEnabled={
               isPersistReady && !isSettingsOpen && !hasBlockingShellOverlay && !sidebar.isDrawerOpen
             }
-            onAddWorkspace={handleAddWorkspace}
+            firstRunActions={firstRunActions}
             onShowMessage={handleShowMessage}
             onChangePreserveWindowSizesOnArrange={handleChangePreserveWindowSizesOnArrange}
             onOpenProjectContextMenu={setProjectContextMenu}
@@ -353,6 +395,7 @@ export default function App(): React.JSX.Element {
             onCheckForUpdates={checkForUpdates}
             onDownloadUpdate={downloadUpdate}
             onInstallUpdate={installUpdate}
+            onReportIssue={toggleIssueReport}
             onCloseSettings={handleCloseSettings}
           />
 
@@ -385,10 +428,11 @@ export default function App(): React.JSX.Element {
           onCloseControlCenter={closeControlCenter}
           onMinimapVisibilityChange={handleWorkspaceMinimapVisibilityChange}
           onOpenSettings={handleOpenSettings}
+          onReportIssue={toggleIssueReport}
         />
         <AppShellPopups
           isCommandCenterOpen={isCommandCenterOpen}
-          isPrimarySidebarCollapsed={isPrimarySidebarCollapsed}
+          isPrimarySidebarCollapsed={!sidebar.isOpen}
           remoteWorkersEnabled
           onCloseCommandCenter={closeCommandCenter}
           onOpenWorkspaceSearch={() => {
@@ -408,6 +452,8 @@ export default function App(): React.JSX.Element {
             handleSelectActiveWorkspaceSpace(spaceId)
           }}
           onSelectNode={handleSelectAgentNode}
+          onNextAttention={handleSelectNextAttention}
+          onReportIssue={toggleIssueReport}
           isSpaceArchivesOpen={isSpaceArchivesOpen}
           canvasInputModeSetting={agentSettings.canvasInputMode}
           canvasWheelBehaviorSetting={agentSettings.canvasWheelBehavior}
@@ -416,6 +462,7 @@ export default function App(): React.JSX.Element {
           onCloseSpaceArchives={closeSpaceArchives}
           isAddProjectWizardOpen={isAddProjectWizardOpen}
           addProjectWizardAnchor={addProjectWizardAnchor}
+          addProjectWizardLocalPath={addProjectWizardLocalPath}
           onCloseAddProjectWizard={closeAddProjectWizard}
           projectContextMenu={projectContextMenu}
           projectMountManager={projectMountManager}

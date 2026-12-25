@@ -71,6 +71,7 @@ describe('summarizeAgentActivity', () => {
         projectIconId: null,
         nodeId: 'a-2',
         title: 'a-2',
+        sessionId: 'a-2-session',
         spaceName: null,
         provider: null,
       },
@@ -80,6 +81,7 @@ describe('summarizeAgentActivity', () => {
         projectIconId: null,
         nodeId: 'b-1',
         title: 'b-1',
+        sessionId: 'b-1-session',
         spaceName: null,
         provider: null,
       },
@@ -121,6 +123,17 @@ describe('summarizeAgentActivity', () => {
       ['a-2', 1_000],
     ])
     expect(summary.working).toEqual([])
+  })
+
+  it('puts an Agent that is blocked before one that finished', () => {
+    const summary = summarizeAgentActivity(
+      [
+        workspace('alpha', [agent('a-1', 'standby'), agent('a-2', 'waiting')]),
+        workspace('beta', [agent('b-1', 'waiting')]),
+      ],
+      new Map([[agentAttentionKey('alpha', 'a-1'), 1_000]]),
+    )
+    expect(summary.waiting.map(item => item.nodeId)).toEqual(['a-2', 'b-1', 'a-1'])
   })
 
   it('keeps an Agent that works again, exited, or never ended a turn, out of waiting', () => {

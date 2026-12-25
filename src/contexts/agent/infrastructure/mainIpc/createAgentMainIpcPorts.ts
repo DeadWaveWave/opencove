@@ -44,7 +44,11 @@ export function createAgentMainIpcPorts(options: AgentMainIpcPortsOptions): Agen
         runtimeExecutable: process.execPath,
         runtimePlatform: process.platform,
       }),
-    listInstalledProviders: async input => await listInstalledAgentProviders(input),
+    listInstalledProviders: async input => {
+      // Asked by a person who may just have installed one, so what was found before does not count.
+      disposeAgentExecutableResolver()
+      return await listInstalledAgentProviders(input)
+    },
     installProvider: async provider => await installAgentProvider(provider),
     listModels: async input => await listAgentModels(input),
     listSessions: async input => {

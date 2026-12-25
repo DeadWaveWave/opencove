@@ -12,7 +12,6 @@
 .cove-canvas-node-window__header {
   flex: 0 0 var(--cove-node-header-height);
   background: var(--cove-node-header-surface);
-  border-bottom: 1px solid var(--cove-node-header-border);
 }
 
 .cove-canvas-node-window__header .cove-node-kind-icon > :is(svg, img) {

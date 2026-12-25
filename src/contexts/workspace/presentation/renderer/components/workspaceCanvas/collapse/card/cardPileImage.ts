@@ -33,7 +33,7 @@ export function grainFill(
   tone: CardTone,
   image: ImageColorGrid | null,
 ): GrainFill {
-  const levels = palette.ramps[tone].levels
+  const levels = palette.ramps[tone]
   if (!image) {
     return (_cell, level) => levels[Math.max(0, Math.min(5, level))]!
   }

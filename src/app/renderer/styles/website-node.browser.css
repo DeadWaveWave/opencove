@@ -11,10 +11,10 @@
 .website-node__tool-button {
   width: 26px;
   height: 26px;
-  border: 1px solid var(--cove-border-subtle);
-  background: color-mix(in srgb, var(--cove-field) 78%, transparent);
-  color: var(--cove-text);
-  border-radius: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--cove-text-muted);
+  border-radius: 6px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -29,12 +29,12 @@
 
 .website-node__tool-button:hover,
 .website-node__tool-button--active {
-  border-color: var(--cove-canvas-control-border-hover);
-  background: color-mix(in srgb, var(--cove-canvas-control-surface-hover) 86%, transparent);
+  background: var(--cove-surface-hover);
+  color: var(--cove-text);
 }
 
 .website-node__tool-button--active {
-  color: var(--cove-accent);
+  color: var(--cove-accent-text);
 }
 
 .website-node__tool-button:disabled,
@@ -87,10 +87,6 @@
 .website-node__panel-action--primary {
   border-color: var(--cove-accent);
   background: color-mix(in srgb, var(--cove-accent) 20%, var(--cove-field));
-}
-
-.website-node__panel-action--home {
-  margin-left: auto;
 }
 
 .website-node__panel {

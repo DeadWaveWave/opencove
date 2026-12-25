@@ -12,7 +12,7 @@ import {
   retryTerminalPreparation,
 } from '../hooks/terminalPreparationRecovery'
 import { readAppliedTerminalDisplayCalibration } from '../hooks/useTerminalDisplayAlignmentLifecycle'
-import { WorkspaceEmptyState } from './WorkspaceEmptyState'
+import { FirstRunScreen, type FirstRunActions } from '../firstRun/FirstRunScreen'
 
 // Module scope, so the memoized canvas gets the same function on every render of the shell.
 function readAgentSettings(): AgentSettings {
@@ -32,7 +32,7 @@ function WorkspaceMainComponent({
   isFocusNodeTargetZoomPreviewing,
   isSettingsPageOpen = false,
   shortcutsEnabled,
-  onAddWorkspace,
+  firstRunActions,
   onShowMessage,
   onChangePreserveWindowSizesOnArrange,
   onOpenProjectContextMenu,
@@ -44,7 +44,7 @@ function WorkspaceMainComponent({
   isFocusNodeTargetZoomPreviewing: boolean
   isSettingsPageOpen?: boolean
   shortcutsEnabled: boolean
-  onAddWorkspace: () => void
+  firstRunActions: FirstRunActions
   onShowMessage: (message: string, tone?: WorkspaceCanvasMessageTone) => void
   onChangePreserveWindowSizesOnArrange: (enabled: boolean) => void
   onOpenProjectContextMenu: (state: ProjectContextMenuState) => void
@@ -78,39 +78,38 @@ function WorkspaceMainComponent({
     className: `workspace-main${isSettingsPageOpen && !isFocusNodeTargetZoomPreviewing ? ' workspace-main--covered' : ''}`,
     'aria-hidden': isSettingsPageOpen || undefined,
   }
-  if (!activeWorkspace) {
-    return (
-      <main {...surfaceProps}>
-        <WorkspaceEmptyState onAddWorkspace={onAddWorkspace} />
-      </main>
-    )
-  }
-
   // The shell's own request object: its identity changes with a new request, so the canvas serves
   // each request once.
   const activeFocusRequest =
-    focusRequest && focusRequest.workspaceId === activeWorkspace.id ? focusRequest : null
+    focusRequest && focusRequest.workspaceId === activeWorkspaceId ? focusRequest : null
 
   return (
     <main {...surfaceProps}>
-      <WorkspaceCanvas
-        workspaceId={activeWorkspace.id}
-        onShowMessage={onShowMessage}
-        workspacePath={activeWorkspace.path}
-        environmentVariables={activeWorkspace.environmentVariables}
-        worktreesRoot={activeWorkspace.worktreesRoot}
-        onChangePreserveWindowSizesOnArrange={onChangePreserveWindowSizesOnArrange}
-        activeSpaceId={activeWorkspace.activeSpaceId}
-        onOpenSpaceContextMenu={handleOpenSpaceContextMenu}
-        shortcutsEnabled={shortcutsEnabled}
-        agentSettings={agentSettings}
-        readAgentSettings={readAgentSettings}
-        terminalDisplayCalibration={terminalDisplayCalibration}
-        readTerminalDisplayCalibration={readTerminalDisplayCalibration}
-        retryNodePreparation={retryTerminalPreparation}
-        approveNodeFolder={approveTerminalFolder}
-        isFocusNodeTargetZoomPreviewing={isFocusNodeTargetZoomPreviewing}
-        focusRequest={activeFocusRequest}
+      {activeWorkspace ? (
+        <WorkspaceCanvas
+          workspaceId={activeWorkspace.id}
+          onShowMessage={onShowMessage}
+          workspacePath={activeWorkspace.path}
+          environmentVariables={activeWorkspace.environmentVariables}
+          worktreesRoot={activeWorkspace.worktreesRoot}
+          onChangePreserveWindowSizesOnArrange={onChangePreserveWindowSizesOnArrange}
+          activeSpaceId={activeWorkspace.activeSpaceId}
+          onOpenSpaceContextMenu={handleOpenSpaceContextMenu}
+          shortcutsEnabled={shortcutsEnabled}
+          agentSettings={agentSettings}
+          readAgentSettings={readAgentSettings}
+          terminalDisplayCalibration={terminalDisplayCalibration}
+          readTerminalDisplayCalibration={readTerminalDisplayCalibration}
+          retryNodePreparation={retryTerminalPreparation}
+          approveNodeFolder={approveTerminalFolder}
+          isFocusNodeTargetZoomPreviewing={isFocusNodeTargetZoomPreviewing}
+          focusRequest={activeFocusRequest}
+        />
+      ) : null}
+      <FirstRunScreen
+        {...firstRunActions}
+        isShown={activeWorkspace === null}
+        isCovered={isSettingsPageOpen}
       />
     </main>
   )

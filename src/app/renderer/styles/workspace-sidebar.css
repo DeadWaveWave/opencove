@@ -1,6 +1,15 @@
+/*
+ * The sidebar: one column with the project you are in (its Spaces and their Agents), the other
+ * projects as single rows, the canvas's map, and a slim footer. Every line is the same row: what
+ * it is on the left, one quiet mark on the right, and actions that replace the mark on hover.
+ */
 .workspace-sidebar {
+  --workspace-sidebar-inset: var(--cove-spacing-2);
+  position: relative;
+  z-index: 6;
   grid-row: 2;
   display: flex;
+  flex-direction: column;
   width: 100%;
   height: 100%;
   min-width: 0;
@@ -8,77 +17,28 @@
   overflow: hidden;
   border-right: 1px solid var(--cove-border-subtle);
   background: var(--cove-panel);
-  z-index: 6;
+  color: var(--cove-text);
 }
 
 /* Hidden once its column has closed, so the content does not vanish while it slides. */
 .workspace-sidebar--hidden {
   visibility: hidden;
-  transition: visibility 0s linear 0.22s;
+  transition: visibility 0s linear var(--cove-motion-slow);
 }
 
-.workspace-sidebar__navigation {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-}
-
-.workspace-sidebar__project-header {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 48px;
-  padding: 10px 12px 6px;
-}
-
-.workspace-sidebar__project-header h2 {
-  display: flex;
-  flex: 1;
-  align-items: baseline;
-  gap: var(--cove-spacing-2);
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  font-size: calc(13px * var(--cove-ui-font-scale));
-  font-weight: 600;
-  color: var(--cove-text);
-}
-
-.workspace-sidebar__tree-scroll {
+/* Nothing here reads as a control until you point at it, so the scrollbar stays away too: the
+   faded edge says there is more (workspace-sidebar.fade.css). */
+.workspace-sidebar__list {
   flex: 1;
   min-height: 0;
-  overflow: auto;
-  padding: 12px 10px 20px;
-  scrollbar-width: thin;
-  scrollbar-color: var(--cove-border-subtle) transparent;
+  overflow: hidden auto;
+  padding: 6px var(--workspace-sidebar-inset) var(--cove-spacing-5);
   overscroll-behavior: contain;
+  scrollbar-width: none;
 }
 
-.workspace-sidebar__more,
-.workspace-space-item__toggle,
-.workspace-sidebar__toolbar-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 26px;
-  height: 28px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--cove-radius-xs);
-  background: transparent;
-  color: var(--cove-text-faint);
-  cursor: pointer;
-}
-
-.workspace-sidebar__more:hover,
-.workspace-space-item__toggle:hover,
-.workspace-sidebar__toolbar-button:hover {
-  background: var(--cove-surface-hover);
-  color: var(--cove-text);
+.workspace-sidebar__list::-webkit-scrollbar {
+  display: none;
 }
 
 .workspace-sidebar button:focus-visible {
@@ -86,123 +46,476 @@
   outline-offset: -2px;
 }
 
-.workspace-sidebar__remote {
+/* A row. */
+.workspace-sidebar__row,
+.workspace-sidebar__project-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: var(--cove-sidebar-row-height);
+  border-radius: var(--cove-radius-xs);
+  transition: background-color var(--cove-motion-fast) var(--cove-ease-standard);
+}
+
+.workspace-sidebar__select,
+.workspace-sidebar__project {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  align-self: stretch;
+  gap: var(--cove-spacing-2);
+  min-width: 0;
+  padding: 0 var(--cove-spacing-2);
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--cove-font-size-secondary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.workspace-sidebar__row:is(
+  :hover,
+  :has(.workspace-sidebar__select:focus-visible, .workspace-sidebar__action:focus-visible)
+) {
+  --workspace-sidebar-actions-shown: 1;
+
+  background: var(--cove-surface-hover);
+}
+
+.workspace-sidebar__row:has(> [aria-current='location']) {
+  background: color-mix(in srgb, var(--cove-text) 9%, transparent);
+}
+
+/* A name fades out before the actions, and its ring would fade with it: the row draws the ring. */
+.workspace-sidebar__row:has(> .workspace-sidebar__select:focus-visible) {
+  outline: 2px solid var(--cove-focus-ring);
+  outline-offset: -2px;
+}
+
+.workspace-sidebar .workspace-sidebar__select:focus-visible {
+  outline: none;
+}
+
+/* The right end at rest: a branch, or a status. */
+.workspace-sidebar__rest {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--cove-spacing-2);
+  min-width: 0;
+  margin-left: auto;
+  color: var(--cove-text-faint);
+  transition: opacity var(--cove-motion-fast) var(--cove-ease-standard);
+}
+
+/* The actions wait over the right end, and take its place while the row is in use. */
+.workspace-sidebar__actions {
+  position: absolute;
+  right: 2px;
+  display: inline-flex;
+  opacity: var(--workspace-sidebar-actions-shown, 0);
+  transition: opacity var(--cove-motion-fast) var(--cove-ease-standard);
+}
+
+.workspace-sidebar__row:has(> .workspace-sidebar__actions > .workspace-sidebar__action)
+  .workspace-sidebar__rest {
+  opacity: calc(1 - var(--workspace-sidebar-actions-shown, 0));
+}
+
+/* Under a name that runs the whole width, the actions keep clear ground. */
+.workspace-sidebar__row:is(
+    :hover,
+    :has(.workspace-sidebar__select:focus-visible, .workspace-sidebar__action:focus-visible)
+  ):has(> .workspace-sidebar__actions > .workspace-sidebar__action)
+  > .workspace-sidebar__select {
+  -webkit-mask-image: linear-gradient(
+    to left,
+    transparent var(--workspace-sidebar-actions-width, 32px),
+    var(--cove-mask-opaque) calc(var(--workspace-sidebar-actions-width, 32px) + 16px)
+  );
+  mask-image: linear-gradient(
+    to left,
+    transparent var(--workspace-sidebar-actions-width, 32px),
+    var(--cove-mask-opaque) calc(var(--workspace-sidebar-actions-width, 32px) + 16px)
+  );
+}
+
+.workspace-sidebar__row:has(
+  > .workspace-sidebar__actions > .workspace-sidebar__action + .workspace-sidebar__action
+) {
+  --workspace-sidebar-actions-width: 54px;
+}
+
+.workspace-sidebar__row:has(
+  > .workspace-sidebar__actions
+    > .workspace-sidebar__action
+    + .workspace-sidebar__action
+    + .workspace-sidebar__action
+) {
+  --workspace-sidebar-actions-width: 78px;
+}
+
+.cove-icon-button.workspace-sidebar__action {
+  border: 0;
+  color: var(--cove-text-faint);
+}
+
+.cove-icon-button.workspace-sidebar__action:not(:disabled):hover {
+  background: none;
+  color: var(--cove-text);
+}
+
+/* A row you drag, and the place it leaves. */
+.workspace-sidebar__row--overlay {
+  background: var(--cove-popover);
+  box-shadow: var(--cove-shadow-md);
+  cursor: grabbing;
+}
+
+/* The project you are in: its name and branch, its own actions on hover. */
+.workspace-sidebar__project-header {
+  gap: 2px;
+  padding-right: 2px;
+}
+
+.workspace-item__name,
+.workspace-space-item__name,
+.workspace-agent-item__title {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspace-item__name {
+  font-size: var(--cove-font-size-body);
+  font-weight: 500;
+}
+
+.workspace-item__icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
   color: var(--cove-text-muted);
+}
+
+.workspace-sidebar__project > .workspace-item__name {
+  flex: 0 1 auto;
+}
+
+.workspace-sidebar__project-branch,
+.workspace-space-item__meta-branch {
+  overflow: hidden;
+  min-width: 0;
+  color: var(--cove-text-faint);
+  font-family: var(--cove-font-mono);
+  font-size: var(--cove-font-size-caption);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The name keeps priority over the branch: with a smaller factor it would still lose a fraction of a
+   pixel, and that is enough to cut its last letters. */
+.workspace-sidebar__project-branch {
+  flex: 0 100000 auto;
+  min-width: var(--cove-spacing-8);
+}
+
+.workspace-sidebar__project-header > .workspace-sidebar__action {
+  opacity: 0;
+  transition: opacity var(--cove-motion-fast) var(--cove-ease-standard);
+}
+
+.workspace-sidebar__project-header:is(
+    :hover,
+    :has(.workspace-sidebar__project:focus-visible, .workspace-sidebar__action:focus-visible)
+  )
+  > .workspace-sidebar__action,
+.workspace-sidebar__project-header
+  > .workspace-sidebar__action:is([data-in-use], [data-attention], [aria-expanded='true']) {
+  opacity: 1;
+}
+
+.cove-icon-button.workspace-sidebar__action[data-in-use] {
+  color: var(--cove-text);
+}
+
+.cove-icon-button.workspace-sidebar__action[data-attention] {
+  color: var(--cove-status-waiting-text);
+}
+
+/* Spaces: a square in the Space's colour, its name, its branch. */
+.workspace-item__spaces {
+  display: flex;
+  flex-direction: column;
+}
+
+.workspace-space-group {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--cove-spacing-3);
+}
+
+.workspace-space-item__mark {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  background: var(--cove-label-color, var(--cove-text-faint));
+}
+
+/* The project canvas is no Space, so its square is only an outline. */
+.workspace-space-group--root .workspace-space-item__mark {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--cove-text-faint);
+}
+
+.workspace-space-item__name {
+  flex: 0 1 auto;
+  font-weight: 500;
+}
+
+/* The branch gives way before the name does, as in the project's row. */
+.workspace-space-item .workspace-sidebar__rest {
+  flex-shrink: 100000;
+}
+
+.workspace-space-item__folded,
+.workspace-item__working {
+  display: inline-flex;
+  flex: none;
+}
+
+/* Agents, indented to the Space's name. */
+.workspace-agent-item .workspace-sidebar__select {
+  padding-left: var(--cove-spacing-6);
+}
+
+.workspace-agent-item__kind {
+  --cove-node-icon-size: 14px;
+  color: var(--cove-text-muted);
+}
+
+.workspace-agent-item__kind.agent-provider-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.workspace-agent-item__title {
+  flex: 1 1 auto;
+  color: var(--cove-text-muted);
+}
+
+.workspace-sidebar__row:is(:hover, :has(> [aria-current])) .workspace-agent-item__title {
+  color: var(--cove-text);
+}
+
+.workspace-agent-item .workspace-sidebar__rest,
+.workspace-item .workspace-sidebar__rest {
+  flex: none;
+}
+
+/* An Agent's own colour is a thin stripe on the Space's line; its Space's colour is not repeated. */
+.workspace-agent-item[data-cove-label-color]::before {
+  content: '';
+  position: absolute;
+  inset-block: 7px;
+  left: var(--cove-spacing-3);
+  width: 2px;
+  background: var(--cove-label-color);
+}
+
+/* Hidden items, while you look at everything. */
+.workspace-sidebar [data-sidebar-hidden] {
+  opacity: 0.55;
+}
+
+.workspace-sidebar [data-sidebar-hidden] [data-sidebar-hidden] {
+  opacity: 1;
+}
+
+/* The other projects. */
+.workspace-sidebar__projects {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--cove-spacing-5);
+}
+
+.workspace-sidebar__projects .workspace-item__name {
+  color: var(--cove-text-muted);
+}
+
+.workspace-sidebar__row--project:hover .workspace-item__name {
+  color: var(--cove-text);
+}
+
+.workspace-item__remote {
+  display: inline-flex;
+  flex: none;
+  color: var(--cove-text-faint);
+}
+
+.workspace-item__attention {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cove-spacing-1);
+  color: var(--cove-status-waiting-text);
+  font-size: var(--cove-font-size-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.workspace-item-group > .workspace-item__spaces {
+  padding-bottom: var(--cove-spacing-3);
+}
+
+.workspace-item-group > .workspace-item__spaces > .workspace-space-group:first-child {
+  margin-top: 0;
+}
+
+/* Messages. */
+.workspace-sidebar__persist-alert {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cove-spacing-1);
+  margin: var(--cove-spacing-2) 0 0;
+  padding: var(--cove-spacing-2);
+  border-radius: var(--cove-radius-xs);
+  color: var(--cove-text-muted);
+  background: var(--cove-warning-surface);
+  font-size: var(--cove-font-size-caption);
+  line-height: var(--cove-line-height-caption);
+}
+
+.workspace-sidebar__persist-alert > strong {
+  color: var(--cove-text);
+  font-weight: 500;
+}
+
+.workspace-sidebar__persist-alert[data-tone='error'] {
+  background: var(--cove-danger-surface);
+}
+
+.workspace-sidebar__empty {
+  margin: 0;
+  padding: var(--cove-spacing-2);
+  color: var(--cove-text-faint);
+  font-size: var(--cove-font-size-secondary);
+}
+
+.workspace-sidebar__feedback:not(:empty) {
+  padding: var(--cove-spacing-2) var(--cove-spacing-4);
+  color: var(--cove-text-muted);
+  font-size: var(--cove-font-size-secondary);
 }
 
 .workspace-sidebar__remote-details {
   z-index: var(--cove-z-dialog-popover);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--cove-spacing-1);
   max-width: min(300px, calc(100vw - 24px));
-  padding: 12px;
-  color: var(--cove-text);
-  font-size: calc(12px * var(--cove-ui-font-scale));
+  padding: var(--cove-spacing-3);
+  font-size: var(--cove-font-size-secondary);
 }
 
 .workspace-sidebar__remote-details code {
   overflow-wrap: anywhere;
   color: var(--cove-text-muted);
-  font-size: calc(11px * var(--cove-ui-font-scale));
+  font-size: var(--cove-font-size-caption);
 }
 
-.workspace-sidebar__persist-alert {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 10px 10px 0;
-  padding: 8px 10px;
-  border-left: 2px solid var(--cove-warning);
-  color: var(--cove-text-muted);
-  background: var(--cove-warning-surface);
-  font-size: calc(11px * var(--cove-ui-font-scale));
-  line-height: 1.5;
-}
-
-.workspace-sidebar__persist-alert--error {
-  border-color: var(--cove-danger);
-  background: var(--cove-danger-surface);
-}
-
-.workspace-sidebar__empty {
-  padding: 16px;
-  color: var(--cove-text-faint);
-  font-size: calc(12px * var(--cove-ui-font-scale));
-}
-
-.workspace-sidebar--mobile {
-  position: static;
-  grid-row: auto;
-  width: 100%;
-  height: 100%;
+.cove-icon-button.workspace-sidebar__remote {
   border: 0;
+  color: var(--cove-text-faint);
 }
 
-.workspace-sidebar--mobile .workspace-sidebar__project-header {
-  min-height: 60px;
-  padding: 8px;
+.workspace-sidebar__footer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: var(--cove-app-header-height);
+  padding-inline: var(--workspace-sidebar-inset);
 }
 
-.workspace-sidebar--mobile .workspace-sidebar__more,
-.workspace-sidebar--mobile .workspace-space-item__toggle,
-.workspace-sidebar--mobile .workspace-sidebar__toolbar-button {
+.workspace-sidebar__footer .cove-icon-button {
+  color: var(--cove-text-faint);
+}
+
+.workspace-sidebar__footer .cove-icon-button:hover {
+  color: var(--cove-text);
+}
+
+.workspace-sidebar__add-project {
+  margin-left: auto;
+}
+
+/* In the drawer and under a finger nothing hovers: rows are taller and the actions take room of
+   their own beside the mark. */
+.workspace-sidebar--mobile {
+  border-right: 0;
+}
+
+.workspace-sidebar--mobile .workspace-sidebar__footer {
+  gap: var(--cove-spacing-1);
+}
+
+.workspace-sidebar--mobile :is(.workspace-sidebar__row, .workspace-sidebar__project-header) {
+  min-height: 44px;
+}
+
+.workspace-sidebar--mobile .workspace-sidebar__actions {
+  position: static;
+  opacity: 1;
+}
+
+.workspace-sidebar--mobile .workspace-sidebar__project-header > .workspace-sidebar__action {
+  opacity: 1;
+}
+
+/* Here the actions stand beside the mark, so a row's mark and name do not give way to them. The
+   selector is as long as the ones that hide them, or those would win. */
+.workspace-sidebar.workspace-sidebar--mobile
+  .workspace-sidebar__row:has(> .workspace-sidebar__actions > .workspace-sidebar__action)
+  .workspace-sidebar__rest {
+  opacity: 1;
+}
+
+.workspace-sidebar.workspace-sidebar--mobile
+  .workspace-sidebar__row:has(> .workspace-sidebar__actions > .workspace-sidebar__action)
+  > .workspace-sidebar__select {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+.workspace-sidebar--mobile .cove-icon-button {
   width: 44px;
   height: 44px;
 }
 
-.workspace-sidebar--mobile .workspace-sidebar__view-mode-control .cove-segmented__option {
-  min-height: 44px;
-}
+/* A finger cannot hover, and a tapped row stays hovered: the same as in the drawer. */
+@media (hover: none) {
+  .workspace-sidebar__actions {
+    position: static;
+    opacity: 1;
+  }
 
-.workspace-sidebar--mobile .workspace-space-item,
-.workspace-sidebar--mobile .workspace-agent-item--sidebar,
-.workspace-sidebar--mobile .workspace-space-item__select,
-.workspace-sidebar--mobile .workspace-agent-item__select {
-  min-height: 44px;
-}
+  .workspace-sidebar__project-header > .workspace-sidebar__action {
+    opacity: 1;
+  }
 
-.workspace-sidebar--mobile .workspace-sidebar__tree-scroll {
-  padding-inline: 6px;
-}
+  .workspace-sidebar.workspace-sidebar--docked
+    .workspace-sidebar__row:has(> .workspace-sidebar__actions > .workspace-sidebar__action)
+    .workspace-sidebar__rest {
+    opacity: 1;
+  }
 
-.workspace-empty-state button,
-.workspace-empty-selection-prompt button {
-  border: 1px solid var(--cove-border-subtle);
-  background: var(--cove-field);
-  color: var(--cove-text);
-  border-radius: var(--cove-radius-sm);
-  padding: 6px 12px;
-  cursor: pointer;
-  font-size: calc(13px * var(--cove-ui-font-scale));
-}
-
-.workspace-empty-state button:hover,
-.workspace-empty-selection-prompt button:hover {
-  background: var(--cove-surface-hover);
-}
-
-.workspace-empty-state button:focus-visible,
-.workspace-empty-selection-prompt button:focus-visible {
-  outline: 2px solid var(--cove-focus-ring);
-  outline-offset: 2px;
-}
-
-/* The project's name, then the branch its checkout is on (Tide prototype: "opencove feat/jwt");
-   the name keeps priority and both truncate. */
-.workspace-sidebar__project-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.workspace-sidebar__project-branch {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--cove-text-muted);
-  font-family: var(--cove-font-mono);
-  font-size: var(--cove-font-size-secondary);
-  font-weight: 400;
-  text-overflow: ellipsis;
+  .workspace-sidebar.workspace-sidebar--docked
+    .workspace-sidebar__row:has(> .workspace-sidebar__actions > .workspace-sidebar__action)
+    > .workspace-sidebar__select {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
 }

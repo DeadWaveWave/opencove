@@ -71,7 +71,7 @@ describe('WindowHeader', () => {
     expect(onClose).toHaveBeenCalledOnce()
   })
 
-  it('places a status after the title and marks the trailing controls as not draggable', () => {
+  it('places a status after the kind actions, beside the shared controls, none of it draggable', () => {
     const { container } = render(
       <WindowHeader
         className="terminal-node__header"
@@ -79,6 +79,7 @@ describe('WindowHeader', () => {
         icon={<svg />}
         title={<span>zsh</span>}
         status={<span data-testid="status">Working</span>}
+        actions={<button type="button">Copy</button>}
         trailingClassName="terminal-node__header-trailing"
         close={{ label: 'Close window', onClose: () => {} }}
       />,
@@ -87,9 +88,9 @@ describe('WindowHeader', () => {
     const header = container.firstElementChild as HTMLElement
     const status = screen.getByTestId('status').parentElement as HTMLElement
     expect(status).toHaveClass('cove-window-header__status')
-    expect(status.previousElementSibling).toHaveTextContent('zsh')
+    expect(status.previousElementSibling).toHaveTextContent('Copy')
     const trailing = header.querySelector('.cove-window-header__trailing')
-    expect(status.nextElementSibling).toBe(trailing)
+    expect(status.parentElement).toBe(trailing)
     expect(trailing).toHaveClass('nodrag', 'terminal-node__header-trailing')
     expect(screen.queryByTestId('node-collapse')).toBeNull()
     expect(screen.getByRole('button', { name: 'Close window' }).parentElement).toBe(trailing)

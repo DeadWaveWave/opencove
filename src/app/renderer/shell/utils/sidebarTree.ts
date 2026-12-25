@@ -1,3 +1,4 @@
+import type { AgentNameWords } from '@contexts/workspace/presentation/renderer'
 import type { LabelColor } from '@shared/types/labelColor'
 import type {
   WorkspaceSpaceState,
@@ -24,11 +25,12 @@ export interface SidebarProjectTreeModel {
   projectRootGroup: SidebarSpaceGroupModel
   agentCount: number
   workingAgentCount: number
+  waitingAgentCount: number
 }
 
-function resolveRootSpaceId(
+export function resolveRootSpaceId(
   space: WorkspaceSpaceState,
-  spaceById: Map<string, WorkspaceSpaceState>,
+  spaceById: ReadonlyMap<string, WorkspaceSpaceState>,
 ): string {
   let current = space
   const visited = new Set<string>([space.id])
@@ -46,10 +48,14 @@ function resolveRootSpaceId(
   return current.id
 }
 
-/** `needsYou` as in `buildSidebarAgentItems`: unanswered Agents show as waiting for you. */
+/**
+ * `needsYou` and `words` as in `buildSidebarAgentItems`: unanswered Agents show as waiting for you,
+ * and a session without a name says so.
+ */
 export function buildSidebarProjectTree(
   workspace: WorkspaceState,
   needsYou?: ReadonlyMap<string, number>,
+  words?: AgentNameWords,
 ): SidebarProjectTreeModel {
   const spaceById = new Map(workspace.spaces.map(space => [space.id, space] as const))
   const rootSpaces = orderRootSpaces(workspace.spaces)
@@ -63,7 +69,7 @@ export function buildSidebarProjectTree(
   }))
   const groupBySpaceId = new Map(spaceGroups.map(group => [group.id, group] as const))
   const projectRootAgents: SidebarAgentItemModel[] = []
-  const agentItems = buildSidebarAgentItems(workspace, needsYou)
+  const agentItems = buildSidebarAgentItems(workspace, needsYou, words)
 
   for (const agentItem of agentItems) {
     const owningSpace = agentItem.owningSpace
@@ -97,5 +103,6 @@ export function buildSidebarProjectTree(
     projectRootGroup,
     agentCount: agentItems.length,
     workingAgentCount: agentItems.filter(agent => agent.status === 'working').length,
+    waitingAgentCount: agentItems.filter(agent => agent.status === 'waiting').length,
   }
 }

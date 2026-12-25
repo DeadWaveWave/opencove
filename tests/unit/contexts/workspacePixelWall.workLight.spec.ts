@@ -3,6 +3,7 @@ import {
   resolveWorkLight,
   resolveWorkLightState,
   WORK_LIGHT_BURST_MS,
+  WORK_LIGHT_DONE_MS,
   WORK_LIGHT_FLASH_MS,
 } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/pixelWall/workLight'
 
@@ -24,93 +25,77 @@ describe('work light', () => {
     }
   })
 
-  it('matches the per-window working phase and the waiting beacon clock', () => {
-    for (const now of [0, 300, 600, 1200, 1800, 2400]) {
-      for (const seed of [0, 0.3, 0.9]) {
-        expect(at('working', now, { seed }).intensity).toBeCloseTo(
-          0.78 + 0.14 * Math.sin((2 * Math.PI * now) / 2400 + seed * 6),
-          10,
-        )
-      }
-      expect(at('waiting', now).intensity).toBeCloseTo(
-        0.7 + 0.3 * (0.5 + 0.5 * Math.sin((2 * Math.PI * now) / 1300)),
-        10,
-      )
+  it('lights only what is going on: work, a question for you, a failure', () => {
+    expect(at('idle', 1000).intensity).toBe(0)
+    expect(at('standby', 1000).intensity).toBe(0)
+    for (const state of ['working', 'waiting', 'failed'] as const) {
+      expect(at(state, 1000).intensity).toBeGreaterThan(0.5)
     }
-    expect(at('waiting', 0).animating).toBe(true)
-    expect(at('failed', 0).intensity).toBe(0.9)
+    // What waits for you is the brightest thing on the canvas.
+    expect(at('waiting', null).intensity).toBeGreaterThan(at('working', null).intensity)
+    expect(at('waiting', null).intensity).toBeGreaterThan(at('failed', null).intensity)
   })
 
-  it('adds exponential output energy and quadratic completion or failure energy', () => {
-    for (const elapsed of [0, 260, 520, 1040, 1500]) {
-      expect(at('idle', 1000 + elapsed, { outputAt: 1000 }).intensity).toBeCloseTo(
-        0.46 + 0.38 * Math.exp(-elapsed / 520),
-        10,
-      )
-    }
-    expect(at('standby', 1750, { flashAt: 1000 }).intensity).toBeCloseTo(0.825)
-    expect(at('failed', 2250, { flashAt: 1000 }).intensity).toBeCloseTo(0.925)
+  it('gives each state its colour and shape', () => {
+    expect(at('working', 0)).toMatchObject({ tone: 'working', shape: 'working' })
+    expect(at('waiting', 0)).toMatchObject({ tone: 'waiting', shape: 'waiting' })
+    expect(at('failed', 0)).toMatchObject({ tone: 'failed', shape: 'glow' })
+    expect(at('idle', 0, { outputAt: 0 })).toMatchObject({ tone: 'working', shape: 'glow' })
   })
 
-  it('fades new light in over 700ms, but calm mode has no energy or fade', () => {
-    expect(at('idle', 1000, { bornAt: 1000 }).intensity).toBe(0)
-    expect(at('idle', 1350, { bornAt: 1000 }).intensity).toBeCloseTo(0.23)
-    expect(at('idle', 1700, { bornAt: 1000 })).toMatchObject({ intensity: 0.46, animating: false })
-    expect(at('working', null, { outputAt: 0, flashAt: 0, bornAt: 0 })).toMatchObject({
-      intensity: 0.8,
-      animating: false,
-    })
-    expect(at('waiting', null, { outputAt: 0, flashAt: 0, bornAt: 0 })).toMatchObject({
-      intensity: 0.85,
-      animating: false,
-    })
-  })
-
-  it('holds idle at 0.46 and standby at 0.6, and breathes working between 0.64 and 0.92', () => {
-    expect(at('idle', 1000).intensity).toBeCloseTo(0.46)
-    expect(at('standby', 1000).intensity).toBeCloseTo(0.6)
-    const samples = Array.from({ length: 400 }, (_, index) => at('working', index * 25).intensity)
-    expect(Math.min(...samples)).toBeGreaterThanOrEqual(0.64 - 1e-9)
-    expect(Math.max(...samples)).toBeLessThanOrEqual(0.92 + 1e-9)
-    expect(Math.max(...samples) - Math.min(...samples)).toBeGreaterThan(0.25)
+  it('needs frames for work and waiting, and none for a failure or an idle window', () => {
     expect(at('working', 1000).animating).toBe(true)
+    expect(at('waiting', 1000).animating).toBe(true)
+    expect(at('failed', 1000).animating).toBe(false)
     expect(at('standby', 1000).animating).toBe(false)
   })
 
-  it('tints waiting yellow and failure red, and the rest by the window kind', () => {
-    expect(at('waiting', 0).tone).toBe('waiting')
-    expect(at('failed', 0).tone).toBe('failed')
-    expect(at('working', 0).tone).toBe('kind')
-    expect(at('idle', 0).tone).toBe('kind')
-  })
-
-  it('brightens on output and the flash decays monotonically back to the state level', () => {
+  it('brightens on output and the flash decays monotonically to nothing', () => {
     const outputAt = 10_000
     let previous = Infinity
     for (let elapsed = 0; elapsed <= WORK_LIGHT_FLASH_MS + 100; elapsed += 20) {
-      const light = at('standby', outputAt + elapsed, { outputAt })
+      const light = at('idle', outputAt + elapsed, { outputAt })
       expect(light.intensity).toBeLessThanOrEqual(previous + 1e-9)
-      expect(light.intensity).toBeLessThanOrEqual(1)
       previous = light.intensity
     }
-    expect(at('standby', outputAt, { outputAt }).intensity).toBeGreaterThan(0.6)
-    expect(at('standby', outputAt + WORK_LIGHT_FLASH_MS + 1, { outputAt }).intensity).toBeCloseTo(
-      0.6,
-    )
-    expect(at('standby', outputAt + 100, { outputAt }).animating).toBe(true)
+    expect(at('idle', outputAt, { outputAt }).intensity).toBeCloseTo(0.38)
+    expect(at('idle', outputAt + 100, { outputAt }).animating).toBe(true)
+    expect(at('idle', outputAt + WORK_LIGHT_FLASH_MS + 1, { outputAt })).toMatchObject({
+      intensity: 0,
+      animating: false,
+    })
   })
 
-  it('flares to full on completion and settles monotonically to standby', () => {
+  it('flares when work ends and keeps a pale rim that is gone after twenty seconds', () => {
     const flashAt = 5_000
-    expect(at('standby', flashAt, { flashAt }).intensity).toBeCloseTo(1)
+    expect(at('standby', flashAt, { flashAt })).toMatchObject({ intensity: 1, tone: 'done' })
     let previous = Infinity
-    for (let elapsed = 0; elapsed <= WORK_LIGHT_BURST_MS + 100; elapsed += 30) {
+    for (let elapsed = 0; elapsed <= WORK_LIGHT_DONE_MS; elapsed += 250) {
       const light = at('standby', flashAt + elapsed, { flashAt })
       expect(light.intensity).toBeLessThanOrEqual(previous + 1e-9)
-      expect(light.intensity).toBeGreaterThanOrEqual(0.6 - 1e-9)
       previous = light.intensity
     }
-    expect(at('standby', flashAt + WORK_LIGHT_BURST_MS + 1, { flashAt }).animating).toBe(false)
+    expect(at('standby', flashAt + WORK_LIGHT_BURST_MS, { flashAt }).intensity).toBeGreaterThan(0.4)
+    expect(at('standby', flashAt + WORK_LIGHT_DONE_MS, { flashAt })).toMatchObject({
+      intensity: 0,
+      animating: false,
+    })
+  })
+
+  it('flares red once when a run fails, then settles on the failure level', () => {
+    const level = at('failed', null).intensity
+    expect(at('failed', 1000, { flashAt: 1000 })).toMatchObject({ intensity: 1, tone: 'failed' })
+    expect(at('failed', 1000 + WORK_LIGHT_BURST_MS, { flashAt: 1000 }).intensity).toBeCloseTo(level)
+  })
+
+  it('fades new light in over 700ms', () => {
+    const full = at('failed', 5000).intensity
+    expect(at('failed', 1000, { bornAt: 1000 }).intensity).toBe(0)
+    expect(at('failed', 1350, { bornAt: 1000 }).intensity).toBeCloseTo(full / 2)
+    expect(at('failed', 1700, { bornAt: 1000 })).toMatchObject({
+      intensity: full,
+      animating: false,
+    })
   })
 
   it('stays within [0, 1] for every state and moment', () => {
@@ -123,11 +108,11 @@ describe('work light', () => {
     }
   })
 
-  it('holds a fixed level without a clock: no breathing, flash or flare under reduced motion', () => {
-    const still = at('working', null, { outputAt: 0, flashAt: 0 })
-    expect(still.animating).toBe(false)
-    expect(still.intensity).toBeGreaterThanOrEqual(0.64)
-    expect(still.intensity).toBeLessThanOrEqual(0.92)
-    expect(at('standby', null, { flashAt: 0 }).intensity).toBeCloseTo(0.6)
+  it('holds a fixed level without a clock: no breathing, flash or rim under reduced motion', () => {
+    for (const state of ['idle', 'standby', 'working', 'waiting', 'failed'] as const) {
+      const calm = at(state, null, { outputAt: 0, flashAt: 0, bornAt: 0 })
+      expect(calm).toEqual(at(state, null))
+      expect(calm.animating).toBe(false)
+    }
   })
 })

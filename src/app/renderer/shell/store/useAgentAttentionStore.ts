@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { create } from 'zustand'
+import { bindAgentAttentionPort } from '../../appStatePort/agentAttentionPort'
 import { agentAttentionKey } from '../utils/sidebarAgents'
 import type { AgentStandbyNotification } from '../utils/agentStandbyNotification'
 
@@ -46,15 +47,25 @@ export const useAgentAttentionStore = create<AgentAttentionStore>(set => ({
     }),
 }))
 
+bindAgentAttentionPort(useAgentAttentionStore)
+function toAgentsNeedingYou(
+  notifications: readonly AgentStandbyNotification[],
+): ReadonlyMap<string, number> {
+  const needsYou = new Map<string, number>()
+  // Newest first, so an Agent announced twice keeps its first wait.
+  for (const item of notifications) {
+    needsYou.set(agentAttentionKey(item.workspaceId, item.nodeId), item.createdAt)
+  }
+  return needsYou
+}
+
 /** The unanswered Agents for `summarizeAgentActivity`: since when each has waited. */
 export function useAgentsNeedingYou(): ReadonlyMap<string, number> {
   const notifications = useAgentAttentionStore(state => state.notifications)
-  return useMemo(() => {
-    const needsYou = new Map<string, number>()
-    // Newest first, so an Agent announced twice keeps its first wait.
-    for (const item of notifications) {
-      needsYou.set(agentAttentionKey(item.workspaceId, item.nodeId), item.createdAt)
-    }
-    return needsYou
-  }, [notifications])
+  return useMemo(() => toAgentsNeedingYou(notifications), [notifications])
+}
+
+/** The same Agents as they are now, for a handler. */
+export function readAgentsNeedingYou(): ReadonlyMap<string, number> {
+  return toAgentsNeedingYou(useAgentAttentionStore.getState().notifications)
 }

@@ -74,8 +74,10 @@ test.describe('Workspace Canvas - Selection (Spaces)', () => {
       )
       await expect(selectedTopHandle).toBeVisible()
 
+      const edge = (await selectedTopHandle.boundingBox())!
       await window.keyboard.down('Shift')
-      await selectedTopHandle.click()
+      // Right of the caption, which shares the edge's strip.
+      await selectedTopHandle.click({ position: { x: edge.width * 0.85, y: edge.height / 2 } })
       await window.keyboard.up('Shift')
 
       await expect(window.locator('.workspace-space-region--selected')).toHaveCount(0)
@@ -487,7 +489,9 @@ test.describe('Workspace Canvas - Selection (Spaces)', () => {
       // Pointer down on the frame handle of an unselected Space selects it.
       const topHandle = window.locator('[data-testid="workspace-space-drag-pane-click-space-top"]')
       await expect(topHandle).toBeVisible()
-      await topHandle.click({ position: { x: 24, y: 8 } })
+      const edge = (await topHandle.boundingBox())!
+      // Right of the caption, which shares the edge's strip.
+      await topHandle.click({ position: { x: edge.width * 0.85, y: edge.height / 2 } })
       await expect(spaceRegion).toHaveClass(/workspace-space-region--selected/)
 
       await pane.click({ position: await findEmptyPanePoint(pane) })

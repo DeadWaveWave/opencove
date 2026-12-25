@@ -30,7 +30,7 @@ export function useWorkspaceCanvasSpaceFocus({
   activateSpace: (spaceId: string) => void
   activateAllSpaces: () => void
   setActiveSpaceIdFromNodeNavigation: (spaceId: string | null) => void
-  focusSpaceInViewport: (spaceId: string) => boolean
+  focusSpaceInViewport: (spaceId: string, options?: { minZoom?: number }) => boolean
   focusAllInViewport: () => void
 } {
   const ui = useCanvasUiCommands()
@@ -44,7 +44,7 @@ export function useWorkspaceCanvasSpaceFocus({
   const camera = useCanvasCamera(reactFlow)
 
   const focusSpaceInViewport = useCallback(
-    (spaceId: string): boolean => {
+    (spaceId: string, options?: { minZoom?: number }): boolean => {
       const document = readDocument()
       const space = document.spaces.find(item => item.id === spaceId) ?? null
       if (!space) {
@@ -93,7 +93,7 @@ export function useWorkspaceCanvasSpaceFocus({
         bounds,
         width,
         height,
-        viewportMinZoom,
+        Math.min(Math.max(viewportMinZoom, options?.minZoom ?? 0), maxZoom),
         maxZoom,
         0.16,
       )
@@ -117,10 +117,7 @@ export function useWorkspaceCanvasSpaceFocus({
       document.nodes,
       document.spaces,
       useCanvasCollapseStore.getState().workspaces[workspaceId] ?? EMPTY_CANVAS_COLLAPSE,
-      {
-        padding: 0.16,
-        ...resolveWorkspaceCanvasViewportAnimation(220),
-      },
+      resolveWorkspaceCanvasViewportAnimation(220),
     )
   }, [camera, readDocument, workspaceId])
 

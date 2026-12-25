@@ -49,7 +49,6 @@ test.describe('Workspace Canvas - Sidebar Row Geometry', () => {
       })
 
       const sidebar = window.getByTestId('workspace-sidebar')
-      const rail = window.getByTestId('workspace-project-rail')
       const project = window.getByTestId(`workspace-item-${workspaceId}`)
       const space = window.getByTestId(`workspace-space-item-${workspaceId}-${spaceId}`)
       const agent = window.getByTestId(`workspace-agent-item-${workspaceId}-${agentId}`)
@@ -59,17 +58,15 @@ test.describe('Workspace Canvas - Sidebar Row Geometry', () => {
       await expect(agent).toBeVisible()
 
       const dockedProject = await rect(project)
-      const dockedRail = await rect(rail)
       const dockedNavigation = await rect(navigation)
       const spaceRect = await rect(space)
       const agentRect = await rect(agent)
-      expect(Math.abs(dockedRail.width - 72)).toBeLessThanOrEqual(1)
-      expect(
-        Math.abs(dockedProject.x + dockedProject.width / 2 - dockedRail.x - dockedRail.width / 2),
-      ).toBeLessThanOrEqual(1)
-      expect(dockedNavigation.x).toBeGreaterThanOrEqual(dockedRail.x + dockedRail.width - 1)
+      expect(dockedNavigation.width).toBeGreaterThan(250)
+      expect(dockedNavigation.width).toBeLessThanOrEqual(260)
+      expect(dockedProject.x).toBe(spaceRect.x)
+      expect(dockedProject.y + dockedProject.height).toBeLessThanOrEqual(spaceRect.y)
       expect(spaceRect.y + spaceRect.height).toBeLessThanOrEqual(agentRect.y + 1)
-      // Agents sit inside their Space card, below its mini map and name.
+      // Agents sit inside their Space's group, below its name.
       const cardRect = await rect(window.locator('.workspace-space-group--space').first())
       expect(agentRect.x).toBeGreaterThanOrEqual(cardRect.x)
       expect(agentRect.x + agentRect.width).toBeLessThanOrEqual(cardRect.x + cardRect.width)
@@ -82,23 +79,9 @@ test.describe('Workspace Canvas - Sidebar Row Geometry', () => {
       const rowHeight = await sidebar.evaluate(element =>
         parseFloat(getComputedStyle(element).getPropertyValue('--cove-sidebar-row-height')),
       )
-      const row = await rect(window.locator('.workspace-agent-item--sidebar').first())
-      expect(Math.abs(row.height - (rowHeight + 2))).toBeLessThanOrEqual(1)
+      const row = await rect(window.locator('.workspace-agent-item').first())
+      expect(Math.abs(row.height - rowHeight)).toBeLessThanOrEqual(1)
       expect(row.height - agentRect.height).toBeLessThanOrEqual(2)
-
-      // Pointing at the current project keeps its full edge bar.
-      await window.emulateMedia({ reducedMotion: 'reduce' })
-      await project.hover()
-      await expect
-        .poll(() =>
-          project.evaluate(
-            element =>
-              getComputedStyle(element.closest('.workspace-project-rail__item')!, '::before')
-                .height,
-          ),
-        )
-        .toBe('22px')
-      await window.emulateMedia({ reducedMotion: 'no-preference' })
 
       await window.getByTestId('app-header-sidebar-toggle').click()
       await window.mouse.move(700, 80)
@@ -111,7 +94,6 @@ test.describe('Workspace Canvas - Sidebar Row Geometry', () => {
       await expect(agent).toBeVisible()
       await expect.poll(() => rect(navigation)).toEqual(dockedNavigation)
       expect(await rect(project)).toEqual(dockedProject)
-      expect(await rect(rail)).toEqual(dockedRail)
       // Agent recovery updates status text and row heights independently of sidebar layout.
       expect(await rect(space)).toMatchObject({ x: spaceRect.x, width: spaceRect.width })
       expect(await rect(agent)).toMatchObject({ x: agentRect.x, width: agentRect.width })

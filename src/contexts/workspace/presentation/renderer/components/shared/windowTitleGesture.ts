@@ -6,3 +6,11 @@
 export function isWindowTitleGesture(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest('[data-cove-title-gesture]') !== null
 }
+
+/**
+ * Whether a click landed on a window's header. Such a click selects the window and leaves the
+ * camera alone: the header is grabbed and double-clicked, so it must stay under the pointer.
+ */
+export function isWindowHeader(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest('[data-cove-part="window-header"]') !== null
+}

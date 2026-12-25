@@ -127,7 +127,9 @@ test.describe('M6 - Dev profile happy path (manual)', () => {
       await window.locator('[data-testid="settings-endpoints-register-token"]').fill(remoteToken)
       await window.locator('[data-testid="settings-endpoints-register-submit"]').click()
 
-      const endpointRow = window.locator('.settings-panel__row', { hasText: endpointDisplayName })
+      const endpointRow = window.locator('.settings-panel__endpoint-card', {
+        hasText: endpointDisplayName,
+      })
       await expect(endpointRow).toBeVisible()
 
       const remoteEndpointId = await pollFor(
@@ -360,14 +362,12 @@ test.describe('M6 - Dev profile happy path (manual)', () => {
       await expect(explorer).toBeHidden()
 
       const terminalCountBefore = await window.locator('.terminal-node').count()
-      const spaceRegion = window.locator('.workspace-space-region', { has: filesPill }).first()
+      const spaceRegion = window.getByTestId(`workspace-space-region-${spaceMeta.spaceId}`)
       await expect(spaceRegion).toBeVisible()
 
       const contextMenuPosition = await pane.evaluate((paneEl, spaceTestId) => {
         const paneRect = paneEl.getBoundingClientRect()
-        const spaceEl = document
-          .querySelector(`[data-testid="${spaceTestId}"]`)
-          ?.closest('.workspace-space-region')
+        const spaceEl = document.querySelector(`[data-testid="${spaceTestId}"]`)
 
         if (!spaceEl) {
           return { x: 320, y: 220 }
@@ -376,7 +376,7 @@ test.describe('M6 - Dev profile happy path (manual)', () => {
         const spaceRect = spaceEl.getBoundingClientRect()
         const blocks = Array.from(
           document.querySelectorAll(
-            '.terminal-node, .task-node, .note-node, .website-node, .document-node, .workspace-space-region__label-group',
+            '.terminal-node, .task-node, .note-node, .website-node, .document-node, .workspace-space-caption__row',
           ),
         ).map(el => el.getBoundingClientRect())
 
@@ -419,7 +419,7 @@ test.describe('M6 - Dev profile happy path (manual)', () => {
         }
 
         return { x: 320, y: 220 }
-      }, `workspace-space-files-${spaceMeta.spaceId}`)
+      }, `workspace-space-region-${spaceMeta.spaceId}`)
 
       await pane.click({ button: 'right', position: contextMenuPosition, force: true })
       await window.locator('[data-testid="workspace-context-new-terminal"]').click()
@@ -459,11 +459,13 @@ test.describe('M6 - Dev profile happy path (manual)', () => {
 
       await openSettings(window)
       await switchSettingsPage(window, 'endpoints')
-      const removeRow = window.locator('.settings-panel__row', { hasText: endpointDisplayName })
+      const removeRow = window.locator('.settings-panel__endpoint-card', {
+        hasText: endpointDisplayName,
+      })
       await expect(removeRow).toBeVisible()
       await removeRow.locator('[data-testid^="settings-endpoints-remove-"]').click()
       await expect(
-        window.locator('.settings-panel__row', { hasText: endpointDisplayName }),
+        window.locator('.settings-panel__endpoint-card', { hasText: endpointDisplayName }),
       ).toHaveCount(0)
       await closeSettings(window)
     } catch (error) {

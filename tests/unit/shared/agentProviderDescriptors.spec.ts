@@ -59,7 +59,7 @@ describe('agent provider descriptors', () => {
     }
   })
 
-  it('names each contribution from the descriptor label', () => {
+  it('names each contribution from the descriptor, and agrees on who takes a message while it runs', () => {
     const contributions = createBuiltinAgentProviderContributions({
       artifactRoot: createTestAgentLaunchArtifactRoot(),
     })
@@ -70,6 +70,9 @@ describe('agent provider descriptors', () => {
       expect(contribution.descriptor.displayName).toBe(
         AGENT_PROVIDER_DESCRIPTORS[contribution.descriptor.id].label,
       )
+      expect(
+        AGENT_PROVIDER_DESCRIPTORS[contribution.descriptor.id].capabilities.promptDelivery,
+      ).toBe(contribution.prompting?.supported === true)
     }
   })
 })

@@ -1,157 +1,128 @@
+/*
+ * The top bar, one surface with the sidebar. Its lead stands over the sidebar, so the breadcrumb
+ * starts where the canvas does; the rest is three columns of which the outer two are equal, so
+ * the canvas's tools stay centred over the canvas until there is no room for it. In a small
+ * window the lead gives way too: the last controls must not leave the window or slide under the
+ * caption buttons.
+ */
 .app-header {
-  grid-column: 1 / -1;
   position: relative;
-  display: flex;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns:
+    minmax(var(--app-header-lead-width), var(--cove-primary-sidebar-width))
+    minmax(104px, 1fr) auto minmax(max-content, 1fr);
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 4px 10px;
-  border-bottom: 1px solid var(--cove-border-subtle);
-  background: color-mix(in srgb, var(--cove-panel) 82%, transparent);
-  backdrop-filter: blur(18px);
   height: var(--cove-app-header-height);
+  border-bottom: 1px solid var(--cove-border-subtle);
+  background: var(--cove-panel);
+  color: var(--cove-text);
   -webkit-app-region: drag;
+  /* The sidebar button and the gaps around it. */
+  --app-header-lead-width: 48px;
+  --app-header-inset: var(--cove-spacing-3);
+  transition: grid-template-columns var(--cove-motion-slow) ease;
 }
 
 /* Room for the traffic lights. In native full screen macOS hides them, so the header keeps only
    its own padding there. */
 .app-header--mac:not(.app-header--fullscreen) {
-  padding-left: calc(10px + 72px);
+  --app-header-lead-width: 120px;
 }
 
+.app-header--mac:not(.app-header--fullscreen) > .app-header__lead {
+  padding-left: 80px;
+}
+
+/* env(titlebar-area-width) is the width Windows leaves beside its caption buttons, which are
+   about 138px wide by default. */
 .app-header--windows {
-  /* env(titlebar-area-width) = 可用标题栏宽度（全宽 - 控制按钮宽度）
-   * 控制按钮宽度 = 100vw - env(titlebar-area-width)，标准 Windows 约 138px */
-  padding-right: calc(100vw - env(titlebar-area-width, calc(100vw - 138px)) + 10px);
+  --app-header-inset: calc(100vw - env(titlebar-area-width, calc(100vw - 138px)) + 12px);
 }
 
-.app-header__section {
-  display: inline-flex;
+.app-header__lead {
+  display: flex;
   align-items: center;
-  gap: 8px;
-  flex: 0 0 auto;
+  padding-left: 10px;
 }
 
-.app-header__section--right {
-  margin-left: auto;
-}
-
-.app-header__center {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  pointer-events: none;
-}
-
-.app-header__center > * {
-  pointer-events: auto;
-}
-
-.app-header__command-center {
-  max-width: min(520px, 100%);
-  height: 28px;
-  padding: 0 10px;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  border: 1px solid var(--cove-border-subtle);
-  border-radius: var(--cove-radius-sm);
-  background: var(--cove-control);
-  color: var(--cove-text-muted);
-  cursor: pointer;
-  -webkit-app-region: no-drag;
-  transition:
-    background-color var(--cove-motion-fast) var(--cove-ease-standard),
-    border-color var(--cove-motion-fast) var(--cove-ease-standard),
-    color var(--cove-motion-fast) var(--cove-ease-standard),
-    transform var(--cove-motion-fast) var(--cove-ease-standard);
-}
-
-.app-header__command-center:hover {
-  background: var(--cove-control-hover);
-  border-color: var(--cove-control-border-hover);
-  color: var(--cove-text);
-}
-
-.app-header__command-center--open,
-.app-header__command-center:active {
-  background: var(--cove-control-selected);
-  border-color: var(--cove-info-border);
-  transform: translateY(1px);
-}
-
-.app-header__command-center:focus-visible {
-  outline: 2px solid var(--cove-focus-ring);
-  outline-offset: 2px;
-}
-
-.app-header__command-center-icon {
-  flex: 0 0 auto;
-  opacity: 0.85;
-}
-
-.app-header__command-center-title {
-  flex: 1 1 auto;
+.app-header__place {
+  container: app-header-place / inline-size;
+  display: flex;
   min-width: 0;
-  font-size: calc(12px * var(--cove-ui-font-scale));
-  letter-spacing: 0.15px;
-  font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  user-select: none;
-  text-align: left;
+  padding-inline: var(--cove-spacing-1) var(--cove-spacing-3);
 }
 
-.app-header__command-center-keycap {
-  flex: 0 0 auto;
-  font-size: calc(11px * var(--cove-ui-font-scale));
-  padding: 2px 6px;
-  border-radius: 7px;
-  border: 1px solid var(--cove-border-subtle);
-  background: var(--cove-surface-hover);
-  color: var(--cove-text-faint);
-  letter-spacing: 0.2px;
-  font-variant-numeric: tabular-nums;
+/* The last column whatever stands before it: without a project, nothing does. */
+.app-header__trailing {
+  grid-column: -2 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  padding-inline: var(--cove-spacing-3) var(--app-header-inset);
 }
 
-.app-header__command-center-chevron {
-  flex: 0 0 auto;
-  opacity: 0.65;
-  transition: transform var(--cove-motion-fast) var(--cove-ease-standard);
-}
-
-.app-header__command-center--open .app-header__command-center-chevron {
-  transform: rotate(180deg);
-}
-
-/* Header buttons are shared IconButtons; the title bar must not drag through them. */
-.app-header__icon-button,
-.app-header__agent-activity {
+.app-header :is(.cove-button, .cove-icon-button) {
   -webkit-app-region: no-drag;
+}
+
+.app-header :is(.cove-button, .cove-icon-button):not(:disabled):hover {
+  border-color: transparent;
+  background: var(--cove-surface-hover);
+}
+
+.app-header :is(.cove-button, .cove-icon-button):focus-visible {
+  outline-offset: -1px;
+}
+
+/* Where you are: "Project / Space". It opens the command center. */
+.cove-button.app-header__breadcrumb {
+  max-width: 100%;
+  padding-inline: var(--cove-spacing-2);
+  font-size: var(--cove-font-size-body);
+  font-weight: 400;
+}
+
+.app-header__breadcrumb > .cove-button__content {
+  gap: var(--cove-spacing-2);
+}
+
+.app-header__project,
+.app-header__space {
+  overflow: hidden;
+  min-width: 0;
+  line-height: var(--cove-line-height-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-header__project {
+  color: var(--cove-text);
+  font-weight: 500;
+}
+
+.app-header__separator {
+  color: var(--cove-text-faint);
+}
+
+/* One readable name beats two cut ones. */
+@container app-header-place (max-width: 160px) {
+  .app-header__separator,
+  .app-header__space {
+    display: none;
+  }
 }
 
 .app-header .app-header__icon-button--active {
-  background: var(--cove-control-selected);
+  background: var(--cove-surface-hover);
   color: var(--cove-text);
 }
 
-/* A flex box, not an inline span: an inline wrapper sets the pill on a text baseline (with the
-   line's strut under it), 3px below the header's centre line. */
 .app-header__agent-activity {
-  display: inline-flex;
+  display: flex;
   flex: none;
-  align-items: center;
-  padding-inline: var(--cove-spacing-1);
-}
-
-.app-header__command-center-separator {
-  margin-inline: var(--cove-spacing-1);
-  color: var(--cove-text-faint);
-}
-
-.app-header__command-center-space {
-  color: var(--cove-text-muted);
+  margin-right: var(--cove-spacing-1);
 }
 
 .app-header__performance-button {
@@ -164,7 +135,7 @@
   bottom: 5px;
   width: 6px;
   height: 6px;
-  border-radius: 999px;
+  border-radius: var(--cove-radius-round);
   background: var(--cove-label-gray);
   box-shadow: 0 0 0 1px var(--cove-surface);
 }
@@ -182,90 +153,19 @@
   background: var(--cove-label-orange);
 }
 
-.app-header__update-button {
-  min-width: 0;
-  height: 28px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 10px;
-  border: 1px solid var(--cove-info-border);
-  background: var(--cove-info-surface);
-  color: var(--cove-text);
-  border-radius: var(--cove-radius-sm);
-  cursor: pointer;
-  -webkit-app-region: no-drag;
-  transition:
-    background-color var(--cove-motion-fast) var(--cove-ease-standard),
-    border-color var(--cove-motion-fast) var(--cove-ease-standard),
-    transform var(--cove-motion-fast) var(--cove-ease-standard);
+.cove-button.app-header__update-button {
+  color: var(--cove-accent-text);
+  font-weight: 500;
 }
 
-.app-header__update-button:hover {
-  background: color-mix(in srgb, var(--cove-info-surface) 76%, var(--cove-accent) 24%);
-  border-color: color-mix(in srgb, var(--cove-info-border) 70%, var(--cove-accent));
+@media (max-width: 860px) {
+  .app-header__update-label {
+    display: none;
+  }
 }
 
-.app-header__update-button:active {
-  transform: translateY(1px);
-}
-
-.app-header__update-button:focus-visible {
-  outline: 2px solid var(--cove-focus-ring);
-  outline-offset: 2px;
-}
-
-.app-header__update-button--disabled {
-  cursor: default;
-  opacity: 0.85;
-}
-
-.app-header__update-button span {
-  font-size: calc(11px * var(--cove-ui-font-scale));
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-@media (max-width: 620px) {
+@media (prefers-reduced-motion: reduce) {
   .app-header {
-    gap: 8px;
-  }
-
-  .app-header__center {
-    position: static;
-    display: flex;
-    min-width: 0;
-    flex: 1 1 auto;
-    justify-content: center;
-    transform: none;
-    pointer-events: auto;
-  }
-
-  .app-header__command-center {
-    width: 100%;
-    max-width: 240px;
-    min-width: var(--cove-control-height-sm);
-  }
-
-  .app-header__command-center-keycap,
-  .app-header__command-center-chevron {
-    display: none;
-  }
-
-  .app-header__section--right {
-    position: relative;
-    z-index: 1;
-    gap: 4px;
-  }
-}
-
-@media (max-width: 420px) {
-  .app-header__command-center {
-    justify-content: center;
-    padding-inline: 6px;
-  }
-
-  .app-header__command-center-title {
-    display: none;
+    transition: none;
   }
 }

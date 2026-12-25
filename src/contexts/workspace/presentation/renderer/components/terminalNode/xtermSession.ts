@@ -12,6 +12,7 @@ import {
 import { withTerminalBackgroundTransparency } from './terminalBackgroundTransparency'
 import { DEFAULT_TERMINAL_FONT_FAMILY } from './constants'
 import { installTerminalLinks } from './links/installTerminalLinks'
+import { observeTerminalScreen } from './terminalScreenDigest'
 import { registerTerminalSelectionTestHandle } from './testHarness'
 import { patchXtermMouseServiceWithRetry } from './patchXtermMouseService'
 import { registerTerminalHitTargetCursorScope } from './hitTargetCursorScope'
@@ -24,7 +25,7 @@ import {
 import { registerTerminalDiagnostics } from './registerDiagnostics'
 import { installTerminalEffectiveDevicePixelRatioController } from './effectiveDevicePixelRatio'
 import { installFitAddonDetachedRendererGuard } from './renderServiceSafety'
-import type { TerminalThemeMode } from './theme'
+import { resolveTerminalMinimumContrast, type TerminalThemeMode } from './theme'
 import {
   getOrCreateTerminalAppearanceOwner,
   publishTerminalAppearanceSnapshot,
@@ -134,6 +135,7 @@ export function createMountedXtermSession({
       { ...initialAppearance.xtermTheme },
       transparentBackground,
     ),
+    minimumContrastRatio: resolveTerminalMinimumContrast(initialAppearance.terminalScheme),
     ...createTerminalParserOptions({ windowsPty }),
     overviewRuler: { width: XTERM_SCROLLBAR_GUTTER_WIDTH },
     ...(initialDimensions ?? {}),
@@ -179,6 +181,7 @@ export function createMountedXtermSession({
   let disposeTerminalHitTargetCursorScope: () => void = () => undefined
   let disposeWebglCanvasTransformCleanupObserver: () => void = () => undefined
   let disposeTerminalDisplayMeasurementHandle: () => void = () => undefined
+  let disposeTerminalScreenObservation: () => void = () => undefined
   let disposeTerminalPointerFocus: () => void = () => undefined
   let disposeTerminalLinks: () => void = () => undefined
   let effectiveDprController = installTerminalEffectiveDevicePixelRatioController({
@@ -267,6 +270,7 @@ export function createMountedXtermSession({
       fitAddon,
       getRendererKind: () => renderer.kind,
     })
+    disposeTerminalScreenObservation = observeTerminalScreen(nodeId, terminal)
     requestAnimationFrame(syncTerminalSize)
     scheduleWebglCanvasTransformCleanup?.()
   } else {
@@ -310,6 +314,7 @@ export function createMountedXtermSession({
       renderer.dispose()
       diagnostics.dispose()
       disposeTerminalDisplayMeasurementHandle()
+      disposeTerminalScreenObservation()
       disposeTerminalSelectionTestHandle()
       disposeTerminalFind()
       terminal.dispose()

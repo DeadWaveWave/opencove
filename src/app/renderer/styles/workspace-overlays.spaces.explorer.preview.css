@@ -98,7 +98,7 @@
   color: var(--cove-text-faint);
   font-size: calc(12px * var(--cove-ui-font-scale));
   line-height: 1.55;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--cove-font-mono);
   text-align: right;
   user-select: none;
   overflow: hidden;
@@ -113,7 +113,7 @@
   overflow: auto;
   white-space: pre-wrap;
   word-break: break-word;
-  font-family: 'SF Mono', 'JetBrains Mono', monospace;
+  font-family: var(--cove-font-mono);
   font-size: calc(12px * var(--cove-ui-font-scale));
   line-height: 1.55;
   color: var(--cove-text);

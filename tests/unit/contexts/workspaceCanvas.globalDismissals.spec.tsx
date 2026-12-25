@@ -73,10 +73,10 @@ vi.mock(
 )
 
 vi.mock(
-  '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/WorkspaceMinimapDock',
+  '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/WorkspaceCanvasNavigator',
   () => {
     return {
-      WorkspaceMinimapDock: () => null,
+      WorkspaceCanvasNavigator: () => null,
     }
   },
 )
@@ -257,7 +257,9 @@ describe('WorkspaceCanvasView global pointer/click handlers', () => {
 
     await act(async () => {})
 
-    fireEvent.click(screen.getByTestId('workspace-dummy-input'))
+    const input = document.createElement('input')
+    document.querySelector('.workspace-canvas')!.append(input)
+    fireEvent.click(input)
     act(() => {
       vi.runOnlyPendingTimers()
     })

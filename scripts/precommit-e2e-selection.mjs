@@ -95,6 +95,14 @@ export const QUICK_E2E_GROUPS = {
         path,
       ),
   },
+  windowCards: {
+    reason: 'Cards stand for small windows without touching what runs in them.',
+    tests: [e2e('workspace-canvas.far-view'), e2e('workspace-canvas.window-cards')],
+    matches: path =>
+      /workspacecanvas\/glance\/|canvaslod|fartiles|workspacefarview|workspace-(far|glance)-view\.css/.test(
+        path,
+      ),
+  },
   spaces: {
     reason: 'Space geometry and new windows respect compact nodes and neighboring content.',
     tests: [

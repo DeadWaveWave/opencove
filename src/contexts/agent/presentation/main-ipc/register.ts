@@ -7,13 +7,9 @@ import { IPC_CHANNELS } from '../../../../shared/contracts/ipc'
 import type {
   LaunchAgentInput,
   LaunchAgentResult,
-  InstallAgentProviderInput,
-  InstallAgentProviderResult,
-  ListInstalledAgentProvidersInput,
   ListAgentSessionsInput,
   ListAgentSessionsResult,
   ListAgentModelsInput,
-  ListInstalledAgentProvidersResult,
   ReadAgentLastMessageInput,
   ReadAgentLastMessageResult,
   ResolveAgentResumeSessionInput,
@@ -26,13 +22,13 @@ import type { PtyRuntime } from '../../../terminal/presentation/main-ipc/runtime
 import type { ApprovedWorkspaceStore } from '../../../../contexts/workspace/infrastructure/approval/ApprovedWorkspaceStore'
 import {
   normalizeLaunchAgentPayload,
-  normalizeInstallProviderPayload,
   normalizeListSessionsPayload,
   normalizeListModelsPayload,
   normalizeReadLastMessagePayload,
   normalizeResolveResumeSessionPayload,
   resolveAgentTestStub,
 } from './validate'
+import { registerInstalledAgentIpcHandlers } from './installedAgents'
 import { createAppError } from '../../../../shared/errors/appError'
 import {
   normalizeAgentSettings,
@@ -43,6 +39,8 @@ import { AgentProviderRegistry } from '../../application/services/AgentProviderR
 import { createManagedAgentLaunchPlan } from '../../application/use-cases/createManagedAgentLaunchPlan'
 import { rollbackAgentLaunchArtifacts } from '../../application/services/AgentLaunchArtifactOwner'
 import { AgentLaunchSessionRegistrationOwner } from '../../application/services/AgentLaunchSessionRegistrationOwner'
+
+export { registerInstalledAgentIpcHandlers }
 
 const HYDRATE_RESUME_RESOLVE_TIMEOUT_MS = 3_000
 const READ_LAST_MESSAGE_RESOLVE_TIMEOUT_MS = 1_500
@@ -104,31 +102,9 @@ export function registerAgentIpcHandlers(
     ptyRuntime.onExit?.(({ sessionId }) => launchSessionRegistrations.noteExit(sessionId)) ??
     (() => undefined)
 
-  registerHandledIpc(
-    IPC_CHANNELS.agentListInstalledProviders,
-    async (
-      _event,
-      payload?: ListInstalledAgentProvidersInput,
-    ): Promise<ListInstalledAgentProvidersResult> => {
-      const agentSettings = await readAgentSettings()
-      const overrides =
-        payload?.executablePathOverrideByProvider ??
-        agentSettings.agentExecutablePathOverrideByProvider
-
-      return await ports.listInstalledProviders({
-        executablePathOverrideByProvider: overrides,
-      })
-    },
-    { defaultErrorCode: 'common.unexpected' },
-  )
-
-  registerHandledIpc(
-    IPC_CHANNELS.agentInstallProvider,
-    async (_event, payload: InstallAgentProviderInput): Promise<InstallAgentProviderResult> => {
-      const normalized = normalizeInstallProviderPayload(payload)
-      return await ports.installProvider(normalized.provider)
-    },
-    { defaultErrorCode: 'agent.install_failed' },
+  registerInstalledAgentIpcHandlers(
+    ports,
+    async () => (await readAgentSettings()).agentExecutablePathOverrideByProvider,
   )
 
   registerHandledIpc(

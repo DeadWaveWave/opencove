@@ -18,22 +18,22 @@
 
 .workspace-label-color-menu__swatches {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 4px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
   padding: 4px;
 }
 
 .workspace-label-color-menu__swatches button.workspace-label-color-menu__swatch {
   position: relative;
   width: 100%;
-  min-height: 32px;
+  min-height: 28px;
   justify-content: center;
-  padding: 4px;
+  padding: 0;
 }
 
 .workspace-label-color-menu__swatch .workspace-label-color-menu__dot {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
 }
 
 .workspace-context-menu button:not(:where(.cove-menu-item))[aria-pressed='true'] {
@@ -65,15 +65,6 @@
   button[aria-pressed='true']
   > :is(.workspace-label-color-menu__dot--none, .workspace-label-color-menu__dot--auto) {
   outline-color: var(--cove-text-muted);
-}
-
-/* Arrange and snapping use their checkmark as the state indicator. The
-   generic pressed outline remains available to color pickers and other menu
-   toggles, while these compact options stay visually quiet. Keyboard focus
-   still receives the normal visible focus ring. */
-.workspace-context-menu
-  button.workspace-context-menu__checkmark-only[aria-pressed='true']:not(:focus-visible) {
-  outline: none;
 }
 
 .cove-dialog-backdrop.cove-menu-sheet-backdrop {

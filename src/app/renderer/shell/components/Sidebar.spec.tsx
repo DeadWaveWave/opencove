@@ -16,6 +16,12 @@ const dndState = vi.hoisted(() => ({
     | ((event: { active: { id: string }; over: { id: string } | null }) => void)
     | null,
 }))
+vi.mock('../utils/ptyEventHub', () => ({
+  getPtyEventHub: () => ({
+    onSessionState: () => () => undefined,
+    getLatestSessionState: () => null,
+  }),
+}))
 vi.mock('@dnd-kit/core', () => ({
   DndContext: ({
     children,
@@ -192,10 +198,14 @@ describe('Sidebar', () => {
 
   it('renders a drag overlay, dims the dragged item, and reorders on drag end', () => {
     const onReorderWorkspaces = vi.fn()
-    const { container } = render(
+    render(
       <Sidebar
-        workspaces={[createWorkspace('workspace-a'), createWorkspace('workspace-b')]}
-        activeWorkspaceId="workspace-a"
+        workspaces={[
+          createWorkspace('workspace-current'),
+          createWorkspace('workspace-a'),
+          createWorkspace('workspace-b'),
+        ]}
+        activeWorkspaceId="workspace-current"
         persistNotice={null}
         onSelectWorkspace={() => undefined}
         onSelectSpace={() => undefined}
@@ -210,9 +220,9 @@ describe('Sidebar', () => {
       dndState.onDragStart?.({ active: { id: 'workspace-b' } })
     })
 
-    const overlayElement = container.querySelector('.workspace-project-rail__drag-overlay')
-    expect(overlayElement).not.toBeNull()
-    expect(overlayElement?.textContent).toContain('workspace-b')
+    expect(screen.getByTestId('workspace-sidebar-drag-overlay').textContent).toContain(
+      'workspace-b',
+    )
 
     const draggedGroup = screen
       .getByTestId('workspace-item-workspace-b')
@@ -229,7 +239,7 @@ describe('Sidebar', () => {
     })
 
     expect(onReorderWorkspaces).toHaveBeenCalledWith('workspace-b', 'workspace-a')
-    expect(container.querySelector('.workspace-project-rail__drag-overlay')).toBeNull()
+    expect(screen.queryByTestId('workspace-sidebar-drag-overlay')).toBeNull()
   })
 
   it('keeps workspace clicks, context menus, and nested agent clicks working', () => {
@@ -253,7 +263,8 @@ describe('Sidebar', () => {
     const workspaceButton = screen.getByTestId('workspace-item-workspace-a')
     const agentButton = screen.getByTestId('workspace-agent-item-workspace-a-workspace-a-agent')
 
-    expect(workspaceButton.getAttribute('data-drag-listener')).toBe('true')
+    // The current project heads the sidebar; only the projects below it reorder.
+    expect(workspaceButton.getAttribute('data-drag-listener')).toBeNull()
     expect(agentButton.getAttribute('data-drag-listener')).toBeNull()
     expect(agentButton.textContent).toContain('workspace-a task')
     const icon = agentButton.querySelector('[data-cove-node-kind-icon="agent"]')
@@ -309,7 +320,6 @@ describe('Sidebar', () => {
     const group = container.querySelector('.workspace-space-group--space')
 
     expect(group?.getAttribute('data-cove-label-color')).toBe('blue')
-    expect(group?.querySelector('.workspace-space-group__branch')).not.toBeNull()
     expect(badge).not.toBeNull()
     expect(badge).toHaveAttribute('data-agent-provider', 'codex')
     expect(badge).not.toHaveAttribute('data-cove-pixel-glyph')

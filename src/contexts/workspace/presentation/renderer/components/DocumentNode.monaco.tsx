@@ -298,6 +298,7 @@ export function DocumentNodeMonacoEditor({
           model,
           padding: { top: 12, bottom: 12 },
           renderLineHighlight: 'line',
+          renderLineHighlightOnlyWhenFocus: true,
           scrollBeyondLastLine: false,
           tabSize: 2,
           wordWrap: 'off',

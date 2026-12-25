@@ -99,7 +99,7 @@ test.describe('Workspace Canvas - Tasks (Edit & Delete)', () => {
 
       await expect(taskNode.locator('[data-testid="task-node-inline-title-input"]')).toHaveCount(0)
       await expect(taskNode.locator('.task-node__header')).toContainText('Retry login workflow')
-      await expect(taskNode.locator('.task-node__priority')).toHaveText('URGENT')
+      await expect(taskNode.locator('.task-node__priority')).toHaveText('Urgent')
       await expect(inlineRequirementInput).toHaveValue(/capped exponential/)
       await expect(taskNode.locator('.task-node__inline-hint')).toHaveCount(0)
 
@@ -194,7 +194,7 @@ test.describe('Workspace Canvas - Tasks (Edit & Delete)', () => {
       )
       await expect(inlineRequirementInput).not.toBeFocused()
       expect((await readResizedTask())?.task?.requirement).toBe('')
-      await expect(taskNode.getByTestId('task-node-priority')).toHaveText('URGENT')
+      await expect(taskNode.getByTestId('task-node-priority')).toHaveText('Urgent')
 
       await taskNode.locator('[data-testid="task-node-close"]').click()
 
@@ -208,8 +208,6 @@ test.describe('Workspace Canvas - Tasks (Edit & Delete)', () => {
       await clickHeaderDragSurface(taskNode.locator('.task-node__header'))
       await window.keyboard.press('Backspace')
       await expect(deleteDialog).toBeVisible()
-      await expect(window.locator('[data-testid="workspace-node-delete-cancel"]')).toBeFocused()
-      await window.keyboard.press('Tab')
       await expect(window.locator('[data-testid="workspace-node-delete-confirm"]')).toBeFocused()
       await window.keyboard.press('Enter')
 

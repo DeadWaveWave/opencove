@@ -1,0 +1,26 @@
+/* An Agent's state in one small mark (shell/components/AgentStatusMark.tsx). */
+.agent-status-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--cove-spacing-2);
+  color: var(--cove-status-working-text);
+}
+
+.agent-status-mark[data-state='waiting'] {
+  color: var(--cove-status-waiting-text);
+}
+
+.agent-status-mark[data-state='finished'] {
+  color: var(--cove-text-muted);
+}
+
+.agent-status-mark[data-state='failed'] {
+  color: var(--cove-status-failed-text);
+}
+
+.agent-status-mark__time {
+  font-family: var(--cove-font-mono);
+  font-size: var(--cove-font-size-caption);
+  font-variant-numeric: tabular-nums;
+}

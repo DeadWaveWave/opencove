@@ -2,6 +2,7 @@ import { taskMutationAccessErrorPresentation } from '@shared/errors/taskMutation
 import { taskClaimErrorPresentation } from '@shared/errors/taskClaimError'
 import type { AgentProvider } from '@contexts/settings/domain/agentSettings'
 import { agentSpawnErrorPresentation } from '@shared/errors/agentSpawnError'
+import { missingAgentMessage } from '@shared/errors/missingAgentError'
 import { nodeParentErrorPresentation } from '@shared/errors/nodeParentError'
 import { initialPromptErrorPresentation } from '@shared/errors/initialPromptFeedback'
 import { getActiveUiLanguage, translate } from '@app/renderer/i18n'
@@ -53,6 +54,10 @@ export function toErrorMessage(error: unknown): string {
     const outsideWorkerMountKey = spaceOutsideWorkerMountMessageKey(error)
     if (outsideWorkerMountKey) {
       return translate(outsideWorkerMountKey)
+    }
+    const missingAgent = missingAgentMessage(error)
+    if (missingAgent) {
+      return translate(missingAgent.key, missingAgent.params)
     }
     if (error.code === 'common.invalid_input') {
       const reason = (error.details as { reason?: string } | undefined)?.reason

@@ -4,7 +4,7 @@ import { KindTile } from './KindTile'
 import { StatusPill } from './StatusPill'
 
 describe('StatusPill', () => {
-  it('always shows its text and carries the tone as data, with dots only while working', () => {
+  it('always shows its text and carries the tone as data, with its own mark per tone', () => {
     const { rerender } = render(<StatusPill tone="working">Working</StatusPill>)
     const pill = screen.getByText('Working')
     expect(pill).toHaveAttribute('data-tone', 'working')
@@ -14,6 +14,9 @@ describe('StatusPill', () => {
     rerender(<StatusPill tone="waiting">Needs you</StatusPill>)
     expect(screen.getByText('Needs you')).toHaveAttribute('data-tone', 'waiting')
     expect(screen.getByText('Needs you').querySelector('.cove-status-pill__dots')).toBeNull()
+    expect(
+      screen.getByText('Needs you').querySelector("[data-cove-pixel-icon='pause']"),
+    ).not.toBeNull()
   })
 
   it('keeps the caller’s class for existing hooks', () => {

@@ -9,7 +9,6 @@ import {
 } from '@xyflow/react'
 import type { TerminalNodeData } from '../../types'
 import { ViewportSpaceReporter } from './viewportSpace'
-import { WorkspaceCanvasControls } from './collapse/WorkspaceCanvasControls'
 import { MAX_CANVAS_ZOOM, MIN_CANVAS_ZOOM } from './constants'
 import type { WorkspaceCanvasViewProps } from './WorkspaceCanvasView.types'
 import { useActiveExplorerSpace } from './hooks/useActiveExplorerSpace'
@@ -31,20 +30,19 @@ import { useSpaceWorktreeBusyLabels } from './hooks/useSpaceWorktreeBusyLabels'
 import { WorkspaceCanvasMenus } from './view/WorkspaceCanvasMenus'
 import { WorkspaceCanvasBackground } from './view/WorkspaceCanvasBackground'
 import { WorkspaceEdgeBeacons } from './view/WorkspaceEdgeBeacons'
+import { WorkspaceSpaceCards } from './glance/WorkspaceSpaceCards'
 import { WorkspaceFarView } from './view/WorkspaceFarView'
-import { WorkspaceFarSpaceLabels } from './view/WorkspaceFarSpaceLabels'
-import { WorkspaceCanvasHud } from './view/WorkspaceCanvasHud'
+import { WorkspaceEmptyCanvas } from './view/WorkspaceEmptyCanvas'
 import { WorkspaceCanvasWindows } from './view/WorkspaceCanvasWindows'
-import { WorkspaceMinimapDock } from './view/WorkspaceMinimapDock'
 import { WorkspaceSelectionDraftOverlay } from './view/WorkspaceSelectionDraftOverlay'
 import { WorkspaceSnapGuidesOverlay } from './view/WorkspaceSnapGuidesOverlay'
-import { WorkspaceCanvasTopOverlays } from './view/WorkspaceCanvasTopOverlays'
 import { WorkspaceSpaceExplorerOverlay } from './view/WorkspaceSpaceExplorerOverlay'
 import { WorkspaceSpaceQuickPreview } from './view/WorkspaceSpaceQuickPreview'
 import { WorkspaceSpaceRegionsOverlay } from './view/WorkspaceSpaceRegionsOverlay'
-import { WorkspaceCanvasActionBar } from './view/WorkspaceCanvasActionBar'
+import { WorkspaceCanvasChrome } from './view/WorkspaceCanvasChrome'
 import { useShiftKeyHeld } from './view/useShiftKeyHeld'
 import { useCanvasViewPointerEvents } from './hooks/useCanvasViewPointerEvents'
+import { useCardSelectionClick } from './hooks/useCardSelectionClick'
 import { writeViewportInteractionActive } from '../terminalNode/reactFlowState'
 import { selectDragSurfaceMode } from '../../store/canvasStore.selection'
 
@@ -116,9 +114,10 @@ export function WorkspaceCanvasView({
   const commands = useCanvasCommands()
   const { explorer } = commands
 
+  const hasSelectedSpaces = useCanvasSelection(selection => selection.spaceIds.length > 0)
   useWorkspaceCanvasGlobalDismissals({
     canvasRef,
-    selectedNodeCount,
+    hasSelection: selectedNodeCount > 0 || hasSelectedSpaces,
     clearNodeSelection: commands.selection.clear,
   })
 
@@ -142,134 +141,155 @@ export function WorkspaceCanvasView({
     handleCanvasPointerUpCapture,
   })
 
+  const handleClickCapture = useCardSelectionClick(canvasRef, commands.selection.toggleWindow)
+
   return (
-    <div
-      ref={canvasRef}
-      className="workspace-canvas"
-      data-canvas-input-mode={resolvedCanvasInputMode}
-      data-cove-wheel-gesture-capture-active={isCanvasWheelGestureCaptureActive ? 'true' : 'false'}
-      data-selected-node-count={selectedNodeCount}
-      data-cove-drag-surface-selection-mode={isDragSurfaceSelectionMode ? 'true' : 'false'}
-      tabIndex={-1}
-      onClick={onCanvasClick}
-      onPaste={handleCanvasPaste}
-      onDragOver={handleCanvasDragOver}
-      onDrop={handleCanvasDrop}
-      onDoubleClickCapture={handleCanvasDoubleClickCapture}
-      {...pointerEvents}
-    >
-      <ReactFlow<Node<TerminalNodeData>, Edge>
-        nodes={filteredNodes}
-        edges={filteredEdges}
-        nodeTypes={nodeTypes}
-        onNodesChange={onNodesChange}
-        onError={code => {
-          // Suppress error015: "drag a node that is not initialized"
-          // This fires harmlessly when a node is dragged before its dimensions
-          // have been measured by React Flow's internal ResizeObserver.
-          if (code === '015') {
-            return
-          }
-          // eslint-disable-next-line no-console
-          console.warn(`[React Flow] error ${code}`)
-        }}
-        onPaneClick={onPaneClick}
-        onPaneContextMenu={onPaneContextMenu}
-        onNodeClick={onNodeClick}
-        onNodeContextMenu={onNodeContextMenu}
-        onSelectionContextMenu={onSelectionContextMenu}
-        onNodeDragStart={onNodeDragStart}
-        onSelectionDragStart={onSelectionDragStart}
-        onNodeDragStop={onNodeDragStop}
-        onSelectionDragStop={onSelectionDragStop}
-        onMoveStart={() => {
-          writeViewportInteractionActive(reactFlowStore, true)
-        }}
-        onMoveEnd={() => {
-          writeViewportInteractionActive(reactFlowStore, false)
-          snapViewport()
-        }}
-        selectionMode={SelectionMode.Partial}
-        deleteKeyCode={null}
-        selectionKeyCode={null}
-        multiSelectionKeyCode={null}
-        selectionOnDrag={isTrackpadCanvasMode || isShiftPressed}
-        nodesDraggable
-        elementsSelectable
-        panOnDrag={isTrackpadCanvasMode ? false : !isShiftPressed}
-        zoomOnScroll={!useManualCanvasWheelGestures}
-        panOnScroll={false}
-        panOnScrollMode={PanOnScrollMode.Free}
-        zoomOnPinch={!useManualCanvasWheelGestures}
-        zoomOnDoubleClick={false}
-        defaultViewport={defaultViewport}
-        minZoom={MIN_CANVAS_ZOOM}
-        maxZoom={MAX_CANVAS_ZOOM}
-        proOptions={{ hideAttribution: true }}
+    <>
+      <div
+        ref={canvasRef}
+        className="workspace-canvas"
+        data-canvas-input-mode={resolvedCanvasInputMode}
+        data-cove-wheel-gesture-capture-active={
+          isCanvasWheelGestureCaptureActive ? 'true' : 'false'
+        }
+        data-selected-node-count={selectedNodeCount}
+        data-cove-drag-surface-selection-mode={isDragSurfaceSelectionMode ? 'true' : 'false'}
+        tabIndex={-1}
+        onClick={onCanvasClick}
+        onPaste={handleCanvasPaste}
+        onDragOver={handleCanvasDragOver}
+        onDrop={handleCanvasDrop}
+        onClickCapture={handleClickCapture}
+        onDoubleClickCapture={handleCanvasDoubleClickCapture}
+        {...pointerEvents}
       >
-        <WorkspaceCanvasBackground
-          key={workspaceId}
-          settings={agentSettings}
-          canvasRef={canvasRef}
+        <ReactFlow<Node<TerminalNodeData>, Edge>
           nodes={filteredNodes}
-        />
-        <WorkspaceSpaceRegionsOverlay
-          workspacePath={workspacePath}
-          spaceVisuals={spaceVisuals}
-          busyOperationBySpaceId={busyOperationBySpaceId}
-          spaceFramePreview={spaceFramePreview}
-          openExplorerSpaceId={openExplorerSpaceId}
-        />
-        <WorkspaceFarView canvasRef={canvasRef} nodes={filteredNodes} />
-        <WorkspaceFarSpaceLabels
-          canvasRef={canvasRef}
-          spaceVisuals={spaceVisuals}
-          spaceFramePreview={spaceFramePreview}
-        />
-        <WorkspaceMinimapDock />
-        <WorkspaceCanvasControls />
-        <WorkspaceEdgeBeacons nodes={filteredNodes} canvasRef={canvasRef} />
-        <WorkspaceCanvasHud
-          canvasRef={canvasRef}
-          farViewEnabled={agentSettings.canvasFarViewEnabled}
-        />
-        <ViewportSpaceReporter workspaceId={workspaceId} spaces={spaces} />
-      </ReactFlow>
-      {activeExplorerSpace && activeExplorerSpace.rect ? (
-        <WorkspaceSpaceExplorerOverlay
-          key={activeExplorerSpace.id}
+          edges={filteredEdges}
+          nodeTypes={nodeTypes}
+          onNodesChange={onNodesChange}
+          onError={code => {
+            // Suppress error015: "drag a node that is not initialized"
+            // This fires harmlessly when a node is dragged before its dimensions
+            // have been measured by React Flow's internal ResizeObserver.
+            if (code === '015') {
+              return
+            }
+            // eslint-disable-next-line no-console
+            console.warn(`[React Flow] error ${code}`)
+          }}
+          onPaneClick={onPaneClick}
+          onPaneContextMenu={onPaneContextMenu}
+          onNodeClick={onNodeClick}
+          onNodeContextMenu={onNodeContextMenu}
+          onSelectionContextMenu={onSelectionContextMenu}
+          onNodeDragStart={onNodeDragStart}
+          onSelectionDragStart={onSelectionDragStart}
+          onNodeDragStop={onNodeDragStop}
+          onSelectionDragStop={onSelectionDragStop}
+          onMoveStart={() => {
+            writeViewportInteractionActive(reactFlowStore, true)
+          }}
+          onMoveEnd={() => {
+            writeViewportInteractionActive(reactFlowStore, false)
+            snapViewport()
+          }}
+          selectionMode={SelectionMode.Partial}
+          deleteKeyCode={null}
+          selectionKeyCode={null}
+          multiSelectionKeyCode={null}
+          selectionOnDrag={isTrackpadCanvasMode || isShiftPressed}
+          nodesDraggable
+          elementsSelectable
+          panOnDrag={isTrackpadCanvasMode ? false : !isShiftPressed}
+          zoomOnScroll={!useManualCanvasWheelGestures}
+          panOnScroll={false}
+          panOnScrollMode={PanOnScrollMode.Free}
+          zoomOnPinch={!useManualCanvasWheelGestures}
+          zoomOnDoubleClick={false}
+          defaultViewport={defaultViewport}
+          minZoom={MIN_CANVAS_ZOOM}
+          maxZoom={MAX_CANVAS_ZOOM}
+          proOptions={{ hideAttribution: true }}
+        >
+          <WorkspaceCanvasBackground
+            key={workspaceId}
+            settings={agentSettings}
+            canvasRef={canvasRef}
+            nodes={filteredNodes}
+          />
+          <WorkspaceSpaceRegionsOverlay
+            workspacePath={workspacePath}
+            spaceVisuals={spaceVisuals}
+            busyOperationBySpaceId={busyOperationBySpaceId}
+            spaceFramePreview={spaceFramePreview}
+            openExplorerSpaceId={openExplorerSpaceId}
+          />
+          <WorkspaceFarView canvasRef={canvasRef} nodes={filteredNodes} />
+          <WorkspaceSpaceCards
+            canvasRef={canvasRef}
+            workspacePath={workspacePath}
+            spaceVisuals={spaceVisuals}
+            spaces={spaces}
+            nodes={filteredNodes}
+            spaceFramePreview={spaceFramePreview}
+          />
+          <WorkspaceEdgeBeacons nodes={filteredNodes} canvasRef={canvasRef} />
+          <ViewportSpaceReporter workspaceId={workspaceId} spaces={spaces} />
+        </ReactFlow>
+        {activeExplorerSpace && activeExplorerSpace.rect ? (
+          <WorkspaceSpaceExplorerOverlay
+            key={activeExplorerSpace.id}
+            workspaceId={workspaceId}
+            workspacePath={workspacePath}
+            space={activeExplorerSpace}
+            spaceId={activeExplorerSpace.id}
+            spaceName={activeExplorerSpace.name}
+            targetMountId={activeExplorerSpace.targetMountId ?? null}
+            directoryPath={
+              activeExplorerSpace.directoryPath.trim().length > 0
+                ? activeExplorerSpace.directoryPath
+                : workspacePath
+            }
+            rect={activeExplorerSpace.rect}
+            agentSettings={agentSettings}
+            explorerClipboard={explorerClipboard}
+            setExplorerClipboard={explorer.setClipboard}
+            findBlockingOpenDocument={explorer.findBlockingOpenDocument}
+            onShowMessage={commands.shell.showMessage}
+            onClose={explorer.close}
+            onPreviewFile={(uri, options) => explorer.preview(activeExplorerSpace.id, uri, options)}
+            onOpenFile={(uri, options) => explorer.open(activeExplorerSpace.id, uri, options)}
+            onDismissQuickPreview={explorer.dismissQuickPreview}
+          />
+        ) : null}
+        <WorkspaceSpaceQuickPreview />
+        <WorkspaceSnapGuidesOverlay />
+        <WorkspaceSelectionDraftOverlay canvasRef={canvasRef} />
+        {nodes.length === 0 && spaces.length === 0 ? (
+          <WorkspaceEmptyCanvas key={workspaceId} agentSettings={agentSettings} />
+        ) : null}
+        <WorkspaceCanvasMenus
+          nodes={nodes}
+          spaces={spaces}
           workspaceId={workspaceId}
           workspacePath={workspacePath}
-          space={activeExplorerSpace}
-          spaceId={activeExplorerSpace.id}
-          spaceName={activeExplorerSpace.name}
-          targetMountId={activeExplorerSpace.targetMountId ?? null}
-          directoryPath={
-            activeExplorerSpace.directoryPath.trim().length > 0
-              ? activeExplorerSpace.directoryPath
-              : workspacePath
-          }
-          rect={activeExplorerSpace.rect}
           agentSettings={agentSettings}
-          explorerClipboard={explorerClipboard}
-          setExplorerClipboard={explorer.setClipboard}
-          findBlockingOpenDocument={explorer.findBlockingOpenDocument}
-          onShowMessage={commands.shell.showMessage}
-          onClose={explorer.close}
-          onPreviewFile={(uri, options) => explorer.preview(activeExplorerSpace.id, uri, options)}
-          onOpenFile={(uri, options) => explorer.open(activeExplorerSpace.id, uri, options)}
-          onDismissQuickPreview={explorer.dismissQuickPreview}
         />
-      ) : null}
-      <WorkspaceSpaceQuickPreview />
-      <WorkspaceSnapGuidesOverlay />
-      <WorkspaceSelectionDraftOverlay canvasRef={canvasRef} />
-      <WorkspaceCanvasActionBar
+        <WorkspaceCanvasWindows
+          taskTagOptions={taskTagOptions}
+          spaces={spaces}
+          nodes={nodes}
+          workspacePath={workspacePath}
+          worktreesRoot={worktreesRoot}
+          agentSettings={agentSettings}
+        />
+      </div>
+      <WorkspaceCanvasChrome
         canvasRef={canvasRef}
-        defaultAgentProvider={agentSettings.defaultProvider}
-      />
-      <WorkspaceCanvasTopOverlays
+        nodes={nodes}
         spaces={spaces}
+        defaultAgentProvider={agentSettings.defaultProvider}
         usedLabelColors={usedLabelColors}
         activeLabelColorFilter={labelColorFilter}
         onToggleLabelColorFilter={color => {
@@ -277,23 +297,7 @@ export function WorkspaceCanvasView({
           commands.selection.clear()
           toggleLabelColorFilter(color)
         }}
-        selectedNodeCount={selectedNodeCount}
       />
-      <WorkspaceCanvasMenus
-        nodes={nodes}
-        spaces={spaces}
-        workspaceId={workspaceId}
-        workspacePath={workspacePath}
-        agentSettings={agentSettings}
-      />
-      <WorkspaceCanvasWindows
-        taskTagOptions={taskTagOptions}
-        spaces={spaces}
-        nodes={nodes}
-        workspacePath={workspacePath}
-        worktreesRoot={worktreesRoot}
-        agentSettings={agentSettings}
-      />
-    </div>
+    </>
   )
 }

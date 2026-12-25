@@ -1,4 +1,4 @@
-import { act, render } from '@testing-library/react'
+import { act, cleanup, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_AGENT_SETTINGS } from '../../../src/contexts/settings/domain/agentSettings'
 import {
@@ -136,6 +136,7 @@ describe('the shell turns a chosen Space into a request', () => {
   })
 
   afterEach(() => {
+    vi.restoreAllMocks()
     delete (window as unknown as { opencoveApi?: unknown }).opencoveApi
     useAppStore.setState(useAppStore.getInitialState(), true)
   })
@@ -164,6 +165,31 @@ describe('the shell turns a chosen Space into a request', () => {
       workspaceId: 'a',
       spaceId: 'a-space',
     })
+  })
+
+  it('command center: shows and hides the drawer in a narrow window, not the docked sidebar', async () => {
+    cleanup()
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      query =>
+        ({
+          matches: query === '(max-width: 720px)',
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+        }) as unknown as MediaQueryList,
+    )
+    await act(async () => {
+      render(
+        <I18nProvider>
+          <App />
+        </I18nProvider>,
+      )
+    })
+    expect(parts.popups?.isPrimarySidebarCollapsed).toBe(true)
+
+    call('popups', 'onTogglePrimarySidebar')
+
+    expect(parts.popups?.isPrimarySidebarCollapsed).toBe(false)
+    expect(useAppStore.getState().agentSettings.isPrimarySidebarCollapsed).toBe(false)
   })
 
   it('search and command center leave the sidebar mark of the current window alone', () => {

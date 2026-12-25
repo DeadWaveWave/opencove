@@ -6,6 +6,22 @@ const projectId = 'sidebar-visibility-project'
 const spaceId = 'sidebar-visibility-space'
 const agentId = 'sidebar-visibility-agent'
 
+async function chooseView(page: Page, mode: 'focus' | 'normal' | 'all') {
+  await page.getByTestId('workspace-sidebar-view-mode').click()
+  await page.getByTestId(`workspace-sidebar-view-mode-${mode}`).click()
+  await expect(page.getByTestId('workspace-sidebar-view-menu')).toHaveCount(0)
+}
+
+async function expectView(page: Page, mode: 'focus' | 'normal' | 'all') {
+  await page.getByTestId('workspace-sidebar-view-mode').click()
+  await expect(page.getByTestId(`workspace-sidebar-view-mode-${mode}`)).toHaveAttribute(
+    'aria-checked',
+    'true',
+  )
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('workspace-sidebar-view-menu')).toHaveCount(0)
+}
+
 async function seed(page: Page, theme: 'dark' | 'light') {
   await seedWorkspaceState(page, {
     activeWorkspaceId: projectId,
@@ -49,17 +65,17 @@ for (const theme of ['dark', 'light'] as const) {
       const space = window.getByTestId(`workspace-space-item-${projectId}-${spaceId}`)
       const more = window.getByTestId(`workspace-agent-more-${projectId}-${agentId}`)
       await window.mouse.move(900, 500)
-      await expect(more).toHaveCSS('opacity', '0')
+      const actions = more.locator('..')
+      await expect(actions).toHaveCSS('opacity', '0')
       await agent.hover()
-      await expect(more).toHaveCSS('opacity', '1')
+      await expect(actions).toHaveCSS('opacity', '1')
       await more.click()
       await window.getByTestId('workspace-sidebar-visibility-action').click()
       await expect(agent).toHaveCount(0)
       await expect(space).toBeVisible()
-      const mode = (value: string) => window.getByTestId(`workspace-sidebar-view-mode-${value}`)
-      await expect(mode('normal')).toBeChecked()
-      await mode('all').check()
-      await expect(mode('all')).toBeChecked()
+      await expectView(window, 'normal')
+      await chooseView(window, 'all')
+      await expectView(window, 'all')
       await expect(agent).toBeVisible()
       await expect(
         window.getByTestId(`workspace-agent-restore-${projectId}-${agentId}`),
@@ -91,11 +107,11 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(
         window.getByTestId(`workspace-space-restore-${projectId}-${spaceId}`),
       ).toBeVisible()
-      await mode('focus').check()
+      await chooseView(window, 'focus')
       await expect(space).toHaveCount(0)
-      await mode('normal').check()
+      await chooseView(window, 'normal')
       await expect(space).toHaveCount(0)
-      await mode('all').check()
+      await chooseView(window, 'all')
       await expect(agent).toBeVisible()
       await expect(
         window.getByTestId(`workspace-agent-restore-${projectId}-${agentId}`),
@@ -118,15 +134,17 @@ test('Sidebar view mode and hidden restoration remain usable in the mobile drawe
     await window.getByTestId('primary-sidebar-open').click()
     await expect(window.getByTestId('primary-sidebar-drawer')).toBeVisible()
     const more = window.getByTestId(`workspace-agent-more-${projectId}-${agentId}`)
-    await expect(more).toHaveCSS('opacity', '1')
+    await expect(more.locator('..')).toHaveCSS('opacity', '1')
     await expect(more).toHaveCSS('height', '44px')
     await more.click()
     await window.getByTestId('workspace-sidebar-visibility-action').click()
-    const control = window.getByTestId('workspace-sidebar-view-mode')
-    await expect(window.getByTestId('workspace-sidebar-view-mode-normal')).toBeChecked()
-    await window.getByTestId('workspace-sidebar-view-mode-all').check()
-    await expect(window.getByTestId('workspace-sidebar-view-mode-all')).toBeChecked()
-    await expect(control.locator('.cove-segmented__option').first()).toHaveCSS('min-height', '44px')
+    await expectView(window, 'normal')
+    await window.getByTestId('workspace-sidebar-view-mode').click()
+    await expect(window.getByTestId('workspace-sidebar-view-mode-all')).toHaveCSS(
+      'min-height',
+      '44px',
+    )
+    await window.getByTestId('workspace-sidebar-view-mode-all').click()
     await expect(
       window.getByTestId(`workspace-agent-restore-${projectId}-${agentId}`),
     ).toBeVisible()

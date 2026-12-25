@@ -1,4 +1,5 @@
 import type { Node, ReactFlowInstance } from '@xyflow/react'
+import { missingAgentMessage } from '@shared/errors/missingAgentError'
 import { translate, type TranslateFn } from '@app/renderer/i18n'
 import { AGENT_PROVIDER_LABEL, type AgentProvider } from '@contexts/settings/domain/agentSettings'
 import { resolveSpaceWorkingDirectory } from '@contexts/space/application/resolveSpaceWorkingDirectory'
@@ -92,20 +93,6 @@ export function focusNodeInViewport(
 
   reactFlow.setCenter(center.x, center.y, {
     ...animation,
-    zoom,
-  })
-}
-
-export function centerFlowPositionInViewportPreservingZoom(
-  reactFlow: ReactFlowInstance<Node<TerminalNodeData>>,
-  position: Point,
-  options: { duration?: number } = {},
-): void {
-  const viewport = reactFlow.getViewport()
-  const zoom = Number.isFinite(viewport.zoom) && viewport.zoom > 0 ? viewport.zoom : 1
-
-  reactFlow.setCenter(position.x, position.y, {
-    ...resolveWorkspaceCanvasViewportAnimation(options.duration ?? 180),
     zoom,
   })
 }
@@ -406,6 +393,10 @@ export function toErrorMessage(error: unknown): string {
     const outsideWorkerMountKey = spaceOutsideWorkerMountMessageKey(error)
     if (outsideWorkerMountKey) {
       return translate(outsideWorkerMountKey)
+    }
+    const missingAgent = missingAgentMessage(error)
+    if (missingAgent) {
+      return translate(missingAgent.key, missingAgent.params)
     }
     if (error.code === 'agent.managed_launch_commit_failed') {
       return translate('messages.managedAgentLaunchUncertain')

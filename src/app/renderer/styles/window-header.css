@@ -1,7 +1,7 @@
 /*
  * Shared window header (workspace/.../components/shared/WindowHeader.tsx). Height and inline
- * padding come from the window-header part (theme-components.css); the header surface and
- * border stay with each kind until the glass frame lands.
+ * padding come from the window-header part (theme-components.css). The header is part of the slab:
+ * no fill of its own and no line under it.
  */
 .cove-window-header {
   display: flex;
@@ -15,10 +15,11 @@
   cursor: grabbing;
 }
 
-/* A 12px glyph on a 20px tile; plugin themes size the glyph through metrics.iconSize. */
+/* The icon's box; plugin themes size the glyph through metrics.iconSize. A vendor's mark is drawn
+   with more air around it than the pixel glyphs, so it takes a little more room. */
 .cove-window-header > .cove-window-header__tile {
-  width: calc(var(--cove-window-header-glyph-size) + 8px);
-  height: calc(var(--cove-window-header-glyph-size) + 8px);
+  width: calc(var(--cove-window-header-glyph-size) + 1.5px);
+  height: calc(var(--cove-window-header-glyph-size) + 1.5px);
 }
 
 .cove-window-header
@@ -30,19 +31,71 @@
   color: inherit;
 }
 
+.cove-window-header > .cove-window-header__tile > [data-agent-provider] {
+  width: 100%;
+  height: 100%;
+}
+
 .cove-window-header__status {
   display: flex;
   flex: none;
   align-items: center;
+  margin-inline: var(--cove-spacing-1);
 }
 
+/* The buttons' own padding lines their glyphs up with the content's right edge. */
 .cove-window-header > .cove-window-header__trailing {
   display: flex;
   flex: none;
   align-items: center;
-  gap: var(--cove-control-gap);
+  gap: 2px;
+  margin-right: calc(-1 * var(--cove-spacing-2));
 }
 
 .cove-window-header > [data-cove-part='window-title'] {
   font-size: calc(var(--cove-node-title-font-size) * var(--cove-ui-font-scale));
+}
+
+/*
+ * On the canvas a window at rest shows its icon, title and status; its controls appear when you
+ * reach for them: pointer over the window, selection, keyboard focus, or an open menu. Unsaved
+ * changes keep their buttons in sight. Only opacity changes: the controls keep their room, so
+ * nothing moves, stay clickable and focusable, and stay mounted, which the collapse button must
+ * because it registers the close handler. Touch has no hover, so there they are always visible.
+ */
+@media (hover: hover) and (pointer: fine) {
+  .react-flow__node .cove-window-header__trailing > *,
+  .react-flow__node .image-node > .cove-node-collapse-button,
+  .react-flow__node .task-node__meta-edit,
+  .react-flow__node .terminal-node__title-marker {
+    transition:
+      opacity var(--cove-motion-fast) var(--cove-ease-standard),
+      background var(--cove-motion-fast) var(--cove-ease-standard),
+      color var(--cove-motion-fast) var(--cove-ease-standard);
+  }
+
+  .cove-window-header__trailing:is(
+    :focus-within,
+    :has([aria-expanded='true']:not(.cove-node-collapse-button)),
+    :has([aria-busy='true'])
+  ) {
+    --cove-window-controls-opacity: 1;
+  }
+
+  .react-flow__node:not(:hover, .selected)
+    .cove-window-header__trailing
+    > :not(.cove-window-header__status, .document-node__action:enabled) {
+    opacity: var(--cove-window-controls-opacity, 0);
+  }
+
+  .react-flow__node:not(:hover, .selected) .terminal-node__title-marker,
+  .react-flow__node:not(:hover, .selected)
+    :is(.image-node > .cove-node-collapse-button, .task-node__meta-edit):not(:focus-visible) {
+    opacity: 0;
+  }
+}
+
+/* What a window holds sits a little inside its frame. */
+[data-cove-part='window'] [data-cove-part='window-body'] {
+  margin: 0 var(--cove-window-body-inset) var(--cove-window-body-inset);
 }

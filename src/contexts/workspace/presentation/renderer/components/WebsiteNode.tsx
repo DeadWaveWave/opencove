@@ -29,6 +29,7 @@ import { WebsiteNodeBody } from './WebsiteNode.body'
 import { WebsiteNodeBrowserTools } from './WebsiteNode.browserTools'
 import { useWebsiteNodeLiveSync } from './WebsiteNode.liveSync'
 import type { WebsiteNodeProps } from './WebsiteNode.types'
+import { isWindowHeader } from './shared/windowTitleGesture'
 
 export function WebsiteNode({
   nodeId,
@@ -40,6 +41,7 @@ export function WebsiteNode({
   browserMode,
   browserDefaultMode,
   browserSearchEngine,
+  cardsEnabled,
   isFullscreen,
   previousFrame,
   labelColor,
@@ -83,6 +85,7 @@ export function WebsiteNode({
     isOccluded,
     viewportRef,
     presentationHidden,
+    cardsEnabled,
   })
   const { getMaxNodeSize, toggleFullscreen } = useWebsiteNodeFrameConstraints({
     viewportRef,
@@ -242,7 +245,10 @@ export function WebsiteNode({
         }
 
         event.stopPropagation()
-        onInteractionStart?.({ shiftKey: event.shiftKey })
+        onInteractionStart?.({
+          normalizeViewport: !isWindowHeader(event.target),
+          shiftKey: event.shiftKey,
+        })
         if (nativeViewEnabled) {
           activate(url)
         }
@@ -262,9 +268,7 @@ export function WebsiteNode({
           }
           status={
             lifecycle === 'cold' ? (
-              <span className="website-node__status" aria-label="cold">
-                zzz
-              </span>
+              <span className="website-node__status">{t('websiteNode.asleep')}</span>
             ) : null
           }
           actions={

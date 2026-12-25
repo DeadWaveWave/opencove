@@ -1,7 +1,10 @@
 import { normalizeAgentSettings } from '../../../contexts/settings/domain'
 import { normalizePersistedAppState } from '../../../platform/persistence/sqlite/normalize'
 import type { IpcRegistrationDisposable } from './types'
-import { registerAgentIpcHandlers } from '../../../contexts/agent/presentation/main-ipc/register'
+import {
+  registerAgentIpcHandlers,
+  registerInstalledAgentIpcHandlers,
+} from '../../../contexts/agent/presentation/main-ipc/register'
 import { createAgentMainIpcPorts } from '../../../contexts/agent/infrastructure'
 import { registerPtyIpcHandlers } from '../../../contexts/terminal/presentation/main-ipc/register'
 import { createPtyRuntime } from '../../../contexts/terminal/presentation/main-ipc/runtime'
@@ -223,6 +226,13 @@ export function registerIpcHandlers(deps?: {
   })
   const guardedApprovedWorkspaces = startupApprovedWorkspaces.approvedWorkspaces
 
+  const agentPorts = createAgentMainIpcPorts({
+    getPersistenceStore,
+    getAgentSessionTitleCacheStore,
+    getUserDataPath: () => app.getPath('userData'),
+    appVersion: readRuntimeAppVersion(),
+  })
+
   const disposables: IpcRegistrationDisposable[] = [
     registerLocalWorkerIpcHandlers(),
     registerWorkerClientIpcHandlers(),
@@ -283,17 +293,13 @@ export function registerIpcHandlers(deps?: {
           endpointResolver: workerEndpointResolver,
           ptyRuntime,
           startupReady: startupApprovedWorkspaces.ready,
+          // Tests start every agent through a stub, so what this computer has must not matter.
+          registerInstalledAgents:
+            deps?.workerIsLocal === true && process.env.NODE_ENV !== 'test'
+              ? () => registerInstalledAgentIpcHandlers(agentPorts)
+              : undefined,
         })
-      : registerAgentIpcHandlers(
-          ptyRuntime,
-          guardedApprovedWorkspaces,
-          createAgentMainIpcPorts({
-            getPersistenceStore,
-            getAgentSessionTitleCacheStore,
-            getUserDataPath: () => app.getPath('userData'),
-            appVersion: readRuntimeAppVersion(),
-          }),
-        ),
+      : registerAgentIpcHandlers(ptyRuntime, guardedApprovedWorkspaces, agentPorts),
     registerTaskIpcHandlers(guardedApprovedWorkspaces, createTaskTitlePort()),
     registerSystemIpcHandlers({
       reportNotificationFailure: error =>

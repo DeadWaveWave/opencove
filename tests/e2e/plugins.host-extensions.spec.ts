@@ -122,7 +122,7 @@ test('uses host commands, preferences and themes without creating windows, and r
     await capturePlugins(page, info, 'host-extension-dark')
     await page.locator('.settings-panel__close').click()
 
-    await page.locator('.react-flow__pane').click({ button: 'right', position: { x: 600, y: 400 } })
+    await page.locator('.react-flow__pane').click({ button: 'right', position: { x: 320, y: 220 } })
     await page.getByTestId(`plugin-menu-command-${pluginId}:record`).click()
     await expect
       .poll(() => pluginCli(userDataDir, ['run', pluginId, 'inspect']))

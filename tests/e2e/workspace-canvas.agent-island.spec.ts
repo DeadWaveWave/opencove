@@ -7,37 +7,6 @@ import {
   expectOverlayStubReady,
 } from './workspace-canvas.terminal-agent-overlay.helpers'
 
-type SparkRecord = { added: number; removed: number }
-
-const SPARK_LOG = '__opencoveIslandSparkLog'
-
-/** Sparks fly for about three seconds; a runner step can take longer, so record them as they come. */
-async function recordSparks(window: Page): Promise<void> {
-  await window.evaluate(read => {
-    const log: SparkRecord = { added: 0, removed: 0 }
-    ;(window as unknown as Record<string, SparkRecord>)[read] = log
-    const isSparks = (node: Node) =>
-      node instanceof HTMLElement && node.dataset.testid === 'agent-island-sparks'
-    new MutationObserver(records => {
-      for (const record of records) {
-        record.addedNodes.forEach(node => {
-          log.added += isSparks(node) ? 1 : 0
-        })
-        record.removedNodes.forEach(node => {
-          log.removed += isSparks(node) ? 1 : 0
-        })
-      }
-    }).observe(document.body, { childList: true, subtree: true })
-  }, SPARK_LOG)
-}
-
-async function readSparks(window: Page): Promise<SparkRecord> {
-  return await window.evaluate(
-    read => (window as unknown as Record<string, SparkRecord>)[read]!,
-    SPARK_LOG,
-  )
-}
-
 /** E2E windows are never focused (`inactive` mode); this is OpenCove coming to the front. */
 async function emitWindowFocus(electronApp: ElectronApplication): Promise<void> {
   await electronApp.evaluate(({ BrowserWindow }) => {
@@ -73,8 +42,6 @@ async function startWaitingAgent(
       },
     },
   )
-  // Seeding reloads the page, so start recording after it.
-  await recordSparks(window)
   const terminal = window.locator('[data-id="island-terminal"] .terminal-node')
   await terminal.locator('.xterm-helper-textarea').click()
   await window.keyboard.type('codex')
@@ -132,8 +99,8 @@ test.describe('Agent island', () => {
   }
 
   for (const reducedMotion of ['no-preference', 'reduce'] as const) {
-    test(`a card grows out of the pill${
-      reducedMotion === 'reduce' ? ' without sparks under reduced motion' : ' with sparks'
+    test(`a card comes down from the pill${
+      reducedMotion === 'reduce' ? ' under reduced motion' : ''
     }, holds while OpenCove is behind, retracts into the pill six seconds after it comes to the front, and the jump answers it`, async () => {
       const commandDirectory = await createAgentCommandPath()
       const executionDirectory = await mkdtemp(path.join(testWorkspacePath, 'island-'))
@@ -159,23 +126,9 @@ test.describe('Agent island', () => {
         expect(stackBox.y).toBeGreaterThanOrEqual(pillBox.y + pillBox.height)
         expect(Math.abs(stackBox.x + stackBox.width - (pillBox.x + pillBox.width))).toBeLessThan(2)
 
-        // The window icon with its project badge, and the waiting light.
-        await expect(card.locator('.agent-activity-mark--lg .cove-kind-tile')).toBeVisible()
-        await expect(card.locator('.agent-activity-mark__project')).toBeVisible()
-        await expect(card.locator('.agent-island-card__light')).toBeVisible()
-
-        if (reducedMotion === 'reduce') {
-          expect(await readSparks(window)).toEqual({ added: 0, removed: 0 })
-        } else {
-          // The canvas mounts for the burst and leaves with its last spark.
-          await expect
-            .poll(() => readSparks(window), { timeout: 10_000 })
-            .toEqual({
-              added: 1,
-              removed: 1,
-            })
-        }
-        await expect(window.locator('[data-testid="agent-island-sparks"]')).toHaveCount(0)
+        // Its mark, and the check that says it finished.
+        await expect(card.locator('[data-agent-provider="codex"]')).toBeVisible()
+        await expect(card.locator('.agent-status-mark')).toHaveAttribute('data-state', 'finished')
 
         // Behind another app every countdown holds, however long.
         await expect(stack).toHaveAttribute('data-paused', 'true')
@@ -185,14 +138,15 @@ test.describe('Agent island', () => {
         await emitWindowFocus(electronApp)
         await expect(stack).toHaveAttribute('data-paused', 'false')
         await expect(card).toHaveCount(1)
-        // The cells go out one by one, not all at once at the end.
+        // The line runs out as the seconds do, not all at once at the end.
         await expect
           .poll(() =>
             card
               .locator('.agent-island-card__countdown')
-              .evaluate(cells => window.getComputedStyle(cells, '::after').clipPath),
+              .evaluate(line => new DOMMatrix(window.getComputedStyle(line).transform).a),
           )
-          .toMatch(/^inset\(0px (?:[1-9]\d?(?:\.\d+)?)% 0px 0px\)$/)
+          .toBeLessThan(0.95)
+        await expect(card).toHaveCount(1)
         await expect(stack).toHaveCount(0, { timeout: 10_000 })
         // Retracting only hides the card; the Agent still waits in the pill.
         await expect(pill).toHaveAttribute('data-tone', 'waiting')

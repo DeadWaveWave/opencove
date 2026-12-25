@@ -52,18 +52,10 @@ test('independent theme plugins reproduce both Cove bases and recover persisted 
       ['light', 'light-copy'],
     ]) {
       await chooseTheme(page, base!)
-      const header = page.locator(
-        `.react-flow__node[data-id="${themeNoteId}"] [data-cove-part="window-header"]`,
-      )
-      // The base's kind wash: Cove paints it over the header, in its ::after.
-      const kindWash = () =>
-        header.evaluate(element => getComputedStyle(element, '::after').backgroundImage)
-      await expect.poll(kindWash).toContain('linear-gradient')
       const inherited = await readThemePaint(page)
       await chooseTheme(page, themeIdentity(copy!))
       await expect(page.locator('html')).toHaveAttribute('data-cove-theme-base', base!)
       await expect.poll(() => readThemePaint(page)).toEqual(inherited)
-      await expect.poll(kindWash).toContain('linear-gradient')
       await capturePlugins(page, info, `independent-${copy}`)
     }
     const selectedId = themeIdentity('light-copy')
@@ -224,11 +216,11 @@ test('author CSS, assets and metrics follow real window geometry and the live if
     await capturePlugins(page, info, 'independent-theme-custom-materials')
     await chooseTheme(page, 'light')
     await expect(page.locator('style[data-cove-theme-stylesheet]')).toHaveCount(0)
-    await expect.poll(() => layoutSize(header)).toMatchObject({ height: 34 })
+    await expect.poll(() => layoutSize(header)).toMatchObject({ height: 36 })
     await expect(noteIcon).toHaveCSS('background-image', 'none')
     await expect(noteIcon.locator(':scope > *').first()).toHaveCSS('visibility', 'visible')
     await expect(context).toContainText('"themeId":"light"')
-    await expect(context).toContainText('"--cove-node-header-height":"34px"')
+    await expect(context).toContainText('"--cove-node-header-height":"36px"')
     await expect(observer.locator('#draft')).toHaveValue('Preserve this view across theme changes')
   } finally {
     await electronApp.close()

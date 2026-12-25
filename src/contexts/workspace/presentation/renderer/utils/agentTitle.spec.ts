@@ -6,6 +6,7 @@ import {
   findLinkedTaskTitleForAgent,
   resolveAgentDisplayLabel,
   resolveAgentDisplayTitle,
+  resolveAgentName,
   stripAgentProviderPrefix,
 } from './agentTitle'
 
@@ -210,3 +211,30 @@ it.each(['codex · Reviewer', 'codex · codex · Lead'])(
     ).toBe(title)
   },
 )
+
+describe('what an agent is called', () => {
+  const words = { newSession: 'New session', defaultModel: 'default model' }
+  const session = (title: string, extra: Partial<TerminalNodeData> = {}) =>
+    ({
+      kind: 'agent',
+      title,
+      agent: { provider: 'codex', model: 'gpt-5.2-codex', effectiveModel: null, taskId: null },
+      ...extra,
+    }) as TerminalNodeData
+
+  it('says "New session" instead of the model until the session has a name', () => {
+    expect(resolveAgentName(session('codex · gpt-5.2-codex'), 'codex', null, words)).toBe(
+      'New session',
+    )
+    expect(resolveAgentName(session('codex · Fix the login'), 'codex', null, words)).toBe(
+      'Fix the login',
+    )
+  })
+
+  it('keeps the name you gave it and the task it works on', () => {
+    const pinned = session('gpt-5.2-codex', { titlePinnedByUser: true })
+    expect(resolveAgentName(pinned, 'codex', null, words)).toBe('gpt-5.2-codex')
+    const launch = session('codex · gpt-5.2-codex')
+    expect(resolveAgentName(launch, 'codex', 'Write the notes', words)).toBe('Write the notes')
+  })
+})

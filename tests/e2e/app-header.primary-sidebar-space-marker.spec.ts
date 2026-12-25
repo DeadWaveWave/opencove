@@ -44,6 +44,7 @@ test.describe('Primary Sidebar Space Marker', () => {
                   directoryPath: testWorkspacePath,
                   labelColor: 'orange',
                   nodeIds: [],
+                  rect: { x: 2000, y: 0, width: 600, height: 420 },
                 },
               ],
               activeSpaceId: parentSpaceId,
@@ -65,19 +66,6 @@ test.describe('Primary Sidebar Space Marker', () => {
         await expect(leafGroup).toHaveAttribute('data-cove-label-color', 'orange')
         await expect(leafGroup.locator('.workspace-space-item__toggle')).toHaveCount(0)
         await expect(parentToggle).toHaveAttribute('aria-expanded', 'true')
-        // Each Space card leads with its live mini map instead of the corner icon.
-        await expect(
-          window.getByTestId(`workspace-space-minimap-${workspaceId}-${parentSpaceId}`),
-        ).toBeVisible()
-        await expect(parentSpace.locator('[data-cove-pixel-icon="focus"]')).toHaveCount(0)
-        await expect(navigation.locator('[data-cove-pixel-icon="arrow-right"]')).toHaveCount(0)
-        const selectRight = await parentSpace.evaluate(
-          element => element.getBoundingClientRect().right,
-        )
-        const toggleLeft = await parentToggle.evaluate(
-          element => element.getBoundingClientRect().left,
-        )
-        expect(toggleLeft).toBeGreaterThanOrEqual(selectRight)
         await expect(agent).toBeVisible()
         await parentToggle.click()
         await expect(parentToggle).toHaveAttribute('aria-expanded', 'false')

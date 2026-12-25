@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import type { PersistedAppState } from '../../src/contexts/workspace/presentation/renderer/types'
 import { seededWorkspaceId } from './workspace-canvas.helpers'
 import { hoverCanvasPane } from './workspace-canvas.zoom.helpers'
@@ -14,48 +14,11 @@ export async function setZoom(window: Page, zoom: number): Promise<void> {
 export const lodOf = (window: Page): Promise<string | null> =>
   window.locator('.workspace-canvas').evaluate(canvas => canvas.getAttribute('data-cove-lod'))
 
-/**
- * A far tile's face as drawn on screen: the icon's width and the title's font size in screen px
- * (null when hidden), how many lines the title takes, and the face's content box in screen px
- * (what the face's container units measure).
- */
-export async function readFarTileFace(tile: Locator) {
-  return await tile.evaluate(element => {
-    const shown = (selector: string) => {
-      const part = element.querySelector<HTMLElement>(selector)
-      return part && part.getClientRects().length > 0 ? part : null
-    }
-    const face = element.querySelector<HTMLElement>('.workspace-far-tile__face')!
-    const faceStyle = getComputedStyle(face)
-    const faceRect = face.getBoundingClientRect()
-    const icon = shown('.workspace-far-tile__icon')
-    const title = shown('.workspace-far-tile__title')
-    const round = (value: number) => Math.round(value * 10) / 10
-    const style = title ? getComputedStyle(title) : null
-    // Layout height unrounded (offsetHeight rounds), against its height on screen.
-    const height = style ? Number.parseFloat(style.height) : 0
-    return {
-      icon: icon ? round(icon.getBoundingClientRect().width) : null,
-      title:
-        title && style
-          ? round(
-              (Number.parseFloat(style.fontSize) * title.getBoundingClientRect().height) / height,
-            )
-          : null,
-      lines: style ? Math.round(height / Number.parseFloat(style.lineHeight)) : 0,
-      box: {
-        width:
-          faceRect.width -
-          Number.parseFloat(faceStyle.paddingLeft) -
-          Number.parseFloat(faceStyle.paddingRight),
-        height:
-          faceRect.height -
-          Number.parseFloat(faceStyle.paddingTop) -
-          Number.parseFloat(faceStyle.paddingBottom),
-      },
-    }
-  })
-}
+/** How windows are drawn: themselves, cards, or tiles. */
+export const windowLodOf = (window: Page): Promise<string | null> =>
+  window
+    .locator('.workspace-canvas')
+    .evaluate(canvas => canvas.getAttribute('data-cove-window-lod'))
 
 export async function continuousWheelGesture(window: Page, deltaY: number, reactivate = false) {
   const point = await hoverCanvasPane(window)

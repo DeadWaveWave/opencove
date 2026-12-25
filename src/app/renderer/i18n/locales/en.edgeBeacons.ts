@@ -4,6 +4,7 @@ export const enEdgeBeacons = {
     waiting: 'Waiting',
     go: 'Go to {{title}}, {{status}}',
     more: '+{{count}}',
-    goMore: '{{count}} more windows waiting for you',
+    goMore_one: '{{count}} more window waiting for you',
+    goMore_other: '{{count}} more windows waiting for you',
   },
 } as const

@@ -7,10 +7,15 @@ import { zhCNSidebarView } from './zh-CN.sidebarView'
 import { zhCNSidebarRail } from './zh-CN.sidebarRail'
 import { zhCNCanvasCollapse } from './zh-CN.canvasCollapse'
 import { zhCNEdgeBeacons } from './zh-CN.edgeBeacons'
-import { zhCNCanvasHud } from './zh-CN.canvasHud'
+import { zhCNGlance } from './zh-CN.glance'
+import { zhCNCanvasNavigation } from './zh-CN.canvasNavigation'
+import { zhCNFirstRun } from './zh-CN.firstRun'
+import { zhCNCanvasNavigator } from './zh-CN.canvasNavigator'
 import { zhCNControlCenter } from './zh-CN.controlCenter'
 import { zhCNAgentAttention } from './zh-CN.agentAttention'
+import { zhCNAgentReply } from './zh-CN.agentReply'
 import { zhCNCommandCenter } from './zh-CN.commandCenter'
+import { zhCNSpaceCards } from './zh-CN.spaceCards'
 import { zhCNSpaceCollapse } from './zh-CN.spaceCollapse'
 import { zhCNShell } from './zh-CN.shell'
 import { zhCNSpaceExplorer } from './zh-CN.spaceExplorer'
@@ -37,10 +42,15 @@ export const zhCN = {
   },
   ...zhCNCanvasCollapse,
   ...zhCNEdgeBeacons,
-  ...zhCNCanvasHud,
+  ...zhCNGlance,
+  ...zhCNCanvasNavigation,
+  ...zhCNFirstRun,
+  ...zhCNCanvasNavigator,
   ...zhCNControlCenter,
   ...zhCNAgentAttention,
+  ...zhCNAgentReply,
   ...zhCNCommandCenter,
+  ...zhCNSpaceCards,
   ...zhCNSpaceCollapse,
   common: {
     workerStopNotOwned:
@@ -103,41 +113,23 @@ export const zhCN = {
     spaceMore: 'Space 操作',
     agentMore: 'Agent 操作',
     remoteProject: '远程项目',
-    agentsNeedInput_one: '{{count}} 个 Agent 待确认',
-    agentsNeedInput_other: '{{count}} 个 Agent 待确认',
-    projects: '项目',
-    addProject: '添加',
-    pin: '固定侧边栏',
-    unpin: '取消固定侧边栏',
-    defaultAgent: '默认 Agent',
+    agentsNeedInput_one: '{{count}} 个 Agent 需要你',
+    agentsNeedInput_other: '{{count}} 个 Agent 需要你',
+    addProject: '添加项目',
     persistence: '持久化',
     noProjectYet: '还没有项目。',
-    settings: '设置',
     fallbackAgentLabel: 'Agent',
-    projectRoot: '项目根层',
     expandProjectTree: '展开项目',
     collapseProjectTree: '折叠项目',
-    expandProjectAgents: '展开项目 Agent 列表',
-    collapseProjectAgents: '折叠项目 Agent 列表',
     status: {
       working: '运行中',
       waiting: '需要你回复',
       standby: '待命',
     },
-    terminals_one: '{{count}} 个终端',
-    terminals_other: '{{count}} 个终端',
-    spaces_one: '{{count}} 个 Space',
-    spaces_other: '{{count}} 个 Space',
-    agents_one: '{{count}} 个 Agent',
-    agents_other: '{{count}} 个 Agent',
-    tasks_one: '{{count}} 个任务',
-    tasks_other: '{{count}} 个任务',
   },
   appHeader: {
-    togglePrimarySidebar: '切换主侧边栏',
     commandCenter: '命令中心',
     commandCenterHint: '命令中心（{{shortcut}}）',
-    commandCenterFallbackTitle: '搜索',
     enterFullscreen: '进入全屏',
     exitFullscreen: '退出全屏',
     updateAvailableShort: '更新',
@@ -147,8 +139,6 @@ export const zhCN = {
     restartToUpdateTitle: '版本 {{version}} 已准备好安装',
     agentsWaiting_one: '{{count}} 个需要你',
     agentsWaiting_other: '{{count}} 个需要你',
-    agentsWorking_one: '{{count}} 个工作中',
-    agentsWorking_other: '{{count}} 个工作中',
   },
   whatsNew: {
     title: '更新内容',
@@ -210,7 +200,7 @@ export const zhCN = {
     empty: '没有结果。',
     metaEsc: 'Esc',
     sections: {
-      spaces: '空间',
+      spaces: 'Space',
       tasks: '任务',
       notes: '便签',
     },
@@ -219,14 +209,8 @@ export const zhCN = {
       all: '全部',
     },
   },
-  workspaceEmptyState: {
-    title: '添加一个项目开始使用',
-    description: '每个项目都有自己的无限画布和终端。',
-    action: '添加项目',
-  },
   appStartupState: {
     title: '正在打开工作区',
-    description: '正在恢复项目、Space 和终端…',
   },
   appMessage: {
     info: '提示',
@@ -299,7 +283,7 @@ export const zhCN = {
     requirement: '任务要求',
     requirementPlaceholder: '要做什么？拖入文件可添加路径。',
     agents: 'Agent 会话',
-    noSessionsHint: '还没有会话 · 运行后出现在这里',
+    noSessionsHint: '还没有会话',
     noSessions: '没有会话',
     sessionCount_one: '{{count}} 个会话',
     sessionCount_other: '{{count}} 个会话',
@@ -327,6 +311,8 @@ export const zhCN = {
     title: '便签',
     untitledTitle: '未命名便签',
     titleInputLabel: '便签标题',
+    textInputLabel: '便签内容',
+    textPlaceholder: '写点什么，支持 Markdown',
     deleteNote: '删除便签',
     moreActions: '便签操作',
     saveMarkdown: '保存为 Markdown',
@@ -443,13 +429,23 @@ export const zhCN = {
     },
   },
   nodeDeleteDialog: {
-    deleteNodes_one: '删除 {{count}} 个节点？',
-    deleteNodes_other: '删除 {{count}} 个节点？',
-    deleteTask: '删除任务？',
-    deleteNode: '删除节点？',
-    multipleDescription: '这会永久删除所选的 {{count}} 个节点。',
-    taskDescriptionPrefix: '这会永久删除',
-    nodeDescriptionPrefix: '这会永久删除这个 {{kind}}：',
+    deleteNodes_one: '删除 {{count}} 个窗口？',
+    deleteNodes_other: '删除 {{count}} 个窗口？',
+    multipleDescription: '选中的 {{count}} 个窗口会永久删除。',
+    titles: {
+      window: '关闭这个窗口？',
+      agentTurn: '关闭这个 Agent？',
+      note: '删除这个便签？',
+      task: '删除这个任务？',
+      role: '删除这个角色？',
+    },
+    descriptions: {
+      window: '「{{title}}」会从画布上移除。',
+      agentTurn: '「{{title}}」这一轮还没做完，现在关闭会中断它。',
+      note: '「{{title}}」里的文字会永久丢失。',
+      task: '任务「{{title}}」会永久删除。',
+      role: '角色「{{title}}」和填写的内容会永久删除。',
+    },
     emptySpaceWarningSingle: '删除最后这个节点会使该 Space 变为空。',
     emptySpaceWarningMultiple: '删除最后这几个节点会使该 Space 变为空。',
   },

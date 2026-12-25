@@ -48,6 +48,7 @@ function tree(): SidebarProjectTreeModel {
       { id: 'empty', kind: 'space', name: 'Empty', labelColor: null, space: null, agents: [] },
     ],
     agentCount: 3,
+    waitingAgentCount: 0,
     workingAgentCount: 1,
   }
 }

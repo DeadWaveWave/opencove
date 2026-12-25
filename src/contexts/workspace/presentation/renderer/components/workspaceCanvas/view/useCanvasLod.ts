@@ -1,23 +1,24 @@
 import { useCallback, useSyncExternalStore, type RefObject } from 'react'
-import { CANVAS_LOD_ATTRIBUTE, type CanvasLod } from './canvasLod'
+import { WINDOW_LOD_ATTRIBUTE, type WindowLod } from './canvasLod'
 import { SPACE_VISUAL_SCALE_EVENT } from './spaceVisualScale'
 
 /**
- * Reads the canvas root's level of detail, which useSpaceVisualScale writes. Components re-render
- * only when the level steps, never on the zoom steps in between.
+ * What expanded windows are drawn as, read from the canvas root, where useSpaceVisualScale writes
+ * it. Components re-render only when the level steps, never on the zoom steps in between.
  */
-export function useCanvasLod(scopeRef: RefObject<HTMLDivElement | null>): CanvasLod {
-  const subscribe = useCallback(
-    (onChange: () => void) => {
-      const scope = scopeRef.current
-      scope?.addEventListener(SPACE_VISUAL_SCALE_EVENT, onChange)
-      return () => scope?.removeEventListener(SPACE_VISUAL_SCALE_EVENT, onChange)
-    },
-    [scopeRef],
-  )
+export function useWindowLod(scopeRef: RefObject<HTMLDivElement | null>): WindowLod {
   return useSyncExternalStore(
-    subscribe,
-    () => (scopeRef.current?.getAttribute(CANVAS_LOD_ATTRIBUTE) === 'far' ? 'far' : 'near'),
-    () => 'near',
+    useCallback(
+      (onChange: () => void) => {
+        const scope = scopeRef.current
+        scope?.addEventListener(SPACE_VISUAL_SCALE_EVENT, onChange)
+        return () => scope?.removeEventListener(SPACE_VISUAL_SCALE_EVENT, onChange)
+      },
+      [scopeRef],
+    ),
+    () =>
+      (scopeRef.current?.getAttribute(WINDOW_LOD_ATTRIBUTE) as WindowLod | null | undefined) ??
+      'live',
+    () => 'live',
   )
 }

@@ -18,7 +18,7 @@ function resizeState(
     spaceId: 'child',
     startFlow: { x: 0, y: 0 },
     startClient: { x: 0, y: 0 },
-    shiftKey: false,
+    togglesSelection: false,
     initialRect,
     allNodePositions: new Map(),
     initialNodePositions: new Map(),

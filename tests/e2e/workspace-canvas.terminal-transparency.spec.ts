@@ -45,22 +45,20 @@ async function readBackground(page: Page) {
       return {
         mode: body.dataset.coveTerminalBackground,
         terminal: getComputedStyle(node.querySelector('.terminal-node__terminal')!).backgroundColor,
-        // The reading plate is one layer under the whole window (window-plate.css).
-        plate: getComputedStyle(node.querySelector('[data-cove-part="window-plate"]')!)
-          .backgroundColor,
+        slab: getComputedStyle(node).backgroundColor,
         token: getComputedStyle(node).getPropertyValue('--cove-terminal-background').trim(),
       }
     })
   return { ...dom, xterm }
 }
 
-/** `#rrggbb` as the computed `rgb()` the plate paints. */
+/** `#rrggbb` as the computed `rgb()` the window paints. */
 function rgbOf(hex: string): string {
   const [r, g, b] = [1, 3, 5].map(at => Number.parseInt(hex.slice(at, at + 2), 16))
   return `rgb(${r}, ${g}, ${b})`
 }
 
-test('terminal text sits on the reading plate and switching keeps the shell', async () => {
+test('terminal text sits on the window and switching keeps the shell', async () => {
   const { electronApp, window } = await launchApp({ windowMode: 'offscreen' })
   try {
     // CI's macOS virtual machines run with Reduce Transparency switched on.
@@ -81,8 +79,8 @@ test('terminal text sits on the reading plate and switching keeps the shell', as
     await expect.poll(async () => (await readBackground(window)).mode).toBe('transparent')
     const transparent = await readBackground(window)
     expect(transparent.terminal).toBe('rgba(0, 0, 0, 0)')
-    // The text sits on the plate, and the plate is the terminal colour.
-    expect(transparent.plate).toBe(rgbOf(transparent.token))
+    // The text sits on the slab, and the slab is the terminal colour.
+    expect(transparent.slab).toBe(rgbOf(transparent.token))
     expect(transparent.xterm?.allowTransparency).toBe(true)
     expect(transparent.xterm?.background).toMatch(/^rgba\(\d+, \d+, \d+, 0\)$/)
 
@@ -119,7 +117,8 @@ test('terminal text sits on the reading plate and switching keeps the shell', as
     await expect(window.locator('.terminal-node')).toContainText('KEEP_THIS_LINE')
     expect(await readShellPid(window, 'SHELL_AFTER')).toBe(shellBefore)
 
-    // Back to transparent; the system preference then covers the plate without recreating xterm.
+    // Back to transparent. The slab behind the text is solid already, so a system that reduces
+    // transparency changes nothing, and recreates no xterm.
     await window.getByTestId('app-header-settings').click()
     await window.getByTestId('settings-section-nav-terminal').click()
     await window.getByTestId('settings-terminal-background-transparent').click()
@@ -129,11 +128,10 @@ test('terminal text sits on the reading plate and switching keeps the shell', as
     const instance = (await readBackground(window)).xterm?.instanceId
     expect(instance).toEqual(expect.any(Number))
     await emulateTransparency('reduce')
-    await expect
-      .poll(async () => (await readBackground(window)).terminal)
-      .not.toBe('rgba(0, 0, 0, 0)')
+    await expect(window.locator('html')).toHaveAttribute('data-cove-transparency', 'reduced')
     const reduced = await readBackground(window)
     expect(reduced.mode).toBe('transparent')
+    expect(reduced.slab).toBe(rgbOf(reduced.token))
     expect(reduced.xterm?.allowTransparency).toBe(true)
     expect(reduced.xterm?.instanceId).toBe(instance)
     expect(await readShellPid(window, 'SHELL_REDUCED')).toBe(shellTransparent)

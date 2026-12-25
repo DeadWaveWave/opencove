@@ -2,6 +2,7 @@ export const APP_COMMAND_IDS = [
   'commandCenter.toggle',
   'app.openSettings',
   'app.togglePrimarySidebar',
+  'app.nextAttention',
   'workspace.addProject',
   'workspace.search',
 ] as const
@@ -11,6 +12,10 @@ export const WORKSPACE_CANVAS_COMMAND_IDS = [
   'workspaceCanvas.createNote',
   'workspaceCanvas.createTerminal',
   'workspaceCanvas.createAgent',
+  'workspaceCanvas.zoomToFit',
+  'workspaceCanvas.zoomToSelection',
+  'workspaceCanvas.cameraBack',
+  'workspaceCanvas.cameraForward',
   'workspaceCanvas.cycleSpacesForward',
   'workspaceCanvas.cycleSpacesBackward',
   'workspaceCanvas.cycleIdleSpacesForward',
@@ -30,6 +35,19 @@ export const COMMAND_IDS = [...APP_COMMAND_IDS, ...WORKSPACE_CANVAS_COMMAND_IDS]
 export type AppCommandId = (typeof APP_COMMAND_IDS)[number]
 export type WorkspaceCanvasCommandId = (typeof WORKSPACE_CANVAS_COMMAND_IDS)[number]
 export type CommandId = (typeof COMMAND_IDS)[number]
+
+/**
+ * Defaults that came after people had already chosen their own keys. Such a default gives way when
+ * another command was assigned the same chord, so an update never takes a key away from someone.
+ */
+const LATER_DEFAULT_COMMAND_IDS: ReadonlySet<CommandId> = new Set([
+  'app.nextAttention',
+  'workspaceCanvas.createAgent',
+  'workspaceCanvas.zoomToFit',
+  'workspaceCanvas.zoomToSelection',
+  'workspaceCanvas.cameraBack',
+  'workspaceCanvas.cameraForward',
+])
 
 export type KeyChord = {
   code: string
@@ -158,12 +176,21 @@ export function resolveDefaultKeybindings(
     'commandCenter.toggle': createCommandModifierChord(platform, 'KeyP'),
     'app.openSettings': createCommandModifierChord(platform, 'Comma'),
     'app.togglePrimarySidebar': createCommandModifierChord(platform, 'KeyB'),
+    'app.nextAttention': createCommandModifierChord(platform, 'KeyJ', { shiftKey: true }),
     'workspace.addProject': createCommandModifierChord(platform, 'KeyO'),
     'workspace.search': createCommandModifierChord(platform, 'KeyF'),
     'workspaceCanvas.createSpace': createCommandModifierChord(platform, 'KeyG'),
     'workspaceCanvas.createNote': createCommandModifierChord(platform, 'KeyN'),
     'workspaceCanvas.createTerminal': createCommandModifierChord(platform, 'KeyT'),
     'workspaceCanvas.createAgent': createCommandModifierChord(platform, 'KeyA'),
+    'workspaceCanvas.zoomToFit': createCommandModifierChord(platform, 'Digit1', { shiftKey: true }),
+    'workspaceCanvas.zoomToSelection': createCommandModifierChord(platform, 'Digit2', {
+      shiftKey: true,
+    }),
+    'workspaceCanvas.cameraBack': createCommandModifierChord(platform, 'Comma', { shiftKey: true }),
+    'workspaceCanvas.cameraForward': createCommandModifierChord(platform, 'Period', {
+      shiftKey: true,
+    }),
     'workspaceCanvas.cycleSpacesForward': createCommandModifierChord(platform, 'BracketRight'),
     'workspaceCanvas.cycleSpacesBackward': createCommandModifierChord(platform, 'BracketLeft'),
     'workspaceCanvas.cycleIdleSpacesForward': createCommandModifierChord(platform, 'BracketRight', {
@@ -205,10 +232,10 @@ export function resolveCommandKeybinding({
   }
 
   const defaultBinding = resolveDefaultKeybindings(platform)[commandId]
-  // This newly introduced default must not steal an existing user assignment.
-  // Explicit Agent overrides still use the normal settings conflict resolution.
+  // A chord the user assigns to one of these commands itself still goes through the normal
+  // conflict resolution in Settings.
   if (
-    commandId === 'workspaceCanvas.createAgent' &&
+    LATER_DEFAULT_COMMAND_IDS.has(commandId) &&
     COMMAND_IDS.some(
       id => id !== commandId && isKeyChordEqual(overrides?.[id] ?? null, defaultBinding),
     )
@@ -216,6 +243,42 @@ export function resolveCommandKeybinding({
     return null
   }
   return defaultBinding
+}
+
+/**
+ * Whether a terminal has no use for the chord, so that taking it there takes nothing from a shell:
+ * Cmd chords stay in the app, and Ctrl+Shift with a letter has no code. C and V copy and paste.
+ */
+export function isUnusedByTerminals(chord: KeyChord): boolean {
+  const isCopyOrPaste = chord.code === 'KeyC' || chord.code === 'KeyV'
+  const isControlShiftLetter = chord.ctrlKey && chord.shiftKey && /^Key[A-Z]$/.test(chord.code)
+  return !isCopyOrPaste && (chord.metaKey || isControlShiftLetter)
+}
+
+/**
+ * The chord that opens the Command Center from anywhere, a focused terminal included. On Windows and
+ * Linux its default, Ctrl+P, recalls the last command in a shell, so there Ctrl+Shift+P opens it as
+ * well, until the user picks a key of their own or gives that one to another command.
+ */
+export function resolveCommandCenterChord({
+  overrides,
+  platform,
+}: {
+  overrides: KeybindingOverrides | null | undefined
+  platform: string | undefined
+}): KeyChord | null {
+  const commandId = 'commandCenter.toggle'
+  const chord = resolveCommandKeybinding({ commandId, overrides, platform })
+  if (
+    !chord ||
+    isUnusedByTerminals(chord) ||
+    Object.prototype.hasOwnProperty.call(overrides ?? {}, commandId)
+  ) {
+    return chord
+  }
+  const withShift = { ...chord, shiftKey: true }
+  const bindings = resolveEffectiveKeybindings({ overrides, platform })
+  return COMMAND_IDS.some(id => isKeyChordEqual(bindings[id], withShift)) ? chord : withShift
 }
 
 export function resolveEffectiveKeybindings({

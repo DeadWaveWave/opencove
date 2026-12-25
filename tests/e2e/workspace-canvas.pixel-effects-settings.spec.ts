@@ -262,7 +262,7 @@ test.describe('Independent pixel effects settings', () => {
         const node = frame.locator(`.${kind}-node`)
         const expectedBorder = await node.evaluate(element => {
           const token = getComputedStyle(element)
-            .getPropertyValue('--cove-node-selection-border')
+            .getPropertyValue('--cove-node-border-focus')
             .trim()
           const probe = document.createElement('span')
           probe.hidden = true
@@ -298,6 +298,9 @@ test.describe('Independent pixel effects settings', () => {
           await window.waitForTimeout(700)
         }
         await frame.locator(`.${kind}-node__close`).click()
+        if (kind === 'note') {
+          await window.getByTestId('workspace-node-delete-confirm').click()
+        }
         await expect
           .poll(async () => (await readPixelEffectProbe(window)).bursts.includes(id))
           .toBe(true)
@@ -319,6 +322,7 @@ test.describe('Independent pixel effects settings', () => {
         'Reduced motion remains immediately usable.',
       )
       await note.locator('.note-node__close').click()
+      await window.getByTestId('workspace-node-delete-confirm').click()
       await window.waitForTimeout(500)
       const observed = await readPixelEffectProbe(window)
       expect(observed.created[reducedId]?.rim).toBe(false)

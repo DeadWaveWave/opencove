@@ -59,7 +59,8 @@ for (const { entry, offset, zoom } of [
       const flow = await readLocatorClientRect(window.locator('.workspace-canvas .react-flow'))
       const before = await readCanvasViewport(window)
       const center = { x: canvas.x + canvas.width / 2, y: canvas.y + canvas.height / 2 }
-      const pointer = { x: center.x + offset, y: center.y + 20 }
+      // Below the rows that an empty canvas shows in its middle.
+      const pointer = { x: center.x + offset, y: center.y + 80 }
       const expectedClient = offset < 120 ? center : pointer
       const expectedFlow = {
         x: (expectedClient.x - flow.x - before.x) / before.zoom,

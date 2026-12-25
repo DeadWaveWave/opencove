@@ -39,10 +39,9 @@ test.describe('Workspace Canvas - Agent provider marks', () => {
           .locator('.react-flow__pane')
           .first()
           .click({ button: 'right', position: { x: 260, y: 180 } })
-        const runAgentIcon = await readMark(
-          window
-            .getByTestId('workspace-context-run-default-agent')
-            .locator('.cove-menu-item__icon'),
+        // The row of the default agent draws such a logo itself; the terminal's is a plain icon.
+        const terminalIcon = await readMark(
+          window.getByTestId('workspace-context-new-terminal').locator('.cove-menu-item__icon'),
         )
         await window.getByTestId('workspace-context-run-agent-provider-toggle').click()
         const submenu = window.getByTestId('workspace-context-run-agent-provider-menu')
@@ -55,7 +54,7 @@ test.describe('Workspace Canvas - Agent provider marks', () => {
           expect(
             await readMark(mark),
             `${uiTheme} ${await mark.getAttribute('data-agent-provider')}`,
-          ).toEqual({ color: runAgentIcon.color, chip: null })
+          ).toEqual({ color: terminalIcon.color, chip: null })
         }
 
         // Hovered, a logo brightens with its row like any menu icon.

@@ -9,7 +9,11 @@ import {
 import { useTranslation } from '@app/renderer/i18n'
 import type { AgentSettings } from '@contexts/settings/domain/agentSettings'
 import type { TerminalNodeData, WorkspaceSpaceState } from '../../../types'
-import { useCanvasDocumentCommands, useReadCanvasDocument } from '../../../store/canvasStoreContext'
+import {
+  useCanvasDocumentCommands,
+  useReadCanvasDocument,
+  useReadCanvasSelection,
+} from '../../../store/canvasStoreContext'
 import { useCanvasCollapseStore } from '../../../store/useCanvasCollapseStore'
 import { EMPTY_CANVAS_COLLAPSE, migrateLegacySpaceCollapse } from '../../../utils/canvasCollapse'
 import {
@@ -24,6 +28,9 @@ import {
   resolveArrangeWrapWidth,
   WORKSPACE_ARRANGE_DEFAULT_VIEWPORT,
 } from '@contexts/workspace/domain/workspaceArrange/workspaceArrange.viewport'
+import { arrangeSelectedWindows } from '../../../utils/arrangeSelection'
+import { collectSelectedWindowIds } from '../../../utils/selectedWindows'
+import { resolveCanvasFitPadding } from '../collapse/fitCanvasPresentation'
 import { resolveWorkspaceCanvasAnimationDuration } from '../helpers'
 import { useCanvasCamera } from '../canvasCamera'
 import type { ShowWorkspaceCanvasMessage } from '../types'
@@ -90,9 +97,11 @@ export function useWorkspaceCanvasArrange({
   arrangeAll: (style?: WorkspaceArrangeStyle) => void
   arrangeCanvas: (style?: WorkspaceArrangeStyle) => void
   arrangeInSpace: (spaceId: string, style?: WorkspaceArrangeStyle) => void
+  arrangeSelection: () => void
 } {
   const { t } = useTranslation()
   const readDocument = useReadCanvasDocument()
+  const readSelection = useReadCanvasSelection()
   const { requestPersistFlush } = useCanvasDocumentCommands()
   const { updateCanvasDocument } = useCanvasNodeWriter()
   // The frame after an arrange moves the camera of the canvas that arranged, and only while it is
@@ -109,7 +118,7 @@ export function useWorkspaceCanvasArrange({
   const commitArrange = useCallback(
     (
       plan: (input: Pick<CanvasArrangeResult, 'nodes' | 'spaces'>) => CanvasArrangeResult,
-      options?: { focusSpaceId?: string },
+      options?: { focusSpaceId?: string; focusNodeIds?: readonly string[] },
     ): CanvasArrangeResult | null => {
       const { focusNodeTargetZoom } = readAgentSettings()
       const outcome: { result: CanvasArrangeResult | null } = { result: null }
@@ -172,8 +181,12 @@ export function useWorkspaceCanvasArrange({
 
         if (document.nodes.length > 0) {
           void camera.fitView({
-            padding: 0.16,
+            padding: resolveCanvasFitPadding(),
             duration: resolveWorkspaceCanvasAnimationDuration(220),
+            // A few chosen windows are brought into view, not blown up to fill it.
+            ...(options?.focusNodeIds
+              ? { nodes: options.focusNodeIds.map(id => ({ id })), maxZoom: 1 }
+              : {}),
           })
         }
       })
@@ -256,6 +269,28 @@ export function useWorkspaceCanvasArrange({
     [commitArrange, onShowMessage, readAgentSettings, t, workspaceId],
   )
 
+  const arrangeSelection = useCallback(() => {
+    const viewport = resolveViewportSize()
+    const { standardWindowSizeBucket, preserveWindowSizesOnArrange } = readAgentSettings()
+    const selection = readSelection()
+    const nodeIds = [...collectSelectedWindowIds(selection, readDocument().spaces)]
+    commitArrange(
+      ({ nodes, spaces }) =>
+        arrangeSelectedWindows({
+          nodeIds,
+          spaceIds: selection.spaceIds,
+          nodes,
+          spaces,
+          cardNodeIds: readCardNodeIds(workspaceId, nodes, spaces),
+          wrapWidth: resolveArrangeWrapWidth(viewport),
+          viewport,
+          standardWindowSizeBucket,
+          style: { alignCanonicalSizes: !preserveWindowSizesOnArrange },
+        }),
+      { focusNodeIds: nodeIds },
+    )
+  }, [commitArrange, readAgentSettings, readDocument, readSelection, workspaceId])
+
   useLayoutEffect(() => {
     if (window.opencoveApi?.meta?.isTest !== true) {
       return
@@ -271,5 +306,6 @@ export function useWorkspaceCanvasArrange({
     arrangeAll,
     arrangeCanvas,
     arrangeInSpace,
+    arrangeSelection,
   }
 }

@@ -46,14 +46,6 @@ describe('pixel wall grid', () => {
     expect(panned.originX).toBeCloseTo(at.originX)
   })
 
-  it('keeps a hairline gap that grows with the cell but never hides it', () => {
-    const small = resolveWallGrid({ x: 0, y: 0, zoom: 0.55, width: 100, height: 100 })
-    const large = resolveWallGrid({ x: 0, y: 0, zoom: 1.05, width: 100, height: 100 })
-    expect(small.gap).toBeGreaterThanOrEqual(1)
-    expect(large.gap).toBeGreaterThanOrEqual(small.gap)
-    expect(large.gap).toBeLessThanOrEqual(3)
-  })
-
   it('returns an empty grid for an empty viewport', () => {
     const grid = resolveWallGrid({ x: 0, y: 0, zoom: 1, width: 0, height: 0 })
     expect(grid.columns * grid.rows).toBe(0)

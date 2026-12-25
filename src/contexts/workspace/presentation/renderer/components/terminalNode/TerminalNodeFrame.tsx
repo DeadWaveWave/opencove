@@ -15,7 +15,6 @@ import type { AgentTitlePresentation } from '../../utils/agentTitle'
 import { TerminalNodeAgentEndedBar } from './TerminalNodeAgentLifecycle'
 import { TerminalNodeSessionSwitchToast } from './TerminalNodeSessionSwitchToast'
 import type { AgentSessionSwitchedEvent } from './TerminalNodeAgentSessionActions'
-import { WindowPlate } from '../shared/WindowPlate'
 import { TerminalNodeFindBar } from './TerminalNodeFindBar'
 import { TerminalNodeNotices } from './TerminalNodeNotices'
 import { NodeResizeHandles } from '../shared/NodeResizeHandles'
@@ -201,6 +200,12 @@ export function TerminalNodeFrame({
           return
         }
 
+        // Before the header's and the title's own: a selection made in the terminal may end on them.
+        if (consumeIgnoredTerminalBodyClick(event.target)) {
+          event.stopPropagation()
+          return
+        }
+
         if (
           event.target instanceof Element &&
           !event.target.closest('.terminal-node__terminal') &&
@@ -224,11 +229,6 @@ export function TerminalNodeFrame({
 
         // The title owns its clicks: one renames, one ending a grab does nothing.
         if (isWindowTitleGesture(event.target)) {
-          return
-        }
-
-        if (consumeIgnoredTerminalBodyClick(event.target)) {
-          event.stopPropagation()
           return
         }
 
@@ -268,6 +268,7 @@ export function TerminalNodeFrame({
         kind={kind}
         agentProvider={agentProvider}
         status={status}
+        sessionId={sessionId}
         blockedReason={blockedReason}
         agentStateDegraded={agentStateDegraded}
         labelColor={labelColor ?? null}
@@ -300,8 +301,6 @@ export function TerminalNodeFrame({
           setLastSwitch(previous => ({ ...event, id: (previous?.id ?? 0) + 1 }))
         }
       />
-
-      <WindowPlate />
       <div
         className="terminal-node__body"
         data-cove-part="window-body"

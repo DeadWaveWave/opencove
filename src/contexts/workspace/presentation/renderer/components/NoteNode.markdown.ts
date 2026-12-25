@@ -43,3 +43,19 @@ export function normalizeMarkdownFileName(input: string): string | null {
 
   return withExtension
 }
+
+const MARKDOWN_BLOCK = /^\s*(?:#{1,6}\s|[-*+]\s|\d+[.)]\s|>|```|~~~|\|.*\||(?:[-*_]\s*){3,}$)/m
+const MARKDOWN_INLINE = /\*\*|__|~~|`|\[[^\]]*\]\(|https?:\/\/|(?:^|\s)[*_]\S[^\n]*[*_]/
+
+/** Plain words need no reading view: they already look the way they read. */
+export function hasMarkdownSyntax(text: string): boolean {
+  return MARKDOWN_BLOCK.test(text) || MARKDOWN_INLINE.test(text)
+}
+
+/** Ticks or unticks the task whose list item starts at `offset`. */
+export function toggleMarkdownTask(text: string, offset: number): string {
+  const item = text
+    .slice(offset)
+    .replace(/\[([ xX])\]/, (_, mark: string) => (mark === ' ' ? '[x]' : '[ ]'))
+  return text.slice(0, offset) + item
+}

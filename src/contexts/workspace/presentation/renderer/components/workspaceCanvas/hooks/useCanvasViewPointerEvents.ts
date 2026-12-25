@@ -4,7 +4,7 @@ import { useCanvasUiCommands, useReadCanvasUi } from '../../../store/canvasStore
 import { shouldFocusCanvasForPointerTarget } from '../domTargets'
 
 const WHEEL_BLOCK_SELECTOR =
-  '.cove-window, .cove-window-backdrop, .workspace-context-menu, .workspace-space-explorer, .workspace-space-quick-preview, .workspace-canvas__action-bar'
+  '.cove-window, .cove-window-backdrop, .workspace-context-menu, .workspace-space-explorer, .workspace-space-quick-preview'
 
 type CanvasViewPointerEventParams = Pick<
   WorkspaceCanvasViewProps,
@@ -15,10 +15,6 @@ type CanvasViewPointerEventParams = Pick<
   | 'handleCanvasPointerMoveCapture'
   | 'handleCanvasPointerUpCapture'
 >
-
-function isActionBarTarget(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest('.workspace-canvas__action-bar') !== null
-}
 
 export function useCanvasViewPointerEvents({
   canvasRef,
@@ -57,9 +53,6 @@ export function useCanvasViewPointerEvents({
 
   const onPointerDownCapture = useCallback<React.PointerEventHandler<HTMLDivElement>>(
     event => {
-      if (isActionBarTarget(event.target)) {
-        return
-      }
       if (event.button === 0 && shouldFocusCanvasForPointerTarget(event.target)) {
         canvasRef.current?.focus?.({ preventScroll: true })
       }
@@ -77,25 +70,9 @@ export function useCanvasViewPointerEvents({
     [canvasRef, handleCanvasPointerDownCapture, readUi, ui],
   )
 
-  const onPointerMoveCapture = useCallback<React.PointerEventHandler<HTMLDivElement>>(
-    event => {
-      // The action bar owns its pointer stream while a tool is being dragged.
-      // Excluding it prevents canvas pan/selection from shifting the drop point.
-      if (!isActionBarTarget(event.target)) {
-        handleCanvasPointerMoveCapture(event)
-      }
-    },
-    [handleCanvasPointerMoveCapture],
-  )
-
-  const onPointerUpCapture = useCallback<React.PointerEventHandler<HTMLDivElement>>(
-    event => {
-      if (!isActionBarTarget(event.target)) {
-        handleCanvasPointerUpCapture(event)
-      }
-    },
-    [handleCanvasPointerUpCapture],
-  )
-
-  return { onPointerDownCapture, onPointerMoveCapture, onPointerUpCapture }
+  return {
+    onPointerDownCapture,
+    onPointerMoveCapture: handleCanvasPointerMoveCapture,
+    onPointerUpCapture: handleCanvasPointerUpCapture,
+  }
 }

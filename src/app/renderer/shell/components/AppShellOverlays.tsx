@@ -36,6 +36,7 @@ export function AppShellOverlays({
   onCloseControlCenter,
   onMinimapVisibilityChange,
   onOpenSettings,
+  onReportIssue,
 }: {
   floatingMessage: FloatingMessageState
   notifications: AgentStandbyNotification[]
@@ -53,6 +54,7 @@ export function AppShellOverlays({
   onMinimapVisibilityChange: (isVisible: boolean) => void
   /** Opens Settings at a page, or where it was left. */
   onOpenSettings: (pageId?: SettingsPageId | null) => void
+  onReportIssue: () => void
 }): React.JSX.Element {
   // The control center shows the shown workspace's minimap switch, while it is open.
   const isMinimapVisible = useAppStoreWhileActive(
@@ -142,6 +144,7 @@ export function AppShellOverlays({
           setAgentSettings(prev => ({ ...prev, notificationSoundEnabled: enabled }))
         }}
         onOpenSettings={onOpenSettings}
+        onReportIssue={onReportIssue}
       />
     </>
   )

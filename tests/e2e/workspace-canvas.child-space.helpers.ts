@@ -112,7 +112,8 @@ export async function dragSpaceTopHandle(
 ): Promise<void> {
   const handleRect = await readLocatorClientRect(handle)
   const start = {
-    x: handleRect.x + handleRect.width * 0.5,
+    // Clear of the caption, whose name and actions share the handle's strip.
+    x: handleRect.x + handleRect.width * 0.85,
     y: handleRect.y + handleRect.height * 0.35,
   }
 

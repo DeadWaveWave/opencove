@@ -16,13 +16,8 @@
   box-shadow: var(--cove-node-shadow);
   position: relative;
 }
-.terminal-node--selected-surface {
-  border-color: var(--cove-node-selection-border);
-  box-shadow: var(--cove-node-shadow-focus, var(--cove-node-selection-shadow));
-}
 .terminal-node__header {
   background: var(--cove-terminal-node-header-surface);
-  border-bottom: 1px solid var(--cove-node-header-border);
 }
 .terminal-node__title {
   flex: 1;
@@ -84,50 +79,10 @@
   cursor: text;
 }
 
-/* Transparent terminals draw their text on the reading plate where the theme composes one
-   (the generated Cove family, whose plate the contrast matrix checks); elsewhere, and when the
-   transparency is reduced (data-cove-transparency), the terminal colour stays behind the text. Neither case
-   recreates xterm. */
-:root[data-cove-family='cove'] {
-  --cove-terminal-plate-backdrop: transparent;
-}
-
+/* The window's slab is the terminal's own colour (--cove-terminal-node-surface), so a transparent
+   terminal looks the same without painting it a second time. */
 .terminal-node__body[data-cove-terminal-background='transparent'] > .terminal-node__terminal {
-  background: var(--cove-terminal-plate-backdrop, var(--cove-terminal-background));
-}
-
-:root[data-cove-transparency='reduced']
-  .terminal-node__body[data-cove-terminal-background='transparent']
-  > .terminal-node__terminal {
-  background: var(--cove-terminal-background);
-}
-
-/* Where the terminal colour fills the plate, it is the plate: the header and the gutter melt into
-   that colour (window-plate.css), with no glare or edge lines the opaque terminal would cut off. */
-.terminal-node[data-cove-terminal-background='opaque'],
-:root[data-cove-transparency='reduced'] .terminal-node {
-  --cove-reading-plate: var(--cove-terminal-background);
-  --cove-reading-plate-glare: transparent;
-  --cove-reading-plate-line: transparent;
-}
-
-/* Generated families: a terminal's colour is its kind's plate (owner call, round 4), the shell's
-   for terminals and the AI's for agents, the theme's own with kind colours off. It is declared on
-   the window, so a dark terminal under a light shell picks from the dark plates its scope declares
-   (cove.css), and the colour probe, which copies the window's classes, hands xterm the same one.
-   The plate under the content is that colour too, opaque or not. */
-:root[data-cove-family='cove'] .terminal-node {
-  --cove-terminal-kind-plate: var(--cove-kind-shell-plate);
-  --cove-terminal-background: var(--cove-terminal-kind-plate);
-  --cove-reading-plate: var(--cove-terminal-background);
-}
-
-:root[data-cove-family='cove'] .terminal-node--agent {
-  --cove-terminal-kind-plate: var(--cove-kind-ai-plate);
-}
-
-:root[data-cove-family='cove'][data-cove-kind-colors='off'] .terminal-node {
-  --cove-terminal-kind-plate: var(--cove-kind-neutral-plate);
+  background: transparent;
 }
 
 .terminal-node__terminal:has(.xterm.enable-mouse-events) {
@@ -165,6 +120,12 @@
   border-radius: 999px;
   background: currentColor;
   animation: terminal-node-recovering-pulse 1.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .terminal-node__recovering-dot {
+    animation: none;
+  }
 }
 
 .terminal-node__transcript {
@@ -330,7 +291,7 @@
 
 .terminal-node__resizer--left,
 .terminal-node__resizer--right {
-  top: 34px;
+  top: var(--cove-node-header-height);
   bottom: 8px;
   width: 10px;
   cursor: ew-resize;
@@ -392,18 +353,16 @@
 }
 
 .terminal-node__badge {
-  border-radius: 999px;
-  padding: 2px 8px;
-  font-size: calc(10px * var(--cove-ui-font-scale));
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: 0.02em;
+  color: var(--cove-text-faint);
+  font-size: var(--cove-font-size-secondary);
+  line-height: 1;
 }
 
-.terminal-node__badge--warning {
-  background: var(--cove-warning-surface);
-  color: var(--cove-warning);
-  border: 1px solid var(--cove-warning-border);
+.terminal-node__header-badges > time {
+  margin-left: -2px;
+  color: var(--cove-status-working-text);
+  font-size: var(--cove-font-size-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
 .terminal-node__action {
@@ -459,16 +418,6 @@
   background:
     linear-gradient(var(--cove-danger-surface), var(--cove-danger-surface)),
     var(--cove-terminal-background);
-}
-
-@keyframes terminal-node-spin {
-  from {
-    transform: rotate(0deg);
-  }
-
-  to {
-    transform: rotate(360deg);
-  }
 }
 
 @keyframes terminal-node-recovering-pulse {

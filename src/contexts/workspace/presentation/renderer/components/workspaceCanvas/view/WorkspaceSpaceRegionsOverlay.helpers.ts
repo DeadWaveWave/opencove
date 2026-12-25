@@ -42,3 +42,13 @@ export function resolveClosestWorktree<T extends { path: string }>(
 export function toShortSha(value: string): string {
   return value.trim().slice(0, 7)
 }
+
+/** The mounts Spaces live on, as the one key every reader of the project's worktrees shares. */
+export function resolveSpaceMountIdsKey(
+  spaces: readonly { targetMountId: string | null }[],
+): string {
+  const mountIds = new Set(
+    spaces.map(space => space.targetMountId?.trim() ?? '').filter(mountId => mountId.length > 0),
+  )
+  return [...mountIds].sort((left, right) => left.localeCompare(right)).join('|')
+}

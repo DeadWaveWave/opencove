@@ -10,7 +10,7 @@ export const zhCNSettingsPanelNotifications = {
     contextTitle: '卡片信息',
     contextHelp: '控制通知卡片中显示的上下文信息。',
     showTask: '显示任务',
-    showSpace: '显示空间',
+    showSpace: '显示 Space',
     showBranch: '显示分支',
     showPullRequest: '显示 PR',
   },

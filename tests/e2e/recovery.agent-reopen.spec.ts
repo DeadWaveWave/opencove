@@ -88,7 +88,7 @@ test.describe('Recovery - Agent reopen', () => {
         )
         await expect(
           restartedWindow.locator(
-            '.workspace-sidebar .workspace-agent-item .workspace-agent-item__status--agent',
+            '.workspace-sidebar .workspace-agent-item .workspace-agent-item__status-label',
           ),
         ).toHaveText('Standby')
       } finally {

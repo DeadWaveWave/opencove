@@ -256,6 +256,8 @@ describe('WorkspaceCanvas agent launch guard', () => {
     })
 
     fireEvent.click(screen.getByTestId('terminal-close'))
+    // A session that is still at work is closed only after a question.
+    fireEvent.click(await screen.findByTestId('workspace-node-delete-confirm'))
 
     deferred.resolve({
       sessionId: 'new-session',

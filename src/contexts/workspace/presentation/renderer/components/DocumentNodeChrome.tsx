@@ -10,6 +10,7 @@ import { NodeKindIcon } from './shared/NodeKindIcon'
 import { WindowHeader } from './shared/WindowHeader'
 import { shouldStopWheelPropagation } from './taskNode/helpers'
 import { suppressExplorerOverlayInteractions } from './workspaceCanvas/explorerInteractionGuard'
+import { isWindowHeader } from './shared/windowTitleGesture'
 
 export interface DocumentNodeChromeProps extends DocumentNavigationProps {
   title: string
@@ -110,7 +111,10 @@ export function DocumentNodeChrome({
         }
 
         event.stopPropagation()
-        onInteractionStart?.({ shiftKey: event.shiftKey })
+        onInteractionStart?.({
+          normalizeViewport: !isWindowHeader(event.target),
+          shiftKey: event.shiftKey,
+        })
       }}
       onWheel={event => {
         if (shouldStopWheelPropagation(event.currentTarget)) {

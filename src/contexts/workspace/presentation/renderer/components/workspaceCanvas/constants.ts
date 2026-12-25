@@ -6,7 +6,8 @@ import {
 import type { Size, TaskPriority } from '../../types'
 import { resolveAgentNodeSize, resolveCanonicalNodeSize } from '../../utils/workspaceNodeSizing'
 
-export const MIN_CANVAS_ZOOM = 0.1
+/** Far enough out for "zoom to fit" to hold a canvas of several hundred windows. */
+export const MIN_CANVAS_ZOOM = 0.05
 export const MAX_CANVAS_ZOOM = 2
 export const TRACKPAD_PAN_SCROLL_SPEED = 0.5
 export const TRACKPAD_PINCH_SENSITIVITY = 0.01

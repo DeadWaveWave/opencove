@@ -10,9 +10,10 @@ import { useWorkspaceCanvasQuickMenuActions } from './useInteractions.quickMenuA
 import {
   isCanvasDoubleClickCreateTarget,
   isPanePointerDragStartTarget,
+  resolveHeaderDoubleClickNodeId,
 } from './useInteractions.eventTargets'
 import { useWorkspaceCanvasNodeClick } from './useInteractions.nodeClick'
-import { CANVAS_LOD_ATTRIBUTE } from '../view/canvasLod'
+import { areWindowsCards } from '../view/canvasLod'
 import { resolveMouseClientPoint } from './useInteractions.clientPoint'
 import { createNoteNodeAtFlowPosition } from './useInteractions.paneNodeCreation'
 import { useWorkspaceCanvasFlowNodeCreation } from './useInteractions.flowNodeCreation'
@@ -35,6 +36,7 @@ export function useWorkspaceCanvasInteractions({
   readIsTrackpadCanvasMode,
   focusNodeOnClick,
   focusNodeTargetZoom,
+  zoomToWindow,
   websiteWindowsEnabled,
   websiteWindowPasteEnabled,
   reactFlow,
@@ -68,6 +70,11 @@ export function useWorkspaceCanvasInteractions({
       nodesSelectionActive: false,
     } as unknown as Parameters<typeof reactFlowStore.setState>[0])
   }, [reactFlowStore, selection])
+
+  const toggleNodeSelection = useCallback(
+    (nodeId: string) => selectNode(nodeId, { toggle: true }),
+    [selectNode],
+  )
 
   const openSelectionContextMenu = useCallback(
     (x: number, y: number, nodeId?: string) => {
@@ -107,9 +114,12 @@ export function useWorkspaceCanvasInteractions({
   const handleNodeContextMenu = useCallback(
     (event: React.MouseEvent, node: Node<TerminalNodeData>) => {
       if (!readSelection().nodeIds.includes(node.id)) {
-        // A far view tile stands for its whole window, as a document or folder body does.
-        const farTile = canvasRef.current?.getAttribute(CANVAS_LOD_ATTRIBUTE) === 'far'
-        if (!farTile && node.data.kind !== 'document' && node.data.kind !== 'folder') {
+        // A card stands for its whole window, as a document or folder body does.
+        if (
+          !areWindowsCards(canvasRef.current) &&
+          node.data.kind !== 'document' &&
+          node.data.kind !== 'folder'
+        ) {
           return
         }
         selectNode(node.id)
@@ -179,9 +189,7 @@ export function useWorkspaceCanvasInteractions({
         handleSelectionRectNodeToggle({
           event,
           reactFlow,
-          toggleNode: nodeId => {
-            selectNode(nodeId, { toggle: true })
-          },
+          toggleNode: toggleNodeSelection,
           queueIgnoreNextPaneClick,
         })
       ) {
@@ -211,7 +219,7 @@ export function useWorkspaceCanvasInteractions({
       readIsTrackpadCanvasMode,
       queueIgnoreNextPaneClick,
       reactFlow,
-      selectNode,
+      toggleNodeSelection,
     ],
   )
 
@@ -255,6 +263,12 @@ export function useWorkspaceCanvasInteractions({
         return
       }
 
+      const headerNodeId = resolveHeaderDoubleClickNodeId(event.target)
+      if (headerNodeId !== null) {
+        zoomToWindow(headerNodeId)
+        return
+      }
+
       if (!isCanvasDoubleClickCreateTarget(event.target)) {
         return
       }
@@ -281,6 +295,7 @@ export function useWorkspaceCanvasInteractions({
       ui,
       standardWindowSizeBucket,
       updateCanvasDocument,
+      zoomToWindow,
     ],
   )
   const handlePaneClick = useCallback(
@@ -364,6 +379,7 @@ export function useWorkspaceCanvasInteractions({
 
   return {
     clearNodeSelection,
+    toggleNodeSelection,
     handleCanvasDoubleClickCapture,
     handleNodeClick,
     handleSelectionContextMenu,

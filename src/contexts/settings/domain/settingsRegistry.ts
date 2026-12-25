@@ -145,13 +145,13 @@ const DEFINITIONS = {
     'smaller',
   ]),
   windowKindColorsEnabled: define('appearance', 'Window Kind Colours', bool, 'live', ['color']),
-  windowMaterial: define('appearance', 'Window Material', enumOf(WINDOW_MATERIALS), 'live', [
+  windowMaterial: define('appearance', 'Panel Material', enumOf(WINDOW_MATERIALS), 'live', [
     'glass',
     'transparency',
   ]),
-  canvasFarViewEnabled: define('appearance', 'Far View', bool),
+  canvasFarViewEnabled: define('appearance', 'Window Cards', bool),
   canvasBackgroundStyle: define('appearance', 'Background', enumOf(CANVAS_BACKGROUND_STYLES)),
-  canvasBackgroundTwinkleEnabled: define('appearance', 'Background Twinkle', bool),
+  canvasBackgroundTwinkleEnabled: define('appearance', 'Moving Background', bool),
   nodeCreationPixelEffectEnabled: define('appearance', 'Node Creation Effect', bool, 'live', [
     'animation',
   ]),

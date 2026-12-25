@@ -50,7 +50,7 @@ test.describe('Workspace Canvas - Agent Launcher', () => {
       await expect(window.locator('.workspace-sidebar .workspace-agent-item')).toHaveCount(1)
       await expect(
         window.locator(
-          '.workspace-sidebar .workspace-agent-item .workspace-agent-item__status--agent',
+          '.workspace-sidebar .workspace-agent-item .workspace-agent-item__status-label',
         ),
       ).toHaveText('Standby')
     } finally {

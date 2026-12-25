@@ -1,13 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { PIXEL_WALL } from '../../../src/shared/design/themeGenerator'
-import { resolveWallGrid } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/pixelWall/wallGrid'
-import { fillWallCells } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/pixelWall/wallCells'
 import {
   packWallChrome,
   placeWallViewport,
   resolveWallChrome,
 } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/pixelWall/wallChrome'
-import type { WallPalette } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/pixelWall/wallPalette'
 
 // A 1440 × 900 window: a 44px top bar and a 332px sidebar around the canvas.
 const desktop = {
@@ -94,84 +90,5 @@ describe('pixel wall chrome', () => {
     expect(glass.count).toBe(2)
     expect(glass.radius).toBe(0)
     expect(Array.from(glass.rects.subarray(0, 8))).toEqual([0, 0, 1440, 44, 0, 44, 332, 856])
-  })
-})
-
-describe('pixel wall cells behind the chrome', () => {
-  const white: WallPalette = {
-    appearance: 'dark',
-    spot: [0, 176, 213],
-    cell: [0, 0, 0],
-    gap: [0, 0, 0],
-    clouds: [
-      [255, 255, 255],
-      [255, 255, 255],
-      [255, 255, 255],
-      [255, 255, 255],
-    ],
-    sparks: [
-      [255, 255, 255],
-      [255, 255, 255],
-      [255, 255, 255],
-      [255, 255, 255],
-    ],
-  }
-  const view = placeWallViewport({ x: 0, y: 0, zoom: 1 }, desktop)
-  const grid = resolveWallGrid(view)
-  const chrome = resolveWallChrome(desktop)
-  const limit = PIXEL_WALL.dark.cap * 255 + PIXEL_WALL.dark.tileJitter
-  const cellsIn = (
-    cells: Uint8ClampedArray,
-    test: (left: number, top: number, right: number, bottom: number) => boolean,
-  ) => {
-    const values: number[] = []
-    for (let row = 0; row < grid.rows; row++) {
-      for (let column = 0; column < grid.columns; column++) {
-        const left = grid.originX + column * grid.screenCell
-        const top = grid.originY + row * grid.screenCell
-        if (test(left, top, left + grid.screenCell, top + grid.screenCell)) {
-          values.push(cells[(row * grid.columns + column) * 4]!)
-        }
-      }
-    }
-    return values
-  }
-  const underChrome = (left: number, top: number, right: number, bottom: number) =>
-    chrome.some(
-      band =>
-        left < band.x + band.width &&
-        right > band.x &&
-        top < band.y + band.height &&
-        bottom > band.y,
-    )
-
-  it('moves a cell behind the top bar or the sidebar at most `cap` (I6)', () => {
-    for (const time of [null, 0.4, 7.9, 31.3]) {
-      const cells = fillWallCells(grid, white, time, { windows: [], ripples: [], chrome })
-      expect(Math.max(...cellsIn(cells, underChrome))).toBeLessThanOrEqual(limit)
-    }
-  })
-
-  it('leaves the canvas cells exactly as they are without chrome', () => {
-    const open = (left: number, top: number, right: number, bottom: number) =>
-      !underChrome(left, top, right, bottom)
-    const withChrome = fillWallCells(grid, white, 7.9, { windows: [], ripples: [], chrome })
-    const without = fillWallCells(grid, white, 7.9)
-    expect(cellsIn(withChrome, open)).toEqual(cellsIn(without, open))
-    // The test has teeth: the open canvas does go past the cap.
-    expect(Math.max(...cellsIn(without, open))).toBeGreaterThan(limit)
-  })
-
-  it('never twinkles behind the chrome', () => {
-    const sparkOnly: WallPalette = {
-      ...white,
-      cell: [17, 24, 30],
-      clouds: white.clouds.map(() => [17, 24, 30] as const),
-    }
-    const frames = Array.from({ length: 60 }, (_, step) =>
-      fillWallCells(grid, sparkOnly, step * 0.37, { windows: [], ripples: [], chrome }),
-    )
-    const brightest = frames.flatMap(cells => cellsIn(cells, underChrome))
-    expect(Math.max(...brightest)).toBeLessThan(17 + 12)
   })
 })

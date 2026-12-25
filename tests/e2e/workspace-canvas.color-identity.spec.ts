@@ -1,5 +1,5 @@
 import { attachFailureFrame } from './diagnostics'
-import { expectSpaceFrameHeader } from './workspace-canvas.space-caption-border.helpers'
+import { expectSpaceNames } from './workspace-canvas.space-captions.helpers'
 import { expect, test, type Page } from '@playwright/test'
 import { launchApp } from './workspace-canvas.helpers'
 import { MATERIAL_NODE_KINDS } from './workspace-canvas.spatial-pixel.materials.fixture'
@@ -44,18 +44,10 @@ const KIND_FAMILY: Record<string, string | null> = {
   image: null,
 }
 
-/**
- * The header stays clear glass, washed in its kind colour from a layer under its content, with
- * the window's reading plate a separate layer under the whole window (window-plate.css).
- */
-function expectHeaderIdentity(node: {
-  family: string | null
-  headerImage: string | null
-  headerWash: string | null
-}) {
+/** The header is part of the slab: the kind colours its icon and nothing else. */
+function expectHeaderIdentity(node: { family: string | null; headerImage: string | null }) {
   expect(node.family).toBe('cove')
   expect(node.headerImage).toBe('none')
-  expect(node.headerWash).toContain('linear-gradient')
 }
 
 test.describe('Workspace Canvas - Color Identity', () => {
@@ -91,7 +83,7 @@ test.describe('Workspace Canvas - Color Identity', () => {
             appearance.labelColor,
             appearance.labelColor,
           ])
-          // The label is a short solid flag; the kind colours the tile.
+          // The label is a short solid flag; the kind colours the icon.
           expect(appearance.ribbonImage).toBe('none')
           expect(appearance.ribbonWidth).toBe(28)
           expect(appearance.ribbonIsLabelColor).toBe(true)
@@ -99,16 +91,18 @@ test.describe('Workspace Canvas - Color Identity', () => {
           expect(appearance.headerKind).toBe(KIND_FAMILY[appearance.kind])
           expect(appearance.ribbonHeight).toBe(2)
           expect(appearance.borderWidth).toBe('1px')
-          // Window headers put the kind icon on a 20px tile; image has no header.
+          // Window headers draw the kind icon bare, a vendor's mark a little larger; an image has no
+          // header, so its icon is its card's. A task's box shows its state.
           const tiled = appearance.kind !== 'image'
+          const glyph = appearance.kind === 'task' ? 'taskDoing' : appearance.kind
           expect(appearance.icon).toMatchObject({
             kind: appearance.kind,
-            glyph: appearance.kind === 'agent' ? null : appearance.kind,
+            glyph: appearance.kind === 'agent' ? null : glyph,
             provider: appearance.kind === 'agent' ? 'codex' : null,
             fill: 'currentColor',
             shapeRendering: appearance.kind === 'agent' ? null : 'crispEdges',
-            width: tiled ? 12 : 16,
-            tile: tiled ? 20 : null,
+            width: tiled ? (appearance.kind === 'agent' ? 15 : 13.5) : 18,
+            tile: tiled ? 15 : null,
             pointer: 'none',
             hidden: 'true',
             focusable: 'false',
@@ -212,12 +206,11 @@ test.describe('Workspace Canvas - Color Identity', () => {
       await changeNodeIdentity(page, 'document', 'orange')
       const changed = await readNodeIdentity(page)
       expect(changed.map(node => node.body)).toEqual(before.map(node => node.body))
-      // A label recolours the frame and its flag; the header keeps its kind wash.
+      // A label recolours the frame and its flag; the header stays as it was.
       for (const kind of ['terminal', 'document']) {
         const [was, now] = [before, changed].map(nodes => nodes.find(node => node.kind === kind)!)
         expect(now.border).not.toBe(was.border)
         expect(now.ribbonIsLabelColor).toBe(true)
-        expect(now.headerWash).toBe(was.headerWash)
       }
       await changeNodeIdentity(page, 'terminal', 'none')
       await changeNodeIdentity(page, 'document', 'none')
@@ -263,18 +256,20 @@ test.describe('Workspace Canvas - Color Identity', () => {
       await selectIdentityTheme(page, 'dark')
       const defaultTerminal = (await readNodeIdentity(page)).find(node => node.kind === 'terminal')!
       await changeNodeIdentity(page, 'terminal', 'purple')
-      // The label raises its flag; clearing it lowers the flag and leaves the kind wash.
+      // The label raises its flag; clearing it lowers the flag again.
       expect(
         (await readNodeIdentity(page)).find(node => node.kind === 'terminal')?.ribbonWidth,
       ).toBe(28)
       await changeNodeIdentity(page, 'terminal', 'none')
       const restored = (await readNodeIdentity(page)).find(node => node.kind === 'terminal')!
       expect(restored.ribbonWidth).toBe(defaultTerminal.ribbonWidth)
-      expect(restored.headerWash).toBe(defaultTerminal.headerWash)
       await page.locator(`${nodeSelector('terminal')} .xterm`).click()
       await expect(page.locator(`${nodeSelector('terminal')} .xterm-helper-textarea`)).toBeFocused()
       await expect(page.locator('.react-flow__node.selected')).toHaveCount(0)
-      await expect(page.locator('.workspace-selection-hint')).toHaveCount(0)
+      await expect(page.locator('.workspace-canvas')).toHaveAttribute(
+        'data-selected-node-count',
+        '0',
+      )
       await expect
         .poll(
           async () => (await readNodeIdentity(page)).find(node => node.kind === 'terminal')?.border,
@@ -329,7 +324,7 @@ test.describe('Workspace Canvas - Color Identity', () => {
       await clearCanvasSelection(page)
       const inspectZoom = async (zoom: number) => {
         await wheelToZoom(page, zoom)
-        await expectSpaceFrameHeader(page, zoom === 0.2 ? 'far' : 'near')
+        await expectSpaceNames(page, zoom === 0.18 ? 'cards' : 'captions')
         const spaces = await readSpaceIdentity(page)
         await testInfo.attach(`color-identity-space-${zoom}-metrics`, {
           body: JSON.stringify(spaces, null, 2),
@@ -340,43 +335,21 @@ test.describe('Workspace Canvas - Color Identity', () => {
           expect(space.background).toBe('none')
           expect(space.blur).toBe('none')
           expect(space.shadow).toBe('none')
-          // Cove keeps the region neutral at every zoom, one faint ink wash inside a neutral
-          // contour, so a Space never reads as a panel. Its colour is the four corner brackets.
-          expect(space.fill.alpha).toBeCloseTo(0.02, 3)
-          expect(space.bracket).toEqual(space.identityPaint)
-          expect(space.edge.color.rgb).not.toEqual(space.bracket.rgb)
-          if (zoom === 0.2) {
-            // Far away the Space is named by its far label, which never runs past the Space.
-            expect(space.labelScreenFont).toBeGreaterThanOrEqual(8)
-            const far = (await page
-              .getByTestId(`workspace-far-space-label-${space.id}`)
-              .boundingBox())!
-            expect(far.x).toBeGreaterThanOrEqual(space.rect.x - 1)
-            expect(far.x + far.width).toBeLessThanOrEqual(space.rect.x + space.rect.width + 1)
-            expect(space.groups.every(group => group.display === 'none')).toBe(true)
-          }
-          expect(space.edge.width * zoom).toBeGreaterThanOrEqual(0.65)
-          expect(space.edge.width * zoom).toBeLessThanOrEqual(1.1)
-          for (const group of space.groups.filter(caption => caption.display !== 'none')) {
-            expect(group.width).toBeLessThanOrEqual(space.rect.width * 0.5 + 1)
-            expect(group.left).toBeGreaterThanOrEqual(space.rect.x - 1)
-            expect(group.right).toBeLessThanOrEqual(space.rect.x + space.rect.width + 1)
-          }
         }
-        const review = spaces.find(space => space.id === 'pixel-review-space')!
-        expect(review.branch).toMatchObject({
-          kind: 'branch',
-          value: 'pixel/review',
-          icon: true,
-          shadow: 'none',
-        })
-        expect(review.branch?.fill.alpha).toBe(0)
+        // The plane is neutral; a Space's colour is the one square beside its name.
+        const [build, review] = ['pixel-build-space', 'pixel-review-space'].map(
+          id => spaces.find(space => space.id === id)!,
+        )
+        const square = (space: (typeof spaces)[number]) => (space.card ?? space.caption).square
+        expect(build.label).toBe('red')
+        expect(square(build)).not.toBe(square(review))
+        expect(review.branch).toEqual({ kind: 'branch', value: 'pixel/review' })
         const restore = zoom < 1 ? await centerIdentityCanvas(page) : async () => undefined
         try {
-          if (zoom === 0.2) {
-            // Far away a Space is found and entered: its name offers no rename and no actions,
+          if (zoom === 0.18) {
+            // Far away a Space is found and entered: its card offers no rename and no actions,
             // whether pointed at or reached with the keyboard.
-            const name = page.getByTestId('workspace-far-space-label-pixel-build-space')
+            const name = page.getByTestId('canvas-space-card-open-pixel-build-space')
             await name.hover()
             for (const testId of ['label', 'files', 'menu']) {
               await expect(
@@ -388,7 +361,6 @@ test.describe('Workspace Canvas - Color Identity', () => {
             expect(
               await page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? ''),
             ).not.toMatch(/^workspace-space-(files|menu|label)-/)
-            await expectSpaceFrameHeader(page, 'far')
             await page.mouse.move(320, 44)
           }
           await attachIdentityFrame(page, testInfo, `color-identity-space-zoom-${zoom}`)
@@ -398,7 +370,7 @@ test.describe('Workspace Canvas - Color Identity', () => {
       }
       await inspectZoom(1)
       await inspectZoom(0.5)
-      await inspectZoom(0.2)
+      await inspectZoom(0.18)
       await wheelToZoom(page, 1)
       await selectSpaceLabelColorWithRetry(page, {
         spaceId: 'pixel-build-space',
@@ -411,7 +383,6 @@ test.describe('Workspace Canvas - Color Identity', () => {
         space => space.id === 'pixel-build-space',
       )!
       expect(clearedSpace.label).toBeNull()
-      expect(clearedSpace.identityColor).toBe(clearedSpace.defaultIdentityColor)
       const beforeFocus = await readNodeIdentity(page)
       expect(beforeFocus.map(node => node.label)).toEqual(
         MATERIAL_NODE_KINDS.map(kind => IDENTITY_COLORS[kind]),

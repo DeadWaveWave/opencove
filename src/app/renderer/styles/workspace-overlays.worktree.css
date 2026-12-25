@@ -3,10 +3,6 @@
   gap: 16px;
 }
 
-.workspace-space-worktree-backdrop--archive {
-  background: var(--cove-overlay-danger-backdrop);
-}
-
 .workspace-space-worktree--archive.cove-window {
   border-color: var(--cove-overlay-danger-border);
   background: var(--cove-overlay-danger-surface);
@@ -141,97 +137,12 @@
   font-weight: 600;
 }
 
-.workspace-space-worktree__surface--actions {
-  background: color-mix(in srgb, var(--cove-control) 62%, transparent);
-}
-
 .workspace-space-worktree__surface--minimal {
   border-top-color: var(--cove-border-subtle);
 }
 
 .workspace-space-worktree--archive .workspace-space-worktree__surface--minimal {
   border-top-color: var(--cove-overlay-danger-divider);
-}
-
-.workspace-space-worktree__action-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.workspace-space-worktree__action-grid--two {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.workspace-space-worktree__action-card {
-  border: 1px solid var(--cove-control-border);
-  border-radius: var(--cove-radius-lg);
-  background: var(--cove-control);
-  color: var(--cove-text);
-  text-align: left;
-  display: grid;
-  gap: 6px;
-  padding: 12px;
-  cursor: pointer;
-  transition:
-    border-color var(--cove-motion-normal) var(--cove-ease-standard),
-    background-color var(--cove-motion-normal) var(--cove-ease-standard),
-    transform var(--cove-motion-normal) var(--cove-ease-standard);
-}
-
-.workspace-space-worktree__action-card:hover:not(:disabled) {
-  border-color: var(--cove-control-border-hover);
-  background: var(--cove-control-hover);
-}
-
-.workspace-space-worktree__action-card:active:not(:disabled) {
-  transform: translateY(1px);
-}
-
-.workspace-space-worktree__action-card:disabled {
-  opacity: 0.58;
-  cursor: not-allowed;
-}
-
-.workspace-space-worktree__action-card--danger {
-  border-color: var(--cove-danger-border);
-  background: var(--cove-danger-surface);
-}
-
-.workspace-space-worktree__action-card--danger:hover:not(:disabled) {
-  border-color: var(--cove-danger);
-  background: color-mix(in srgb, var(--cove-danger-surface) 72%, var(--cove-danger) 28%);
-}
-
-.workspace-space-worktree__action-title {
-  font-size: calc(13px * var(--cove-ui-font-scale));
-  font-weight: 700;
-  color: var(--cove-text);
-}
-
-.workspace-space-worktree__action-description {
-  font-size: calc(12px * var(--cove-ui-font-scale));
-  color: var(--cove-text-muted);
-  line-height: 1.4;
-}
-
-.workspace-space-worktree__root-summary {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 12px;
-}
-
-.workspace-space-worktree__root-summary p {
-  margin: 6px 0 0;
-  font-size: calc(12px * var(--cove-ui-font-scale));
-  color: var(--cove-text-muted);
-  overflow-wrap: anywhere;
-}
-
-.workspace-space-worktree__root-editor {
-  display: grid;
-  gap: 10px;
 }
 
 .workspace-space-worktree__view-header {
@@ -254,17 +165,6 @@
 
 .workspace-space-worktree__message-block h3 {
   margin: 0;
-}
-
-.workspace-space-worktree__lead {
-  margin: 0;
-  color: var(--cove-text);
-  font-size: calc(14px * var(--cove-ui-font-scale));
-  line-height: 1.45;
-}
-
-.workspace-space-worktree--archive .workspace-space-worktree__lead {
-  color: var(--cove-overlay-danger-lead);
 }
 
 .workspace-space-worktree__supporting-text {
@@ -348,31 +248,6 @@
   color: var(--cove-overlay-danger-option-text);
 }
 
-.workspace-space-worktree__radio-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14px;
-  font-size: calc(12px * var(--cove-ui-font-scale));
-  color: var(--cove-text-muted);
-}
-
-.workspace-space-worktree__radio-row label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.workspace-space-worktree__danger-path {
-  margin: 0;
-  font-size: calc(12px * var(--cove-ui-font-scale));
-  color: var(--cove-danger-text);
-  overflow-wrap: anywhere;
-}
-
-.workspace-space-worktree--archive .workspace-space-worktree__danger-path {
-  color: var(--cove-overlay-danger-path);
-}
-
 .workspace-space-worktree__error {
   margin-top: -2px;
 }
@@ -393,10 +268,6 @@
   .workspace-space-worktree__status-line {
     grid-column: 1 / -1;
     justify-self: start;
-  }
-
-  .workspace-space-worktree__action-grid {
-    grid-template-columns: 1fr;
   }
 
   .workspace-space-worktree__create-grid {

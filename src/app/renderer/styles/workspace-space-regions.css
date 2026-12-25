@@ -1,0 +1,366 @@
+/*
+ * A Space on the canvas: a plane slightly darker than the canvas with a hairline, and its caption.
+ * Hairline, corner and caption keep their size on screen: they are divided by the zoom, which the
+ * canvas writes on the layer Spaces are drawn in (useSpaceVisualScale). The hairline is an inset
+ * shadow because a border width is rounded to whole canvas px.
+ */
+:root {
+  --cove-canvas-zoom: 1;
+}
+
+.workspace-space-region {
+  --cove-space-edge: var(--cove-space-border);
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: max(var(--cove-radius-lg), calc(var(--cove-radius-sm) / var(--cove-canvas-zoom)));
+  background: var(--cove-space-surface);
+  box-shadow: var(--cove-space-shadow);
+  pointer-events: none;
+}
+
+.workspace-space-region::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 calc(1px / var(--cove-canvas-zoom)) var(--cove-space-edge);
+  pointer-events: none;
+}
+
+.workspace-space-region--selected {
+  --cove-space-edge: var(--cove-text-faint);
+}
+
+/* Once Spaces are cards the card stands for the region, whose edges stay draggable around it. */
+.workspace-canvas[data-cove-window-lod='space'] .workspace-space-region {
+  --cove-space-edge: transparent;
+  background: none;
+  box-shadow: none;
+}
+
+.workspace-space-region__drag-handle {
+  position: absolute;
+  pointer-events: auto;
+}
+
+.workspace-space-region__drag-surface {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+}
+
+.workspace-space-region__drag-surface:active {
+  cursor: grabbing;
+}
+
+.workspace-space-region__drag-handle--top {
+  top: -24px;
+  left: -8px;
+  right: -8px;
+  height: 16px;
+  cursor: grab;
+}
+
+.workspace-space-region__drag-handle--top:active {
+  cursor: grabbing;
+}
+
+.workspace-space-region__drag-handle--right {
+  top: -8px;
+  right: -8px;
+  bottom: -8px;
+  width: 16px;
+}
+
+.workspace-space-region__drag-handle--bottom {
+  left: -8px;
+  right: -8px;
+  bottom: -8px;
+  height: 16px;
+}
+
+.workspace-space-region__drag-handle--left {
+  top: -8px;
+  left: -8px;
+  bottom: -8px;
+  width: 16px;
+}
+
+/* Above the windows and their cards: a caption with no room above its Space sinks into it. */
+.workspace-space-captions {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.workspace-space-caption {
+  /* Free canvas height above the Space; a Space with something above it says how much. */
+  --cove-space-caption-headroom: 100000px;
+  --cove-space-caption-ink: var(--cove-text-muted);
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.workspace-space-caption:is(:hover, :focus-within, [data-selected]) {
+  --cove-space-caption-ink: var(--cove-text);
+  z-index: 1;
+}
+
+/* Reaching for the caption shows which region it names. */
+.workspace-space-caption::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: max(var(--cove-radius-lg), calc(var(--cove-radius-sm) / var(--cove-canvas-zoom)));
+  box-shadow: inset 0 0 0 calc(1px / var(--cove-canvas-zoom)) var(--cove-text-faint);
+  opacity: 0;
+  transition: opacity var(--cove-motion-fast) var(--cove-ease-standard);
+}
+
+.workspace-space-caption:is(:hover, :focus-within)::after {
+  opacity: 1;
+}
+
+/* As wide as the Space on screen, laid out in screen px. The headroom is free canvas height. */
+.workspace-space-caption__track {
+  --cove-space-caption-rise: calc(26px / var(--cove-canvas-zoom));
+  --cove-space-caption-gap: calc(2px / var(--cove-canvas-zoom));
+  position: absolute;
+  top: calc(
+    -1 *
+      min(
+        var(--cove-space-caption-rise),
+        max(0px, var(--cove-space-caption-headroom) - var(--cove-space-caption-gap))
+      )
+  );
+  left: 0;
+  width: calc(100% * var(--cove-canvas-zoom));
+  height: 24px;
+  container-type: inline-size;
+  isolation: isolate;
+  transform: scale(calc(1 / var(--cove-canvas-zoom)));
+  transform-origin: top left;
+}
+
+.workspace-space-caption__row {
+  position: absolute;
+  top: 0;
+  left: -2px;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100% + 2px);
+  height: 24px;
+  padding-inline: var(--cove-spacing-1);
+  color: var(--cove-space-caption-ink);
+  font-family: var(--cove-font-ui);
+  font-size: var(--cove-font-size-body);
+  line-height: 24px;
+  white-space: nowrap;
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+/* Keeps the text readable over the dots. It ends where the text does, and above the edge of the
+   window below, which may be lit. */
+.workspace-space-caption__row::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 3px var(--cove-space-caption-actions, 76px) 3px 0;
+  border-radius: var(--cove-radius-xs);
+  background: var(--cove-space-caption-surface);
+}
+
+.workspace-space-caption__row:active {
+  cursor: grabbing;
+}
+
+/* All of a name that was cut, without moving it: the row grows over what is beside it. */
+.workspace-space-caption__row:is(:hover, :focus-within) > .workspace-space-caption__text {
+  flex-wrap: nowrap;
+}
+
+.workspace-space-caption__row:is(:hover, :focus-within) {
+  --cove-space-caption-actions: 0px;
+  max-width: none;
+}
+
+.workspace-space-caption__row:is(:hover, :focus-within)::before,
+.workspace-space-caption[data-selected] .workspace-space-caption__row::before {
+  inset: 0;
+  background: var(--cove-window-surface);
+}
+
+.workspace-space-caption__square {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-right: var(--cove-spacing-1);
+  background: var(--cove-label-color, var(--cove-text-faint));
+}
+
+.workspace-space-caption__name,
+.workspace-space-caption__name.cove-button {
+  flex: 0 1 auto;
+  min-width: 0;
+  height: 24px;
+  padding: 0 var(--cove-spacing-1);
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+  font-weight: 500;
+  line-height: inherit;
+  cursor: inherit;
+}
+
+.workspace-space-caption__name,
+.workspace-space-caption__name > .cove-button__content {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/*
+ * The branch gives way first. It shrinks to its first letters, then wraps out of the one line that
+ * is seen, and only then is the name cut.
+ */
+.workspace-space-caption__text {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  min-width: 0;
+  height: 24px;
+  overflow: hidden;
+}
+
+.workspace-space-caption__branch,
+.workspace-space-caption__branch.cove-button {
+  display: block;
+  flex: 1 1 56px;
+  min-width: 0;
+  max-width: max-content;
+  height: 24px;
+  padding: 0 var(--cove-spacing-1);
+  border: 0;
+  overflow: hidden;
+  background: none;
+  color: var(--cove-text-faint);
+  font-family: var(--cove-font-mono);
+  font-size: var(--cove-font-size-caption);
+  font-weight: 400;
+  line-height: 24px;
+  text-overflow: ellipsis;
+  cursor: inherit;
+}
+
+.workspace-space-caption__branch > .cove-button__content {
+  display: inline;
+}
+
+.workspace-space-caption__branch-kind {
+  margin-right: var(--cove-spacing-1);
+  font-family: var(--cove-font-ui);
+}
+
+.workspace-space-caption__pull-request {
+  flex: none;
+  padding: 0 var(--cove-spacing-1);
+  color: var(--cove-text-faint);
+  font-family: var(--cove-font-mono);
+  font-size: var(--cove-font-size-caption);
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+}
+
+.workspace-space-caption :is(.workspace-space-caption__branch.cove-button, a):hover {
+  color: var(--cove-text);
+}
+
+.workspace-space-caption
+  :is(
+    .workspace-space-caption__name,
+    .workspace-space-caption__branch,
+    .workspace-space-caption__pull-request
+  ):focus-visible {
+  outline: 1px solid var(--cove-focus-ring);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+
+/* The actions keep their place in the row, so that nothing moves when they appear. */
+.workspace-space-caption__actions {
+  display: flex;
+  flex: none;
+  margin-left: var(--cove-spacing-1);
+  opacity: 0;
+  transition: opacity var(--cove-motion-fast) var(--cove-ease-standard);
+}
+
+.workspace-space-caption__actions > .cove-icon-button {
+  height: 20px;
+  border-color: transparent;
+}
+
+.workspace-space-caption:is(:hover, :focus-within, [data-selected])
+  .workspace-space-caption__actions,
+.workspace-space-caption__actions[data-open] {
+  opacity: 1;
+}
+
+.workspace-space-caption__input {
+  field-sizing: content;
+  box-sizing: border-box;
+  min-width: 120px;
+  max-width: 320px;
+  height: 20px;
+  padding: 0 var(--cove-spacing-1);
+  border: 0;
+  border-radius: var(--cove-radius-xs);
+  background: var(--cove-field);
+  color: var(--cove-text);
+  font: inherit;
+  font-weight: 500;
+  outline: none;
+}
+
+/* A narrow Space spends its width on the name; the rest comes back when the caption is reached. */
+@container (width < 240px) {
+  .workspace-space-caption__row {
+    --cove-space-caption-actions: 0px;
+  }
+
+  .workspace-space-caption__row:not(:hover, :focus-within) .workspace-space-caption__actions {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+}
+
+/* The Space's card carries its name from here. A name being edited stays until it is done. */
+.workspace-canvas[data-cove-window-lod='space'] .workspace-space-caption:not([data-renaming]) {
+  visibility: hidden;
+}
+
+@media (pointer: coarse) {
+  .workspace-space-caption__actions {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace-space-caption::after,
+  .workspace-space-caption__actions {
+    transition: none;
+  }
+}

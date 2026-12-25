@@ -1,0 +1,85 @@
+/*
+ * Scrollbars: a thin thumb without a track. macOS keeps its own outside windows, which shows only
+ * while you scroll. Inside a window the thumb is there while the pointer is over the window.
+ * Terminals draw their own bar in the same 10px, so theirs is dressed to match.
+ */
+:where(html:not([data-cove-platform='darwin'])) ::-webkit-scrollbar,
+[data-cove-part='window'] ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+:where(html:not([data-cove-platform='darwin'])) ::-webkit-scrollbar-track,
+:where(html:not([data-cove-platform='darwin'])) ::-webkit-scrollbar-corner,
+[data-cove-part='window'] ::-webkit-scrollbar-track,
+[data-cove-part='window'] ::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+:where(html:not([data-cove-platform='darwin'])) ::-webkit-scrollbar-thumb,
+[data-cove-part='window'] ::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: var(--cove-radius-round);
+  background: transparent content-box;
+}
+
+:where(html:not([data-cove-platform='darwin'])) ::-webkit-scrollbar-thumb {
+  background-color: var(--cove-border);
+}
+
+:where(html:not([data-cove-platform='darwin'])) ::-webkit-scrollbar-thumb:hover {
+  background-color: var(--cove-text-faint);
+}
+
+[data-cove-part='window'] ::-webkit-scrollbar-thumb {
+  background-color: transparent;
+}
+
+[data-cove-part='window']:hover ::-webkit-scrollbar-thumb {
+  background-color: var(--cove-border);
+}
+
+[data-cove-part='window'] ::-webkit-scrollbar-thumb:hover {
+  background-color: var(--cove-text-faint);
+}
+
+.terminal-node__terminal .xterm .xterm-scrollable-element > .shadow {
+  display: none;
+}
+
+.terminal-node__terminal .xterm .xterm-scrollable-element > .scrollbar.vertical > .slider {
+  background: transparent !important;
+}
+
+.terminal-node__terminal .xterm .xterm-scrollable-element > .scrollbar.vertical > .slider::after {
+  position: absolute;
+  inset: 3px;
+  border-radius: var(--cove-radius-round);
+  background: var(--cove-border);
+  opacity: 0;
+  transition: opacity var(--cove-motion-fast) var(--cove-ease-standard);
+  content: '';
+}
+
+.terminal-node:hover .xterm .xterm-scrollable-element > .scrollbar.vertical > .slider::after,
+.terminal-node .xterm .xterm-scrollable-element > .scrollbar.vertical > .slider.active::after {
+  opacity: 1;
+}
+
+.terminal-node
+  .xterm
+  .xterm-scrollable-element
+  > .scrollbar.vertical
+  > .slider:is(:hover, .active)::after {
+  background: var(--cove-text-faint);
+}
+
+@media (hover: none) {
+  [data-cove-part='window'] ::-webkit-scrollbar-thumb {
+    background-color: var(--cove-border);
+  }
+
+  .terminal-node .xterm .xterm-scrollable-element > .scrollbar.vertical > .slider::after {
+    opacity: 1;
+  }
+}

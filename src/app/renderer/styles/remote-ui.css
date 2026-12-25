@@ -1,9 +1,5 @@
 @import './remote-endpoint-status.css';
 
-.cove-window--wide {
-  width: min(760px, calc(100vw - 48px));
-}
-
 .cove-window--xwide {
   width: min(860px, calc(100vw - 48px));
 }

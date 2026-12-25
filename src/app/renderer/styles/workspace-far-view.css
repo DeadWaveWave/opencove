@@ -1,53 +1,74 @@
 /*
- * Far view (Tide phase 4). useSpaceVisualScale sets data-cove-lod="far" on the canvas below 25%
- * zoom and back to "near" above 28%. Expanded windows stay mounted at their size, but their
- * content is skipped (content-visibility keeps runtimes and their geometry untouched and is the
- * cheapest way to stop painting them); one layer of glass tiles in the viewport portal draws them
- * instead. Collapsed windows keep their cards. Tiles never take pointer events, so dragging,
- * selecting and right-clicking reach the windows underneath. A tile is the window's glass in canvas
- * px; its face (glyph, title, status pixel) is laid out in screen px, at the prototype's screen size
- * while the tile can hold it and shrinking with the tile once it cannot (container units).
+ * Windows as cards. useSpaceVisualScale writes data-cove-window-lod on the canvas: below 55% zoom a
+ * window is drawn as a card in one layer above the windows (WorkspaceFarView), up close it is
+ * itself. Expanded windows stay mounted at their size, but their content is skipped
+ * (content-visibility keeps runtimes and their geometry untouched and is the cheapest way to stop
+ * painting them). Collapsed windows keep their own cards. Only the answer field of a card takes
+ * pointer events, so dragging, selecting and right-clicking reach the windows underneath. A card's
+ * box is in canvas px; its face is laid out in screen px, so nothing in it changes size as the
+ * canvas zooms.
  */
-.workspace-canvas[data-cove-lod='far']
-  .cove-node-presentation:not([data-cove-collapsed])
+.workspace-canvas[data-cove-window-lod]:not([data-cove-window-lod='live'])
+  .cove-node-presentation:not([data-cove-collapsed], [data-cove-node-kind='image'])
   > .cove-node-presentation__runtime {
   content-visibility: hidden;
 }
 
-/* From the first far frame the window's content takes no pointer events, even while it is still
+/* From the first card frame the window's content takes no pointer events, even while it is still
    painted during the cross-fade, so clicks always reach the window itself (and fly to it). */
-.workspace-canvas[data-cove-lod='far']
+.workspace-canvas[data-cove-window-lod]:not([data-cove-window-lod='live'])
   .cove-node-presentation:not([data-cove-collapsed])
   > .cove-node-presentation__runtime
   > * {
   pointer-events: none;
 }
 
-/* A 140ms cross-fade (FAR_VIEW_FADE_MS): windows stop painting only once the tiles have faded in
-   over them, and on the way back the tiles fade out over the windows. */
+/* A picture stays on screen as itself, without its window's furniture. */
+.workspace-canvas[data-cove-window-lod]:not([data-cove-window-lod='live'])
+  .image-node
+  > :is(.cove-node-collapse-button, .image-node__close) {
+  opacity: 0;
+}
+
+/* The card has its own amber edge, in its own corner: the window's would be a second arc inside it. */
+.workspace-canvas[data-cove-window-lod]:not([data-cove-window-lod='live']) .cove-window-halo {
+  display: none;
+}
+
+/* A link between two windows runs under the cards: what shows in the gaps reads as specks. */
+.workspace-canvas[data-cove-window-lod]:not([data-cove-window-lod='live'])
+  :is(.workspace-task-agent-edge, .workspace-role-agent-edge) {
+  display: none;
+}
+
+/* Windows and cards cross-fade over 160ms, the middle of the view first and its edges up to 90ms
+   later (WorkspaceFarView). A window stops painting only once its card has faded in over it, and
+   on the way back the card fades out over the window. */
 @media (prefers-reduced-motion: no-preference) {
-  .workspace-canvas[data-cove-lod='far']
+  .workspace-canvas[data-cove-window-lod]:not([data-cove-window-lod='live'])
     .cove-node-presentation:not([data-cove-collapsed])
     > .cove-node-presentation__runtime {
-    transition: content-visibility 140ms allow-discrete;
+    transition: content-visibility 250ms allow-discrete;
   }
 
-  .workspace-far-view {
-    animation: workspace-far-view-in 140ms ease-out;
+  .workspace-far-tile {
+    animation: workspace-far-tile-in 160ms var(--cove-ease-standard)
+      var(--workspace-far-tile-delay, 0ms) backwards;
   }
 
-  .workspace-far-view[data-leaving] {
-    animation: workspace-far-view-out 140ms ease-in forwards;
+  .workspace-far-view[data-leaving] .workspace-far-tile {
+    animation: workspace-far-tile-out 160ms var(--cove-ease-standard)
+      var(--workspace-far-tile-delay, 0ms) both;
   }
 }
 
-@keyframes workspace-far-view-in {
+@keyframes workspace-far-tile-in {
   from {
     opacity: 0;
   }
 }
 
-@keyframes workspace-far-view-out {
+@keyframes workspace-far-tile-out {
   to {
     opacity: 0;
   }
@@ -57,278 +78,37 @@
   position: absolute;
   top: 0;
   left: 0;
-  /* Above the windows (z-index 1), which keep handling pointer events through the tiles. */
+  /* Above the windows (z-index 1), which keep handling pointer events through the cards. */
   z-index: 2;
   pointer-events: none;
 }
 
 .workspace-far-tile {
-  --workspace-far-tile-solid: var(--cove-kind-neutral-solid, transparent);
-  --workspace-far-tile-glyph: var(--cove-kind-neutral-glyph, var(--cove-text-muted));
-  --workspace-far-tile-title: var(--cove-text);
   --workspace-far-tile-zoom: var(--cove-canvas-zoom, 1);
   position: absolute;
   top: 0;
   left: 0;
-  box-sizing: border-box;
-  overflow: hidden;
-  /* The window's own corner in canvas px: the wall frosts the glass under the tile with this
-     radius, so tile and frost share one corner at every zoom (as in the Tide prototype). */
-  border-radius: var(--cove-node-radius);
-  /* As in the Tide prototype: the kind colour washes the window glass from the top left
-     (--cove-glass-far-tint, the composition the contrast matrix checks) and fades to 40%. */
-  background:
-    linear-gradient(
-      165deg,
-      color-mix(
-        in srgb,
-        var(--workspace-far-tile-solid) var(--cove-glass-far-tint, 20%),
-        transparent
-      ),
-      color-mix(
-        in srgb,
-        var(--workspace-far-tile-solid) calc(var(--cove-glass-far-tint, 20%) * 0.4),
-        transparent
-      )
-    ),
-    var(--cove-node-surface);
-  box-shadow: inset 0 0 0 calc(1px / var(--workspace-far-tile-zoom)) var(--cove-node-border);
-  color: var(--workspace-far-tile-title);
 }
 
-/* The tile at screen scale: sized to the tile's on-screen box and scaled back by the zoom the
-   portal carries, so everything inside is in screen px, like map labels or Figma's frame names. */
+/* The box at screen scale: sized to what the card covers on screen and scaled back by the zoom
+   the portal carries, like map labels or Figma's frame names. */
 .workspace-far-tile__face {
   position: absolute;
   top: 0;
   left: 0;
-  box-sizing: border-box;
   width: calc(100% * var(--workspace-far-tile-zoom));
   height: calc(100% * var(--workspace-far-tile-zoom));
   container: workspace-far-tile / size;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  /* 7% of the face's width (percentages resolve against the tile, in canvas px). */
-  padding: calc(7% * var(--workspace-far-tile-zoom));
   transform: scale(calc(1 / var(--workspace-far-tile-zoom)));
   transform-origin: 0 0;
-  font-family: var(--cove-font-ui);
-  text-align: center;
-}
-
-.workspace-far-tile[data-cove-kind='ai'] {
-  --workspace-far-tile-solid: var(--cove-kind-ai-solid, transparent);
-  --workspace-far-tile-glyph: var(--cove-kind-ai-glyph, var(--cove-text-muted));
-  --workspace-far-tile-title: var(--cove-kind-ai-far, var(--cove-text));
-}
-
-.workspace-far-tile[data-cove-kind='shell'] {
-  --workspace-far-tile-solid: var(--cove-kind-shell-solid, transparent);
-  --workspace-far-tile-glyph: var(--cove-kind-shell-glyph, var(--cove-text-muted));
-  --workspace-far-tile-title: var(--cove-kind-shell-far, var(--cove-text));
-}
-
-.workspace-far-tile[data-cove-kind='plan'] {
-  --workspace-far-tile-solid: var(--cove-kind-plan-solid, transparent);
-  --workspace-far-tile-glyph: var(--cove-kind-plan-glyph, var(--cove-text-muted));
-  --workspace-far-tile-title: var(--cove-kind-plan-far, var(--cove-text));
-}
-
-.workspace-far-tile[data-cove-kind='knowledge'] {
-  --workspace-far-tile-solid: var(--cove-kind-knowledge-solid, transparent);
-  --workspace-far-tile-glyph: var(--cove-kind-knowledge-glyph, var(--cove-text-muted));
-  --workspace-far-tile-title: var(--cove-kind-knowledge-far, var(--cove-text));
-}
-
-.workspace-far-tile[data-cove-kind='media'] {
-  --workspace-far-tile-solid: var(--cove-kind-media-solid, transparent);
-  --workspace-far-tile-glyph: var(--cove-kind-media-glyph, var(--cove-text-muted));
-  --workspace-far-tile-title: var(--cove-kind-media-far, var(--cove-text));
-}
-
-/* Settings → Appearance → Window Kind Colours off: tiles keep only the neutral glass. */
-:root[data-cove-kind-colors='off'] .workspace-far-tile[data-cove-kind] {
-  --workspace-far-tile-solid: var(--cove-kind-neutral-solid, transparent);
-  --workspace-far-tile-glyph: var(--cove-text-muted);
-  --workspace-far-tile-title: var(--cove-text);
-}
-
-/* Labels keep their channel: a ring in the label colour around the tile, never the tile. */
-.workspace-far-tile[data-cove-label-color] {
-  outline: calc(3px / var(--workspace-far-tile-zoom)) solid var(--cove-label-color);
-  outline-offset: calc(3px / var(--workspace-far-tile-zoom));
 }
 
 .workspace-far-tile[data-selected] {
-  outline: calc(2px / var(--workspace-far-tile-zoom)) solid var(--cove-focus-ring);
-  outline-offset: calc(2px / var(--workspace-far-tile-zoom));
-}
-
-/* Tide prototype (.n-far): the glyph is 26px on screen, or 26% of a shorter tile's height, with
-   8px (or 6%) under it. */
-.workspace-far-tile__icon {
-  display: block;
-  flex: none;
-  width: min(26px, 26cqh);
-  height: min(26px, 26cqh);
-  margin-bottom: min(var(--cove-spacing-2), 6cqh);
-  color: var(--workspace-far-tile-glyph);
-}
-
-.workspace-far-tile__icon > :is(svg, img) {
-  width: 100%;
-  height: 100%;
-}
-
-/* The title is 15px on screen (with the UI font scale) until the tile is too small for it, then
-   12% of the tile's width or 22% of its height: it shrinks with the tile rather than being cut,
-   up to two lines. */
-.workspace-far-tile__title {
-  display: -webkit-box;
-  max-width: 100%;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  font-size: min(var(--cove-font-size-emphasis), 12cqw, 22cqh);
-  font-weight: 800;
-  line-height: 1.14;
-  overflow-wrap: break-word;
-}
-
-/* The status is one pixel in the corner: working blinks, waiting and failure hold their colour. */
-.workspace-far-tile__signal {
-  position: absolute;
-  top: 7%;
-  right: 6%;
-  width: min(7px, 7cqh);
-  height: min(7px, 7cqh);
-  background: var(--workspace-far-tile-title);
-}
-
-.workspace-far-tile__signal[data-signal='working'] {
-  animation: workspace-far-tile-blink 1s steps(1, end) infinite;
-}
-
-.workspace-far-tile__signal[data-signal='waiting'] {
-  background: var(--cove-status-waiting, var(--cove-accent));
-}
-
-.workspace-far-tile__signal[data-signal='failed'] {
-  background: var(--cove-status-failed, var(--cove-accent));
-}
-
-@keyframes workspace-far-tile-blink {
-  50% {
-    opacity: 0.2;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .workspace-far-tile__signal[data-signal='working'] {
-    animation: none;
-  }
-}
-
-/* From far away a Space is found and entered, not edited. Its caption, with the rename and the
-   Space actions, gives way to the far label layer below; display: none also takes the caption's
-   controls out of the tab order. */
-.workspace-canvas[data-cove-lod='far'] .workspace-space-region__label-group {
-  display: none;
-}
-
-/* Far view's Space names (WorkspaceFarSpaceLabels), the map's labels: one layer above the far
-   tiles, every name at the caption size far view shares on screen (Tide prototype: about 15px at
-   any zoom). A name never runs past its Space. It rises above the frame as far as the free height
-   there allows (its headroom, in canvas px, stopping short of the Space above) and sinks onto,
-   then into, its own frame when there is less, so it never covers another Space. */
-.workspace-far-space-labels {
-  position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 3;
-  pointer-events: none;
-}
-
-.workspace-far-space-label.cove-button {
-  --workspace-far-space-label-scale: var(--cove-space-annotation-scale, 1);
-  --workspace-far-space-label-identity: var(--cove-pixel-cyan);
-  position: absolute;
-  left: calc(var(--workspace-far-space-label-x) + 10px);
-  top: calc(
-    var(--workspace-far-space-label-y) -
-      min(
-        26px * var(--workspace-far-space-label-scale),
-        max(
-          0px,
-          var(--workspace-far-space-label-headroom, 100000px) - 2px *
-            var(--workspace-far-space-label-scale)
-        )
-      )
-  );
-  justify-content: flex-start;
-  box-sizing: border-box;
-  max-width: calc(
-    (var(--workspace-far-space-label-width) - 20px) / var(--workspace-far-space-label-scale)
-  );
-  height: auto;
-  min-height: 24px;
-  padding: 2px var(--cove-spacing-2);
-  border: 1px solid
-    color-mix(
-      in srgb,
-      var(--workspace-far-space-label-identity) var(--cove-space-identity-title-border),
-      var(--cove-border-subtle)
-    );
-  border-radius: var(--cove-radius-sm);
-  /* Solid, unlike the near caption's glass: the name sits over tiles it must stay legible on. */
-  background: color-mix(
-    in srgb,
-    var(--workspace-far-space-label-identity) var(--cove-space-identity-title-tint),
-    var(--cove-window-surface)
-  );
-  box-shadow: inset 2px 0 0 var(--workspace-far-space-label-identity);
-  color: var(--cove-text);
-  font-size: var(--cove-font-size-caption);
-  font-weight: 500;
-  line-height: 1.3;
-  transform: scale(var(--workspace-far-space-label-scale));
-  transform-origin: top left;
-  pointer-events: auto;
-}
-
-.workspace-far-space-label[data-cove-label-color] {
-  --workspace-far-space-label-identity: var(--cove-label-color);
-}
-
-.workspace-far-space-label > .cove-button__content {
-  justify-content: flex-start;
-}
-
-.workspace-far-space-label__name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* Pointing at a name, or reaching it from the keyboard, shows all of it, on top of its
-   neighbours; the name itself does not move. */
-.workspace-far-space-label.cove-button:is(:hover, :focus-visible, :active) {
   z-index: 1;
-  max-width: none;
-  border-color: var(--workspace-far-space-label-identity);
-  background: color-mix(
-    in srgb,
-    var(--workspace-far-space-label-identity) var(--cove-space-identity-title-tint),
-    var(--cove-window-surface)
-  );
-  color: var(--cove-text);
 }
 
-.workspace-far-space-label.cove-button:focus-visible {
-  outline: none;
-  box-shadow:
-    inset 2px 0 0 var(--workspace-far-space-label-identity),
-    var(--cove-focus-shadow);
+/* As the colour filter dims the window itself (`.cove-node--filtered-out`). */
+.workspace-far-tile[data-dimmed] {
+  opacity: 0.28;
+  filter: saturate(0.55) contrast(0.92);
 }

@@ -191,7 +191,7 @@ describe('PluginsSection', () => {
     const tile = screen.getByTestId('settings-plugin-contribution-tile-actionBar-example-tool')
     expect(tile.tagName).toBe('LABEL')
     expect(screen.getByRole('switch', { name: 'Show in action bar' })).toHaveAccessibleDescription(
-      'On the right side of the canvas',
+      'With the create tools in the top bar',
     )
     fireEvent.click(tile)
     expect(onChange).toHaveBeenLastCalledWith('actionBar', false)

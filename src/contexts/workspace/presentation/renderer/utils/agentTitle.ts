@@ -155,6 +155,35 @@ export function resolveAgentTitlePresentation(
   return placeholders.includes(title) ? { kind: 'placeholder', model } : { kind: 'auto' }
 }
 
+/** What the interface says for a session without a name, and for a launch without a model. */
+export interface AgentNameWords {
+  newSession: string
+  defaultModel: string
+}
+
+/**
+ * What an agent is called wherever something stands for its window: the task it works on, the name
+ * it was given, or "New session", as its header says. The model of a launch is not a name.
+ */
+export function resolveAgentName(
+  data: TerminalNodeData,
+  provider: AgentProvider,
+  linkedTaskTitle: string | null,
+  words: AgentNameWords | null,
+): string {
+  return words &&
+    !linkedTaskTitle &&
+    resolveAgentTitlePresentation(data, words.defaultModel)?.kind === 'placeholder'
+    ? words.newSession
+    : resolveAgentDisplayLabel({
+        provider,
+        linkedTaskTitle,
+        fallbackTitle: data.title,
+        preferFallbackTitle: data.titlePinnedByUser === true,
+        titleIsLiteral: data.titleIsLiteral === true,
+      })
+}
+
 /**
  * The title a cleared rename leaves: the generated launch title, unpinned, so the provider
  * session's title takes over again on its next update. Clearing never freezes the window at the

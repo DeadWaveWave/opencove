@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, type RefObject } from 'react'
 import { useReactFlow, type Edge, type Node } from '@xyflow/react'
 import type { AgentSessionSummary } from '@shared/contracts/dto'
 import type { TerminalPtyGeometryDisplayMetrics } from '@contexts/workspace/domain/terminalPtyGeometry'
@@ -24,6 +24,7 @@ import { useWorkspaceCanvasCreationActivation } from './hooks/useCreationActivat
 import { useWorkspaceCanvasViewportNavigation } from './hooks/useViewportNavigation'
 import { useWorkspaceCanvasShortcutActions } from './hooks/useCanvasShortcutActions'
 import { useCanvasCommands } from './canvasCommands.context'
+import { publishCanvasCommands } from './canvasCommandBridge'
 import { isFocusTargetShown } from './canvasEffects.helpers'
 
 const selectNodes = (document: WorkspaceDocument) => document.nodes
@@ -84,7 +85,15 @@ export function CanvasEffects({
   closeSpaceExplorer,
 }: CanvasEffectsProps): null {
   const reactFlow = useReactFlow<Node<TerminalNodeData>, Edge>()
-  const { create, agents, spaces: spaceCommands, selection, shell } = useCanvasCommands()
+  const {
+    create,
+    agents,
+    arrange,
+    camera,
+    spaces: spaceCommands,
+    selection,
+    shell,
+  } = useCanvasCommands()
   const nodes = useCanvasDocument(selectNodes)
   const spaces = useCanvasDocument(selectSpaces)
   const pendingNodeFocusId = useCanvasUi(selectPendingNodeFocusId)
@@ -100,7 +109,7 @@ export function CanvasEffects({
   )
 
   useWorkspaceCanvasCreationActivation({ workspaceId, canvasRef })
-  useCanvasViewportCommit({ suspended: isFocusNodeTargetZoomPreviewing })
+  useCanvasViewportCommit({ workspaceId, suspended: isFocusNodeTargetZoomPreviewing })
   useWorkspaceCanvasViewportNavigation({
     canvasRef,
     workspaceId,
@@ -130,19 +139,37 @@ export function CanvasEffects({
     reactFlow,
     nodeCreation: create,
     launchAgentAtFlowPosition: agents.launchAtFlowPosition,
-    createSpaceFromSelectedNodes: spaceCommands.createFromSelection,
     activateSpace: spaceCommands.activate,
     setActiveSpaceIdFromNodeNavigation: spaceCommands.setActiveFromNavigation,
     clearNodeSelection: selection.clear,
     onShowMessage: shell.showMessage,
     terminalDisplayMetrics,
+    camera,
   })
+  const { preserveWindowSizesOnArrange } = agentSettings
+  useLayoutEffect(
+    () =>
+      publishCanvasCommands(workspaceId, {
+        zoomToFit: camera.zoomToFit,
+        zoomToSelection: camera.zoomToSelection,
+        cameraBack: camera.back,
+        cameraForward: camera.forward,
+        // What "Arrange" in the canvas menu does by default, for the whole project.
+        tidyUp: () =>
+          arrange.all({
+            order: 'position',
+            spaceFit: 'tight',
+            alignCanonicalSizes: !preserveWindowSizesOnArrange,
+          }),
+      }),
+    [arrange, camera, preserveWindowSizesOnArrange, workspaceId],
+  )
   useCanvasSelectionRetain(nodes, spaces, selectedNodeIds)
   useSpaceDocumentRepair(nodes, spaces)
   useCollapsedCardOverlapRepair(workspaceId, nodes, spaces)
   useWorkspaceCanvasPtyTaskCompletion({ workspaceId, nodes, listAgentSessions })
   useCanvasTestStateSync(nodes)
-  useCreatedNodeFocus(pendingNodeFocusId, nodes)
+  useCreatedNodeFocus(pendingNodeFocusId, nodes, canvasRef)
   useEffect(() => {
     abortDragIfGrabbedWindowGone(nodes)
   }, [abortDragIfGrabbedWindowGone, nodes])

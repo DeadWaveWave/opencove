@@ -98,7 +98,7 @@ test.describe('Workspace Canvas - Space PR Chip', () => {
         await expect(chip).toBeVisible({ timeout: 15_000 })
         await expect(chip).toHaveAttribute('href', 'https://example.com/pull/123')
         await expect(chip).toHaveAttribute('target', '_blank')
-        await expect(chip).toHaveAttribute('title', `Test PR for ${branchName} (#123)`)
+        await expect(chip).toHaveAccessibleName(`Test PR for ${branchName} (#123)`)
         await expect(window.locator('[data-testid^="workspace-space-pr-panel-"]')).toHaveCount(0)
       } finally {
         await electronApp.close()

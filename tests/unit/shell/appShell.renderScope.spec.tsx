@@ -66,10 +66,6 @@ vi.mock('../../../src/app/renderer/shell/components/AgentIsland', async importOr
   const original = await importOriginal<Record<string, React.ComponentType<object>>>()
   return { ...original, AgentIsland: counted('AgentIsland', original.AgentIsland) }
 })
-vi.mock('../../../src/app/renderer/shell/components/SidebarSpaceMinimap', async importOriginal => {
-  const original = await importOriginal<Record<string, React.ComponentType<object>>>()
-  return { ...original, SidebarSpaceMinimap: counted('Minimap', original.SidebarSpaceMinimap) }
-})
 vi.mock('../../../src/app/renderer/shell/components/CommandCenter', async importOriginal => {
   const original = await importOriginal<Record<string, React.ComponentType<object>>>()
   return { ...original, CommandCenter: counted('Popups', original.CommandCenter) }
@@ -448,31 +444,6 @@ describe('the app shell renders only for what it shows', () => {
     view.unmount()
   })
 
-  // The Space card draws the windows, so a moved window is shown there, by the card alone.
-  it('redraws the Space card minimap for a moved window, and nothing else of the sidebar', async () => {
-    const view = await mount()
-    expect(counts.Minimap).toBeGreaterThan(0)
-    const before = { ...counts }
-    const appBefore = appCommits()
-    act(() => {
-      commitCanvasDocument('a', document => ({
-        ...document,
-        nodes: document.nodes.map(node =>
-          node.id === 'a-agent' ? { ...node, position: { x: 200, y: 150 } } : node,
-        ),
-      }))
-    })
-    expect(counts.Minimap - before.Minimap).toBeGreaterThan(0)
-    expect(counts.Sidebar).toBe(before.Sidebar)
-    expect(appCommits()).toBe(appBefore)
-
-    // A write that moves no window leaves the card alone: the minimap is compared by value.
-    const minimapBefore = counts.Minimap
-    act(() => void setWorkspaceViewport('a', { x: 10, y: 20, zoom: 0.8 }))
-    expect(counts.Minimap).toBe(minimapBefore)
-    view.unmount()
-  })
-
   it('an unanswered agent card renders the sidebar rows and the header activity', async () => {
     const view = await mount()
     const before = readCounts()
@@ -503,7 +474,7 @@ describe('the app shell renders only for what it shows', () => {
     expect(after.Sidebar - before.Sidebar).toBeGreaterThan(0)
     expect(after.AppHeader - before.AppHeader).toBeGreaterThan(0)
     expect(screen.getByTestId('app-header-agent-activity')).toHaveAttribute('data-tone', 'waiting')
-    expect(screen.getByTestId('workspace-project-attention-a')).toHaveTextContent('1')
+    expect(screen.getByTestId('workspace-agent-item-a-a-agent')).toHaveTextContent('Finished')
     act(() => useAgentAttentionStore.getState().setNotifications([]))
     view.unmount()
   })

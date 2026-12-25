@@ -2,14 +2,27 @@ import React from 'react'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { applyUiLanguage } from '@app/renderer/i18n'
+import type { AgentRunSnapshot } from '@shared/contracts/dto/agentRunState'
+import { useAgentWaitingSinceStore } from '../hooks/useAgentWaitingSince'
 import type { AgentActivityReference, AgentActivitySummary } from '../utils/agentActivitySummary'
 import { AppHeaderAgentActivity } from './AppHeaderAgentActivity'
+
+const hub = vi.hoisted(() => ({ state: null as { agentRunState: AgentRunSnapshot } | null }))
+vi.mock('../utils/ptyEventHub', () => ({
+  getPtyEventHub: () => ({
+    onSessionState: () => () => undefined,
+    getLatestSessionState: () => hub.state,
+  }),
+}))
+
+const originalApi = window.opencoveApi
 
 function agent(workspaceId: string, nodeId: string, title: string): AgentActivityReference {
   return {
     workspaceId,
     projectName: workspaceId,
     projectIconId: null,
+    sessionId: null,
     nodeId,
     title,
     spaceName: null,
@@ -49,19 +62,22 @@ const list = () => screen.queryByTestId('app-header-agent-activity-list')
 describe('AppHeaderAgentActivity', () => {
   beforeEach(async () => {
     await applyUiLanguage('en')
+    window.opencoveApi = { ...originalApi, pty: {} } as typeof window.opencoveApi
   })
 
   afterEach(() => {
     vi.useRealTimers()
+    hub.state = null
+    window.opencoveApi = originalApi
+    useAgentWaitingSinceStore.setState({ observations: new Map() })
   })
 
-  it('says how many agents wait, with their marks, and opens the list on click', () => {
+  it('says how many agents wait, and opens the list on click', () => {
     render(<Harness summary={busy} />)
     expect(pill()).toHaveAccessibleName('2 agents need you. Show agents')
     expect(pill()).toHaveTextContent('2 need you')
     expect(pill()).toHaveAttribute('data-tone', 'waiting')
     expect(pill()).toHaveAttribute('aria-expanded', 'false')
-    expect(pill().querySelectorAll('[data-cove-part="kind-tile"]')).toHaveLength(2)
 
     fireEvent.click(pill())
     expect(pill()).toHaveAttribute('aria-expanded', 'true')
@@ -75,6 +91,49 @@ describe('AppHeaderAgentActivity', () => {
         .getAllByRole('button')
         .map(row => row.textContent),
     ).toEqual([expect.stringContaining('Review API'), expect.stringContaining('Fix login')])
+  })
+
+  it('says on each row what the agent needs, where it is and how long it waited', () => {
+    vi.useFakeTimers({ now: 10 * 60_000 })
+    useAgentWaitingSinceStore.setState({
+      observations: new Map([
+        ['a-2', { status: 'waiting', waitingSinceMs: null }],
+        ['b-1', { status: 'waiting', waitingSinceMs: 8 * 60_000 }],
+      ]),
+    })
+    render(
+      <Harness
+        summary={{
+          waiting: [
+            { ...busy.waiting[0]!, blockedReason: 'permission' },
+            { ...busy.waiting[1]!, spaceName: 'auth' },
+          ],
+          working: [],
+        }}
+      />,
+    )
+    fireEvent.click(pill())
+    const [first, second] = within(list()!).getAllByRole('button')
+    expect(first).toHaveTextContent('Review APINeeds approval · alpha / Project canvas')
+    expect(second).toHaveTextContent('Fix login2 min agoNeeds your answer · beta / auth')
+    expect(second).toHaveAccessibleName('Fix login, beta / auth, Needs your answer, 2 min ago')
+  })
+
+  it('quotes the question a blocked agent asks', () => {
+    const question = {
+      state: 'waiting',
+      turn: null,
+      blockedReason: 'question',
+      blockedSummary: { kind: 'question', questions: [{ question: 'Drop the old table?' }] },
+    } as unknown as AgentRunSnapshot
+    hub.state = { agentRunState: question }
+    render(
+      <Harness
+        summary={{ waiting: [{ ...busy.waiting[0]!, sessionId: 'session-1' }], working: [] }}
+      />,
+    )
+    fireEvent.click(pill())
+    expect(within(list()!).getByText('Drop the old table?')).toBeTruthy()
   })
 
   it('jumps to the agent a row names and closes', () => {
@@ -148,10 +207,11 @@ describe('AppHeaderAgentActivity', () => {
     expect(pill()).toHaveFocus()
   })
 
-  it('shows working agents in a neutral pill, and nothing when idle', () => {
+  it('counts the agents at work while nobody waits, and shows nothing when idle', () => {
     const { rerender } = render(<Harness summary={{ waiting: [], working: busy.working }} />)
     expect(pill()).toHaveAttribute('data-tone', 'working')
-    expect(pill()).toHaveTextContent('1 working')
+    expect(pill()).toHaveTextContent(/^1$/)
+    expect(pill()).toHaveAccessibleName('1 agent working. Show agents')
     fireEvent.click(pill())
     expect(within(list()!).getAllByRole('group')).toHaveLength(1)
 

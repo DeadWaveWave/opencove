@@ -107,7 +107,6 @@ function expectSpace(projectId: string, expanded: boolean) {
   expect(
     screen.getByTestId(`workspace-agent-item-${projectId}-${projectId}-root-agent`),
   ).toBeTruthy()
-  expect(screen.queryByTestId(`workspace-space-toggle-${projectId}-project-root`)).toBeNull()
 }
 
 it('persists Space disclosure independently across projects, remounts and hidden transitions', () => {
@@ -144,7 +143,7 @@ it('persists Space disclosure independently across projects, remounts and hidden
   expect(useAppStore.getState().agentSettings.sidebarCollapsedSpaceGroupIds).toEqual({})
 })
 
-it('keeps root agents directly visible when old project-canvas disclosure settings are restored', () => {
+it('restores a folded project canvas, and unfolding it brings its agents back', () => {
   useAppStore.setState({
     agentSettings: {
       ...DEFAULT_AGENT_SETTINGS,
@@ -152,19 +151,12 @@ it('keeps root agents directly visible when old project-canvas disclosure settin
       sidebarCollapsedSpaceGroupIds: { 'project-a:project-root': true },
     },
   })
-  const first = render(<SidebarHarness />)
-  expectSpace('project-a', true)
-  fireEvent.click(toggle('project-a'))
-  expectSpace('project-a', false)
-  first.unmount()
-
   render(<SidebarHarness />)
-  expectSpace('project-a', false)
+  expect(screen.queryByTestId('workspace-agent-item-project-a-project-a-root-agent')).toBeNull()
+  fireEvent.click(screen.getByTestId('workspace-space-toggle-project-a-project-root'))
+  expectSpace('project-a', true)
   expect(useAppStore.getState().agentSettings).toMatchObject({
     sidebarCollapsedWorkspaceIds: { 'project-a': true },
-    sidebarCollapsedSpaceGroupIds: {
-      'project-a:project-root': true,
-      'project-a:shared-space': true,
-    },
+    sidebarCollapsedSpaceGroupIds: {},
   })
 })

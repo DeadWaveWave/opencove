@@ -1,44 +1,29 @@
 /*
- * The task card (owner call, round 4, proposal A): under the header, one row of status and labels,
- * the requirement filling the middle, then the sessions and the run button, parted by dotted
- * rules. Built from the pixel primitives (ui-pixel.css).
+ * The task card: the requirement is what you read, so it takes the middle in full ink. Above it one
+ * quiet line says how far the task is and how it is labelled; below it stand its sessions and the
+ * one thing to do, run.
  */
 .task-node {
-  --task-node-status: var(--cove-text-faint);
-  --task-node-status-text: var(--cove-text-muted);
-}
-
-.task-node[data-task-status='doing'] {
-  --task-node-status: var(--cove-accent);
-  --task-node-status-text: var(--cove-accent-text);
-}
-
-/* AI done reads in the AI kind's colour, the colour of the Agent window that did it. */
-.task-node[data-task-status='ai_done'] {
-  --task-node-status: var(--cove-kind-ai-solid, var(--cove-info));
-  --task-node-status-text: var(--cove-kind-ai-ink, var(--cove-info));
+  --task-node-status: var(--cove-text-muted);
 }
 
 .task-node[data-task-status='done'] {
   --task-node-status: var(--cove-success);
-  --task-node-status-text: var(--cove-success);
 }
 
 .task-node__plate {
-  padding: var(--cove-spacing-1) var(--cove-spacing-3) var(--cove-spacing-2);
+  padding: 0 var(--cove-spacing-2) var(--cove-spacing-1);
   gap: var(--cove-spacing-1);
-  container: task-card / inline-size;
+  container: task-card / size;
 }
 
 .task-node__plate > .task-node__meta {
   flex: 0 0 auto;
   flex-wrap: nowrap;
+  display: flex;
+  align-items: center;
   min-width: 0;
-  gap: var(--cove-spacing-2);
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
+  gap: var(--cove-spacing-3);
 }
 
 /* The meta row: the progress (steps and status) on the left, the labels and their edit button
@@ -79,8 +64,15 @@
   }
 }
 
+/* A short card keeps its lines for the requirement; the editor still shows the labels. */
+@container task-card (max-height: 160px) {
+  .task-node__labels {
+    display: none;
+  }
+}
+
 /* The steps: a cell per status, filled up to the current one. Each step is a segment 24px tall
-   at a 24px pitch, so it is easy to hit; the cell it draws is 22×8. */
+   at a 24px pitch, so it is easy to hit; the line it draws is 22×3. */
 .task-node__steps.cove-segmented {
   flex: 0 0 auto;
   gap: 0;
@@ -102,9 +94,9 @@
 .task-node__step {
   display: block;
   width: 22px;
-  height: 8px;
-  background: var(--cove-pixel-fill);
-  clip-path: var(--cove-pixel-corners);
+  height: 3px;
+  background: var(--cove-border-subtle);
+  transition: background var(--cove-motion-fast) var(--cove-ease-standard);
 }
 
 .task-node__steps.cove-segmented
@@ -113,7 +105,7 @@
 }
 
 .task-node__steps .cove-segmented__option:hover .task-node__step {
-  background: var(--cove-pixel-fill-hover);
+  background: var(--cove-text-faint);
 }
 
 .task-node__steps .task-node__step[data-filled='true'],
@@ -143,9 +135,8 @@
   min-width: 0;
   padding: 0 var(--cove-spacing-1);
   overflow: hidden;
-  color: var(--task-node-status-text);
+  color: var(--cove-text-muted);
   font-size: var(--cove-font-size-secondary);
-  font-weight: var(--cove-font-weight-semibold);
   line-height: var(--cove-control-height-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -166,16 +157,15 @@
   gap: var(--cove-spacing-1);
   padding: 0 var(--cove-spacing-1);
   border: 0;
-  border-radius: 0;
+  border-radius: var(--cove-radius-xs);
   background: none;
   box-shadow: none;
-  color: var(--task-node-status-text);
-  font-weight: var(--cove-font-weight-semibold);
-  clip-path: var(--cove-pixel-corners);
+  color: var(--cove-text-muted);
+  font-size: var(--cove-font-size-secondary);
 }
 
 .task-node__meta .cove-select__trigger.task-node__status-trigger:hover {
-  background: var(--cove-pixel-fill);
+  background: var(--cove-surface-hover);
 }
 
 .task-node__meta .cove-select__trigger.task-node__status-trigger:focus-visible {
@@ -189,32 +179,25 @@
   height: var(--cove-icon-size-sm);
 }
 
-/* Labels: filled chips with stepped corners; the priority's flag carries its colour. */
-.task-node__plate .task-node__priority,
-.task-node__plate .task-node__tag {
+/* Labels are words, not chips; only an urgent flag takes a colour. */
+.task-node__priority,
+.task-node__tag {
   flex: 0 0 auto;
   height: 20px;
-  gap: var(--cove-spacing-1);
-  padding: 0 var(--cove-spacing-2);
-  border: 0;
-  border-radius: 0;
-  background: var(--cove-pixel-fill);
-  color: var(--cove-text-muted);
-  font-size: var(--cove-font-size-caption);
-  white-space: nowrap;
-  clip-path: var(--cove-pixel-corners);
-}
-
-.task-node__priority-flag {
-  color: var(--cove-info);
-}
-
-.task-node__priority--low .task-node__priority-flag {
   color: var(--cove-text-faint);
+  font-size: var(--cove-font-size-secondary);
+  line-height: 20px;
+  white-space: nowrap;
 }
 
-.task-node__priority--high .task-node__priority-flag {
-  color: var(--cove-warning);
+.task-node__priority {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cove-spacing-1);
+}
+
+.task-node__priority:is(.task-node__priority--high, .task-node__priority--urgent) {
+  color: var(--cove-text-muted);
 }
 
 .task-node__priority--urgent .task-node__priority-flag {
@@ -224,8 +207,9 @@
 /* Tags give way first. They show as many as fit on their one line; the rest wrap onto a line
    that is clipped away (the editor lists them all), and a first tag too long alone ends in an
    ellipsis. */
-.task-node__plate .task-node__tags {
+.task-node__tags {
   display: flex;
+  gap: 0 var(--cove-spacing-2);
   flex: 0 1 auto;
   flex-wrap: wrap;
   align-content: flex-start;
@@ -234,47 +218,16 @@
   overflow: hidden;
 }
 
-.task-node__plate .task-node__tag {
-  display: block;
+.task-node__tag {
   flex: 0 1 auto;
   max-width: 100%;
   min-width: 0;
-  line-height: 20px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.task-node__plate .task-node__tag--empty {
-  background: none;
-  color: var(--cove-text-faint);
-}
-
 .task-node__meta .cove-icon-button.task-node__meta-edit {
-  border: 0;
-  border-radius: 0;
   color: var(--cove-text-faint);
-  clip-path: var(--cove-pixel-corners);
-}
-
-.task-node__meta .cove-icon-button.task-node__meta-edit:not(:disabled):hover {
-  background: var(--cove-pixel-fill);
-  color: var(--cove-text);
-}
-
-.task-node__meta .cove-icon-button.task-node__meta-edit:focus-visible {
-  outline: 2px solid var(--cove-focus-ring);
-  outline-offset: -2px;
-  box-shadow: none;
-}
-
-/* The requirement fills the card between two dotted rules. */
-.task-node__plate > .task-node__content {
-  padding: var(--cove-spacing-2) 0;
-  background:
-    linear-gradient(90deg, var(--cove-pixel-rule-color) 0 2px, transparent 2px 4px) left top / 4px
-      2px repeat-x,
-    linear-gradient(90deg, var(--cove-pixel-rule-color) 0 2px, transparent 2px 4px) left bottom /
-      4px 2px repeat-x;
 }
 
 .task-node__plate .task-node__requirement-input {
@@ -295,24 +248,8 @@
   gap: var(--cove-spacing-2);
 }
 
-/* The run button: the primary button, pressable in pixels. */
-.task-node__footer .cove-button.task-node__run-agent {
-  flex: 0 0 auto;
-  height: 28px;
+.task-node__footer .task-node__run-agent {
+  flex: none;
   margin-left: auto;
-  padding: 0 var(--cove-spacing-3);
-  border: 0;
-  border-radius: 0;
-  box-shadow: var(--cove-pixel-raised);
-  clip-path: var(--cove-pixel-corners);
-}
-
-.task-node__footer .cove-button.task-node__run-agent:not(:disabled):active {
-  box-shadow: var(--cove-pixel-pressed);
-}
-
-.task-node__footer .cove-button.task-node__run-agent:focus-visible {
-  outline: 2px solid var(--cove-focus-ring);
-  outline-offset: -2px;
-  box-shadow: var(--cove-pixel-raised);
+  font-weight: var(--cove-font-weight-medium);
 }

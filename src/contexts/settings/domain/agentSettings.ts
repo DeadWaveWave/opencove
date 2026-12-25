@@ -118,6 +118,7 @@ export {
   UI_LANGUAGES,
   UI_THEME_DESCRIPTORS,
   UI_THEMES,
+  resolveSystemUiLanguage,
   resolveUiThemeBaseScheme,
 } from './uiSettings'
 export type { UiLanguage, UiTheme, UiThemeBaseScheme, UiThemeDescriptor } from './uiSettings'

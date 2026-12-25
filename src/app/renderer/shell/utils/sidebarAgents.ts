@@ -11,7 +11,8 @@ import type {
 } from '@contexts/workspace/presentation/renderer/types'
 import {
   findLinkedTaskTitleForAgent,
-  resolveAgentDisplayLabel,
+  resolveAgentName,
+  type AgentNameWords,
 } from '@contexts/workspace/presentation/renderer/utils/agentTitle'
 import { resolveAgentTreatedProvider } from '@contexts/workspace/presentation/renderer/utils/terminalAgentOverlay'
 
@@ -41,8 +42,6 @@ export function resolveNeedsYouSinceMs(
 export interface SidebarAgentItemModel {
   node: Node<TerminalNodeData>
   displayTitle: string
-  /** The title follows a linked task's, never the agent's own session title. */
-  followsLinkedTask?: boolean
   effectiveLabelColor: LabelColor | null
   owningSpace: WorkspaceSpaceState | null
   status: SidebarAgentStatus
@@ -111,6 +110,8 @@ export function getWorkspaceAgents(workspace: WorkspaceState): Array<Node<Termin
 export function buildSidebarAgentItems(
   workspace: WorkspaceState,
   needsYou: ReadonlyMap<string, number> = NO_ONE_NEEDS_YOU,
+  /** Without them a session that has no name yet keeps the title of its launch. */
+  words: AgentNameWords | null = null,
 ): SidebarAgentItemModel[] {
   const spaceByNodeId = buildSpaceByNodeId(workspace.spaces)
 
@@ -126,24 +127,11 @@ export function buildSidebarAgentItems(
 
     return {
       node,
-      ...(linkedTaskTitle ? { followsLinkedTask: true } : {}),
       displayTitle:
         node.data.kind === 'agent' && node.data.agent
-          ? resolveAgentDisplayLabel({
-              provider: node.data.agent.provider,
-              linkedTaskTitle,
-              fallbackTitle: node.data.title,
-              preferFallbackTitle: node.data.titlePinnedByUser === true,
-              titleIsLiteral: node.data.titleIsLiteral === true,
-            })
+          ? resolveAgentName(node.data, node.data.agent.provider, linkedTaskTitle, words)
           : provider
-            ? resolveAgentDisplayLabel({
-                provider,
-                linkedTaskTitle: null,
-                fallbackTitle: node.data.title,
-                preferFallbackTitle: node.data.titlePinnedByUser === true,
-                titleIsLiteral: node.data.titleIsLiteral === true,
-              })
+            ? resolveAgentName(node.data, provider, null, words)
             : node.data.title,
       ...(resolveAgentPresentation(node.data).observation?.blockedReason
         ? { blockedReason: resolveAgentPresentation(node.data).observation?.blockedReason }
@@ -198,18 +186,20 @@ function projectSignature(workspace: WorkspaceState): string {
     workspace.iconId ?? null,
     workspace.path,
     workspace.activeSpaceId,
-    // A Space's frame is drawn by its minimap, and the windows it holds are only read through each
-    // agent's owning Space below.
+    // The windows a Space holds are only read through each agent's owning Space below.
     workspace.spaces.map(({ rect: _rect, nodeIds: _nodeIds, ...space }) => space),
     buildSidebarAgentItems(workspace).map(item => [
       item.node.id,
       item.displayTitle,
       item.effectiveLabelColor,
       item.owningSpace?.id ?? null,
-      item.status,
+      // Not `item.status`: a row at rest also says whether its agent ended, failed or stopped.
+      resolveAgentPresentation(item.node.data).status,
       item.blockedReason ?? null,
       item.needsYouSinceMs ?? null,
       item.node.data.startedAt,
+      // The row times the turn of this session.
+      item.node.data.sessionId,
       // The two providers coincide for every row today; both are read, so both are signed.
       [resolveAgentTreatedProvider(item.node), resolveAgentPresentationProvider(item.node.data)],
     ]),

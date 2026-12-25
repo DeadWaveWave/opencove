@@ -17,6 +17,45 @@ vi.mock('@xyflow/react', () => {
   }
 })
 
+describe('TaskNode header', () => {
+  it('shows the state of its task, as the card of the window does', () => {
+    const task = (status: 'todo' | 'done') => (
+      <TaskNode
+        title="Task"
+        requirement=""
+        status={status}
+        priority="medium"
+        tags={[]}
+        createdAt={null}
+        updatedAt={null}
+        linkedAgentNode={null}
+        agentSessions={[]}
+        currentDirectory="/repo"
+        position={{ x: 0, y: 0 }}
+        width={420}
+        height={260}
+        onClose={() => undefined}
+        onOpenEditor={() => undefined}
+        onQuickTitleSave={() => undefined}
+        onQuickRequirementSave={() => undefined}
+        onRunAgent={() => undefined}
+        onResize={() => undefined}
+        onStatusChange={() => undefined}
+        onResumeAgentSession={() => undefined}
+        onRemoveAgentSessionRecord={() => undefined}
+      />
+    )
+    const { container, rerender } = render(task('todo'))
+    const glyph = () =>
+      container
+        .querySelector('.task-node__header [data-cove-node-kind-icon="task"]')
+        ?.getAttribute('data-cove-pixel-glyph')
+    expect(glyph()).toBe('taskTodo')
+    rerender(task('done'))
+    expect(glyph()).toBe('task')
+  })
+})
+
 describe('TaskNode agent sessions', () => {
   it('renders sessions and supports resume + remove', () => {
     const sessions: TaskAgentSessionRecord[] = [

@@ -1,11 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  BugIcon,
-  ChevronDownIcon,
   DownloadIcon,
   MaximizeIcon,
   MinimizeIcon,
   SearchIcon,
+  SettingsIcon,
   SidebarIcon,
   SlidersIcon,
   UndoIcon,
@@ -16,12 +15,17 @@ import type { AppUpdateState } from '@shared/contracts/dto'
 import { IssueReportDialog } from './IssueReportDialog'
 import { PerformanceMonitorPanel } from './PerformanceMonitorPanel'
 import { PerformanceStatusButton } from './PerformanceStatusButton'
+import { Button } from '@app/renderer/components/ui/Button'
+import { Tooltip } from '@app/renderer/components/ui/Tooltip'
 import { IconButton } from '@app/renderer/components/ui/IconButton'
 import type { AgentActivitySummary } from '../utils/agentActivitySummary'
 import { AppHeaderAgentActivity } from './AppHeaderAgentActivity'
 import { useWindowFullScreen } from '../hooks/useWindowFullScreen'
+import { useShellSlotRef } from '../shellSlots'
 
 export function AppHeader({
+  isFirstRun = false,
+  onOpenSettings,
   sidebarIsDrawer = false,
   isSidebarOpen = false,
   onToggleSidebar,
@@ -46,12 +50,14 @@ export function AppHeader({
   onToggleCommandCenter,
   onTogglePerformanceMonitor,
   onClosePerformanceMonitor,
-  onToggleIssueReport,
   onCloseIssueReport,
   onCheckForUpdates,
   onDownloadUpdate,
   onInstallUpdate,
 }: {
+  /** Without a project only settings, updates and the window's own controls are left. */
+  isFirstRun?: boolean
+  onOpenSettings?: () => void
   /** Narrow windows open the sidebar as a drawer; wider ones dock or hide it. */
   sidebarIsDrawer?: boolean
   isSidebarOpen?: boolean
@@ -79,7 +85,6 @@ export function AppHeader({
   onToggleCommandCenter: () => void
   onTogglePerformanceMonitor: () => void
   onClosePerformanceMonitor: () => void
-  onToggleIssueReport: () => void
   onCloseIssueReport: () => void
   onCheckForUpdates: () => void
   onDownloadUpdate: () => void
@@ -89,6 +94,10 @@ export function AppHeader({
   const isMac = typeof window !== 'undefined' && window.opencoveApi?.meta?.platform === 'darwin'
   const isWindows = typeof window !== 'undefined' && window.opencoveApi?.meta?.platform === 'win32'
   const isFullScreen = useWindowFullScreen()
+  const commandCenterHint = t('appHeader.commandCenterHint', {
+    shortcut: commandCenterShortcutHint,
+  })
+  const canvasToolsRef = useShellSlotRef('canvas-tools')
   const isBrowserRuntime =
     typeof window !== 'undefined' && window.opencoveApi?.meta?.runtime === 'browser'
   const updateAction = useMemo(() => {
@@ -227,8 +236,7 @@ export function AppHeader({
           .join(' ')}
         role="banner"
       >
-        <div className="app-header__section app-header__section--left">
-          {/* Tide: the sidebar toggle sits at the top left, after the window controls. */}
+        <div className="app-header__lead" hidden={isFirstRun}>
           <IconButton
             ref={sidebarTriggerRef}
             className="app-header__navigation-button"
@@ -249,50 +257,48 @@ export function AppHeader({
           </IconButton>
         </div>
 
-        <div
-          className="app-header__center"
-          title={activeWorkspacePath ?? undefined}
-          aria-label={activeWorkspacePath ?? undefined}
-        >
-          <button
-            type="button"
-            className={`app-header__command-center ${isCommandCenterOpen ? 'app-header__command-center--open' : ''}`}
-            data-testid="app-header-command-center"
-            aria-haspopup="dialog"
-            aria-expanded={isCommandCenterOpen}
-            aria-label={t('appHeader.commandCenter')}
-            title={t('appHeader.commandCenterHint', {
-              shortcut: commandCenterShortcutHint,
-            })}
-            onClick={() => {
-              onToggleCommandCenter()
-            }}
+        <div className="app-header__place" hidden={isFirstRun}>
+          <Tooltip
+            content={[activeWorkspacePath, commandCenterHint].filter(Boolean).join('\n')}
+            side="bottom"
           >
-            <SearchIcon size={18} className="app-header__command-center-icon" />
-            <span className="app-header__command-center-title">
-              {activeWorkspaceName ?? t('appHeader.commandCenterFallbackTitle')}
+            <Button
+              variant="ghost"
+              size="sm"
+              className="app-header__breadcrumb"
+              data-testid="app-header-command-center"
+              aria-haspopup="dialog"
+              aria-expanded={isCommandCenterOpen}
+              aria-label={[
+                t('appHeader.commandCenter'),
+                activeWorkspaceName,
+                activeWorkspaceName ? activeSpaceName : null,
+              ]
+                .filter(Boolean)
+                .join(', ')}
+              onClick={onToggleCommandCenter}
+            >
+              <span className="app-header__project">{activeWorkspaceName ?? 'OpenCove'}</span>
               {activeWorkspaceName && activeSpaceName ? (
                 <>
-                  <span className="app-header__command-center-separator" aria-hidden="true">
+                  <span className="app-header__separator" aria-hidden="true">
                     /
                   </span>
-                  <span
-                    className="app-header__command-center-space"
-                    data-testid="app-header-active-space"
-                  >
+                  <span className="app-header__space" data-testid="app-header-active-space">
                     {activeSpaceName}
                   </span>
                 </>
               ) : null}
-            </span>
-            <span className="app-header__command-center-keycap" aria-hidden="true">
-              {commandCenterShortcutHint}
-            </span>
-            <ChevronDownIcon size={18} className="app-header__command-center-chevron" />
-          </button>
+            </Button>
+          </Tooltip>
         </div>
 
-        <div className="app-header__section app-header__section--right">
+        {/* The canvas puts its create tools here; a narrow window leaves them on the canvas. */}
+        {sidebarIsDrawer || isFirstRun ? null : (
+          <div ref={canvasToolsRef} className="app-header__canvas-tools" />
+        )}
+
+        <div className="app-header__trailing">
           {agentActivity && onFocusAgentNode && onAgentActivityOpenChange ? (
             <AppHeaderAgentActivity
               summary={agentActivity}
@@ -310,20 +316,20 @@ export function AppHeader({
             />
           ) : null}
           {updateAction ? (
-            <button
-              type="button"
-              className={`app-header__update-button${updateAction.disabled ? ' app-header__update-button--disabled' : ''}`}
-              data-testid="app-header-update"
-              aria-label={updateAction.title}
-              title={updateAction.title}
-              onClick={() => {
-                updateAction.onClick()
-              }}
-              disabled={updateAction.disabled}
-            >
-              <UpdateActionIcon size={18} />
-              <span>{updateAction.label}</span>
-            </button>
+            <Tooltip content={updateAction.title} side="bottom" describe={false}>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="app-header__update-button"
+                data-testid="app-header-update"
+                aria-label={updateAction.title}
+                onClick={updateAction.onClick}
+                disabled={updateAction.disabled}
+              >
+                <UpdateActionIcon size={18} />
+                <span className="app-header__update-label">{updateAction.label}</span>
+              </Button>
+            </Tooltip>
           ) : null}
           {isBrowserRuntime ? (
             <IconButton
@@ -340,34 +346,44 @@ export function AppHeader({
             </IconButton>
           ) : null}
           <IconButton
+            className="app-header__icon-button"
+            data-testid="app-header-search"
+            hidden={isFirstRun}
+            label={commandCenterHint}
+            aria-haspopup="dialog"
+            onClick={onToggleCommandCenter}
+          >
+            <SearchIcon size={18} />
+          </IconButton>
+          <IconButton
             ref={controlCenterButtonRef}
             className={`app-header__icon-button${isControlCenterOpen ? ' app-header__icon-button--active' : ''}`}
             data-testid="app-header-control-center"
+            hidden={isFirstRun}
             label={t('controlCenter.open')}
             aria-pressed={isControlCenterOpen}
             onClick={() => {
               onToggleControlCenter()
             }}
           >
-            <SlidersIcon />
+            <SlidersIcon size={18} />
           </IconButton>
-          {isPerformanceMonitorEnabled ? (
+          {isPerformanceMonitorEnabled && !isFirstRun ? (
             <PerformanceStatusButton
               isOpen={isPerformanceMonitorOpen}
               onToggle={onTogglePerformanceMonitor}
             />
           ) : null}
-          <IconButton
-            className={`app-header__icon-button${isIssueReportOpen ? ' app-header__icon-button--active' : ''}`}
-            data-testid="app-header-report-issue"
-            label={t('issueReport.open')}
-            aria-pressed={isIssueReportOpen}
-            onClick={() => {
-              onToggleIssueReport()
-            }}
-          >
-            <BugIcon />
-          </IconButton>
+          {isFirstRun ? (
+            <IconButton
+              className="app-header__icon-button"
+              data-testid="app-header-settings"
+              label={t('common.settings')}
+              onClick={() => onOpenSettings?.()}
+            >
+              <SettingsIcon size={18} />
+            </IconButton>
+          ) : null}
         </div>
       </header>
       <IssueReportDialog

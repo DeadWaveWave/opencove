@@ -69,6 +69,7 @@ describe('TerminalNode theme behavior', () => {
         }),
       )
     })
+    expect(__getLastTerminal()?.options.minimumContrastRatio).toBe(1)
 
     document.documentElement.dataset.coveTheme = 'light'
     document.documentElement.dataset.coveThemeId = 'light'
@@ -93,6 +94,8 @@ describe('TerminalNode theme behavior', () => {
           selectionBackground: 'rgba(94, 156, 255, 0.24)',
         }),
       )
+      // Colours a program picked for a dark screen have to be readable on paper too.
+      expect(__getLastTerminal()?.options.minimumContrastRatio).toBe(4.5)
       expect(__getLastTerminal()?.refreshCalls ?? 0).toBeGreaterThan(0)
       expect(container.querySelector('.terminal-node__terminal')).toHaveAttribute(
         'data-cove-terminal-theme',

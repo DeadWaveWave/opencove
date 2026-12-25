@@ -12,18 +12,19 @@ import {
   TaskIcon,
 } from '@app/renderer/components/ui/pixelIcons'
 import { useTranslation } from '@app/renderer/i18n'
+import { NodeKindIcon } from '@contexts/workspace/presentation/renderer/components/shared/NodeKindIcon'
 import { useIslandCountdown } from '../hooks/useIslandCountdown'
 import type { AgentActivityReference } from '../utils/agentActivitySummary'
 import type {
   AgentStandbyCardContextVisibility,
   AgentStandbyNotification,
 } from '../utils/agentStandbyNotification'
-import { AgentActivityMark } from './AgentActivityList'
+import { AgentStatusMark } from './AgentStatusMark'
 import { ProjectIcon } from './ProjectIcon'
 
 /** How long a card stays before it retracts into the pill, counting only unpaused time. */
 export const AGENT_ISLAND_CARD_MS = 6_000
-/** The retract's three hard frames. */
+/** How long the retract takes. */
 export const AGENT_ISLAND_RETRACT_MS = 150
 
 /** Live grouping is distinct from the completion notification retained during rework. */
@@ -80,9 +81,8 @@ function Chip({
 }
 
 /**
- * One Agent that needs you, as a pixel window under the pill: its window icon, its title, a
- * blinking amber light, its context and a row of 12 pixel cells that go out over six seconds.
- * Then it retracts into the pill, unless the pointer or focus rests on the stack or OpenCove
+ * One Agent that needs you, under the pill: its mark, its title, what it needs, its context and
+ * a hairline that runs out over six seconds. Then it retracts into the pill, unless the pointer or focus rests on the stack or OpenCove
  * is behind another app.
  */
 export function AgentIslandCard({
@@ -150,12 +150,18 @@ export function AgentIslandCard({
     return () => observer.disconnect()
   }, [cardKey, onHeight])
 
+  const state =
+    live?.state === 'working'
+      ? 'working'
+      : live && live.needsYouSinceMs === undefined
+        ? 'waiting'
+        : 'finished'
   const git = contextVisibility.showBranch ? notification.gitContext : null
   const pullRequest = contextVisibility.showPullRequest ? notification.pullRequest : null
 
   return (
     <div
-      className="app-notification agent-island-card cove-pixel-window"
+      className="app-notification agent-island-card"
       data-testid={`app-notification-${id}`}
       data-island-card={cardKey}
       data-tucked={layout.isTucked ? 'true' : undefined}
@@ -172,20 +178,13 @@ export function AgentIslandCard({
           className="agent-island-card__main"
           onClick={() => onActivate(notification)}
         >
-          <AgentActivityMark
-            className="agent-activity-mark--lg"
-            item={{
-              workspaceId: notification.workspaceId,
-              projectIconId: live?.projectIconId ?? null,
-              provider: live?.provider ?? null,
-            }}
-          />
+          <NodeKindIcon kind="agent" provider={live?.provider ?? null} />
           <span className="agent-island-card__copy">
             <span className="app-notification__title agent-island-card__title">
               {notification.title}
             </span>
-            <span className="agent-island-card__status">
-              <span className="agent-island-card__light" aria-hidden="true" />
+            <span className="agent-island-card__status" data-state={state}>
+              <AgentStatusMark state={state} />
               {t(
                 live?.state === 'working'
                   ? 'agentActivity.working'

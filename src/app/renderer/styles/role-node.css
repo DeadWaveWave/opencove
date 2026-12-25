@@ -13,7 +13,6 @@
 }
 
 .role-node__header {
-  border-bottom: 1px solid var(--cove-node-header-border);
   background: var(--cove-node-header-surface);
 }
 
@@ -34,7 +33,7 @@
 
 .role-node__description {
   margin: 0;
-  padding: 10px 12px 0;
+  padding: 4px 8px 0;
   color: var(--cove-text-muted);
   font-size: 12px;
   line-height: 1.4;
@@ -46,10 +45,9 @@
   min-height: 0;
   flex-direction: column;
   gap: 6px;
-  padding: 10px 12px;
+  padding: 10px 8px;
   color: var(--cove-text-muted);
   font-size: 12px;
-  font-weight: 600;
 }
 
 .role-node__field--compact {
@@ -65,7 +63,6 @@
   color: var(--cove-text);
   padding: 0 8px;
   font: inherit;
-  font-weight: 500;
 }
 
 .role-node__provider:focus {
@@ -84,7 +81,6 @@
   color: var(--cove-text);
   padding: 9px 10px;
   font: inherit;
-  font-weight: 400;
   line-height: 1.45;
 }
 
@@ -95,7 +91,7 @@
 }
 
 .role-node__error {
-  margin: 0 12px 8px;
+  margin: 0 8px 8px;
   border: 1px solid var(--cove-overlay-danger-status-border);
   border-radius: 6px;
   background: var(--cove-overlay-danger-status-surface);
@@ -109,7 +105,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 12px 12px;
+  padding: 0 8px 8px;
 }
 
 .role-node__run {
@@ -119,16 +115,16 @@
   height: 30px;
   border: 1px solid var(--cove-border-subtle);
   border-radius: 6px;
-  background: var(--cove-accent);
-  color: var(--cove-accent-foreground);
+  background: var(--cove-control);
+  color: var(--cove-text);
   padding: 0 11px;
   font-size: 12px;
-  font-weight: 650;
+  font-weight: var(--cove-font-weight-medium);
   cursor: pointer;
 }
 
 .role-node__run:hover {
-  filter: brightness(1.04);
+  background: var(--cove-control-hover);
 }
 
 .role-node__run svg {
@@ -154,7 +150,7 @@
 
 .role-node__resizer--left,
 .role-node__resizer--right {
-  top: 34px;
+  top: var(--cove-node-header-height);
   bottom: 8px;
   width: 10px;
   cursor: ew-resize;

@@ -3,7 +3,11 @@ import type { Edge, Node, ReactFlowInstance } from '@xyflow/react'
 import type { Point, TerminalNodeData } from '../../../types'
 import type { WorkspaceCanvasActionKind } from '../view/WorkspaceCanvasActionBar'
 import { findContainingSpaceByAnchor } from './useInteractions.spaceAssignment'
-import { useCanvasUiCommands, useReadCanvasDocument } from '../../../store/canvasStoreContext'
+import {
+  useCanvasUiCommands,
+  useReadCanvasDocument,
+  useReadCanvasSelection,
+} from '../../../store/canvasStoreContext'
 
 export function useWorkspaceCanvasActionBarActions({
   canvasRef,
@@ -14,6 +18,7 @@ export function useWorkspaceCanvasActionBarActions({
   createTaskAtPoint,
   createWebsiteAtPoint,
   createSpaceAtPoint,
+  createSpaceFromSelection,
   createPluginAtPoint,
   clearTransientUi,
 }: {
@@ -25,6 +30,7 @@ export function useWorkspaceCanvasActionBarActions({
   createTaskAtPoint: (anchor: Point) => void | Promise<void>
   createWebsiteAtPoint: (anchor: Point) => void | Promise<void>
   createSpaceAtPoint: (anchor: Point) => void | Promise<void>
+  createSpaceFromSelection: () => void
   createPluginAtPoint: (anchor: Point, pluginId: string) => void | Promise<void>
   clearTransientUi: () => void
 }): {
@@ -33,6 +39,7 @@ export function useWorkspaceCanvasActionBarActions({
   resolveDropTargetLabel: (point: Point) => string | null
 } {
   const readDocument = useReadCanvasDocument()
+  const readSelection = useReadCanvasSelection()
 
   const createNodeAtPoint = useCallback(
     (kind: WorkspaceCanvasActionKind, point: Point): void | Promise<void> => {
@@ -73,6 +80,11 @@ export function useWorkspaceCanvasActionBarActions({
 
   const createNodeAtViewportCenter = useCallback(
     (kind: WorkspaceCanvasActionKind): void | Promise<void> => {
+      // The Space tool and its key: around the selected windows, or an empty one when there are none.
+      if (kind === 'space' && readSelection().nodeIds.length > 0) {
+        clearTransientUi()
+        return createSpaceFromSelection()
+      }
       const rect = canvasRef.current?.getBoundingClientRect()
       if (!rect) {
         return
@@ -82,7 +94,7 @@ export function useWorkspaceCanvasActionBarActions({
         y: rect.top + rect.height / 2,
       })
     },
-    [canvasRef, createNodeAtPoint],
+    [canvasRef, clearTransientUi, createNodeAtPoint, createSpaceFromSelection, readSelection],
   )
 
   const resolveDropTargetLabel = useCallback(
@@ -105,6 +117,7 @@ export function useWorkspaceCanvasActionBar({
   createTaskAtPoint,
   createWebsiteAtPoint,
   createSpaceAtPoint,
+  createSpaceFromSelection,
   createPluginNode,
 }: Omit<
   Parameters<typeof useWorkspaceCanvasActionBarActions>[0],
@@ -136,6 +149,7 @@ export function useWorkspaceCanvasActionBar({
       createTaskAtPoint,
       createWebsiteAtPoint,
       createSpaceAtPoint,
+      createSpaceFromSelection,
       createPluginAtPoint,
       clearTransientUi,
     }),

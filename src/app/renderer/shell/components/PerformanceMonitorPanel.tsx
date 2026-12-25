@@ -9,6 +9,7 @@ import {
 import { useTranslation } from '@app/renderer/i18n'
 import {
   formatBytes,
+  formatClockTime,
   formatInteger,
   formatMs,
   formatPercent,
@@ -40,7 +41,7 @@ export function PerformanceMonitorPanel({
   isOpen: boolean
   onClose: () => void
 }): React.JSX.Element | null {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const status = useRendererDiagnostics(state => state.status)
   const [copyStatus, setCopyStatus] = useState<string | null>(null)
   const copyStatusTimerRef = useRef<number | null>(null)
@@ -137,7 +138,9 @@ export function PerformanceMonitorPanel({
           </div>
           <span className="performance-monitor__meta">
             {snapshot
-              ? t('performanceMonitor.updatedAt', { time: snapshot.capturedAt })
+              ? t('performanceMonitor.updatedAt', {
+                  time: formatClockTime(snapshot.capturedAt, i18n.language),
+                })
               : t('performanceMonitor.waitingForProcessSnapshot')}
           </span>
         </div>
@@ -328,7 +331,7 @@ function IncidentList(): React.JSX.Element {
 }
 
 function IncidentRow({ incident }: { incident: PerformanceIncident }): React.JSX.Element {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const processRows = incident.processSnapshot
     ? sortProcessSummaryByMemory(getDisplayProcessSummary(incident.processSnapshot))
     : []
@@ -337,7 +340,7 @@ function IncidentRow({ incident }: { incident: PerformanceIncident }): React.JSX
     <div className="performance-monitor__incident-row">
       <div>
         <strong>{t(`performanceMonitor.incidents.trigger.${incident.trigger}`)}</strong>
-        <span>{incident.capturedAt}</span>
+        <span>{formatClockTime(incident.capturedAt, i18n.language)}</span>
       </div>
       <div>
         <span>{formatMs(incident.frameP95Ms)}</span>

@@ -72,6 +72,15 @@ export function formatSignedBytes(value: number | null): string {
   return `${value > 0 ? '+' : '-'}${formatBytes(Math.abs(value))}`
 }
 
+/** When a snapshot was taken: it is refreshed while you look, so the time of day is enough. */
+export function formatClockTime(isoTime: string, language: string): string {
+  return new Intl.DateTimeFormat(language, {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).format(new Date(isoTime))
+}
+
 export function formatMs(value: number | null): string {
   return value === null || !Number.isFinite(value) ? '-' : `${value.toFixed(1)} ms`
 }

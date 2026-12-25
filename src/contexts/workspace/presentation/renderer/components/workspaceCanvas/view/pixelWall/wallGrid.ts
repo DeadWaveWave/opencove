@@ -1,10 +1,8 @@
-/** World size of one wall cell at the base level; other levels double or halve it. */
+/** World size of one cell of light at the base level; other levels double or halve it. */
 export const WALL_WORLD_CELL = 24
 /** Cells stay between these screen sizes (Tide: 13–26px, in steps of two). */
 export const WALL_MIN_SCREEN_CELL = 13
 export const WALL_MAX_SCREEN_CELL = 26
-/** The frame shadow's glass band, shared by the contrast cap and cursor light. */
-export const GLASS_REACH_CELLS = 2
 
 export interface WallViewport {
   /** Screen offset of the world origin, as React Flow's transform. */
@@ -29,8 +27,6 @@ export interface WallGrid {
   /** Screen position of the first cell's top left corner, at or before the viewport's. */
   originX: number
   originY: number
-  /** Width of the seam between cells, in CSS px. */
-  gap: number
 }
 
 export function resolveWallCellSize(zoom: number): number {
@@ -68,6 +64,5 @@ export function resolveWallGrid(viewport: WallViewport): WallGrid {
     rows: width > 0 && height > 0 ? Math.ceil((height - originY) / screenCell) : 0,
     originX,
     originY,
-    gap: Math.max(1, Math.min(3, screenCell * 0.12)),
   }
 }

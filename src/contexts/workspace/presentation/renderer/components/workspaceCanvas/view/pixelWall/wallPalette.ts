@@ -1,34 +1,27 @@
 import type { Rgb } from '@shared/design/oklch'
-import type { WindowKindFamily } from '../../../../utils/windowKindFamily'
 
 export interface WallPalette {
   appearance: 'dark' | 'light'
-  /** Accent step 9 (zero-based 8) in both appearances. */
+  /** The cursor's light: accent step 9 (zero-based 8) in both appearances. */
   spot: Rgb
+  /** The ground, where there is no light. */
   cell: Rgb
-  gap: Rgb
-  /** Four soft colours for the clouds, and the brighter twinkle of each. */
-  clouds: readonly Rgb[]
-  sparks: readonly Rgb[]
+  /** A dot at rest. */
+  dot: Rgb
+  /** The colours the currents blend between. */
+  currents: readonly Rgb[]
 }
 
 /** Cove dark, for a theme that does not define the wall tokens. */
 const FALLBACK: WallPalette = {
   appearance: 'dark',
   spot: [0, 176, 213],
-  cell: [17, 24, 30],
-  gap: [5, 9, 12],
-  clouds: [
-    [83, 38, 63],
-    [60, 47, 90],
-    [21, 58, 93],
-    [0, 65, 68],
-  ],
-  sparks: [
-    [204, 102, 160],
-    [150, 118, 220],
-    [70, 141, 229],
-    [0, 157, 183],
+  cell: [4, 9, 14],
+  dot: [46, 63, 78],
+  currents: [
+    [0, 156, 200],
+    [0, 163, 181],
+    [87, 139, 213],
   ],
 }
 
@@ -70,31 +63,29 @@ export function readWallPalette(element: Element): WallPalette {
     appearance,
     spot: read('--cove-pixel-spot', read('--cove-accent', FALLBACK.spot)),
     cell,
-    gap: read('--cove-pixel-gap', FALLBACK.gap),
-    clouds: FALLBACK.clouds.map((color, index) => read(`--cove-pixel-cloud-${index + 1}`, color)),
-    sparks: FALLBACK.sparks.map((color, index) => read(`--cove-pixel-spark-${index + 1}`, color)),
+    dot: read('--cove-pixel-dot', FALLBACK.dot),
+    currents: FALLBACK.currents.map((color, index) =>
+      read(`--cove-pixel-current-${index + 1}`, color),
+    ),
   }
 }
 
-/** Work light colours: each window kind, plus waiting and failure. */
-export type WallLightPalette = Record<WindowKindFamily | 'waiting' | 'failed', Rgb>
+/** Light says what a window does, never what kind of window it is. */
+export type WallLightTone = 'working' | 'waiting' | 'failed' | 'done'
+export type WallLightPalette = Record<WallLightTone, Rgb>
 
 const LIGHT_FALLBACK: WallLightPalette = {
-  ai: [180, 148, 239],
-  shell: [140, 217, 178],
-  plan: [228, 175, 116],
-  knowledge: [128, 184, 239],
-  media: [239, 143, 149],
-  neutral: [140, 152, 168],
-  waiting: [242, 197, 14],
+  working: [108, 220, 253],
+  waiting: [242, 183, 72],
   failed: [240, 86, 83],
+  done: [192, 200, 209],
 }
 
-/** Read from `--cove-wall-light-*`, which the stylesheet maps to kind and status colours. */
+/** Read from `--cove-wall-light-*`, which the stylesheet maps to status colours. */
 export function readWallLightPalette(element: Element): WallLightPalette {
   const style = getComputedStyle(element)
   return Object.fromEntries(
-    (Object.keys(LIGHT_FALLBACK) as Array<keyof WallLightPalette>).map(key => [
+    (Object.keys(LIGHT_FALLBACK) as WallLightTone[]).map(key => [
       key,
       parseWallColor(style.getPropertyValue(`--cove-wall-light-${key}`)) ?? LIGHT_FALLBACK[key],
     ]),

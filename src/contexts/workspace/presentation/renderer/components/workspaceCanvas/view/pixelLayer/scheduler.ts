@@ -16,6 +16,7 @@ export function createPixelFrameScheduler({
   requestFrame,
   cancelFrame,
   unfocused = 'slow',
+  focusedRate = () => PIXEL_FRAME_RATE.focused,
 }: {
   draw: (now: number) => boolean
   requestFrame: (callback: FrameRequestCallback) => number
@@ -26,6 +27,8 @@ export function createPixelFrameScheduler({
    * so a window behind other apps costs nothing. Focus returning resumes from that frame.
    */
   unfocused?: 'slow' | 'still'
+  /** Frames a second while focused, for a painter that can only afford fewer. */
+  focusedRate?: () => number
 }) {
   let frame: number | null = null
   let visible = true
@@ -36,7 +39,7 @@ export function createPixelFrameScheduler({
   let accumulated = 0
   let paintNext = true
 
-  const interval = () => 1000 / (focused ? PIXEL_FRAME_RATE.focused : PIXEL_FRAME_RATE.unfocused)
+  const interval = () => 1000 / (focused ? focusedRate() : PIXEL_FRAME_RATE.unfocused)
 
   const invalidate = ({ immediate = false }: { immediate?: boolean } = {}): void => {
     if (disposed || !visible) {

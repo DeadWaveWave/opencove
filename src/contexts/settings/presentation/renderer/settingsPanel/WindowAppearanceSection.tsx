@@ -11,9 +11,9 @@ import {
 import { SettingsGroup, SettingsGroupBody } from './SettingsGroup'
 
 /**
- * How windows look: the kind channel (labels keep the frame either way), their material and far
+ * How windows look: the kind channel (labels keep the frame either way), the panels' material and far
  * view.
- * While the system reduces transparency, windows are solid and glass shows unavailable.
+ * While the system reduces transparency, panels are solid and glass shows unavailable.
  */
 export function WindowAppearanceSection({
   windowKindColorsEnabled,

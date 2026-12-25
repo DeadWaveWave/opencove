@@ -39,16 +39,16 @@ function frames(name: string, source = sheet) {
 }
 
 describe('Tide waiting frames', () => {
-  it('keeps the halo screen-sized, above the glass, and animates opacity only', () => {
+  it('keeps the waiting line one screen pixel, on the frame, and animates opacity only', () => {
     expect(declarations('.cove-window-halo')).toMatchObject({
       position: 'absolute',
-      inset: '-1px',
+      inset: '0',
       'border-radius': 'var(--cove-node-radius)',
       'pointer-events': 'none',
       'z-index': '4',
       opacity: '0.8',
       'box-shadow':
-        '0 0 0 calc(1px / var(--cove-canvas-zoom, 1)) var(--cove-status-waiting, var(--cove-warning)), 0 0 calc(28px / var(--cove-canvas-zoom, 1)) calc(3px / var(--cove-canvas-zoom, 1)) color-mix(in srgb, var(--cove-status-waiting, var(--cove-warning)) 42%, transparent)',
+        'inset 0 0 0 calc(1px / var(--cove-canvas-zoom, 1)) var(--cove-status-waiting, var(--cove-warning))',
     })
     expect(declarations("[data-cove-frame-signals='on'] .cove-window-halo").animation).toBe(
       'cove-waiting-halo 1.3s ease-in-out infinite',
@@ -60,6 +60,21 @@ describe('Tide waiting frames', () => {
     expect(declarations("[data-cove-frame-signals='on'] .cove-window-halo", true).animation).toBe(
       'none',
     )
+  })
+  it('leaves the waiting line to the card once the window is drawn as one', () => {
+    const farView = postcss.parse(
+      readFileSync(
+        resolve(__dirname, '../../../src/app/renderer/styles/workspace-far-view.css'),
+        'utf8',
+      ),
+    )
+    expect(
+      declarations(
+        ".workspace-canvas[data-cove-window-lod]:not([data-cove-window-lod='live']) .cove-window-halo",
+        false,
+        farView,
+      ),
+    ).toEqual({ display: 'none' })
   })
   it('tints the real chrome from authoritative status, independent of transient signals', () => {
     expect(
@@ -86,8 +101,7 @@ describe('Tide completion and failure frames', () => {
       'z-index': '4',
       opacity: '0',
       animation: 'cove-signal-complete 1s ease-out',
-      'box-shadow':
-        '0 0 0 calc(2px / var(--cove-canvas-zoom, 1)) var(--cove-signal-color), 0 0 calc(54px / var(--cove-canvas-zoom, 1)) calc(8px / var(--cove-canvas-zoom, 1)) color-mix(in srgb, var(--cove-signal-color) 55%, transparent)',
+      'box-shadow': '0 0 0 calc(1px / var(--cove-canvas-zoom, 1)) var(--cove-signal-color)',
     })
     expect(frames('cove-signal-complete')).toEqual({
       '0%': { opacity: '1' },
@@ -143,53 +157,45 @@ describe('Tide navigation focus', () => {
       )
       expect(styles['border-color']).toBe('var(--cove-navigation-accent)')
       expect(styles['box-shadow']).toBe(
-        '0 0 0 1.5px var(--cove-label-color, transparent), 0 0 0 1px var(--cove-navigation-accent), 0 0 26px 2px color-mix(in srgb, var(--cove-navigation-accent) 26%, transparent), var(--cove-node-shadow)',
+        '0 0 0 1.5px var(--cove-label-color, transparent), 0 0 0 1px var(--cove-navigation-accent), var(--cove-node-shadow)',
       )
     })
   })
 })
 
-describe('Tide beacon and sidebar signals', () => {
+describe('beacon and agent status signals', () => {
   const beacon = postcss.parse(
     readFileSync(
       resolve(__dirname, '../../../src/app/renderer/styles/workspace-edge-beacons.css'),
       'utf8',
     ),
   )
-  const sidebar = readFileSync(
-    resolve(__dirname, '../../../src/app/renderer/styles/workspace-agent-item.css'),
+  const mark = readFileSync(
+    resolve(__dirname, '../../../src/app/renderer/styles/agent-status-mark.css'),
     'utf8',
   )
-  it('keeps a full amber border and 4px/16% ring still while only the 8px dot pulses', () => {
-    const pill = declarations('.workspace-edge-beacon', false, beacon)
-    expect(pill.border).toBe('1px solid var(--cove-status-waiting, var(--cove-warning))')
-    expect(pill['box-shadow']).toBe(
-      '0 0 0 4px color-mix(in srgb, var(--cove-status-waiting, var(--cove-warning)) 16%, transparent)',
-    )
-    expect(pill.animation).toBeUndefined()
-    expect(declarations('.workspace-edge-beacon__dot', false, beacon)).toMatchObject({
-      width: '8px',
-      height: '8px',
-      animation: 'workspace-edge-beacon-pulse 1.3s ease-in-out infinite',
+  it('draws a beacon as a neutral plate: only its mark and its status are amber', () => {
+    const plate = declarations('.workspace-edge-beacon', false, beacon)
+    expect(plate.border).toBe('1px solid var(--cove-border-subtle)')
+    expect(plate.background).toBe('var(--cove-window-surface)')
+    expect(plate.animation).toBeUndefined()
+    const amber = 'var(--cove-status-waiting-text, var(--cove-warning))'
+    const marked: string[] = []
+    beacon.walkDecls(decl => {
+      if (decl.value.includes('waiting')) {
+        expect(`${decl.prop}: ${decl.value}`).toBe(`color: ${amber}`)
+        marked.push((decl.parent as postcss.Rule).selector.replace(/\s+/g, ' '))
+      }
     })
-    expect(frames('workspace-edge-beacon-pulse', beacon)).toEqual({
-      '0%, 100%': { opacity: '0.3' },
-      '50%': { opacity: '1' },
-    })
-    expect(declarations('.workspace-edge-beacon__dot', true, beacon).animation).toBe('none')
-    expect(
-      declarations("[data-cove-frame-signals='off'] .workspace-edge-beacon__dot", false, beacon)
-        .animation,
-    ).toBe('none')
+    expect(marked).toEqual(['.workspace-edge-beacon__mark, .workspace-edge-beacon__status'])
   })
-  it('keeps working text in accent colour without a rotating spinner', () => {
-    expect(
-      declarations(
-        '.workspace-agent-item--sidebar .workspace-agent-item__status--working',
-        false,
-        postcss.parse(sidebar),
-      ).color,
-    ).toBe('var(--cove-accent-text)')
-    expect(sidebar).not.toMatch(/sidebar-agent-working|rotate\(/)
+  it('colours the agent mark by its state, with no spinner', () => {
+    const colour = (selector: string) => declarations(selector, false, postcss.parse(mark)).color
+    expect(colour('.agent-status-mark')).toBe('var(--cove-status-working-text)')
+    expect(colour(".agent-status-mark[data-state='waiting']")).toBe(
+      'var(--cove-status-waiting-text)',
+    )
+    expect(colour(".agent-status-mark[data-state='failed']")).toBe('var(--cove-status-failed-text)')
+    expect(mark).not.toMatch(/rotate\(/)
   })
 })

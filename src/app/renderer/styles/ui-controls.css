@@ -348,6 +348,23 @@
   line-height: var(--cove-line-height-secondary);
 }
 
+/* When the system picks the colours it blanks fills, drops shadows and inks what was transparent:
+   a switch would lose its thumb, an empty box would wear a tick, and neither would show focus. */
+@media (forced-colors: active) {
+  .cove-toggle .cove-toggle__input + .cove-toggle__track .cove-toggle__thumb {
+    background: CanvasText;
+  }
+
+  .cove-checkbox__input:not(:checked) + .cove-checkbox__box > .cove-checkbox__check {
+    visibility: hidden;
+  }
+
+  :is(.cove-toggle__input, .cove-checkbox__input):focus-visible + span {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
 /* Chip: tags and filters; a selected chip carries a check as well as the accent. */
 .cove-chip {
   display: inline-flex;

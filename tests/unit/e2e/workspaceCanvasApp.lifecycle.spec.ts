@@ -27,6 +27,8 @@ function createApp(firstWindowError?: Error) {
   return {
     process: vi.fn(() => child),
     close: vi.fn(async () => undefined),
+    // The launch answers the native folder dialog in the main process.
+    evaluate: vi.fn(async () => undefined),
     waitForEvent: vi.fn(async () => undefined),
     firstWindow: vi.fn(async () => {
       if (firstWindowError) {

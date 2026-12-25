@@ -1,10 +1,17 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_AGENT_SETTINGS } from '@contexts/settings/domain/agentSettings'
 import type { WorkspaceState } from '@contexts/workspace/presentation/renderer/types'
 import { useAppStore } from '../store/useAppStore'
 import { Sidebar } from './Sidebar'
 import { ProjectContextMenu } from './ProjectContextMenu'
+
+vi.mock('../utils/ptyEventHub', () => ({
+  getPtyEventHub: () => ({
+    onSessionState: () => () => undefined,
+    getLatestSessionState: () => null,
+  }),
+}))
 
 const workspace: WorkspaceState = {
   id: 'project',
@@ -99,10 +106,18 @@ beforeEach(() => {
   })
 })
 
-function viewMode(): string | undefined {
-  return screen
-    .getByTestId('workspace-sidebar-view-mode')
-    .querySelector<HTMLInputElement>('input:checked')?.value
+/** Opens the view menu and picks a line of it; the menu closes itself. */
+function chooseView(name: 'Focus' | 'Normal' | 'All'): void {
+  fireEvent.click(screen.getByTestId('workspace-sidebar-view-mode'))
+  fireEvent.click(screen.getByRole('menuitemcheckbox', { name }))
+  expect(screen.queryByTestId('workspace-sidebar-view-menu')).toBeNull()
+}
+
+function viewMode(): string | null {
+  fireEvent.click(screen.getByTestId('workspace-sidebar-view-mode'))
+  const checked = screen.getByRole('menuitemcheckbox', { checked: true }).textContent
+  fireEvent.click(screen.getByTestId('workspace-sidebar-view-mode'))
+  return checked
 }
 
 describe('Sidebar view modes and temporary hiding', () => {
@@ -112,23 +127,20 @@ describe('Sidebar view modes and temporary hiding', () => {
     fireEvent.click(screen.getByTestId('workspace-sidebar-visibility-action'))
     expect(screen.queryByTestId('workspace-agent-item-project-codex')).toBeNull()
     expect(screen.getByTestId('workspace-agent-item-project-claude')).toBeTruthy()
-    const control = screen.getByRole('radiogroup', { name: 'Sidebar view' })
-    expect(
-      (within(control).getByRole('radio', { name: 'Normal' }) as HTMLInputElement).checked,
-    ).toBe(true)
-    fireEvent.click(within(control).getByRole('radio', { name: 'All' }))
-    expect(viewMode()).toBe('all')
+    expect(viewMode()).toBe('Normal')
+    chooseView('All')
+    expect(viewMode()).toBe('All')
     expect(screen.getByTestId('workspace-space-item-project-space')).toBeTruthy()
     expect(screen.getByTestId('workspace-agent-item-project-claude')).toBeTruthy()
     fireEvent.click(screen.getByTestId('workspace-agent-restore-project-codex'))
     expect(screen.getByTestId('workspace-agent-item-project-codex')).toBeTruthy()
-    expect(
-      within(screen.getByTestId('workspace-sidebar-navigation')).getByRole('status').textContent,
-    ).toContain('visible in Sidebar')
+    expect(document.querySelector('.workspace-sidebar__feedback')?.textContent).toContain(
+      'visible in Sidebar',
+    )
     expect(useAppStore.getState().agentSettings.sidebarView.hiddenAgentIds).toEqual({})
     rendered.unmount()
     render(<Harness />)
-    expect(viewMode()).toBe('all')
+    expect(viewMode()).toBe('All')
   })
 
   it('restores the hidden parent only and keeps its explicitly hidden Agent preference', () => {
@@ -169,8 +181,8 @@ describe('Sidebar view modes and temporary hiding', () => {
     fireEvent.click(screen.getByTestId('workspace-space-toggle-project-space'))
     fireEvent.contextMenu(screen.getByTestId('workspace-agent-item-project-claude'))
     fireEvent.click(screen.getByTestId('workspace-agent-context-pin-claude'))
-    fireEvent.click(screen.getByTestId('workspace-sidebar-view-mode-focus'))
-    expect(viewMode()).toBe('focus')
+    chooseView('Focus')
+    expect(viewMode()).toBe('Focus')
     expect(
       screen.getByTestId('workspace-space-toggle-project-space').getAttribute('aria-expanded'),
     ).toBe('true')

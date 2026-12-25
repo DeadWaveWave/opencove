@@ -1,4 +1,4 @@
-import type { WallWindowRect } from './wallCells'
+import type { WallWindowRect } from './wallWorkLight'
 import type { WallGlass } from './wallGlass'
 
 /** What E2E can learn about the wall without reading back a WebGL canvas. */

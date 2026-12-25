@@ -3,24 +3,21 @@ import {
   ChevronDownIcon,
   ChevronRightIcon,
   EyeOffIcon,
-  FocusIcon,
-  LayoutIcon,
   MoreIcon,
   PinIcon,
 } from '@app/renderer/components/ui/pixelIcons'
+import { IconButton } from '@app/renderer/components/ui/IconButton'
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { useTranslation } from '@app/renderer/i18n'
-import { Tooltip } from '@app/renderer/components/ui/Tooltip'
 import type { ProjectContextMenuState } from '../types'
 import { type SidebarProjectTreeModel, type SidebarSpaceGroupModel } from '../utils/sidebarTree'
+import { AgentStatusMark } from './AgentStatusMark'
 import { SidebarAgentItems } from './SidebarAgentItems'
 import { createSpaceSortableId, sidebarSortableTransition } from './SidebarDnd'
 import { ProjectIcon } from './ProjectIcon'
 import { useAppStore } from '../store/useAppStore'
-import { useSpaceMinimap } from '../hooks/useSidebarModel'
-import type { SpaceMinimapModel } from '../utils/spaceMinimap'
-import { SidebarSpaceMinimap } from './SidebarSpaceMinimap'
+import { useRootSpaceIdInView } from '../hooks/useRootSpaceInView'
 import { useProjectWorktrees } from '@contexts/workspace/presentation/renderer/worktreeInfo/useProjectWorktrees'
 import {
   resolveSpaceBranch,
@@ -38,37 +35,26 @@ type NavigationProps = {
   onRestoreSidebarItem?: (kind: 'space' | 'agent', id: string, name: string) => void
 }
 
-function SpaceMeta({
-  minimap,
-  branch,
+/** A folded Space says for its Agents whether one needs you, or else whether one works. */
+function FoldedAgentsMark({
+  agents,
 }: {
-  minimap: SpaceMinimapModel
-  branch: SpaceBranch | null
-}): React.JSX.Element {
+  agents: SidebarSpaceGroupModel['agents']
+}): React.JSX.Element | null {
   const { t } = useTranslation()
+  const waiting = agents.filter(agent => agent.status === 'waiting').length
+  const working = agents.filter(agent => agent.status === 'working').length
+  if (waiting + working === 0) {
+    return null
+  }
   return (
-    <span className="workspace-space-item__meta">
-      {branch ? (
-        // The full name when the card cuts a long branch short; the text is already in the name.
-        <Tooltip content={branch.title} describe={false}>
-          <span className="workspace-space-item__meta-branch">
-            {branch.kind === 'detached'
-              ? `${t('worktree.detached')} ${branch.value}`
-              : branch.value}
-          </span>
-        </Tooltip>
-      ) : null}
-      {minimap.workingCount > 0 ? (
-        <span className="workspace-space-item__meta-working">
-          {t('sidebar.space.working', { count: minimap.workingCount })}
-        </span>
-      ) : null}
-      {minimap.waitingCount > 0 ? (
-        <span className="workspace-space-item__meta-waiting">
-          {t('sidebar.space.waiting', { count: minimap.waitingCount })}
-        </span>
-      ) : null}
-      <span>{t('sidebar.space.windows', { count: minimap.windows.length })}</span>
+    <span className="workspace-space-item__folded">
+      <AgentStatusMark state={waiting > 0 ? 'waiting' : 'working'} />
+      <span className="cove-visually-hidden">
+        {waiting > 0
+          ? t('sidebar.agentsNeedInput', { count: waiting })
+          : t('sidebar.agentsWorking', { count: working })}
+      </span>
     </span>
   )
 }
@@ -96,28 +82,31 @@ function SpaceGroup({
   branch: SpaceBranch | null
 }): React.JSX.Element {
   const { t } = useTranslation()
-  const isRoot = group.kind === 'project-root'
-  const label = isRoot ? t('sidebar.rootCanvas') : group.name
+  const { space } = group
+  // The project canvas is no Space: it cannot be moved, pinned or hidden, only folded.
+  const label = space ? group.name : t('sidebar.rootCanvas')
+  const branchText = branch
+    ? branch.kind === 'detached'
+      ? `${t('worktree.detached')} ${branch.value}`
+      : branch.value
+    : null
   const hasAgents = group.agents.length > 0
-  const isPinned = group.space?.pinned === true
-  // Read from the documents here: the Space card draws the windows, so it renders for them.
-  const minimap = useSpaceMinimap(workspaceId, group.space?.id ?? null)
+  const toggle = (): void => onToggleSpaceGroup(`${workspaceId}:${group.id}`)
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
-    id: isRoot ? `${workspaceId}:${group.id}` : createSpaceSortableId(workspaceId, group.id),
-    disabled: isRoot,
+    id: space ? createSpaceSortableId(workspaceId, group.id) : `${workspaceId}:${group.id}`,
+    disabled: !space,
     transition: sidebarSortableTransition,
-    data: isRoot ? undefined : { kind: 'space', workspaceId, spaceId: group.id },
+    data: space ? { kind: 'space', workspaceId, spaceId: group.id } : undefined,
   })
   const openMenu = (x: number, y: number): void => {
-    if (!group.space) {
-      return
+    if (space) {
+      onOpenProjectContextMenu({
+        workspaceId,
+        x,
+        y,
+        target: { kind: 'space', workspaceId, spaceId: space.id },
+      })
     }
-    onOpenProjectContextMenu({
-      workspaceId,
-      x,
-      y,
-      target: { kind: 'space', workspaceId, spaceId: group.space.id },
-    })
   }
 
   return (
@@ -128,86 +117,69 @@ function SpaceGroup({
         transition,
         opacity: isDragging ? 0.4 : 1,
       }}
-      className={`workspace-space-group workspace-space-group--${isRoot ? 'root' : 'space'}${isDragging ? ' workspace-space-group--dragging' : ''}`}
+      className={`workspace-space-group workspace-space-group--${space ? 'space' : 'root'}`}
       data-sidebar-hidden={group.sidebarHidden || undefined}
       data-cove-label-color={group.labelColor ?? undefined}
     >
-      <div
-        data-cove-part="sidebar-space"
-        className={`workspace-space-item${isRoot ? ' workspace-space-item--root' : ''}${minimap ? ' workspace-space-item--card' : ''}`}
-      >
-        {minimap && group.space ? (
-          <SidebarSpaceMinimap
-            model={minimap}
-            testId={`workspace-space-minimap-${workspaceId}-${group.id}`}
-            onSelectWindow={nodeId => onSelectAgentNode(workspaceId, nodeId)}
-            onSelectSpace={() => onSelectSpace(workspaceId, group.id)}
-          />
-        ) : null}
+      <div data-cove-part="sidebar-space" className="workspace-sidebar__row workspace-space-item">
         <button
           type="button"
-          className="workspace-space-item__select"
+          className="workspace-sidebar__select workspace-space-item__select"
           data-testid={
-            isRoot
-              ? `workspace-space-root-${workspaceId}`
-              : `workspace-space-item-${workspaceId}-${group.id}`
+            space
+              ? `workspace-space-item-${workspaceId}-${group.id}`
+              : `workspace-space-root-${workspaceId}`
           }
           aria-current={isActive ? 'location' : undefined}
-          title={label}
-          {...(!isRoot ? attributes : {})}
-          {...(!isRoot ? listeners : {})}
+          title={branch ? `${label}\n${branch.title}` : label}
+          {...(space ? attributes : {})}
+          {...(space ? listeners : {})}
           onContextMenu={event => {
             event.preventDefault()
             openMenu(event.clientX, event.clientY)
           }}
-          onClick={() => {
-            if (group.space) {
-              onSelectSpace(workspaceId, group.space.id)
-            }
-          }}
+          onClick={() => (space ? onSelectSpace(workspaceId, space.id) : toggle())}
         >
-          {minimap ? null : isRoot ? <LayoutIcon size={18} /> : <FocusIcon size={18} />}
+          <span className="workspace-space-item__mark" aria-hidden="true" />
           <span className="workspace-space-item__name">{label}</span>
-          {minimap ? <SpaceMeta minimap={minimap} branch={branch} /> : null}
-        </button>
-        {!isRoot && group.sidebarHidden ? (
-          <button
-            type="button"
-            className="workspace-sidebar__more workspace-sidebar__restore"
-            data-testid={`workspace-space-restore-${workspaceId}-${group.id}`}
-            aria-label={`${t('sidebar.restore')}: ${label}`}
-            title={t('sidebar.restore')}
-            onClick={() => onRestoreSidebarItem?.('space', group.id, label)}
-          >
-            <EyeOffIcon size={18} />
-          </button>
-        ) : !isRoot ? (
-          <>
-            {isPinned ? (
-              <button
-                type="button"
-                className="workspace-sidebar__more workspace-space-item__pin"
-                data-testid={`workspace-space-unpin-${workspaceId}-${group.id}`}
-                aria-label={t('projectContextMenu.unpinSpace')}
-                title={t('projectContextMenu.unpinSpace')}
-                onClick={event => {
-                  event.preventDefault()
-                  event.stopPropagation()
-                  if (group.space) {
-                    useAppStore
-                      .getState()
-                      .setWorkspaceSpacePinned(workspaceId, group.space.id, false)
-                  }
-                }}
-              >
-                <PinIcon size={18} />
-              </button>
+          <span className="workspace-sidebar__rest">
+            {branchText ? (
+              <span className="workspace-space-item__meta-branch">{branchText}</span>
             ) : null}
-            <button
-              type="button"
-              className="workspace-sidebar__more workspace-sidebar__row-more"
+            {isExpanded ? null : <FoldedAgentsMark agents={group.agents} />}
+          </span>
+        </button>
+        <span className="workspace-sidebar__actions">
+          {space?.pinned && !group.sidebarHidden ? (
+            <IconButton
+              size="xs"
+              className="workspace-sidebar__action workspace-space-item__pin"
+              data-testid={`workspace-space-unpin-${workspaceId}-${group.id}`}
+              label={t('projectContextMenu.unpinSpace')}
+              onClick={() =>
+                useAppStore.getState().setWorkspaceSpacePinned(workspaceId, space.id, false)
+              }
+            >
+              <PinIcon size={18} />
+            </IconButton>
+          ) : null}
+          {!space ? null : group.sidebarHidden ? (
+            <IconButton
+              size="xs"
+              className="workspace-sidebar__action"
+              data-testid={`workspace-space-restore-${workspaceId}-${group.id}`}
+              label={`${t('sidebar.restore')}: ${label}`}
+              title={t('sidebar.restore')}
+              onClick={() => onRestoreSidebarItem?.('space', group.id, label)}
+            >
+              <EyeOffIcon size={18} />
+            </IconButton>
+          ) : (
+            <IconButton
+              size="xs"
+              className="workspace-sidebar__action"
               data-testid={`workspace-space-more-${workspaceId}-${group.id}`}
-              aria-label={`${t('sidebar.spaceMore')}: ${label}`}
+              label={`${t('sidebar.spaceMore')}: ${label}`}
               title={t('sidebar.spaceMore')}
               onClick={event => {
                 const rect = event.currentTarget.getBoundingClientRect()
@@ -215,41 +187,38 @@ function SpaceGroup({
               }}
             >
               <MoreIcon size={18} />
-            </button>
-          </>
-        ) : null}
-        {hasAgents ? (
-          <button
-            type="button"
-            className="workspace-space-item__toggle"
-            data-testid={`workspace-space-toggle-${workspaceId}-${group.id}`}
-            aria-label={
-              isExpanded ? t('sidebar.collapseProjectTree') : t('sidebar.expandProjectTree')
-            }
-            aria-expanded={isExpanded}
-            onClick={() => onToggleSpaceGroup(`${workspaceId}:${group.id}`)}
-          >
-            {isExpanded ? <ChevronDownIcon size={18} /> : <ChevronRightIcon size={18} />}
-          </button>
-        ) : null}
+            </IconButton>
+          )}
+          {hasAgents ? (
+            <IconButton
+              size="xs"
+              className="workspace-sidebar__action workspace-space-item__toggle"
+              data-testid={`workspace-space-toggle-${workspaceId}-${group.id}`}
+              label={t(isExpanded ? 'sidebar.foldAgents' : 'sidebar.unfoldAgents')}
+              aria-expanded={isExpanded}
+              onClick={toggle}
+            >
+              {isExpanded ? <ChevronDownIcon size={18} /> : <ChevronRightIcon size={18} />}
+            </IconButton>
+          ) : null}
+        </span>
       </div>
       {hasAgents && isExpanded ? (
-        <div className="workspace-space-group__branch">
-          <SidebarAgentItems
-            workspaceId={workspaceId}
-            groupId={group.agents.length > 1 ? group.id : null}
-            agentItems={group.agents}
-            currentNodeId={currentNodeId}
-            onSelectAgentNode={onSelectAgentNode}
-            onOpenProjectContextMenu={onOpenProjectContextMenu}
-            onRestoreSidebarItem={onRestoreSidebarItem}
-          />
-        </div>
+        <SidebarAgentItems
+          workspaceId={workspaceId}
+          groupId={group.agents.length > 1 ? group.id : null}
+          agentItems={group.agents}
+          currentNodeId={currentNodeId}
+          onSelectAgentNode={onSelectAgentNode}
+          onOpenProjectContextMenu={onOpenProjectContextMenu}
+          onRestoreSidebarItem={onRestoreSidebarItem}
+        />
       ) : null}
     </div>
   )
 }
 
+/** A project's Spaces with the Agents in each, then the Agents that sit in no Space. */
 export function SidebarWorkspaceNavigation({
   tree,
   isActive,
@@ -264,49 +233,40 @@ export function SidebarWorkspaceNavigation({
   collapsedSpaceGroupIds: Record<string, boolean>
   onToggleSpaceGroup: (groupKey: string) => void
 }): React.JSX.Element {
-  const { workspace } = tree
-  const rootAgents = tree.projectRootGroup.agents
+  const { workspace, projectRootGroup, spaceGroups } = tree
+  const spaceIdInView = useRootSpaceIdInView(isActive ? workspace : null)
   // The same worktree listing the canvas's Space frames read (one listing per repository).
   const worktrees = useProjectWorktrees(workspace)
+  const renderGroup = (group: SidebarSpaceGroupModel): React.JSX.Element => (
+    <SpaceGroup
+      key={group.id}
+      branch={
+        group.space
+          ? resolveSpaceBranch(worktrees, workspace.path, group.space.directoryPath)
+          : null
+      }
+      workspaceId={workspace.id}
+      group={group}
+      isActive={!currentNodeId && group.id === spaceIdInView}
+      currentNodeId={isActive ? currentNodeId : null}
+      isExpanded={collapsedSpaceGroupIds[`${workspace.id}:${group.id}`] !== true}
+      onToggleSpaceGroup={onToggleSpaceGroup}
+      {...navigationProps}
+    />
+  )
 
   return (
     <div
       className="workspace-item__spaces"
       data-testid={`workspace-project-navigation-${workspace.id}`}
     >
-      {rootAgents.length > 0 ? (
-        <SidebarAgentItems
-          workspaceId={workspace.id}
-          groupId={rootAgents.length > 1 ? tree.projectRootGroup.id : null}
-          agentItems={rootAgents}
-          currentNodeId={isActive ? currentNodeId : null}
-          onSelectAgentNode={navigationProps.onSelectAgentNode}
-          onOpenProjectContextMenu={navigationProps.onOpenProjectContextMenu}
-          onRestoreSidebarItem={navigationProps.onRestoreSidebarItem}
-        />
-      ) : null}
       <SortableContext
-        items={tree.spaceGroups.map(group => createSpaceSortableId(workspace.id, group.id))}
+        items={spaceGroups.map(group => createSpaceSortableId(workspace.id, group.id))}
         strategy={verticalListSortingStrategy}
       >
-        {tree.spaceGroups.map(group => (
-          <SpaceGroup
-            key={group.id}
-            branch={
-              group.space
-                ? resolveSpaceBranch(worktrees, workspace.path, group.space.directoryPath)
-                : null
-            }
-            workspaceId={workspace.id}
-            group={group}
-            isActive={isActive && !currentNodeId && group.id === workspace.activeSpaceId}
-            currentNodeId={isActive ? currentNodeId : null}
-            isExpanded={collapsedSpaceGroupIds[`${workspace.id}:${group.id}`] !== true}
-            onToggleSpaceGroup={onToggleSpaceGroup}
-            {...navigationProps}
-          />
-        ))}
+        {spaceGroups.map(renderGroup)}
       </SortableContext>
+      {projectRootGroup.agents.length > 0 ? renderGroup(projectRootGroup) : null}
     </div>
   )
 }
@@ -316,44 +276,33 @@ export function WorkspaceItemOverlay({
 }: {
   tree: SidebarProjectTreeModel
 }): React.JSX.Element {
+  const { iconId, name } = tree.workspace
   return (
     <div
-      className="workspace-project-rail__drag-overlay"
+      className="workspace-sidebar__row workspace-sidebar__row--project workspace-sidebar__row--overlay"
       data-testid="workspace-sidebar-drag-overlay"
       data-cove-sidebar-drag-kind="project"
     >
-      <ProjectIcon
-        iconId={tree.workspace.iconId}
-        isExpanded
-        className="workspace-item__folder-icon"
-      />
-      <span>{tree.workspace.name}</span>
+      <span className="workspace-sidebar__select">
+        {iconId ? <ProjectIcon iconId={iconId} className="workspace-item__icon" /> : null}
+        <span className="workspace-item__name">{name}</span>
+      </span>
     </div>
   )
 }
 
-export function SpaceItemOverlay({
-  group,
-}: {
-  group: SidebarSpaceGroupModel
-  isExpanded?: boolean
-}): React.JSX.Element {
-  const { t } = useTranslation()
+export function SpaceItemOverlay({ group }: { group: SidebarSpaceGroupModel }): React.JSX.Element {
   return (
     <div
-      className="workspace-space-group workspace-space-group--drag-overlay"
+      className="workspace-sidebar__row workspace-sidebar__row--overlay workspace-space-item"
       data-testid="workspace-sidebar-drag-overlay"
       data-cove-label-color={group.labelColor ?? undefined}
       data-cove-sidebar-drag-kind="space"
     >
-      <div className="workspace-space-item workspace-space-item--drag-overlay">
-        <span className="workspace-space-item__select">
-          {group.kind === 'project-root' ? <LayoutIcon size={18} /> : <FocusIcon size={18} />}
-          <span className="workspace-space-item__name">
-            {group.kind === 'project-root' ? t('sidebar.rootCanvas') : group.name}
-          </span>
-        </span>
-      </div>
+      <span className="workspace-sidebar__select">
+        <span className="workspace-space-item__mark" />
+        <span className="workspace-space-item__name">{group.name}</span>
+      </span>
     </div>
   )
 }

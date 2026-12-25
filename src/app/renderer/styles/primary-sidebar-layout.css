@@ -1,15 +1,7 @@
-.app-shell {
-  --cove-primary-sidebar-expanded-width: 332px;
-}
-
 .app-shell--mobile-navigation {
   --cove-primary-sidebar-width: 0px;
   --cove-app-header-height: 52px;
   transition: none;
-}
-
-.app-header__navigation-button {
-  -webkit-app-region: no-drag;
 }
 
 .primary-sidebar-backdrop {
@@ -22,8 +14,6 @@
 }
 
 .primary-sidebar-drawer {
-  --cove-primary-sidebar-rail-width: 72px;
-  --cove-primary-sidebar-expanded-width: 100%;
   width: min(360px, calc(100vw - 48px));
   height: 100%;
   min-height: 0;
@@ -47,56 +37,41 @@
 }
 
 @media (max-width: 720px) {
-  .workspace-sidebar--mobile .workspace-space-item__toggle {
-    flex-basis: 44px;
-  }
   .app-shell--mobile-navigation .workspace-main {
     grid-column: 2;
     grid-row: 2;
   }
 
+  /* No canvas tools and no sidebar beside the canvas: the place takes what the icons leave. */
   .app-shell--mobile-navigation .app-header {
-    gap: 4px;
-    padding-block: 4px;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    --app-header-inset: var(--cove-spacing-1);
   }
 
-  .app-shell--mobile-navigation .app-header__section--right {
+  .app-shell--mobile-navigation .app-header__lead {
+    padding-left: var(--cove-spacing-1);
+  }
+
+  .app-shell--mobile-navigation .app-header__place {
+    padding-inline: 0;
+  }
+
+  .app-shell--mobile-navigation .app-header__trailing {
     gap: 0;
+    padding-left: 0;
   }
 
-  .app-shell--mobile-navigation .app-header__navigation-button,
-  .app-shell--mobile-navigation .app-header__icon-button {
+  .app-shell--mobile-navigation .app-header .cove-icon-button {
     width: 44px;
     height: 44px;
-    flex: 0 0 44px;
   }
 
-  .app-shell--mobile-navigation .app-header__center {
-    position: static;
-    transform: none;
-    min-width: 0;
-    flex: 1;
-    width: auto;
-  }
-
-  .app-shell--mobile-navigation .app-header__command-center {
-    width: 100%;
-    min-width: 0;
+  .app-shell--mobile-navigation .app-header__breadcrumb {
     height: 44px;
-    padding-inline: 8px;
-  }
-
-  .app-shell--mobile-navigation .app-header__command-center-title {
-    display: block;
-    min-width: 0;
   }
 
   .app-shell--mobile-navigation
-    :is(
-      [data-testid='app-header-report-issue'],
-      [data-testid='app-header-performance-monitor'],
-      [data-testid='app-header-fullscreen']
-    ) {
+    :is([data-testid='app-header-performance-monitor'], [data-testid='app-header-fullscreen']) {
     display: none;
   }
 }

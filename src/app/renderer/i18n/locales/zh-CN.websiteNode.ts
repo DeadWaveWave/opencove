@@ -30,6 +30,7 @@ export const zhCNWebsiteNode = {
   iframeUnavailableDetail:
     '部分网站会通过自身安全策略禁止嵌入式浏览器。需要完整访问时，请在桌面客户端使用完整浏览器。',
   enterFullscreen: '全屏',
+  asleep: '休眠',
   exitFullscreen: '退出全屏',
   close: '关闭',
   urlPlaceholder: '输入网址',

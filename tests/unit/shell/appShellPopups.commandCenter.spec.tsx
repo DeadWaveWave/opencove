@@ -1,8 +1,9 @@
 import React from 'react'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { I18nProvider } from '../../../src/app/renderer/i18n'
 import { AppShellPopups } from '../../../src/app/renderer/shell/components/AppShellPopups'
+import { EndpointOverviewProvider } from '../../../src/app/renderer/shell/components/EndpointOverviewProvider'
 import { useAppStore } from '../../../src/app/renderer/shell/store/useAppStore'
 import type { WorkspaceState } from '../../../src/contexts/workspace/presentation/renderer/types'
 
@@ -23,7 +24,10 @@ const project = {
 const noop = (): void => undefined
 const originalApi = window.opencoveApi
 
-function popups(isCommandCenterOpen: boolean): React.JSX.Element {
+function popups(
+  isCommandCenterOpen: boolean,
+  props: Partial<React.ComponentProps<typeof AppShellPopups>> = {},
+): React.JSX.Element {
   return (
     <I18nProvider>
       <AppShellPopups
@@ -40,6 +44,8 @@ function popups(isCommandCenterOpen: boolean): React.JSX.Element {
         onSelectWorkspace={noop}
         onSelectSpace={noop}
         onSelectNode={noop}
+        onNextAttention={noop}
+        onReportIssue={noop}
         isSpaceArchivesOpen={false}
         canvasInputModeSetting="auto"
         canvasWheelBehaviorSetting="zoom"
@@ -48,6 +54,7 @@ function popups(isCommandCenterOpen: boolean): React.JSX.Element {
         onCloseSpaceArchives={noop}
         isAddProjectWizardOpen={false}
         addProjectWizardAnchor={{ x: 0, y: 0 }}
+        addProjectWizardLocalPath={null}
         onCloseAddProjectWizard={noop}
         projectContextMenu={null}
         projectMountManager={null}
@@ -58,6 +65,7 @@ function popups(isCommandCenterOpen: boolean): React.JSX.Element {
         projectDeleteConfirmation={null}
         onCancelProjectDelete={noop}
         onConfirmProjectDelete={noop}
+        {...props}
       />
     </I18nProvider>
   )
@@ -124,5 +132,46 @@ describe('the command center and the projects it shows', () => {
       await new Promise(resolve => setTimeout(resolve, 50))
     })
     expect(mountListCalls()).toBe(loadedWhileClosed)
+  })
+})
+
+describe('a dropped folder', () => {
+  const createdRoots = (): unknown[] =>
+    vi
+      .mocked(window.opencoveApi.controlSurface.invoke)
+      .mock.calls.filter(call => call[0].id === 'mount.create')
+      .map(call => (call[0].payload as { rootPath: string }).rootPath)
+
+  beforeEach(() => {
+    window.opencoveApi = {
+      meta: { platform: 'linux', runtime: 'electron' },
+      workerClient: { getConfig: async () => ({ mode: 'standalone' }) },
+      controlSurface: {
+        invoke: vi.fn(async (request: { id: string }) => {
+          if (request.id === 'mount.create') {
+            throw new Error('No access to this folder')
+          }
+          return { endpoints: [] }
+        }),
+      },
+    } as unknown as typeof window.opencoveApi
+  })
+  afterEach(() => {
+    window.opencoveApi = originalApi
+  })
+
+  it('is added even while the window still says why the one before it failed', async () => {
+    const wizard = (path: string) => (
+      <EndpointOverviewProvider>
+        {popups(false, { isAddProjectWizardOpen: true, addProjectWizardLocalPath: path })}
+      </EndpointOverviewProvider>
+    )
+    const view = render(wizard('/home/me/locked'))
+    expect(await screen.findByTestId('workspace-project-create-error')).toBeTruthy()
+    expect(createdRoots()).toEqual(['/home/me/locked'])
+
+    view.rerender(wizard('/home/me/lumen'))
+
+    await waitFor(() => expect(createdRoots()).toEqual(['/home/me/locked', '/home/me/lumen']))
   })
 })

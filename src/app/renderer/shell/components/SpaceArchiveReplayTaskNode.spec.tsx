@@ -21,16 +21,12 @@ function renderArchivedTask(overrides: Partial<TaskNodeData> = {}) {
 }
 
 describe('Space archive replay: a task', () => {
-  it('reads as the task card, its window on its kind’s plate', () => {
+  it('reads as the task card in a window', () => {
     const card = renderArchivedTask()
 
     expect(card).toHaveAttribute('data-cove-part', 'window')
     expect(card).toHaveAttribute('data-cove-kind', 'task')
     expect(card).toHaveAttribute('data-task-status', 'ai_done')
-    expect(card.querySelector('[data-cove-part="window-plate"]')).toHaveAttribute(
-      'data-cove-kind',
-      'plan',
-    )
     expect(card.querySelector('.task-node__plate')).toHaveAttribute('data-cove-part', 'window-body')
     expect(within(card).getByText('Release notes')).toBeInTheDocument()
   })
@@ -38,7 +34,7 @@ describe('Space archive replay: a task', () => {
   it('shows how far the task had come, without letting it move', () => {
     const card = renderArchivedTask({ status: 'ai_done' })
 
-    const progress = within(card).getByRole('img', { name: 'Task status: AI_DONE' })
+    const progress = within(card).getByRole('img', { name: 'Task status: AI done' })
     expect(
       Array.from(progress.querySelectorAll<HTMLElement>('.task-node__step')).map(
         cell => cell.dataset.filled,
@@ -53,7 +49,7 @@ describe('Space archive replay: a task', () => {
 
     const priority = card.querySelector('.task-node__priority')
     expect(priority).toHaveClass('task-node__priority--urgent')
-    expect(priority).toHaveTextContent('URGENT')
+    expect(priority).toHaveTextContent('Urgent')
     expect(priority?.querySelector('svg[data-cove-pixel-icon="flag"]')).not.toBeNull()
     expect(
       Array.from(card.querySelectorAll('.task-node__tag')).map(tag => tag.textContent),

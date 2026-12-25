@@ -1,0 +1,20 @@
+/* A provider's brand mark, bare, in the ink of the icons beside it (create tools, menus, settings,
+   task sessions, the sidebar): no chip, no vendor colour. Window headers, cards and the command
+   center draw the same mark in the AI kind colour instead (NodeKindIcon). */
+.agent-provider-icon {
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  color: inherit;
+}
+
+/* Solid marks read heavier than the line icons around them, so they sit a little inside the box. */
+.agent-provider-icon__svg {
+  width: 82%;
+  height: 82%;
+  display: block;
+  flex-shrink: 0;
+}

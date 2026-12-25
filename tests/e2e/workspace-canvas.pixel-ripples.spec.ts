@@ -38,6 +38,8 @@ async function printOutput(window: Page) {
   const terminal = window.locator(`.react-flow__node[data-id="${TERMINAL_ID}"]`)
   // A mounted xterm can precede shell initialization; early keystrokes can be discarded.
   await expect(terminal.locator('.terminal-node__transcript')).toContainText(/[>%$#]\s*$/)
+  // Only output after a silence sends a wave (OUTPUT_SILENCE_MS), and the prompt just printed.
+  await window.waitForTimeout(3_300)
   await terminal.locator('.xterm').click()
   await expect(terminal.locator('.xterm-helper-textarea')).toBeFocused()
   await window.keyboard.type(command)

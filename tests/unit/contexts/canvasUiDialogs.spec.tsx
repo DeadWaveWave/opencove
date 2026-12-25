@@ -297,8 +297,8 @@ describe('Space target mount picker through the canvas store', () => {
     act(() => {
       commands.openDialog('nodeDeleteConfirmation', {
         nodeIds: ['node-1'],
-        primaryNodeKind: 'note',
         primaryNodeTitle: 'Note',
+        loss: 'note',
         emptyingSpaces: [],
       })
       commands.startSpaceRename('space-1', 'Space 1')

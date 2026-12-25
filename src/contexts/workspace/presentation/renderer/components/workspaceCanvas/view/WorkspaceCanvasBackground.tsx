@@ -86,6 +86,7 @@ export const WorkspaceCanvasBackground = React.memo(function WorkspaceCanvasBack
           options={effects}
           ambient={style === 'pixel'}
           ripples={effects.background && !wall}
+          patrol={!wall}
         />
       )}
     </>

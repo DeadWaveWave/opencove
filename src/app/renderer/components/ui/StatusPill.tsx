@@ -1,15 +1,16 @@
 import React from 'react'
+import { CheckIcon, PauseIcon } from '@app/renderer/components/ui/pixelIcons'
 import { classNames } from './classNames'
 
 /** Color roles, not states: callers map standby, exited and stopped to neutral. */
-export type StatusPillTone = 'working' | 'waiting' | 'neutral' | 'failed'
+export type StatusPillTone = 'working' | 'waiting' | 'finished' | 'neutral' | 'failed'
 
 export interface StatusPillProps extends React.HTMLAttributes<HTMLSpanElement> {
   tone: StatusPillTone
   children: React.ReactNode
 }
 
-/** The only place status colors appear as text: a pill that always says what the color means. */
+/** The only place status colors appear as text: a mark and the word that says what it means. */
 export function StatusPill({
   tone,
   className,
@@ -30,6 +31,8 @@ export function StatusPill({
           <i />
         </span>
       ) : null}
+      {tone === 'waiting' ? <PauseIcon size={12} aria-hidden="true" /> : null}
+      {tone === 'finished' ? <CheckIcon size={12} aria-hidden="true" /> : null}
       {children}
     </span>
   )

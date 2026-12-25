@@ -70,89 +70,61 @@ const NEUTRAL_CHROMA = [0.7, 0.75, 0.85, 0.9, 1, 1, 1, 1, 0.9, 0.85, 0.6, 0.35]
 /**
  * Glass alphas per appearance. The CSS and the worst-case contrast check read the same numbers.
  * Acrylic covers arbitrary window content rather than the wall, so it is checked against pure
- * black and white too. Window and chrome glass are lit like the prototype: a white `sheen` fading
- * down from the top edge, a specular rim (white at `rimHi` top left, `rimLo` elsewhere) and grey
- * `grain` noise at one alpha (bootstrap/installGlassGrain.ts draws it).
+ * black and white too, under grey `grain` noise at one alpha (bootstrap/installGlassGrain.ts draws
+ * it). Windows are solid (PLATE).
  */
 export const GLASS = {
   dark: {
-    frame: 0.52,
-    farTint: 0.2,
     chrome: 0.6,
     sheet: 0.72,
     acrylic: 0.76,
-    sheen: 0.065,
-    rimHi: 0.36,
-    rimLo: 0.07,
     grain: 11 / 255,
   },
   light: {
-    frame: 0.64,
-    farTint: 0.22,
     chrome: 0.66,
     sheet: 0.8,
     acrylic: 0.86,
-    sheen: 0.6,
-    rimHi: 1,
-    rimLo: 0.5,
     // One step under the prototype's 8: the lowest-contrast plugin palettes (green to cyan bases)
     // keep secondary text at 4.5:1 over the grain's mean grey.
     grain: 7 / 255,
   },
 } as const
 
-/** Pixel wall mixing weights. `cap` bounds how far a cell behind glass may move toward any colour (I6). */
+/**
+ * The canvas background: a dark (or paper) ground, its resting dots, the currents that drift
+ * under an empty canvas, and how strongly each light may move a cell toward its colour.
+ */
 export const PIXEL_WALL = {
   dark: {
-    cell: 0.205,
-    gap: 0.135,
-    cloudL: 0.34,
-    cloudC: 0.075,
-    sparkL: 0.64,
-    sparkC: 0.15,
-    cloudA: 0.55,
-    workA: 0.62,
-    cap: 0.6,
-    shimmerA: 0.18,
-    spotA: 0.45,
-    sparkA: 0.85,
-    tileJitter: 5,
-    falloff: 0,
+    cell: 0.135,
+    dot: 0.37,
+    currentL: 0.6,
+    currentC: 0.14,
+    currentA: 0.62,
+    workA: 0.92,
+    spotA: 0.34,
   },
   light: {
-    cell: 0.915,
-    gap: 0.985,
-    cloudL: 0.84,
-    cloudC: 0.07,
-    sparkL: 0.64,
-    sparkC: 0.19,
-    cloudA: 0.8,
-    workA: 0.72,
-    cap: 0.5,
-    shimmerA: 0.22,
-    spotA: 0.2,
-    sparkA: 0.9,
-    tileJitter: 9,
-    falloff: 14,
+    cell: 0.972,
+    dot: 0.8,
+    currentL: 0.7,
+    currentC: 0.1,
+    currentA: 0.6,
+    workA: 0.92,
+    spotA: 0.3,
   },
 } as const
-const CLOUD_HUES = [348, 296, 250, 200] as const
+/** The currents run deeper than the accent, toward indigo: accent-coloured light means work. */
+const CURRENT_HUE_OFFSETS = [36, 8, 64] as const
 
 /**
- * The solid reading plate under window content (owner calls, round 4): never pure black or white,
- * but a faint wash of a hue, like Material 3's tinted surfaces. Each kind of window reads on its
- * own kind's hue (KIND_PLATE); the theme's plate, at the accent's hue, is for neutral windows and
- * for every window when kind colours are off. Dark lifts the plates off the darkest neutral;
- * light settles them under white. The theme plate's chroma follows the accent's down to grey.
+ * The slab every window is made of: one solid neutral for every kind, whose own colour stays in its
+ * icon. Dark sits just off the canvas with the theme's own cast; light is a warm white, like paper.
+ * The chroma never exceeds the theme's, so a grey palette keeps grey windows.
  */
 export const PLATE = {
-  dark: { l: 0.225, c: 0.03 },
-  light: { l: 0.978, c: 0.018 },
-} as const
-const PLATE_CHROMA_PER_ACCENT = 0.25
-export const KIND_PLATE = {
-  dark: { l: 0.225, c: 0.028 },
-  light: { l: 0.978, c: 0.018 },
+  dark: { l: 0.2, c: 0.012, hue: null },
+  light: { l: 0.99, c: 0.004, hue: 85 },
 } as const
 
 export type Scale = readonly Rgb[]
@@ -232,42 +204,39 @@ export interface GeneratedTheme {
   neutral: Scale
   accent: Scale
   kinds: Record<KindFamilyId, Scale>
-  /** Each kind's reading plate (KIND_PLATE). */
-  kindPlates: Record<KindFamilyId, Rgb>
   labels: Record<LabelId, Scale>
   amber: Scale
   red: Scale
   /** Roles every surface uses. */
   roles: { canvas: Rgb; surface: Rgb; plate: Rgb; text: Rgb; textSecondary: Rgb; onAccent: Rgb }
-  pixel: { spot: Rgb; cell: Rgb; gap: Rgb; clouds: readonly Rgb[]; sparks: readonly Rgb[] }
+  pixel: { spot: Rgb; cell: Rgb; dot: Rgb; currents: readonly Rgb[] }
   ansi: Record<AnsiKey, Rgb>
   onSolid(solid: Rgb): Rgb
 }
+
+/** Kind icons are the only place a window shows its kind, so they are soft: hue without shine. */
+const KIND_GLYPH = { dark: { l: 0.76, c: 0.09 }, light: { l: 0.5, c: 0.12 } } as const
 
 export function kindRoles(theme: GeneratedTheme, id: KindFamilyId | 'neutral') {
   const dark = theme.input.appearance === 'dark'
   const s = id === 'neutral' ? theme.neutral : theme.kinds[id]
   if (id === 'neutral') {
     return {
-      tile: s[3]!,
-      line: s[6]!,
       glyph: s[10]!,
       ink: s[dark ? 9 : 8]!,
       solid: dark ? s[7]! : s[8]!,
       on: dark ? s[11]! : s[0]!,
-      far: s[dark ? 10 : 11]!,
-      plate: theme.roles.plate,
     }
   }
   return {
-    tile: dark ? s[3]! : s[2]!,
-    line: s[6]!,
-    glyph: s[10]!,
+    glyph: oklch(
+      KIND_GLYPH[theme.input.appearance].l,
+      KIND_GLYPH[theme.input.appearance].c,
+      KIND_FAMILIES[id].hue,
+    ),
     ink: s[dark ? 10 : 8]!,
     solid: s[8]!,
     on: theme.onSolid(s[8]!),
-    far: s[dark ? 10 : 11]!,
-    plate: theme.kindPlates[id],
   }
 }
 
@@ -283,19 +252,13 @@ export function generateTheme(input: ThemeInput): GeneratedTheme {
       return [id, scale(f.hue, f.chroma[ap], ap, k, { anchor: f.anchor[ap] })]
     }),
   ) as Record<KindFamilyId, Scale>
-  const kindPlates = Object.fromEntries(
-    (Object.keys(KIND_FAMILIES) as KindFamilyId[]).map(id => [
-      id,
-      oklch(KIND_PLATE[ap].l, KIND_PLATE[ap].c, KIND_FAMILIES[id].hue),
-    ]),
-  ) as Record<KindFamilyId, Rgb>
   const labels = Object.fromEntries(
     (Object.keys(LABEL_HUES) as LabelId[]).map(id => [
       id,
       scale(LABEL_HUES[id].hue, LABEL_HUES[id].chroma, ap, k, { anchor: LABEL_ANCHOR[ap] }),
     ]),
   ) as Record<LabelId, Scale>
-  const amber = scale(92, 0.17, ap, k, { anchor: dark ? 0.84 : 0.62 })
+  const amber = scale(80, 0.17, ap, k, { anchor: dark ? 0.84 : 0.62 })
   const red = scale(25, 0.19, ap, k, { anchor: dark ? 0.66 : 0.56 })
   const white: Rgb = [255, 255, 255]
   const inkDark = dark ? neutral[0]! : neutral[11]!
@@ -304,10 +267,15 @@ export function generateTheme(input: ThemeInput): GeneratedTheme {
   const P = PIXEL_WALL[ap]
   const pixel = {
     spot: accent[8]!,
-    cell: oklch(P.cell, input.baseChroma * 0.9, input.baseHue),
-    gap: oklch(P.gap, input.baseChroma * 0.6, input.baseHue),
-    clouds: CLOUD_HUES.map(h => oklch(P.cloudL, P.cloudC, h)),
-    sparks: CLOUD_HUES.map(h => oklch(P.sparkL, P.sparkC, h)),
+    cell: oklch(P.cell, input.baseChroma * (dark ? 1 : 0.35), input.baseHue),
+    dot: oklch(P.dot, input.baseChroma * 1.5, input.baseHue),
+    currents: CURRENT_HUE_OFFSETS.map(offset =>
+      oklch(
+        P.currentL,
+        Math.min(P.currentC, input.accentChroma),
+        (input.accentHue + offset + 360) % 360,
+      ),
+    ),
   }
   // ANSI: chromatic slots at fixed hues; lightness moves away from the plate as `contrast` rises.
   const ansi = {} as Record<AnsiKey, Rgb>
@@ -315,8 +283,9 @@ export function generateTheme(input: ThemeInput): GeneratedTheme {
   const brightL = dark ? 0.83 + 0.03 * k : 0.44 - 0.05 * k
   for (const [slot, [hue, chroma]] of Object.entries(ANSI_HUES)) {
     const bright = `bright${slot[0]!.toUpperCase()}${slot.slice(1)}` as AnsiKey
-    ansi[slot as AnsiKey] = oklch(normalL, chroma, hue)
-    ansi[bright] = oklch(brightL, chroma * (dark ? 0.85 : 1.1), hue)
+    // A dark window holds many coloured words at once, so there they are pastel.
+    ansi[slot as AnsiKey] = oklch(normalL, chroma * (dark ? 0.75 : 1), hue)
+    ansi[bright] = oklch(brightL, chroma * (dark ? 0.7 : 1.1), hue)
   }
   ansi.black = dark ? neutral[3]! : neutral[11]!
   ansi.brightBlack = dark ? neutral[8]! : neutral[10]!
@@ -327,7 +296,6 @@ export function generateTheme(input: ThemeInput): GeneratedTheme {
     neutral,
     accent,
     kinds,
-    kindPlates,
     labels,
     amber,
     red,
@@ -336,8 +304,8 @@ export function generateTheme(input: ThemeInput): GeneratedTheme {
       surface: dark ? neutral[1]! : neutral[0]!,
       plate: oklch(
         PLATE[ap].l,
-        Math.min(PLATE[ap].c, input.accentChroma * PLATE_CHROMA_PER_ACCENT),
-        input.accentHue,
+        Math.min(PLATE[ap].c, input.baseChroma),
+        PLATE[ap].hue ?? input.baseHue,
       ),
       text: neutral[11]!,
       textSecondary: neutral[10]!,

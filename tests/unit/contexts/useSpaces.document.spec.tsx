@@ -157,6 +157,27 @@ describe('useWorkspaceCanvasSpaces reads and writes the committed document', () 
     expect(harness.flush).toHaveBeenCalledTimes(1)
   })
 
+  it('takes the selected windows of two Spaces into one around them', async () => {
+    const [a, b] = createRowNodes(['a', 'b'])
+    const harness = createCanvasDocumentHarness({
+      nodes: [a, { ...b, position: { x: 740, y: 40 } }],
+      spaces: [space('space-a', ['a']), space('space-b', ['b'], 700)],
+    })
+    const view = renderSpaces(harness)
+    act(() => view.result.current.selection.setNodeIds(['a', 'b']))
+
+    await act(async () => {
+      view.result.current.spacesApi.createSpaceFromSelectedNodes()
+    })
+
+    expect(onShowMessage.mock.calls).toEqual([])
+    expect(harness.readStoreDocument().spaces.map(item => item.nodeIds)).toEqual([
+      [],
+      [],
+      ['a', 'b'],
+    ])
+  })
+
   it('creates a child Space in one store update and returns its id', () => {
     const terminals = createRowNodes(['t1']).map(node => ({
       ...node,
@@ -370,6 +391,22 @@ describe('useWorkspaceCanvasSpaces reads and writes the committed document', () 
         'warning',
       )
       expect(harness.readStoreDocument().spaces).toEqual([])
+    })
+
+    it('is asked for a Space around windows that only lie over another one', () => {
+      const nodes = createRowNodes(['a']).map(node => ({ ...node, position: { x: 40, y: 40 } }))
+      const harness = createCanvasDocumentHarness({ nodes, spaces: [space('space-a')] })
+      const view = renderSpaces(harness)
+      act(() => view.result.current.selection.setNodeIds(['a']))
+      harness.notifications.mockClear()
+
+      act(() => view.result.current.spacesApi.createSpaceFromSelectedNodes())
+
+      expect(harness.notifications).not.toHaveBeenCalled()
+      expect(onShowMessage).toHaveBeenCalledExactlyOnceWith(
+        'messages.childSpaceRequiresParent',
+        'warning',
+      )
     })
 
     it('has no parent Space for a child', () => {

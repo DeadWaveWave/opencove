@@ -24,9 +24,13 @@ export function createFixture(register: (window: BrowserWindow) => () => void) {
   mocks.owner.mockReturnValue(window)
   mocks.all.mockReturnValue([contents])
   const dispose = register(window as unknown as BrowserWindow)
-  const key = (type: string, value = 'q') => {
+  const key = (
+    type: string,
+    value = 'q',
+    { shift = false, from = contents }: { shift?: boolean; from?: EventEmitter } = {},
+  ) => {
     const preventDefault = vi.fn()
-    contents.emit(
+    from.emit(
       'before-input-event',
       { preventDefault },
       {
@@ -34,7 +38,7 @@ export function createFixture(register: (window: BrowserWindow) => () => void) {
         key: value,
         meta: process.platform === 'darwin',
         control: process.platform !== 'darwin',
-        shift: false,
+        shift,
         alt: false,
         isAutoRepeat: false,
       },

@@ -1,27 +1,21 @@
 import React from 'react'
 import { agentAttentionLabelKey } from '@contexts/workspace/presentation/renderer/utils/agentAttentionLabel'
-import {
-  CircleIcon,
-  EyeOffIcon,
-  MoreIcon,
-  PauseIcon,
-  PinIcon,
-} from '@app/renderer/components/ui/pixelIcons'
+import { EyeOffIcon, MoreIcon, PinIcon } from '@app/renderer/components/ui/pixelIcons'
+import { IconButton } from '@app/renderer/components/ui/IconButton'
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { useTranslation } from '@app/renderer/i18n'
 import { AGENT_PROVIDER_LABEL } from '@contexts/settings/domain/agentSettings'
-import { KindTile } from '@app/renderer/components/ui/KindTile'
 import { toRelativeTime } from '../utils/format'
 import type { SidebarAgentItemModel } from '../utils/sidebarAgents'
 import type { ProjectContextMenuState } from '../types'
+import { AgentStatusMark, type AgentMarkState } from './AgentStatusMark'
 import { createAgentSortableId, sidebarSortableTransition } from './SidebarDnd'
 import { resolveAgentTreatedProvider } from '@contexts/workspace/presentation/renderer/utils/terminalAgentOverlay'
 import {
   resolveAgentPresentation,
   resolveAgentPresentationProvider,
 } from '@contexts/workspace/presentation/renderer/utils/agentPresentation'
-import { resolveAgentTitlePresentation } from '@contexts/workspace/presentation/renderer'
 import { NodeKindIcon } from '@contexts/workspace/presentation/renderer/components/shared/NodeKindIcon'
 import { useAppStore } from '../store/useAppStore'
 import {
@@ -30,17 +24,6 @@ import {
 } from '@contexts/settings/domain/sidebarViewSettings'
 
 type TranslateFn = ReturnType<typeof useTranslation>['t']
-
-/** The row names a session as its window does: "New session" until it has a real title. */
-function resolveSidebarAgentTitle(item: SidebarAgentItemModel, t: TranslateFn): string {
-  if (item.followsLinkedTask) {
-    return item.displayTitle
-  }
-  const presentation = resolveAgentTitlePresentation(item.node.data, t('common.defaultModel'))
-  return presentation?.kind === 'placeholder'
-    ? t('terminalNode.newSessionTitle')
-    : item.displayTitle
-}
 
 /** An Agent that is not running says what its window says: ended, failed or stopped, not "standby". */
 function resolveSidebarAgentStatusLabel(
@@ -64,25 +47,33 @@ function resolveSidebarAgentStatusLabel(
   }
 }
 
+/** What the row's right end shows; an Agent at rest shows nothing. */
+function resolveSidebarAgentMark(item: SidebarAgentItemModel, tone: string): AgentMarkState | null {
+  if (item.status === 'waiting') {
+    return item.needsYouSinceMs === undefined ? 'waiting' : 'finished'
+  }
+  return item.status === 'working' ? 'working' : tone === 'failed' ? 'failed' : null
+}
+
 function SidebarAgentItemContent({ item }: { item: SidebarAgentItemModel }): React.JSX.Element {
   const { t } = useTranslation()
   const { text: statusText, tone } = resolveSidebarAgentStatusLabel(item, t)
-  const StatusIcon =
-    item.status === 'working' ? null : item.status === 'waiting' ? PauseIcon : CircleIcon
+  const mark = resolveSidebarAgentMark(item, tone)
 
   return (
     <>
-      <KindTile kind="ai" size="sm" className="workspace-agent-item__kind">
-        <NodeKindIcon kind="agent" provider={resolveAgentPresentationProvider(item.node.data)} />
-      </KindTile>
-      <span className="workspace-agent-item__copy">
-        <span className="workspace-agent-item__title">{resolveSidebarAgentTitle(item, t)}</span>
-        <span
-          className={`workspace-agent-item__status workspace-agent-item__status--agent workspace-agent-item__status--${tone}`}
-          title={statusText}
-        >
-          {StatusIcon ? <StatusIcon size={12} /> : null}
-          <span className="workspace-agent-item__status-label">{statusText}</span>
+      <NodeKindIcon
+        kind="agent"
+        provider={resolveAgentPresentationProvider(item.node.data)}
+        className="workspace-agent-item__kind"
+      />
+      <span className="workspace-agent-item__title">{item.displayTitle}</span>
+      <span
+        className={`workspace-sidebar__rest workspace-agent-item__status workspace-agent-item__status--${tone}`}
+      >
+        {mark ? <AgentStatusMark state={mark} sessionId={item.node.data.sessionId} /> : null}
+        <span className="workspace-agent-item__status-label cove-visually-hidden">
+          {statusText}
         </span>
       </span>
     </>
@@ -136,19 +127,19 @@ function SidebarAgentItem({
         opacity: isDragging ? 0.4 : 1,
       }}
       data-cove-part="sidebar-agent"
-      className={`workspace-agent-item workspace-agent-item--sidebar${isDragging ? ' workspace-agent-item--dragging' : ''}`}
+      className="workspace-sidebar__row workspace-sidebar__row--agent workspace-agent-item"
       data-cove-label-color={effectiveLabelColor ?? undefined}
       data-sidebar-hidden={item.sidebarHidden || undefined}
     >
       <button
         type="button"
-        className="workspace-agent-item__select"
+        className="workspace-sidebar__select workspace-agent-item__select"
         data-testid={`workspace-agent-item-${workspaceId}-${node.id}`}
         data-cove-label-color={effectiveLabelColor ?? undefined}
         aria-current={isCurrent ? 'location' : undefined}
         title={[
           provider ? AGENT_PROVIDER_LABEL[provider] : t('sidebar.fallbackAgentLabel'),
-          resolveSidebarAgentTitle(item, t),
+          item.displayTitle,
           resolveSidebarAgentStatusLabel(item, t).text,
           toRelativeTime(node.data.startedAt),
         ].join(' · ')}
@@ -162,51 +153,55 @@ function SidebarAgentItem({
       >
         <SidebarAgentItemContent item={item} />
       </button>
-      {isPinned ? (
-        <button
-          type="button"
-          className="workspace-sidebar__more workspace-agent-item__pin"
-          data-testid={`workspace-agent-unpin-${workspaceId}-${node.id}`}
-          aria-label={t('projectContextMenu.unpinAgent')}
-          title={t('projectContextMenu.unpinAgent')}
-          onClick={event => {
-            event.preventDefault()
-            event.stopPropagation()
-            useAppStore.getState().setAgentSettings(previous => ({
-              ...previous,
-              sidebarView: setSidebarAgentPinned(previous.sidebarView, workspaceId, node.id, false),
-            }))
-          }}
-        >
-          <PinIcon size={18} />
-        </button>
-      ) : null}
-      {item.sidebarHidden && !item.sidebarHiddenBySpace ? (
-        <button
-          type="button"
-          className="workspace-sidebar__more workspace-sidebar__restore"
-          data-testid={`workspace-agent-restore-${workspaceId}-${node.id}`}
-          aria-label={`${t('sidebar.restore')}: ${displayTitle}`}
-          title={t('sidebar.restore')}
-          onClick={() => onRestoreSidebarItem?.('agent', node.id, displayTitle)}
-        >
-          <EyeOffIcon size={18} />
-        </button>
-      ) : !item.sidebarHiddenBySpace ? (
-        <button
-          type="button"
-          className="workspace-sidebar__more workspace-sidebar__row-more"
-          data-testid={`workspace-agent-more-${workspaceId}-${node.id}`}
-          aria-label={`${t('sidebar.agentMore')}: ${displayTitle}`}
-          title={t('sidebar.agentMore')}
-          onClick={event => {
-            const rect = event.currentTarget.getBoundingClientRect()
-            openMenu(rect.right, rect.bottom)
-          }}
-        >
-          <MoreIcon size={18} />
-        </button>
-      ) : null}
+      <span className="workspace-sidebar__actions">
+        {isPinned ? (
+          <IconButton
+            size="xs"
+            className="workspace-sidebar__action workspace-agent-item__pin"
+            data-testid={`workspace-agent-unpin-${workspaceId}-${node.id}`}
+            label={t('projectContextMenu.unpinAgent')}
+            onClick={() => {
+              useAppStore.getState().setAgentSettings(previous => ({
+                ...previous,
+                sidebarView: setSidebarAgentPinned(
+                  previous.sidebarView,
+                  workspaceId,
+                  node.id,
+                  false,
+                ),
+              }))
+            }}
+          >
+            <PinIcon size={18} />
+          </IconButton>
+        ) : null}
+        {item.sidebarHiddenBySpace ? null : item.sidebarHidden ? (
+          <IconButton
+            size="xs"
+            className="workspace-sidebar__action"
+            data-testid={`workspace-agent-restore-${workspaceId}-${node.id}`}
+            label={`${t('sidebar.restore')}: ${displayTitle}`}
+            title={t('sidebar.restore')}
+            onClick={() => onRestoreSidebarItem?.('agent', node.id, displayTitle)}
+          >
+            <EyeOffIcon size={18} />
+          </IconButton>
+        ) : (
+          <IconButton
+            size="xs"
+            className="workspace-sidebar__action"
+            data-testid={`workspace-agent-more-${workspaceId}-${node.id}`}
+            label={`${t('sidebar.agentMore')}: ${displayTitle}`}
+            title={t('sidebar.agentMore')}
+            onClick={event => {
+              const rect = event.currentTarget.getBoundingClientRect()
+              openMenu(rect.right, rect.bottom)
+            }}
+          >
+            <MoreIcon size={18} />
+          </IconButton>
+        )}
+      </span>
     </div>
   )
 }
@@ -227,7 +222,6 @@ export function SidebarAgentItems({
   onSelectAgentNode: (workspaceId: string, nodeId: string) => void
   onOpenProjectContextMenu: (state: ProjectContextMenuState) => void
   onRestoreSidebarItem?: (kind: 'space' | 'agent', id: string, name: string) => void
-  showOwningSpacePill?: boolean
 }): React.JSX.Element | null {
   if (agentItems.length === 0) {
     return null
@@ -264,17 +258,15 @@ export function SidebarAgentItemOverlay({
   item,
 }: {
   item: SidebarAgentItemModel
-  showOwningSpacePill?: boolean
 }): React.JSX.Element {
   return (
     <div
-      data-cove-part="sidebar-agent"
-      className="workspace-agent-item workspace-agent-item--sidebar workspace-agent-item--drag-overlay"
+      className="workspace-sidebar__row workspace-sidebar__row--overlay workspace-agent-item"
       data-testid="workspace-sidebar-drag-overlay"
       data-cove-label-color={item.effectiveLabelColor ?? undefined}
       data-cove-sidebar-drag-kind="agent"
     >
-      <span className="workspace-agent-item__select">
+      <span className="workspace-sidebar__select">
         <SidebarAgentItemContent item={item} />
       </span>
     </div>

@@ -1,8 +1,6 @@
 /*
- * Toggle tile (components/ui/ToggleTile.tsx): a quick switch in a control center. A raised pixel
- * face holds the icon and a light in its corner, the name sits underneath. On fills the face with
- * the accent and lights the light; off is a neutral fill with the light dark. Pressing sinks the
- * face 2px. The face is clipped to stepped corners, so its focus ring is drawn inside.
+ * Toggle tile (components/ui/ToggleTile.tsx): a quick switch in a control center. The face holds
+ * the icon, the name sits underneath; on tints the face with the accent.
  */
 .cove-toggle-tile {
   display: flex;
@@ -24,28 +22,15 @@
   place-items: center;
   width: 44px;
   height: 44px;
-  background: var(--cove-pixel-fill);
-  box-shadow: var(--cove-pixel-raised);
-  clip-path: var(--cove-pixel-corners);
+  border-radius: var(--cove-radius-sm);
+  background: var(--cove-surface-hover);
   color: var(--cove-text);
+  transition: background-color var(--cove-motion-fast) var(--cove-ease-standard);
 }
 
-.cove-toggle-tile__icon {
-  display: inline-flex;
-}
-
-.cove-toggle-tile__icon > svg {
+.cove-toggle-tile__face > svg {
   width: var(--cove-icon-size-lg);
   height: var(--cove-icon-size-lg);
-}
-
-.cove-toggle-tile__light {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 4px;
-  height: 4px;
-  background: color-mix(in srgb, var(--cove-text) 24%, transparent);
 }
 
 .cove-toggle-tile__label {
@@ -61,7 +46,7 @@
 }
 
 .cove-toggle-tile:hover:not(:disabled) .cove-toggle-tile__face {
-  background: var(--cove-pixel-fill-hover);
+  background: color-mix(in srgb, var(--cove-text) 12%, transparent);
 }
 
 .cove-toggle-tile:hover:not(:disabled) {
@@ -74,22 +59,8 @@
 
 .cove-toggle-tile[data-state='on'] .cove-toggle-tile__face,
 .cove-toggle-tile[data-state='on']:hover:not(:disabled) .cove-toggle-tile__face {
-  background: var(--cove-accent);
-  color: var(--cove-accent-foreground);
-}
-
-.cove-toggle-tile[data-state='on'] .cove-toggle-tile__light {
-  background: var(--cove-accent-foreground);
-  /* Switching on blinks the light twice, then it holds. */
-  animation: cove-pixel-blink 160ms steps(1, end) 2;
-}
-
-.cove-toggle-tile:active:not(:disabled) .cove-toggle-tile__face {
-  box-shadow: var(--cove-pixel-pressed);
-}
-
-.cove-toggle-tile:active:not(:disabled) .cove-toggle-tile__icon {
-  transform: translateY(2px);
+  background: color-mix(in srgb, var(--cove-accent) 24%, transparent);
+  color: var(--cove-accent-text);
 }
 
 .cove-toggle-tile:focus-visible {
@@ -98,7 +69,7 @@
 
 .cove-toggle-tile:focus-visible .cove-toggle-tile__face {
   outline: 2px solid var(--cove-focus-ring);
-  outline-offset: -2px;
+  outline-offset: 2px;
 }
 
 .cove-toggle-tile:disabled {
@@ -106,8 +77,11 @@
   opacity: 0.48;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .cove-toggle-tile[data-state='on'] .cove-toggle-tile__light {
-    animation: none;
+/* The tint is blanked when the system picks the colours; its own selection colours stay. */
+@media (forced-colors: active) {
+  .cove-toggle-tile[data-state='on'] .cove-toggle-tile__face,
+  .cove-toggle-tile[data-state='on']:hover:not(:disabled) .cove-toggle-tile__face {
+    background: Highlight;
+    color: HighlightText;
   }
 }

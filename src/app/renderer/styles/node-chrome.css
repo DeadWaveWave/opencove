@@ -29,11 +29,9 @@
   background-image: var(--cove-node-background-image);
 }
 
-/* Lit glass: a specular rim lit from the top left (--cove-node-rim), in generated families only.
-   Frames clip at the padding box, so the 1px ring sits just inside the border rather than over it
-   as in the prototype. It paints above window content, so a tinted header cannot hide it, and
-   below the label flag and the drag surface. */
-:root[data-cove-family='cove']
+/* The window you work in is a touch lighter. The veil lies over the whole slab because a terminal
+   paints its own background, which a lighter frame could not reach. */
+.react-flow__node
   :is(
     .terminal-node,
     .cove-canvas-node-window,
@@ -41,20 +39,14 @@
     .role-node,
     .note-node,
     .document-node,
-    .folder-node,
-    .website-node
-  )::before {
+    .folder-node
+  ):is(:focus-within, .terminal-node--selected-surface)::before {
   content: '';
   position: absolute;
   inset: 0;
   z-index: 3;
-  padding: 1px;
   border-radius: var(--cove-node-inner-radius);
-  background: var(--cove-node-rim);
-  mask:
-    linear-gradient(var(--cove-mask-opaque) 0 0) content-box exclude,
-    linear-gradient(var(--cove-mask-opaque) 0 0);
-  opacity: 0.72;
+  background: var(--cove-node-focus-veil);
   pointer-events: none;
 }
 
@@ -73,13 +65,6 @@
   font-weight: 500;
 }
 
-.workspace-canvas .react-flow__node.selected :is(.role-node, .document-node, .folder-node),
-.workspace-canvas :is(.role-node, .document-node, .folder-node):focus-within,
-.workspace-canvas :is(.role-node, .document-node, .folder-node)[data-cove-focus-transition='true'] {
-  border-color: var(--cove-node-selection-border);
-  box-shadow: var(--cove-node-shadow-focus, var(--cove-node-selection-shadow));
-}
-
 :is(
   .terminal-node__header,
   .cove-canvas-node-window__header,
@@ -87,8 +72,7 @@
   .role-node__header,
   .note-node__header,
   .document-node__header,
-  .website-node__header,
-  .image-node__header
+  .website-node__header
 ) {
   height: var(--cove-node-header-height);
   flex-shrink: 0;

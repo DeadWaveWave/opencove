@@ -4,9 +4,8 @@ import { PIXEL_EFFECTS_DISABLED } from './workspace-canvas.pixel-effects.helpers
 
 /**
  * The largest channel step (0-255) between neighbouring screen rows within 4px of a window
- * header's bottom edge, across the frame's width. The header's dithered fades move up to 3 levels
- * from row to row; a rule, a plate edge, or a header layer that stops near the header's bottom (in
- * its clear 1px rule or at its edge) is a step of 9 or more.
+ * header's bottom edge, across the frame's width. Header and body are one flat slab; a rule or a
+ * layer that ends at the header is a step of 9 or more.
  */
 async function readHeaderSeamStep(window: Page, node: Locator): Promise<number> {
   const box = await node.locator('[data-cove-part="window-header"]').evaluate(header => {
@@ -43,9 +42,9 @@ async function readHeaderSeamStep(window: Page, node: Locator): Promise<number> 
 }
 
 /**
- * A terminal draws on the reading plate only when its xterm is transparent (macOS by default).
- * Opaque terminals (Windows and Linux by default) and solid windows fill the plate with the
- * terminal colour, and the header must fade into that colour instead.
+ * A terminal draws on the slab only when its xterm is transparent (macOS by default). Opaque
+ * terminals (Windows and Linux by default) and the solid material fill their own background,
+ * which has to be the slab's colour.
  */
 const TERMINAL_CASES = [
   { terminalBackground: 'transparent' },
@@ -57,7 +56,7 @@ const SEAM_CASES = (['dark', 'light'] as const).flatMap(uiTheme =>
 )
 
 test.describe('Workspace Canvas - Seamless window header', () => {
-  test('header and reading plate meet without a visible line in dark and light', async () => {
+  test('header and body meet without a visible line in dark and light', async () => {
     const { electronApp, window } = await launchApp()
 
     try {
@@ -104,13 +103,6 @@ test.describe('Workspace Canvas - Seamless window header', () => {
         await expect
           .poll(() => window.evaluate(() => document.documentElement.dataset.coveTheme ?? null))
           .toBe(uiTheme)
-        // Texture is not a seam: the canvas grid shows through the glass and the glass has grain,
-        // and either can differ from one screen row to the next. Both are switched off so only a
-        // line where the header ends can register.
-        await window.addStyleTag({
-          content: `.react-flow__background { display: none; }
-            :root { --cove-glass-grain-dark: none !important; --cove-glass-grain-light: none !important; }`,
-        })
 
         const terminalNode = window.locator('.terminal-node').first()
         await expect(terminalNode.locator('[data-cove-part="window-body"]')).toHaveAttribute(
@@ -124,16 +116,14 @@ test.describe('Workspace Canvas - Seamless window header', () => {
         for (const node of nodes) {
           await expect(node).toBeVisible()
           const body = node.locator('[data-cove-part="window-body"]')
-          // The plate is as far from the frame's right edge as from its left (a note's plate is
-          // its textarea, which once ran 12px wide and touched the right edge).
+          // The body is as far from the frame's right edge as from its left.
           const gaps = await body.evaluate(element => {
             const frame = element.closest('[data-cove-part="window"]')!.getBoundingClientRect()
-            const plate = element.getBoundingClientRect()
-            return { left: plate.left - frame.left, right: frame.right - plate.right }
+            const content = element.getBoundingClientRect()
+            return { left: content.left - frame.left, right: frame.right - content.right }
           })
           expect(Math.abs(gaps.left - gaps.right)).toBeLessThanOrEqual(0.5)
-          // No rule under the header, no top edge or corners on the plate, and nothing in the
-          // header (its kind wash included) that stops at the header's bottom edge.
+          // No rule under the header, and no top edge or corners on the body.
           await expect(body).toHaveCSS('border-top-left-radius', '0px')
           expect(
             await readHeaderSeamStep(window, node),

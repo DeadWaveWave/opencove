@@ -7,11 +7,17 @@ export type FloatingMessageState = {
   tone: WorkspaceCanvasMessageTone
 } | null
 
-export function useFloatingMessage({
-  timeoutMs = 3200,
-}: {
-  timeoutMs?: number
-} = {}): {
+const SHORTEST_MS = 3_200
+const LONGEST_MS = 12_000
+
+/** As long as it takes to notice and read; a wide character says about as much as three others. */
+function readingTimeMs(text: string): number {
+  const wide = text.match(/[\u2e80-\uffef]/gu)?.length ?? 0
+  const reading = 1_200 + wide * 160 + (text.length - wide) * 55
+  return Math.min(LONGEST_MS, Math.max(SHORTEST_MS, reading))
+}
+
+export function useFloatingMessage(): {
   floatingMessage: FloatingMessageState
   showMessage: (message: string, tone?: WorkspaceCanvasMessageTone) => void
 } {
@@ -24,12 +30,12 @@ export function useFloatingMessage({
 
     const timeoutId = window.setTimeout(() => {
       setFloatingMessage(current => (current?.id === floatingMessage.id ? null : current))
-    }, timeoutMs)
+    }, readingTimeMs(floatingMessage.text))
 
     return () => {
       window.clearTimeout(timeoutId)
     }
-  }, [floatingMessage, timeoutMs])
+  }, [floatingMessage])
 
   const showMessage = useCallback(
     (message: string, tone: WorkspaceCanvasMessageTone = 'info'): void => {

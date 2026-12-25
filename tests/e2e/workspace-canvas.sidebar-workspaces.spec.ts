@@ -13,7 +13,7 @@ test.describe('Workspace Canvas - Sidebar Workspaces', () => {
     try {
       await seedWorkspaceState(window, {
         activeWorkspaceId: 'workspace-scroll-0',
-        workspaces: Array.from({ length: 24 }, (_, index) => ({
+        workspaces: Array.from({ length: 40 }, (_, index) => ({
           id: `workspace-scroll-${index}`,
           name: `workspace-scroll-${index}`,
           path: `${testWorkspacePath}-scroll-${index}`,
@@ -24,7 +24,7 @@ test.describe('Workspace Canvas - Sidebar Workspaces', () => {
       const sidebar = window.locator('.workspace-sidebar')
       const sidebarList = window.locator('.workspace-sidebar__list')
       const settingsButton = window.locator('[data-testid="app-header-settings"]')
-      const lastWorkspace = window.getByTestId('workspace-item-workspace-scroll-23')
+      const lastWorkspace = window.getByTestId('workspace-item-workspace-scroll-39')
 
       await expect(settingsButton).toBeVisible()
 
@@ -56,7 +56,7 @@ test.describe('Workspace Canvas - Sidebar Workspaces', () => {
       )
       expect(pageMetrics.bodyScrollHeight).toBeLessThanOrEqual(pageMetrics.bodyClientHeight + 1)
       await expect(lastWorkspace).toBeVisible()
-      await expect(lastWorkspace).toHaveAccessibleName('workspace-scroll-23')
+      await expect(lastWorkspace).toHaveAccessibleName('workspace-scroll-39')
       await expect(sidebar).toBeVisible()
       await expect(settingsButton).toBeVisible()
     } finally {
@@ -137,7 +137,7 @@ test.describe('Workspace Canvas - Sidebar Workspaces', () => {
     }
   })
 
-  test('shows one project navigation tree and switches its agents with the project rail', async () => {
+  test('shows one project tree, unfolds another in place and switches to its agent', async () => {
     const { electronApp, window } = await launchApp()
 
     try {
@@ -219,10 +219,10 @@ test.describe('Workspace Canvas - Sidebar Workspaces', () => {
       await expect(agentA).toBeVisible()
       await expect(agentB).toHaveCount(0)
 
-      await projectB.hover()
+      await window.getByTestId('workspace-project-unfold-workspace-b').click()
       await expect(agentB).toBeVisible()
       await expect(projectA).toHaveAttribute('aria-current', 'page')
-      await expect(agentA).toHaveCount(0)
+      await expect(agentA).toBeVisible()
       await agentB.click()
       await expect(projectB).toHaveAttribute('aria-current', 'page')
       await expect(window.locator('.terminal-node__header').first()).toContainText(
@@ -284,7 +284,7 @@ test.describe('Workspace Canvas - Sidebar Workspaces', () => {
       await expect(removeDialog).toHaveCount(0)
 
       await expect(window.locator('.workspace-item')).toHaveCount(1)
-      await expect(window.locator('.workspace-item.workspace-item--active')).toContainText(
+      await expect(window.locator('.workspace-item[aria-current="page"]')).toContainText(
         'workspace-remove-a',
       )
 

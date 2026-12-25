@@ -1,12 +1,16 @@
 import type { AgentRuntimeStatus } from '@contexts/agent/domain/types'
+import type { WallLightTone } from './wallPalette'
+import type { WallLightShape } from './wallWorkLight'
 
 /** What a window's light says (Tide): derived from its state, never stored (I7). */
 export type WorkLightState = 'idle' | 'standby' | 'working' | 'waiting' | 'failed'
 
-const LEVEL = { idle: 0.46, standby: 0.6, waiting: 0.85, failed: 0.9 }
-/** Output energy stops requesting frames once its contribution is below 0.01 (Tide nodeLight). */
+const LEVEL = { idle: 0, standby: 0, working: 0.68, waiting: 0.84, failed: 0.6 }
+/** Output energy stops requesting frames once its contribution is below 0.01. */
 export const WORK_LIGHT_FLASH_MS = 520 * Math.log(38)
 export const WORK_LIGHT_BURST_MS = 1500
+/** A finished window keeps a rim of light this long, so a glance shows what just ended. */
+export const WORK_LIGHT_DONE_MS = 20_000
 const BIRTH_MS = 700
 
 /** Stable across remeasurement and reload; windows breathe with their own phase. */
@@ -39,17 +43,18 @@ export function resolveWorkLightState(
 }
 
 export interface WorkLight {
-  /** 0–1: how strongly the window's colour reaches the cells around it. */
+  /** 0–1: how strongly the light reaches the water around the window. */
   intensity: number
-  /** Kind colour, or the waiting yellow and failure red. */
-  tone: 'kind' | 'waiting' | 'failed'
+  tone: WallLightTone
+  shape: WallLightShape
   /** Whether the light changes on its own, so the wall needs more frames. */
   animating: boolean
 }
 
 /**
- * The light's strength at `now` (ms), or a fixed level without a clock (reduced motion, a still
- * wall): no breathing, flash or flare. Bounded to [0, 1]; flashes and flares only decay.
+ * A window's light at `now` (ms), or a fixed level without a clock (reduced motion, a still
+ * wall): no breathing, flash or glow. A window that is not working casts none, except for a rim
+ * while output arrives and after its work ends. Bounded to [0, 1]; both only decay.
  */
 export function resolveWorkLight({
   state,
@@ -57,39 +62,44 @@ export function resolveWorkLight({
   outputAt,
   flashAt,
   bornAt = null,
-  seed = 0,
 }: {
   state: WorkLightState
   now: number | null
   outputAt: number | null
   flashAt: number | null
   bornAt?: number | null
-  seed?: number
 }): WorkLight {
-  const tone = state === 'waiting' ? 'waiting' : state === 'failed' ? 'failed' : 'kind'
+  const tone = state === 'waiting' || state === 'failed' ? state : 'working'
+  const shape = state === 'working' || state === 'waiting' ? state : 'glow'
+  const light: WorkLight = { intensity: LEVEL[state], tone, shape, animating: false }
   if (now === null) {
-    return { intensity: state === 'working' ? 0.8 : LEVEL[state], tone, animating: false }
+    return light
   }
-  let intensity =
-    state === 'working'
-      ? 0.78 + 0.14 * Math.sin((2 * Math.PI * now) / 2400 + seed * 6)
-      : state === 'waiting'
-        ? 0.7 + 0.3 * (0.5 + 0.5 * Math.sin((2 * Math.PI * now) / 1300))
-        : LEVEL[state]
-  let animating = state === 'working' || state === 'waiting'
+  if (state === 'working') {
+    light.animating = true
+  } else if (state === 'waiting') {
+    light.intensity += 0.08 * Math.sin((2 * Math.PI * now) / 3600)
+    light.animating = true
+  }
   const sinceOutput = outputAt === null ? Infinity : now - outputAt
   if (sinceOutput >= 0 && sinceOutput < WORK_LIGHT_FLASH_MS) {
-    intensity += 0.38 * Math.exp(-sinceOutput / 520)
-    animating = true
+    light.intensity += 0.38 * Math.exp(-sinceOutput / 520)
+    light.animating = true
   }
   const sinceFlash = flashAt === null ? Infinity : now - flashAt
-  if (sinceFlash >= 0 && sinceFlash < WORK_LIGHT_BURST_MS) {
-    intensity += 0.9 * (1 - sinceFlash / WORK_LIGHT_BURST_MS) ** 2
-    animating = true
+  if (sinceFlash >= 0 && sinceFlash < WORK_LIGHT_DONE_MS && state !== 'working') {
+    const burst = 0.5 * Math.max(0, 1 - sinceFlash / WORK_LIGHT_BURST_MS) ** 2
+    const rim = state === 'standby' ? 0.5 * (1 - sinceFlash / WORK_LIGHT_DONE_MS) : 0
+    if (burst + rim > light.intensity && state === 'standby') {
+      light.tone = 'done'
+    }
+    light.intensity += burst + rim
+    light.animating ||= burst + rim > 0
   }
   if (bornAt !== null && now - bornAt < BIRTH_MS) {
-    intensity *= Math.max(0, (now - bornAt) / BIRTH_MS)
-    animating = true
+    light.intensity *= Math.max(0, (now - bornAt) / BIRTH_MS)
+    light.animating = true
   }
-  return { intensity: Math.min(1, Math.max(0, intensity)), tone, animating }
+  light.intensity = Math.min(1, Math.max(0, light.intensity))
+  return light
 }

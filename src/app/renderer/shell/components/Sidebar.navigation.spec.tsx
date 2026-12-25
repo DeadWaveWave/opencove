@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { WorkspaceState } from '@contexts/workspace/presentation/renderer/types'
+import { useViewportSpaceStore } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/viewportSpace'
 import { useAgentAttentionStore } from '../store/useAgentAttentionStore'
 import { Sidebar } from './Sidebar'
 
@@ -92,35 +93,78 @@ function renderSidebar(overrides: Partial<React.ComponentProps<typeof Sidebar>> 
 describe('Sidebar navigation semantics', () => {
   afterEach(() => {
     useAgentAttentionStore.setState(useAgentAttentionStore.getInitialState(), true)
+    useViewportSpaceStore.setState(useViewportSpaceStore.getInitialState(), true)
   })
 
-  it('previews a project without navigation and resets preview for an external switch', () => {
-    const { props, rerender } = renderSidebar()
-    fireEvent.pointerMove(screen.getByTestId('workspace-item-remote'), { pointerType: 'mouse' })
+  it('lights the Space in the middle of the view, not the one picked last', () => {
+    const space = (id: string, parentSpaceId: string | null = null) => ({
+      id,
+      name: id,
+      directoryPath: '',
+      targetMountId: null,
+      labelColor: null,
+      nodeIds: [],
+      rect: null,
+      parentSpaceId,
+    })
+    const workspace = {
+      ...project('local'),
+      spaces: [space('picked'), space('in-view'), space('nested', 'in-view')],
+      activeSpaceId: 'picked',
+    }
+    renderSidebar({ workspaces: [workspace, project('remote')] })
+    const current = () =>
+      ['picked', 'in-view'].filter(
+        id =>
+          screen.getByTestId(`workspace-space-item-local-${id}`).getAttribute('aria-current') ===
+          'location',
+      )
+    const lookAt = (spaceId: string | null) =>
+      act(() => useViewportSpaceStore.getState().report('local', spaceId))
+    expect(current()).toEqual([])
+    lookAt('in-view')
+    expect(current()).toEqual(['in-view'])
+    lookAt('picked')
+    expect(current()).toEqual(['picked'])
+    // A nested Space has no row; the one around it is where you are.
+    lookAt('nested')
+    expect(current()).toEqual(['in-view'])
+    lookAt(null)
+    expect(current()).toEqual([])
+  })
+
+  it('unfolds another project in place without switching to it', () => {
+    const { props } = renderSidebar()
+    expect(screen.queryByTestId('workspace-project-navigation-remote')).toBeNull()
+    fireEvent.click(screen.getByTestId('workspace-project-unfold-remote'))
     expect(screen.getByTestId('workspace-project-navigation-remote')).toBeTruthy()
+    expect(screen.getByTestId('workspace-project-navigation-local')).toBeTruthy()
     expect(screen.getByTestId('workspace-item-local').getAttribute('aria-current')).toBe('page')
     expect(props.onSelectWorkspace).not.toHaveBeenCalled()
-    rerender(<Sidebar {...props} activeWorkspaceId="remote" />)
-    fireEvent.pointerMove(screen.getByTestId('workspace-item-local'), { pointerType: 'mouse' })
-    expect(screen.getByTestId('workspace-project-navigation-local')).toBeTruthy()
-    rerender(<Sidebar {...props} activeWorkspaceId="local" />)
-    expect(screen.getByTestId('workspace-project-navigation-local')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('workspace-project-unfold-remote'))
+    expect(screen.queryByTestId('workspace-project-navigation-remote')).toBeNull()
   })
 
-  it('freezes the preview while a menu is open and omits the redundant project canvas entry', () => {
-    const { props } = renderSidebar({ isMenuOpen: true })
-    fireEvent.pointerMove(screen.getByTestId('workspace-item-remote'), { pointerType: 'mouse' })
-    expect(screen.queryByTestId('workspace-project-navigation-remote')).toBeNull()
+  it('puts the current project first, whatever its place in the order', () => {
+    const { container } = renderSidebar({ activeWorkspaceId: 'remote' })
+    const projects = [...container.querySelectorAll('[data-cove-part="sidebar-project"]')]
+    expect(projects.map(element => element.getAttribute('data-testid'))).toEqual([
+      'workspace-item-remote',
+      'workspace-item-local',
+    ])
+  })
+
+  it('leaves out the project canvas while nobody works on it, and never shows a path', () => {
+    renderSidebar()
     expect(screen.queryByTestId('workspace-space-root-local')).toBeNull()
-    expect(props.onSelectWorkspace).not.toHaveBeenCalled()
     expect(screen.getByTestId('workspace-sidebar-navigation').textContent).not.toContain('/tmp/')
   })
 
   it('shows remote identity independently of the active project and opens location details', () => {
-    const { props } = renderSidebar()
-    expect(screen.queryByTestId('workspace-project-remote-local')).toBeNull()
+    const { props, rerender } = renderSidebar()
+    expect(screen.queryByTestId('workspace-sidebar-remote')).toBeNull()
     expect(screen.getByTestId('workspace-project-remote-remote')).toBeTruthy()
-    fireEvent.pointerMove(screen.getByTestId('workspace-item-remote'), { pointerType: 'mouse' })
+    rerender(<Sidebar {...props} activeWorkspaceId="remote" />)
     fireEvent.click(screen.getByTestId('workspace-sidebar-remote'))
     expect(within(screen.getByRole('note')).getByText('/srv/code')).toBeTruthy()
     expect(props.onSelectWorkspace).not.toHaveBeenCalled()
@@ -142,8 +186,10 @@ describe('Sidebar navigation semantics', () => {
         rect: null,
       },
     ]
-    renderSidebar({ workspaces: [workspace], currentNodeId: 'agent-0' })
-    expect(screen.getByTestId('workspace-project-attention-local').textContent).toBe('1')
+    const { props, rerender } = renderSidebar({
+      workspaces: [workspace, project('remote')],
+      currentNodeId: 'agent-0',
+    })
     expect(
       screen
         .getByTestId('workspace-agent-item-local-agent-0')
@@ -170,9 +216,13 @@ describe('Sidebar navigation semantics', () => {
         .getByTestId('workspace-space-item-local-space')
         .classList.contains('workspace-space-item--active'),
     ).toBe(false)
+
+    rerender(<Sidebar {...props} activeWorkspaceId="remote" />)
+    const row = screen.getByTestId('workspace-item-local')
+    expect(row.getAttribute('aria-label')).toContain('1 agent needs you')
   })
 
-  it('shows an Agent whose card you have not answered as waiting, on its row and its tile', () => {
+  it('shows an Agent whose card you have not answered as waiting, on its row and its project', () => {
     const workspace = project('local')
     workspace.nodes = [agentNode('agent-0', 'standby'), agentNode('agent-1', 'standby')]
     useAgentAttentionStore.setState({
@@ -198,8 +248,10 @@ describe('Sidebar navigation semantics', () => {
         },
       ],
     })
-    renderSidebar({ workspaces: [workspace] })
-    expect(screen.getByTestId('workspace-project-attention-local').textContent).toBe('1')
+    const { props, rerender } = renderSidebar({ workspaces: [workspace, project('remote')] })
+    rerender(<Sidebar {...props} activeWorkspaceId="remote" />)
+    expect(screen.getByTestId('workspace-project-attention-local')).toBeTruthy()
+    rerender(<Sidebar {...props} activeWorkspaceId="local" />)
 
     const row = () => screen.getByTestId('workspace-agent-item-local-agent-0')
     expect(row().querySelector('.workspace-agent-item__status--waiting')?.textContent).toBe(
@@ -210,7 +262,6 @@ describe('Sidebar navigation semantics', () => {
     )
 
     act(() => useAgentAttentionStore.getState().acknowledgeNode('local', 'agent-0'))
-    expect(screen.queryByTestId('workspace-project-attention-local')).toBeNull()
     expect(row().querySelector('.workspace-agent-item__status--standby')?.textContent).toBe(
       'Standby',
     )

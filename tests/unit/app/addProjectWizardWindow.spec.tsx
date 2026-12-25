@@ -3,7 +3,10 @@ import React from 'react'
 import { fireEvent, render as renderUi, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AddProjectWizardWindow } from '../../../src/app/renderer/shell/components/AddProjectWizardWindow'
+import type { WorkspaceState } from '../../../src/contexts/workspace/presentation/renderer/types'
 import type { WorkerEndpointOverviewDto } from '../../../src/shared/contracts/dto'
+
+const project = { id: 'lumen', name: 'lumen', path: '/home/me/lumen' } as WorkspaceState
 
 function createRemoteOverview(): WorkerEndpointOverviewDto {
   return {
@@ -88,7 +91,7 @@ describe('AddProjectWizardWindow', () => {
     render(
       <AddProjectWizardWindow
         anchor={{ x: 188, y: 72 }}
-        existingWorkspaces={[]}
+        existingWorkspaces={[project]}
         remoteWorkersEnabled
         onClose={() => undefined}
       />,
@@ -102,10 +105,39 @@ describe('AddProjectWizardWindow', () => {
     expect(selectDirectory).not.toHaveBeenCalled()
   })
 
+  it('leads with Browse until there is a folder, and asks for one before it asks for a name', () => {
+    render(
+      <AddProjectWizardWindow
+        existingWorkspaces={[project]}
+        remoteWorkersEnabled
+        onClose={() => undefined}
+      />,
+    )
+    const primary = 'cove-window__action--primary'
+    const browse = screen.getByTestId('workspace-project-create-default-local-browse')
+    const confirm = screen.getByTestId('workspace-project-create-confirm')
+    expect(browse).toHaveClass(primary)
+    expect(confirm).not.toHaveClass(primary)
+
+    fireEvent.click(confirm)
+    expect(screen.getByTestId('workspace-project-create-error')).toHaveTextContent(
+      'Choose a project folder first.',
+    )
+
+    const path = screen.getByTestId('workspace-project-create-default-local-root')
+    fireEvent.change(path, { target: { value: '/' } })
+    expect(browse).not.toHaveClass(primary)
+    expect(confirm).toHaveClass(primary)
+    fireEvent.click(confirm)
+    expect(screen.getByTestId('workspace-project-create-error')).toHaveTextContent(
+      'Choose a project folder instead of the filesystem root.',
+    )
+  })
+
   it('keeps wizard input intact when inline endpoint registration is cancelled', async () => {
     render(
       <AddProjectWizardWindow
-        existingWorkspaces={[]}
+        existingWorkspaces={[project]}
         remoteWorkersEnabled
         onClose={() => undefined}
       />,
@@ -137,7 +169,7 @@ describe('AddProjectWizardWindow', () => {
   it('closes only the child on Escape and returns focus to its trigger', async () => {
     render(
       <AddProjectWizardWindow
-        existingWorkspaces={[]}
+        existingWorkspaces={[project]}
         remoteWorkersEnabled
         onClose={() => undefined}
       />,
@@ -193,7 +225,7 @@ describe('AddProjectWizardWindow', () => {
 
     render(
       <AddProjectWizardWindow
-        existingWorkspaces={[]}
+        existingWorkspaces={[project]}
         remoteWorkersEnabled
         onClose={() => undefined}
       />,
@@ -255,7 +287,7 @@ describe('AddProjectWizardWindow', () => {
 
     render(
       <AddProjectWizardWindow
-        existingWorkspaces={[]}
+        existingWorkspaces={[project]}
         remoteWorkersEnabled
         onClose={() => undefined}
       />,

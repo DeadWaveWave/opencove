@@ -7,8 +7,24 @@ import {
 } from './workspace-canvas.helpers'
 import { findEmptyPanePoint } from './workspace-canvas.pane.helpers'
 
+const parseAlpha = (color: string): number => {
+  const rgbaMatch = color.match(/rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*([0-9.]+)\s*\)/)
+  if (rgbaMatch) {
+    return Number.parseFloat(rgbaMatch[1])
+  }
+  if (color.startsWith('rgb(')) {
+    return 1
+  }
+  // color-mix() results serialize as color(srgb r g b / a).
+  const colorMatch = color.match(/^color\([a-z-]+\s+[^/]+?(?:\/\s*([0-9.]+))?\)$/)
+  if (colorMatch) {
+    return colorMatch[1] === undefined ? 1 : Number.parseFloat(colorMatch[1])
+  }
+  return Number.NaN
+}
+
 test.describe('Workspace Canvas - Minimap & Zoom', () => {
-  test('renders subdued canvas controls and collapsible minimap', async ({
+  test('shows the minimap over the zoom controls in the sidebar and folds it away', async ({
     browserName,
   }, testInfo) => {
     const { electronApp, window } = await launchApp()
@@ -84,94 +100,39 @@ test.describe('Workspace Canvas - Minimap & Zoom', () => {
         )
         .toBe('light')
 
-      const controls = window.locator('.workspace-canvas__controls')
-      await expect(controls).toBeVisible()
+      const navigator = window
+        .getByTestId('workspace-sidebar')
+        .getByTestId('workspace-canvas-navigator')
+      await expect(navigator).toBeVisible()
+      await expect(navigator.locator('.react-flow__controls-zoomin')).toBeVisible()
 
-      const controlsOpacity = await controls.evaluate(element => {
-        return Number.parseFloat(window.getComputedStyle(element).opacity)
-      })
-      expect(controlsOpacity).toBeLessThan(0.8)
-
-      const minimapToggle = window.locator('[data-testid="workspace-minimap-toggle"]')
-      const minimap = window.locator('.workspace-canvas__minimap')
+      const minimap = navigator.locator('.workspace-canvas__minimap')
       await expect(minimap).toBeVisible()
+      await expect(minimap.locator('.react-flow__minimap-node')).toHaveCount(5)
 
-      const readMinimapOpacity = async (): Promise<number> => {
-        return await minimap.evaluate(element => {
-          return Number.parseFloat(window.getComputedStyle(element).opacity)
-        })
-      }
-
-      const minimapOpacityIdle = await readMinimapOpacity()
-      expect(minimapOpacityIdle).toBeGreaterThan(0.3)
-      expect(minimapOpacityIdle).toBeLessThan(0.8)
-
-      const parseAlpha = (color: string): number => {
-        const rgbaMatch = color.match(/rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*([0-9.]+)\s*\)/)
-        if (rgbaMatch) {
-          return Number.parseFloat(rgbaMatch[1])
-        }
-        if (color.startsWith('rgb(')) {
-          return 1
-        }
-        // color-mix() results serialize as color(srgb r g b / a).
-        const colorMatch = color.match(/^color\([a-z-]+\s+[^/]+?(?:\/\s*([0-9.]+))?\)$/)
-        if (colorMatch) {
-          return colorMatch[1] === undefined ? 1 : Number.parseFloat(colorMatch[1])
-        }
-        return Number.NaN
-      }
-
-      const minimapBackgroundColor = await minimap.evaluate(element => {
-        return window.getComputedStyle(element).backgroundColor
-      })
-      const minimapBackgroundAlpha = parseAlpha(minimapBackgroundColor)
-      expect(minimapBackgroundAlpha).toBeGreaterThan(0.55)
-      expect(minimapBackgroundAlpha).toBeLessThan(1)
-
-      const minimapNode = window.locator('.react-flow__minimap-node').first()
+      const minimapNode = minimap.locator('.react-flow__minimap-node').first()
       await expect(minimapNode).toBeVisible()
-      const minimapNodeFill = await minimapNode.evaluate(element => {
-        return window.getComputedStyle(element).fill
-      })
-      expect(minimapNodeFill).not.toBe('none')
-      const minimapNodeAlpha = parseAlpha(minimapNodeFill)
-      // Light theme minimap nodes should be visible but not overly saturated.
-      expect(minimapNodeAlpha).toBeGreaterThan(0.45)
+      const minimapNodeAlpha = parseAlpha(
+        await minimapNode.evaluate(element => window.getComputedStyle(element).fill),
+      )
+      // On the light theme a window on the map is plain ink: to be seen, and never solid.
+      expect(minimapNodeAlpha).toBeGreaterThan(0.1)
       expect(minimapNodeAlpha).toBeLessThan(0.85)
 
       const screenshotPath = testInfo.outputPath('minimap-light.png')
       await window.screenshot({ path: screenshotPath })
       await testInfo.attach('minimap-light', { path: screenshotPath, contentType: 'image/png' })
 
-      await expect(minimapToggle).toHaveCSS('visibility', 'hidden')
-
-      await window.locator('.workspace-canvas__minimap-dock').hover()
-      await expect.poll(readMinimapOpacity).toBeGreaterThan(0.9)
-      const minimapOpacityHover = await readMinimapOpacity()
-      expect(minimapOpacityHover).toBeGreaterThan(minimapOpacityIdle + 0.2)
-
-      const hoverScreenshotPath = testInfo.outputPath('minimap-light-hover.png')
-      await window.screenshot({ path: hoverScreenshotPath })
-      await testInfo.attach('minimap-light-hover', {
-        path: hoverScreenshotPath,
-        contentType: 'image/png',
-      })
-
-      await expect(minimapToggle).toBeVisible()
-      await expect(minimapToggle).toHaveCSS('visibility', 'visible')
+      const minimapToggle = navigator.getByTestId('workspace-minimap-toggle')
       await expect(minimapToggle).toHaveAttribute('aria-label', 'Hide minimap')
 
       await minimapToggle.click()
       await expect(minimap).toHaveCount(0)
-      await expect(minimapToggle).toBeVisible()
-      await expect(minimapToggle).toHaveCSS('visibility', 'visible')
+      await expect(navigator).toBeVisible()
       await expect(minimapToggle).toHaveAttribute('aria-label', 'Show minimap')
 
       await minimapToggle.click()
       await expect(minimap).toBeVisible()
-      await window.locator('.workspace-canvas .react-flow__pane').hover()
-      await expect(minimapToggle).toHaveCSS('visibility', 'hidden')
       await expect(minimapToggle).toHaveAttribute('aria-label', 'Hide minimap')
     } finally {
       await electronApp.close()

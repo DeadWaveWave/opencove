@@ -57,12 +57,6 @@ export function useAddProjectWizardCreateProject(options: {
 
       options.setError(null)
 
-      const name = (overrides?.derivedProjectName ?? options.derivedProjectName).trim()
-      if (name.length === 0) {
-        options.setError(options.t('addProjectWizard.nameRequired'))
-        return
-      }
-
       const defaultMount: PlannedMount | null =
         (overrides?.defaultLocationKind ?? options.defaultLocationKind) === 'local'
           ? (() => {
@@ -116,6 +110,12 @@ export function useAddProjectWizardCreateProject(options: {
             })()
 
       if (!defaultMount) {
+        return
+      }
+
+      const name = (overrides?.derivedProjectName ?? options.derivedProjectName).trim()
+      if (name.length === 0) {
+        options.setError(options.t('addProjectWizard.nameRequired'))
         return
       }
 

@@ -38,6 +38,11 @@ export function findActiveWorkspace(state: AppStoreState): WorkspaceState | null
   return state.workspaces.find(workspace => workspace.id === state.activeWorkspaceId) ?? null
 }
 
+/** No project to show, which means there is none: the store always shows one while it has any. */
+export function selectIsFirstRun(state: AppStoreState): boolean {
+  return findActiveWorkspace(state) === null
+}
+
 export function selectWorkspaceIds(state: AppStoreState): string[] {
   return state.workspaces.map(workspace => workspace.id)
 }

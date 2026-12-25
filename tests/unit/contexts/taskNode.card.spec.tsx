@@ -138,10 +138,10 @@ describe('Task card: status steps', () => {
     const steps = screen.getByRole('radiogroup', { name: 'Task status' })
     const radios = within(steps).getAllByRole<HTMLInputElement>('radio')
     expect(radios.map(radio => radio.getAttribute('aria-label'))).toEqual([
-      'TODO',
-      'DOING',
-      'AI_DONE',
-      'DONE',
+      'To do',
+      'Doing',
+      'AI done',
+      'Done',
     ])
     expect(radios.map(radio => radio.checked)).toEqual([false, false, true, false])
     expect(
@@ -175,7 +175,7 @@ describe('Task card: status steps', () => {
   it('keeps the status menu beside the steps', () => {
     renderTaskCard({ status: 'doing' })
 
-    expect(screen.getByTestId('task-node-status-select-trigger')).toHaveTextContent('DOING')
+    expect(screen.getByTestId('task-node-status-select-trigger')).toHaveTextContent('Doing')
     expect(screen.getByTestId('task-node-meta')).toContainElement(
       screen.getByTestId('task-node-status-select-trigger'),
     )
@@ -202,7 +202,7 @@ describe('Task card: the card itself', () => {
 
     const priority = screen.getByTestId('task-node-priority')
     expect(priority).toHaveClass('task-node__priority--urgent')
-    expect(priority).toHaveTextContent('URGENT')
+    expect(priority).toHaveTextContent('Urgent')
     expect(priority.querySelector('svg[data-cove-pixel-icon="flag"]')).not.toBeNull()
   })
 
@@ -220,7 +220,6 @@ describe('Task card: the card itself', () => {
 
     const run = screen.getByTestId('task-node-run-agent')
     expect(run).toHaveTextContent('Run')
-    expect(run.querySelector('svg[data-cove-pixel-icon="play"]')).not.toBeNull()
     fireEvent.click(run)
     expect(onRunAgent).toHaveBeenCalledTimes(1)
   })
@@ -230,9 +229,7 @@ describe('Task card: sessions as avatars', () => {
   it('says where sessions will appear before the first run', () => {
     renderTaskCard()
 
-    expect(screen.getByTestId('task-node-agent-sessions')).toHaveTextContent(
-      'No sessions yet. Run to start one.',
-    )
+    expect(screen.getByTestId('task-node-agent-sessions')).toHaveTextContent('No sessions yet')
   })
 
   it('shows each session as an avatar, the running one with a live light', () => {

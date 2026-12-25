@@ -9,7 +9,11 @@ import type {
 import type { IpcRegistrationDisposable } from './types'
 import { registerHandledIpc } from '../../../platform/ipc/registerHandledIpc'
 
-const WINDOW_CHROME_HEIGHT_PX = 36
+/** The app header (`--cove-app-header-height`), which holds the window buttons. */
+const WINDOW_CHROME_HEIGHT_PX = 44
+
+/** `hiddenInset` puts the traffic lights where a 36px header needs them; they are 14px high. */
+const TRAFFIC_LIGHT_POSITION = { x: 12, y: (WINDOW_CHROME_HEIGHT_PX - 14) / 2 }
 
 function resolveTitleBarOverlay(theme: SetWindowChromeThemeInput['theme']): TitleBarOverlay {
   return {
@@ -78,4 +82,4 @@ export function registerWindowChromeIpcHandlers(): IpcRegistrationDisposable {
   }
 }
 
-export { WINDOW_CHROME_HEIGHT_PX, resolveTitleBarOverlay }
+export { WINDOW_CHROME_HEIGHT_PX, TRAFFIC_LIGHT_POSITION, resolveTitleBarOverlay }

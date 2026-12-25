@@ -1,5 +1,10 @@
-export { normalizeAgentSettings } from './agentSettings'
-export type { StandardWindowSizeBucket } from './agentSettings'
+export {
+  AGENT_PROVIDER_LABEL,
+  normalizeAgentSettings,
+  normalizeSelectableAgentProviderOrder,
+  resolveDefaultFirstAgentProviderOrder,
+} from './agentSettings'
+export type { AgentSettings, StandardWindowSizeBucket } from './agentSettings'
 export { mergeAgentSettings } from './terminalDisplayReferenceMerge'
 export {
   agentsMayOpenWebSessions,

@@ -4,9 +4,12 @@ import {
   APP_COMMAND_IDS,
   createChordToCommandMap,
   isSupportedKeybindingChord,
+  isUnusedByTerminals,
+  resolveCommandCenterChord,
   serializeKeyChord,
   toKeyChord,
   type AppCommandId,
+  type KeyChord,
 } from '@contexts/settings/domain/keybindings'
 
 const TERMINAL_FOCUS_SCOPE_SELECTOR = '[data-cove-focus-scope="terminal"]'
@@ -58,6 +61,17 @@ function isTerminalFocusActive(target: EventTarget | null): boolean {
   return !!activeElement?.closest(TERMINAL_FOCUS_SCOPE_SELECTOR)
 }
 
+/**
+ * You answer one Agent in its terminal and go on from there: to the next one that needs you, or to
+ * any window by name. The search keeps out of the way of a key that a shell knows.
+ */
+function worksInTerminal(commandId: AppCommandId | undefined, chord: KeyChord): boolean {
+  return (
+    commandId === 'app.nextAttention' ||
+    (commandId === 'commandCenter.toggle' && isUnusedByTerminals(chord))
+  )
+}
+
 function isTerminalFindShortcut(event: KeyboardEvent): boolean {
   if (event.altKey) {
     return false
@@ -85,6 +99,7 @@ export function useAppKeybindings({
   onToggleCommandCenter,
   onOpenSettings,
   onTogglePrimarySidebar,
+  onNextAttention,
   onAddProject,
   onOpenWorkspaceSearch,
   workspaceIds,
@@ -95,6 +110,7 @@ export function useAppKeybindings({
   onToggleCommandCenter: () => void
   onOpenSettings: () => void
   onTogglePrimarySidebar: () => void
+  onNextAttention: () => void
   onAddProject: () => void
   onOpenWorkspaceSearch: () => void
   workspaceIds: readonly string[]
@@ -109,11 +125,17 @@ export function useAppKeybindings({
   )
 
   const chordToCommand = useMemo(() => {
-    return createChordToCommandMap({
+    const overrides = settings.keybindings
+    const commands = createChordToCommandMap({
       platform,
-      overrides: settings.keybindings,
+      overrides,
       commandIds: APP_COMMAND_IDS,
     }) as Map<string, AppCommandId>
+    const commandCenterChord = resolveCommandCenterChord({ platform, overrides })
+    if (commandCenterChord) {
+      commands.set(serializeKeyChord(commandCenterChord), 'commandCenter.toggle')
+    }
+    return commands
   }, [platform, settings.keybindings])
 
   useEffect(() => {
@@ -135,7 +157,12 @@ export function useAppKeybindings({
         return
       }
 
-      if (settings.disableAppShortcutsWhenTerminalFocused && isTerminalFocusActive(event.target)) {
+      const commandId = chordToCommand.get(serializeKeyChord(chord))
+      if (
+        settings.disableAppShortcutsWhenTerminalFocused &&
+        !worksInTerminal(commandId, chord) &&
+        isTerminalFocusActive(event.target)
+      ) {
         return
       }
 
@@ -151,7 +178,6 @@ export function useAppKeybindings({
         return
       }
 
-      const commandId = chordToCommand.get(serializeKeyChord(chord))
       if (!commandId) {
         return
       }
@@ -173,6 +199,9 @@ export function useAppKeybindings({
         case 'app.togglePrimarySidebar':
           onTogglePrimarySidebar()
           return
+        case 'app.nextAttention':
+          onNextAttention()
+          return
         case 'workspace.addProject':
           onAddProject()
           return
@@ -193,6 +222,7 @@ export function useAppKeybindings({
   }, [
     chordToCommand,
     enabled,
+    onNextAttention,
     onAddProject,
     onOpenSettings,
     onToggleCommandCenter,

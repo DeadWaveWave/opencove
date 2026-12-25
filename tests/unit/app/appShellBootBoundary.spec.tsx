@@ -16,7 +16,6 @@ describe('AppShellBootBoundary', () => {
 
     expect(screen.getByRole('status')).toBeInTheDocument()
     expect(screen.getByText('Opening your workspace')).toBeInTheDocument()
-    expect(screen.getByText('Restoring projects, spaces, and terminals…')).toBeInTheDocument()
     expect(screen.queryByTestId('boot-ready-child')).not.toBeInTheDocument()
   })
 

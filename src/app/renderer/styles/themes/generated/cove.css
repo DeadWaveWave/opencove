@@ -24,60 +24,37 @@
   --cove-accent-10: #31bee3;
   --cove-accent-11: #6cdcfd;
   --cove-accent-12: #e0f7ff;
-  --cove-kind-ai-tile: #22173a;
-  --cove-kind-ai-line: #483175;
-  --cove-kind-ai-glyph: #cfbfff;
+  --cove-kind-ai-glyph: #b6a6e4;
   --cove-kind-ai-ink: #cfbfff;
   --cove-kind-ai-solid: #7551ba;
   --cove-kind-ai-on: #ffffff;
-  --cove-kind-ai-far: #cfbfff;
-  --cove-kind-ai-plate: #1d1927;
-  --cove-kind-shell-tile: #002716;
-  --cove-kind-shell-line: #004f31;
-  --cove-kind-shell-glyph: #77e5ae;
+  --cove-kind-shell-glyph: #7cc39d;
   --cove-kind-shell-ink: #77e5ae;
   --cove-kind-shell-solid: #00ad72;
   --cove-kind-shell-on: #080d11;
-  --cove-kind-shell-far: #77e5ae;
-  --cove-kind-shell-plate: #0f2017;
-  --cove-kind-plan-tile: #321700;
-  --cove-kind-plan-line: #633400;
-  --cove-kind-plan-glyph: #ffba82;
+  --cove-kind-plan-glyph: #dca476;
   --cove-kind-plan-ink: #ffba82;
   --cove-kind-plan-solid: #ab5e00;
   --cove-kind-plan-on: #ffffff;
-  --cove-kind-plan-far: #ffba82;
-  --cove-kind-plan-plate: #25190e;
-  --cove-kind-knowledge-tile: #02203c;
-  --cove-kind-knowledge-line: #004377;
-  --cove-kind-knowledge-glyph: #a2d0ff;
+  --cove-kind-knowledge-glyph: #85b6e9;
   --cove-kind-knowledge-ink: #a2d0ff;
   --cove-kind-knowledge-solid: #2e91ea;
   --cove-kind-knowledge-on: #080d11;
-  --cove-kind-knowledge-far: #a2d0ff;
-  --cove-kind-knowledge-plate: #111d28;
-  --cove-kind-media-tile: #331224;
-  --cove-kind-media-line: #68264b;
-  --cove-kind-media-glyph: #ffaed7;
+  --cove-kind-media-glyph: #dc9abb;
   --cove-kind-media-ink: #ffaed7;
   --cove-kind-media-solid: #be5590;
   --cove-kind-media-on: #080d11;
-  --cove-kind-media-far: #ffaed7;
-  --cove-kind-media-plate: #26161e;
-  --cove-kind-neutral-tile: #192027;
-  --cove-kind-neutral-line: #3a434b;
   --cove-kind-neutral-glyph: #c6ccd2;
   --cove-kind-neutral-ink: #a5adb6;
   --cove-kind-neutral-solid: #525b64;
   --cove-kind-neutral-on: #eff3f7;
-  --cove-kind-neutral-far: #c6ccd2;
-  --cove-kind-neutral-plate: #091f25;
-  --cove-status-waiting: #f2c50e;
+  --cove-status-waiting: #ffbe3d;
   --cove-status-failed: #f05653;
+  --cove-wall-light-waiting: var(--cove-status-waiting);
   --cove-status-working-surface: rgb(10 46 57);
   --cove-status-working-text: rgb(108 220 253);
-  --cove-status-waiting-surface: rgb(53 50 21);
-  --cove-status-waiting-text: rgb(237 199 73);
+  --cove-status-waiting-surface: rgb(56 49 30);
+  --cove-status-waiting-text: rgb(252 191 75);
   --cove-status-neutral-surface: rgb(25 32 39);
   --cove-status-neutral-text: rgb(198 204 210);
   --cove-status-failed-surface: rgb(53 30 34);
@@ -88,56 +65,48 @@
   --cove-card-ai-3: rgb(129 90 206);
   --cove-card-ai-4: rgb(165 128 247);
   --cove-card-ai-5: rgb(225 216 255);
-  --cove-card-ai-plate: rgb(25 22 35);
   --cove-card-shell-0: rgb(10 47 30);
   --cove-card-shell-1: rgb(9 71 46);
   --cove-card-shell-2: rgb(8 103 67);
   --cove-card-shell-3: rgb(12 140 92);
   --cove-card-shell-4: rgb(70 178 127);
   --cove-card-shell-5: rgb(198 232 213);
-  --cove-card-shell-plate: rgb(13 28 20);
   --cove-card-plan-0: rgb(60 31 4);
   --cove-card-plan-1: rgb(91 47 0);
   --cove-card-plan-2: rgb(128 69 0);
   --cove-card-plan-3: rgb(173 95 0);
   --cove-card-plan-4: rgb(216 131 49);
   --cove-card-plan-5: rgb(249 216 190);
-  --cove-card-plan-plate: rgb(33 22 12);
   --cove-card-knowledge-0: rgb(11 41 69);
   --cove-card-knowledge-1: rgb(12 61 105);
   --cove-card-knowledge-2: rgb(16 88 150);
   --cove-card-knowledge-3: rgb(24 121 202);
   --cove-card-knowledge-4: rgb(71 159 243);
   --cove-card-knowledge-5: rgb(199 226 255);
-  --cove-card-knowledge-plate: rgb(15 25 36);
   --cove-card-media-0: rgb(64 22 46);
   --cove-card-media-1: rgb(96 32 69);
   --cove-card-media-2: rgb(138 46 100);
   --cove-card-media-3: rgb(186 65 135);
   --cove-card-media-4: rgb(228 104 173);
   --cove-card-media-5: rgb(255 207 230);
-  --cove-card-media-plate: rgb(34 20 27);
   --cove-card-neutral-0: rgb(35 40 45);
   --cove-card-neutral-1: rgb(53 61 68);
   --cove-card-neutral-2: rgb(77 88 98);
   --cove-card-neutral-3: rgb(106 120 133);
   --cove-card-neutral-4: rgb(142 156 171);
   --cove-card-neutral-5: rgb(218 223 229);
-  --cove-card-neutral-plate: rgb(20 25 30);
   --cove-card-waiting-0: rgb(64 48 0);
   --cove-card-waiting-1: rgb(100 76 0);
   --cove-card-waiting-2: rgb(147 113 0);
   --cove-card-waiting-3: rgb(199 155 0);
   --cove-card-waiting-4: rgb(243 193 44);
   --cove-card-waiting-5: rgb(255 238 197);
-  --cove-card-waiting-plate: rgb(34 28 14);
   --cove-card-failed-0: rgb(70 21 20);
   --cove-card-failed-1: rgb(105 29 30);
   --cove-card-failed-2: rgb(150 42 44);
   --cove-card-failed-3: rgb(202 59 62);
   --cove-card-failed-4: rgb(246 100 97);
   --cove-card-failed-5: rgb(255 210 206);
-  --cove-card-failed-plate: rgb(35 20 19);
   --cove-card-shadow: 0 6px 18px rgb(0 0 0 / 0.4);
   --cove-card-shadow-hover: 0 8px 22px rgb(0 0 0 / 0.5);
   --cove-card-edge: rgb(255 255 255 / 0.045);
@@ -149,28 +118,16 @@
   --cove-label-green: #37bb62;
   --cove-label-blue: #53a0ff;
   --cove-label-purple: #b97df7;
-  --cove-glass-frame: 52%;
   --cove-glass-chrome: 60%;
   --cove-glass-sheet: 72%;
   --cove-glass-acrylic: 76%;
-  --cove-glass-far-tint: 20%;
-  --cove-glass-sheen: rgb(255 255 255 / 0.065);
-  --cove-glass-rim-hi: rgb(255 255 255 / 0.36);
-  --cove-glass-rim-lo: rgb(255 255 255 / 0.07);
   --cove-glass-grain: var(--cove-glass-grain-dark, none);
   --cove-pixel-spot: #00b0d5;
-  --cove-pixel-cell: #11181e;
-  --cove-pixel-gap: #05090c;
-  --cove-pixel-light: rgb(255 255 255 / 0.2);
-  --cove-pixel-shade: rgb(0 0 0 / 0.24);
-  --cove-pixel-cloud-1: #53263f;
-  --cove-pixel-cloud-2: #3c2f5a;
-  --cove-pixel-cloud-3: #153a5d;
-  --cove-pixel-cloud-4: #004144;
-  --cove-pixel-spark-1: #cc629c;
-  --cove-pixel-spark-2: #9576dc;
-  --cove-pixel-spark-3: #3690e3;
-  --cove-pixel-spark-4: #00a0a6;
+  --cove-pixel-cell: #04090f;
+  --cove-pixel-dot: #35414e;
+  --cove-pixel-current-1: #4881cc;
+  --cove-pixel-current-2: #008db7;
+  --cove-pixel-current-3: #7873ca;
   --cove-app-background: #080d11;
   --cove-app-background-elevated: #0c1217;
   --cove-surface: color-mix(in srgb, var(--cove-neutral-2) var(--cove-glass-chrome), transparent);
@@ -197,65 +154,58 @@
   --cove-accent-text: #6cdcfd;
   --cove-accent-foreground: #080d11;
   --cove-focus-ring: #00b0d5;
-  --cove-node-surface: color-mix(
-    in srgb,
-    var(--cove-neutral-2) var(--cove-glass-frame),
-    transparent
-  );
-  --cove-reading-plate: #091f25;
+  --cove-node-surface: #12171b;
   --cove-node-header-surface: transparent;
-  --cove-node-border: rgb(239 243 247 / 0.14);
-  --cove-terminal-background: #0f2017;
+  --cove-node-border: rgb(239 243 247 / 0.09);
+  --cove-terminal-background: #12171b;
   --cove-terminal-foreground: #eff3f7;
   --cove-terminal-cursor: #00b0d5;
   --cove-terminal-selection: rgb(0 176 213 / 0.32);
   --cove-canvas-dot: var(--cove-neutral-6);
   --cove-terminal-ansi-black: #192027;
-  --cove-terminal-ansi-red: #ff877f;
-  --cove-terminal-ansi-green: #5fc97b;
-  --cove-terminal-ansi-yellow: #d1aa3f;
-  --cove-terminal-ansi-blue: #75b2ff;
-  --cove-terminal-ansi-magenta: #db8de7;
-  --cove-terminal-ansi-cyan: #44c3d0;
+  --cove-terminal-ansi-red: #f29088;
+  --cove-terminal-ansi-green: #79c389;
+  --cove-terminal-ansi-yellow: #c9ac64;
+  --cove-terminal-ansi-blue: #81b2f1;
+  --cove-terminal-ansi-magenta: #d197da;
+  --cove-terminal-ansi-cyan: #6bbfc8;
   --cove-terminal-ansi-white: #c6ccd2;
   --cove-terminal-ansi-bright-black: #97a0a8;
   --cove-terminal-ansi-bright-red: #ffb5ae;
-  --cove-terminal-ansi-bright-green: #8be29e;
-  --cove-terminal-ansi-bright-yellow: #e9c773;
+  --cove-terminal-ansi-bright-green: #98dea6;
+  --cove-terminal-ansi-bright-yellow: #e3c885;
   --cove-terminal-ansi-bright-blue: #a8ceff;
-  --cove-terminal-ansi-bright-magenta: #f2aefc;
-  --cove-terminal-ansi-bright-cyan: #7bdde8;
+  --cove-terminal-ansi-bright-magenta: #ebb4f4;
+  --cove-terminal-ansi-bright-cyan: #8ddae3;
   --cove-terminal-ansi-bright-white: #eff3f7;
   --cove-pixel-blue: var(--cove-kind-knowledge-solid);
   --cove-pixel-cyan: var(--cove-accent-9);
   --cove-pixel-mint: var(--cove-kind-shell-solid);
-  --cove-node-background-image:
-    linear-gradient(180deg, var(--cove-glass-sheen), transparent 30%), var(--cove-glass-grain);
-  --cove-node-rim: linear-gradient(
-    162deg,
-    var(--cove-glass-rim-hi),
-    var(--cove-glass-rim-lo) 30%,
-    transparent 54%,
-    var(--cove-glass-rim-lo)
-  );
-  --cove-chrome-background-image:
-    linear-gradient(180deg, var(--cove-glass-sheen), transparent 60%), var(--cove-glass-grain);
-  --cove-node-shadow: 0 10px 28px rgb(0 0 0 / 0.4);
-  --cove-node-shadow-hover: 0 14px 36px rgb(0 0 0 / 0.46);
-  --cove-node-shadow-focus: 0 0 0 1px var(--cove-focus-ring), 0 10px 28px rgb(0 0 0 / 0.4);
+  --cove-node-background-image: none;
+  --cove-node-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.035), 0 1px 2px rgb(0 0 0 / 0.5),
+    0 10px 28px -6px rgb(0 0 0 / 0.62);
+  --cove-node-shadow-hover:
+    inset 0 1px 0 rgb(255 255 255 / 0.035), 0 1px 2px rgb(0 0 0 / 0.5),
+    0 10px 28px -6px rgb(0 0 0 / 0.62);
+  --cove-node-shadow-focus:
+    inset 0 1px 0 rgb(255 255 255 / 0.035), 0 1px 2px rgb(0 0 0 / 0.5),
+    0 22px 56px -8px rgb(0 0 0 / 0.8);
+  --cove-node-border-focus: rgb(239 243 247 / 0.24);
+  --cove-node-focus-veil: rgb(255 255 255 / 0.014);
   --cove-node-header-border: rgb(239 243 247 / 0.08);
   --cove-pixel-header-filter: none;
-  --cove-space-surface: rgb(239 243 247 / 0.02);
-  --cove-space-border: var(--cove-neutral-6);
+  --cove-space-surface: rgb(8 13 17 / 0.66);
+  --cove-space-border: rgb(239 243 247 / 0.07);
   --cove-space-shadow: none;
-  --cove-space-caption-surface: var(--cove-surface);
+  --cove-space-caption-surface: color-mix(in srgb, var(--cove-neutral-1) 94%, transparent);
   --cove-backdrop: rgb(8 13 17 / 0.6);
   --cove-shadow-color-elevated: rgb(0 0 0 / 0.42);
   --cove-shadow-color-panel: rgb(0 0 0 / 0.58);
   --cove-node-shadow-color: rgb(0 0 0 / 0.45);
   --cove-node-selection-border: rgb(49 190 227 / 0.88);
   --cove-node-selection-shadow: 0 0 0 1px rgb(49 190 227 / 0.42), 0 18px 40px rgb(0 0 0 / 0.52);
-  --cove-terminal-node-surface: var(--cove-node-surface);
+  --cove-terminal-node-surface: var(--cove-terminal-background);
   --cove-terminal-node-header-surface: var(--cove-node-header-surface);
   --cove-toggle-track-on: var(--cove-accent);
   --cove-toggle-track-off: var(--cove-neutral-8);
@@ -269,15 +219,6 @@
   --cove-canvas-control-border-hover: rgb(0 176 213 / 0.8);
   --cove-canvas-control-text: var(--cove-text-muted);
   --cove-canvas-control-text-hover: var(--cove-text);
-  --cove-canvas-minimap-surface: rgb(12 18 23 / 0.75);
-  --cove-canvas-minimap-border: var(--cove-neutral-6);
-  --cove-canvas-minimap-mask: rgb(49 190 227 / 0.84);
-  --cove-canvas-minimap-mask-surface: rgb(0 176 213 / 0.14);
-  --cove-canvas-minimap-node-agent: rgb(117 81 186 / 0.78);
-  --cove-canvas-minimap-node-task: rgb(171 94 0 / 0.78);
-  --cove-canvas-minimap-node-image: rgb(190 85 144 / 0.78);
-  --cove-canvas-minimap-node-default: rgb(46 145 234 / 0.7);
-  --cove-canvas-minimap-node-stroke: rgb(0 0 0 / 0.18);
   --cove-space-region-border: rgb(49 190 227 / 0.78);
   --cove-space-region-surface: rgb(0 176 213 / 0.12);
   --cove-space-region-shadow: inset 0 0 0 1px rgb(49 190 227 / 0.1);
@@ -301,12 +242,10 @@
   --cove-overlay-danger-status-surface: rgb(60 11 11 / 0.66);
   --cove-overlay-danger-status-text: rgb(255 238 236 / 0.94);
   --cove-overlay-danger-title: rgb(255 238 236 / 0.98);
-  --cove-overlay-danger-lead: rgb(255 238 236 / 0.98);
   --cove-overlay-danger-option-strong: rgb(255 238 236 / 0.98);
   --cove-overlay-danger-supporting: rgb(255 238 236 / 0.84);
   --cove-overlay-danger-option-text: rgb(255 238 236 / 0.8);
   --cove-overlay-danger-summary: rgb(255 181 174 / 0.76);
-  --cove-overlay-danger-path: rgb(255 238 236 / 0.95);
   --cove-overlay-warning-backdrop: rgb(8 13 17 / 0.64);
   --cove-overlay-warning-border: rgb(240 86 83 / 0.34);
   --cove-overlay-warning-surface:
@@ -342,60 +281,37 @@
   --cove-accent-10: #0095b5;
   --cove-accent-11: #005d72;
   --cove-accent-12: #00212b;
-  --cove-kind-ai-tile: #f1edff;
-  --cove-kind-ai-line: #c9b6ff;
-  --cove-kind-ai-glyph: #5b3e95;
+  --cove-kind-ai-glyph: #6a529f;
   --cove-kind-ai-ink: #603aa2;
   --cove-kind-ai-solid: #603aa2;
   --cove-kind-ai-on: #ffffff;
-  --cove-kind-ai-far: #201438;
-  --cove-kind-ai-plate: #f8f6ff;
-  --cove-kind-shell-tile: #d6fbe5;
-  --cove-kind-shell-line: #7edaaa;
-  --cove-kind-shell-glyph: #00633f;
+  --cove-kind-shell-glyph: #00764c;
   --cove-kind-shell-ink: #00915f;
   --cove-kind-shell-solid: #00915f;
   --cove-kind-shell-on: #1b1d20;
-  --cove-kind-shell-far: #002414;
-  --cove-kind-shell-plate: #eefcf4;
-  --cove-kind-plan-tile: #ffecde;
-  --cove-kind-plan-line: #f4b47f;
-  --cove-kind-plan-glyph: #7b4200;
+  --cove-kind-plan-glyph: #925000;
   --cove-kind-plan-ink: #bb6800;
   --cove-kind-plan-solid: #bb6800;
   --cove-kind-plan-on: #ffffff;
-  --cove-kind-plan-far: #2f1600;
-  --cove-kind-plan-plate: #fff6ef;
-  --cove-kind-knowledge-tile: #e5f2ff;
-  --cove-kind-knowledge-line: #94c8ff;
-  --cove-kind-knowledge-glyph: #005595;
+  --cove-kind-knowledge-glyph: #2266a4;
   --cove-kind-knowledge-ink: #007dd6;
   --cove-kind-knowledge-solid: #007dd6;
   --cove-kind-knowledge-on: #ffffff;
-  --cove-kind-knowledge-far: #001e3a;
-  --cove-kind-knowledge-plate: #f2f9ff;
-  --cove-kind-media-tile: #ffe9f3;
-  --cove-kind-media-line: #fba4d1;
-  --cove-kind-media-glyph: #872861;
+  --cove-kind-media-glyph: #93436f;
   --cove-kind-media-ink: #a22f73;
   --cove-kind-media-solid: #a22f73;
   --cove-kind-media-on: #ffffff;
-  --cove-kind-media-far: #330c23;
-  --cove-kind-media-plate: #fff4f9;
-  --cove-kind-neutral-tile: #e0eaf3;
-  --cove-kind-neutral-line: #bbc5cf;
   --cove-kind-neutral-glyph: #4f5459;
   --cove-kind-neutral-ink: #8b939c;
   --cove-kind-neutral-solid: #8b939c;
   --cove-kind-neutral-on: #fbfdff;
-  --cove-kind-neutral-far: #1b1d20;
-  --cove-kind-neutral-plate: #edfaff;
-  --cove-status-waiting: #a28300;
+  --cove-status-waiting: #ae7c00;
   --cove-status-failed: #cc3336;
+  --cove-wall-light-waiting: #e19000;
   --cove-status-working-surface: rgb(216 240 247);
   --cove-status-working-text: rgb(0 93 114);
-  --cove-status-waiting-surface: rgb(237 233 214);
-  --cove-status-waiting-text: rgb(101 81 0);
+  --cove-status-waiting-surface: rgb(239 232 214);
+  --cove-status-waiting-text: rgb(145 91 2);
   --cove-status-neutral-surface: rgb(224 234 243);
   --cove-status-neutral-text: rgb(79 84 89);
   --cove-status-failed-surface: rgb(245 229 231);
@@ -406,56 +322,48 @@
   --cove-card-ai-3: rgb(171 145 235);
   --cove-card-ai-4: rgb(145 113 216);
   --cove-card-ai-5: rgb(94 65 151);
-  --cove-card-ai-plate: rgb(248 246 255);
   --cove-card-shell-0: rgb(204 241 219);
   --cove-card-shell-1: rgb(168 228 195);
   --cove-card-shell-2: rgb(124 209 165);
   --cove-card-shell-3: rgb(73 188 134);
   --cove-card-shell-4: rgb(0 161 105);
   --cove-card-shell-5: rgb(0 102 65);
-  --cove-card-shell-plate: rgb(238 252 244);
   --cove-card-plan-0: rgb(253 224 202);
   --cove-card-plan-1: rgb(247 202 167);
   --cove-card-plan-2: rgb(234 174 125);
   --cove-card-plan-3: rgb(217 144 81);
   --cove-card-plan-4: rgb(195 112 26);
   --cove-card-plan-5: rgb(127 68 0);
-  --cove-card-plan-plate: rgb(255 246 239);
   --cove-card-knowledge-0: rgb(212 233 255);
   --cove-card-knowledge-1: rgb(180 216 255);
   --cove-card-knowledge-2: rgb(134 193 255);
   --cove-card-knowledge-3: rgb(91 168 244);
   --cove-card-knowledge-4: rgb(42 139 225);
   --cove-card-knowledge-5: rgb(0 87 152);
-  --cove-card-knowledge-plate: rgb(242 249 255);
   --cove-card-media-0: rgb(255 218 236);
   --cove-card-media-1: rgb(253 192 221);
   --cove-card-media-2: rgb(240 159 200);
   --cove-card-media-3: rgb(224 126 178);
   --cove-card-media-4: rgb(201 90 152);
   --cove-card-media-5: rgb(137 44 99);
-  --cove-card-media-plate: rgb(255 244 249);
   --cove-card-neutral-0: rgb(226 231 236);
   --cove-card-neutral-1: rgb(205 213 221);
   --cove-card-neutral-2: rgb(179 190 201);
   --cove-card-neutral-3: rgb(151 165 178);
   --cove-card-neutral-4: rgb(123 138 152);
   --cove-card-neutral-5: rgb(74 87 99);
-  --cove-card-neutral-plate: rgb(243 248 254);
   --cove-card-waiting-0: rgb(254 239 202);
   --cove-card-waiting-1: rgb(253 228 168);
   --cove-card-waiting-2: rgb(248 213 127);
   --cove-card-waiting-3: rgb(240 197 82);
   --cove-card-waiting-4: rgb(230 179 0);
   --cove-card-waiting-5: rgb(123 95 0);
-  --cove-card-waiting-plate: rgb(253 247 234);
   --cove-card-failed-0: rgb(255 221 218);
   --cove-card-failed-1: rgb(255 195 190);
   --cove-card-failed-2: rgb(255 157 151);
   --cove-card-failed-3: rgb(245 119 114);
   --cove-card-failed-4: rgb(224 79 79);
   --cove-card-failed-5: rgb(155 28 36);
-  --cove-card-failed-plate: rgb(255 245 244);
   --cove-card-shadow: 0 1px 2px rgb(27 29 32 / 0.07), 0 6px 18px rgb(27 29 32 / 0.11);
   --cove-card-shadow-hover: 0 2px 4px rgb(27 29 32 / 0.08), 0 10px 24px rgb(27 29 32 / 0.16);
   --cove-card-edge: rgb(27 29 32 / 0.07);
@@ -467,28 +375,16 @@
   --cove-label-green: #008c3f;
   --cove-label-blue: #1a73d5;
   --cove-label-purple: #8e51c7;
-  --cove-glass-frame: 64%;
   --cove-glass-chrome: 66%;
   --cove-glass-sheet: 80%;
   --cove-glass-acrylic: 86%;
-  --cove-glass-far-tint: 22%;
-  --cove-glass-sheen: rgb(255 255 255 / 0.6);
-  --cove-glass-rim-hi: rgb(255 255 255 / 1);
-  --cove-glass-rim-lo: rgb(255 255 255 / 0.5);
   --cove-glass-grain: var(--cove-glass-grain-light, none);
   --cove-pixel-spot: #00a2c5;
-  --cove-pixel-cell: #dbe4ed;
-  --cove-pixel-gap: #f6fbff;
-  --cove-pixel-light: rgb(255 255 255 / 0.2);
-  --cove-pixel-shade: rgb(0 0 0 / 0.24);
-  --cove-pixel-cloud-1: #eeb9d3;
-  --cove-pixel-cloud-2: #cec2f4;
-  --cove-pixel-cloud-3: #a8cff7;
-  --cove-pixel-cloud-4: #93d9dc;
-  --cove-pixel-spark-1: #da51a0;
-  --cove-pixel-spark-2: #996df0;
-  --cove-pixel-spark-3: #008ff4;
-  --cove-pixel-spark-4: #00a0a6;
+  --cove-pixel-cell: #f3f6fa;
+  --cove-pixel-dot: #b1c0cf;
+  --cove-pixel-current-1: #75a1dc;
+  --cove-pixel-current-2: #52abcf;
+  --cove-pixel-current-3: #9796db;
   --cove-app-background: #e8f1fa;
   --cove-app-background-elevated: #fbfdff;
   --cove-surface: color-mix(in srgb, var(--cove-neutral-1) var(--cove-glass-chrome), transparent);
@@ -510,20 +406,15 @@
   --cove-border-subtle: var(--cove-neutral-6);
   --cove-text: #1b1d20;
   --cove-text-muted: #4f5459;
-  --cove-text-faint: #7f878f;
+  --cove-text-faint: #676e74;
   --cove-accent: #00a2c5;
   --cove-accent-text: #005d72;
   --cove-accent-foreground: #1b1d20;
   --cove-focus-ring: #005d72;
-  --cove-node-surface: color-mix(
-    in srgb,
-    var(--cove-neutral-1) var(--cove-glass-frame),
-    transparent
-  );
-  --cove-reading-plate: #edfaff;
+  --cove-node-surface: #fdfcf9;
   --cove-node-header-surface: transparent;
-  --cove-node-border: rgb(27 29 32 / 0.16);
-  --cove-terminal-background: #eefcf4;
+  --cove-node-border: rgb(27 29 32 / 0.12);
+  --cove-terminal-background: #fdfcf9;
   --cove-terminal-foreground: #1b1d20;
   --cove-terminal-cursor: #005d72;
   --cove-terminal-selection: rgb(0 162 197 / 0.24);
@@ -547,33 +438,31 @@
   --cove-pixel-blue: var(--cove-kind-knowledge-solid);
   --cove-pixel-cyan: var(--cove-accent-10);
   --cove-pixel-mint: var(--cove-kind-shell-solid);
-  --cove-node-background-image:
-    linear-gradient(180deg, var(--cove-glass-sheen), transparent 30%), var(--cove-glass-grain);
-  --cove-node-rim: linear-gradient(
-    162deg,
-    var(--cove-glass-rim-hi),
-    var(--cove-glass-rim-lo) 30%,
-    transparent 54%,
-    var(--cove-glass-rim-lo)
-  );
-  --cove-chrome-background-image:
-    linear-gradient(180deg, var(--cove-glass-sheen), transparent 60%), var(--cove-glass-grain);
-  --cove-node-shadow: 0 10px 28px rgb(27 29 32 / 0.14);
-  --cove-node-shadow-hover: 0 14px 36px rgb(27 29 32 / 0.18);
-  --cove-node-shadow-focus: 0 0 0 1px var(--cove-focus-ring), 0 10px 28px rgb(27 29 32 / 0.14);
+  --cove-node-background-image: none;
+  --cove-node-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.8), 0 1px 2px rgb(27 29 32 / 0.05),
+    0 10px 28px -6px rgb(27 29 32 / 0.14);
+  --cove-node-shadow-hover:
+    inset 0 1px 0 rgb(255 255 255 / 0.8), 0 1px 2px rgb(27 29 32 / 0.05),
+    0 10px 28px -6px rgb(27 29 32 / 0.14);
+  --cove-node-shadow-focus:
+    inset 0 1px 0 rgb(255 255 255 / 0.8), 0 1px 2px rgb(27 29 32 / 0.05),
+    0 22px 56px -8px rgb(27 29 32 / 0.24);
+  --cove-node-border-focus: rgb(27 29 32 / 0.3);
+  --cove-node-focus-veil: transparent;
   --cove-node-header-border: rgb(27 29 32 / 0.08);
   --cove-pixel-header-filter: none;
-  --cove-space-surface: rgb(27 29 32 / 0.02);
-  --cove-space-border: var(--cove-neutral-6);
+  --cove-space-surface: rgb(232 241 250 / 0.66);
+  --cove-space-border: rgb(27 29 32 / 0.1);
   --cove-space-shadow: none;
-  --cove-space-caption-surface: var(--cove-surface);
+  --cove-space-caption-surface: color-mix(in srgb, var(--cove-neutral-1) 94%, transparent);
   --cove-backdrop: rgb(27 29 32 / 0.24);
   --cove-shadow-color-elevated: rgb(27 29 32 / 0.14);
   --cove-shadow-color-panel: rgb(27 29 32 / 0.18);
   --cove-node-shadow-color: rgb(27 29 32 / 0.14);
   --cove-node-selection-border: rgb(0 162 197 / 0.72);
   --cove-node-selection-shadow: 0 0 0 1px rgb(0 162 197 / 0.18), 0 18px 40px rgb(27 29 32 / 0.18);
-  --cove-terminal-node-surface: var(--cove-node-surface);
+  --cove-terminal-node-surface: var(--cove-terminal-background);
   --cove-terminal-node-header-surface: var(--cove-node-header-surface);
   --cove-toggle-track-on: var(--cove-accent);
   --cove-toggle-track-off: var(--cove-neutral-8);
@@ -587,15 +476,6 @@
   --cove-canvas-control-border-hover: rgb(0 162 197 / 0.65);
   --cove-canvas-control-text: var(--cove-text-muted);
   --cove-canvas-control-text-hover: var(--cove-text);
-  --cove-canvas-minimap-surface: rgb(251 253 255 / 0.72);
-  --cove-canvas-minimap-border: var(--cove-neutral-6);
-  --cove-canvas-minimap-mask: rgb(0 162 197 / 0.8);
-  --cove-canvas-minimap-mask-surface: rgb(0 162 197 / 0.1);
-  --cove-canvas-minimap-node-agent: rgb(96 58 162 / 0.72);
-  --cove-canvas-minimap-node-task: rgb(187 104 0 / 0.66);
-  --cove-canvas-minimap-node-image: rgb(162 47 115 / 0.66);
-  --cove-canvas-minimap-node-default: rgb(0 125 214 / 0.55);
-  --cove-canvas-minimap-node-stroke: rgb(27 29 32 / 0.14);
   --cove-space-region-border: rgb(0 162 197 / 0.36);
   --cove-space-region-surface: rgb(0 162 197 / 0.05);
   --cove-space-region-shadow: inset 0 0 0 1px rgb(0 162 197 / 0.08);
@@ -619,12 +499,10 @@
   --cove-overlay-danger-status-surface: rgb(204 51 54 / 0.12);
   --cove-overlay-danger-status-text: rgb(153 23 31);
   --cove-overlay-danger-title: rgb(27 29 32 / 0.92);
-  --cove-overlay-danger-lead: rgb(27 29 32 / 0.92);
   --cove-overlay-danger-option-strong: rgb(27 29 32 / 0.92);
   --cove-overlay-danger-supporting: rgb(79 84 89);
   --cove-overlay-danger-option-text: rgb(79 84 89 / 0.94);
   --cove-overlay-danger-summary: rgb(153 23 31 / 0.86);
-  --cove-overlay-danger-path: rgb(153 23 31 / 0.92);
   --cove-overlay-warning-backdrop: rgb(27 29 32 / 0.34);
   --cove-overlay-warning-border: rgb(204 51 54 / 0.2);
   --cove-overlay-warning-surface:
@@ -636,14 +514,15 @@
 }
 
 :root[data-cove-family='cove'] .terminal-node[data-cove-terminal-node-theme='dark'] {
-  --cove-node-border: rgb(239 243 247 / 0.14);
+  --cove-node-border: rgb(239 243 247 / 0.09);
+  --cove-node-border-focus: rgb(239 243 247 / 0.24);
   --cove-node-header-border: rgb(239 243 247 / 0.08);
   --cove-node-shadow-color: rgb(0 0 0 / 0.45);
   --cove-node-selection-border: rgb(49 190 227 / 0.88);
   --cove-node-selection-shadow: 0 0 0 1px rgb(49 190 227 / 0.42), 0 18px 40px rgb(0 0 0 / 0.52);
-  --cove-terminal-node-surface: var(--cove-node-surface);
+  --cove-terminal-node-surface: #12171b;
   --cove-terminal-node-header-surface: transparent;
-  --cove-terminal-background: var(--cove-terminal-kind-plate, #0f2017);
+  --cove-terminal-background: #12171b;
   --cove-terminal-foreground: #eff3f7;
   --cove-terminal-selection: rgb(0 176 213 / 0.32);
   --cove-terminal-cursor: #00b0d5;
@@ -654,12 +533,20 @@
   --cove-border-subtle: #2a323a;
   --cove-field: rgb(239 243 247 / 0.05);
   --cove-surface-hover: rgb(239 243 247 / 0.07);
-  --cove-kind-shell-plate: #0f2017;
-  --cove-kind-ai-plate: #1d1927;
-  --cove-kind-neutral-plate: #091f25;
-}
-
-:root[data-cove-family='cove'][data-cove-theme='light']
-  .terminal-node[data-cove-terminal-node-theme='dark'] {
-  --cove-terminal-node-surface: rgb(12 18 23 / 0.94);
+  --cove-terminal-ansi-black: #192027;
+  --cove-terminal-ansi-red: #f29088;
+  --cove-terminal-ansi-green: #79c389;
+  --cove-terminal-ansi-yellow: #c9ac64;
+  --cove-terminal-ansi-blue: #81b2f1;
+  --cove-terminal-ansi-magenta: #d197da;
+  --cove-terminal-ansi-cyan: #6bbfc8;
+  --cove-terminal-ansi-white: #c6ccd2;
+  --cove-terminal-ansi-bright-black: #97a0a8;
+  --cove-terminal-ansi-bright-red: #ffb5ae;
+  --cove-terminal-ansi-bright-green: #98dea6;
+  --cove-terminal-ansi-bright-yellow: #e3c885;
+  --cove-terminal-ansi-bright-blue: #a8ceff;
+  --cove-terminal-ansi-bright-magenta: #ebb4f4;
+  --cove-terminal-ansi-bright-cyan: #8ddae3;
+  --cove-terminal-ansi-bright-white: #eff3f7;
 }

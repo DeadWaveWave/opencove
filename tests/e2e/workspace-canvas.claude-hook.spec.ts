@@ -98,7 +98,7 @@ test.describe('Workspace Canvas - Claude hook channel', () => {
     try {
       const { sessionId, agentNode } = await launchClaudeTask(window)
       const status = agentNode.locator('.terminal-node__status')
-      const sidebarStatus = window.locator('.workspace-agent-item__status--agent').first()
+      const sidebarStatus = window.locator('.workspace-agent-item__status-label').first()
 
       await waitForInitialHookWorkingSignal(window, sessionId, agentNode)
       await expect(agentNode).toHaveAttribute('data-agent-state-source', 'claude_hook')
@@ -108,7 +108,7 @@ test.describe('Workspace Canvas - Claude hook channel', () => {
       await expect(agentNode).toHaveAttribute('data-agent-state-source', 'claude_hook')
 
       const headerActivity = window.getByTestId('app-header-agent-activity')
-      await expect(headerActivity).toHaveText('1 working')
+      await expect(headerActivity).toHaveAccessibleName('1 agent working. Show agents')
       // The pill sits on the header's centre line, level with the header's icon buttons.
       const centreY = async (selector: string) => {
         const box = await window.locator(selector).boundingBox()

@@ -7,6 +7,7 @@ describe('primary sidebar navigation mode', () => {
   let change: (() => void) | undefined
   const onTogglePinned = vi.fn()
   const options = {
+    isAvailable: true,
     isCollapsed: true,
     hasBlockingOverlay: false,
     onTogglePinned,
@@ -88,5 +89,11 @@ describe('primary sidebar navigation mode', () => {
     act(() => result.current.toggle())
     rerender({ ...options, hasBlockingOverlay: true })
     expect(result.current.isDrawerOpen).toBe(false)
+  })
+
+  it('leaves the stored choice alone while there is nothing to show in the sidebar', () => {
+    const { result } = renderHook(() => usePrimarySidebar({ ...options, isAvailable: false }))
+    act(() => result.current.toggle())
+    expect(onTogglePinned).not.toHaveBeenCalled()
   })
 })

@@ -7,6 +7,8 @@
   color: var(--cove-text);
   box-shadow: var(--cove-shadow-lg);
   animation: cove-popover-enter var(--cove-motion-normal) var(--cove-ease-standard);
+  /* Over the top bar, which moves the window and would take the clicks. */
+  -webkit-app-region: no-drag;
 }
 
 .cove-dialog-backdrop {
@@ -25,6 +27,8 @@
   min-width: 0;
   min-height: 0;
   animation: cove-dialog-enter var(--cove-motion-normal) var(--cove-ease-standard);
+  /* As for the popover: the sidebar's drawer starts at the top of the window. */
+  -webkit-app-region: no-drag;
 }
 
 .cove-popover:focus-visible {
@@ -88,6 +92,7 @@
   box-shadow: var(--cove-shadow-md);
   font-size: var(--cove-font-size-secondary);
   line-height: var(--cove-line-height-secondary);
+  white-space: pre-line;
   overflow-wrap: anywhere;
   pointer-events: none;
   animation: cove-tooltip-enter var(--cove-motion-fast) var(--cove-ease-standard);

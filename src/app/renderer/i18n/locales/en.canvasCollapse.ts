@@ -1,6 +1,5 @@
 export const enCanvasCollapse = {
   canvasCollapse: {
-    fitCanvas: 'Fit canvas',
     collapseWindow: 'Collapse window',
     expandWindow: 'Expand window',
     sessionRunning: 'Session running',

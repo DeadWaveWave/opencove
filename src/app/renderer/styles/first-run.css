@@ -1,0 +1,133 @@
+/* The first-run screen fills the window, over the row of the top bar too. It is fixed rather than
+   laid out so that it can stay where it is while the shell takes its place underneath. */
+.first-run {
+  position: fixed;
+  inset: 0;
+  background: var(--cove-app-background);
+}
+
+.first-run--leaving {
+  z-index: var(--cove-z-header);
+  animation: first-run-leave 240ms var(--cove-ease-standard) both;
+}
+
+/* The words go first, so that they never lie across those of the empty canvas. */
+.first-run--leaving .first-run__stage {
+  animation: first-run-leave var(--cove-motion-fast) var(--cove-ease-standard) both;
+}
+
+@keyframes first-run-leave {
+  to {
+    opacity: 0;
+  }
+}
+
+/* The top bar keeps the window's drag area and the settings button; the scene runs behind it.
+   The sidebar's column stays as it will be, so the canvas is at its final size under the scene. */
+.app-shell--first-run .app-header {
+  z-index: 1;
+  border-color: transparent;
+  background: none;
+  backdrop-filter: none;
+}
+
+.app-shell--first-run .app-header [hidden] {
+  display: none;
+}
+
+/* Nothing stands in the sidebar's column yet, so the settings take that too. */
+.app-shell--first-run .settings-page {
+  grid-column: 1 / -1;
+}
+
+.cove-scene {
+  position: absolute;
+  inset: 0;
+}
+
+.cove-scene canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.cove-scene canvas[hidden] {
+  display: none;
+}
+
+.first-run__stage {
+  position: absolute;
+  inset: 0;
+}
+
+/* Above the horizon, which the scene draws at 65.5% of the height. */
+.first-run__content {
+  position: absolute;
+  top: 38%;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(440px, calc(100% - var(--cove-spacing-8)));
+  text-align: center;
+  translate: -50% -50%;
+}
+
+.first-run__wordmark {
+  font-family: 'Inter Display', var(--cove-font-ui);
+  font-size: var(--cove-font-size-wordmark);
+  font-weight: var(--cove-font-weight-medium);
+  line-height: 1.12;
+  letter-spacing: -0.032em;
+}
+
+.first-run__line {
+  margin-top: var(--cove-spacing-2);
+  color: var(--cove-text-muted);
+  font-size: var(--cove-font-size-body);
+  line-height: var(--cove-line-height-body);
+}
+
+.first-run__add.cove-button {
+  height: 40px;
+  margin-top: var(--cove-spacing-6);
+  padding: 0 var(--cove-spacing-4);
+  border-color: transparent;
+  background: var(--cove-text);
+  color: var(--cove-app-background);
+  font-size: var(--cove-font-size-body);
+  font-weight: var(--cove-font-weight-medium);
+}
+
+.first-run__add .cove-button__content {
+  gap: var(--cove-spacing-2);
+}
+
+.first-run__add.cove-button:not(:disabled):hover {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--cove-text) 88%, var(--cove-app-background));
+}
+
+.first-run__add.cove-button:not(:disabled):active {
+  background: color-mix(in srgb, var(--cove-text) 78%, var(--cove-app-background));
+}
+
+.first-run__notice {
+  position: absolute;
+  bottom: var(--cove-spacing-6);
+  left: 50%;
+  max-width: min(560px, calc(100% - var(--cove-spacing-8)));
+  color: var(--cove-text-muted);
+  font-size: var(--cove-font-size-secondary);
+  line-height: var(--cove-line-height-secondary);
+  text-align: center;
+  translate: -50% 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .first-run--leaving {
+    animation: none;
+    opacity: 0;
+  }
+}

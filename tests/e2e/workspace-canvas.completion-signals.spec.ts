@@ -28,7 +28,7 @@ type SignalWindow = Window & {
   __disposeCompletionPtyCapture?: () => void
 }
 
-test('a working agent sends sonar, and a finished run flashes its window and sends a shockwave', async ({
+test('a working agent lights the canvas, and a finished run flashes its window and sends a shockwave', async ({
   browserName,
 }, testInfo) => {
   void browserName
@@ -163,15 +163,12 @@ test('a working agent sends sonar, and a finished run flashes its window and sen
     await writeToPty(window, { sessionId, data: `${START_COMPLETION_REPAINT}\r` })
     await writeToPty(window, { sessionId, data: '<test-hook-initial-working>\r' })
     await expect(window.locator(`.react-flow__node[data-id="${agentId}"]`)).toContainText('Working')
-    // While it works, the agent sends a low sonar wave across the wall every 2.4s.
-    await expect
-      .poll(
-        () => window.evaluate(() => window.__opencovePixelWallTestApi?.getSeenRippleKeys() ?? []),
-        {
-          timeout: 5_000,
-        },
+    // While it works, its window lights the canvas around it.
+    const litShapes = () =>
+      window.evaluate(() =>
+        (window.__opencovePixelWallTestApi?.getLights() ?? []).map(rect => rect.light?.shape),
       )
-      .toContain(`sonar:${agentId}`)
+    await expect.poll(litShapes, { timeout: 5_000 }).toContain('working')
     // Observe a complete 3s repaint stream in the renderer; retained keys cannot miss a wave.
     const repaintCount = await window.evaluate(async observedSessionId => {
       let count = 0
@@ -191,8 +188,9 @@ test('a working agent sends sonar, and a finished run flashes its window and sen
     const keys = await window.evaluate(
       () => window.__opencovePixelWallTestApi?.getSeenRippleKeys() ?? [],
     )
-    expect(keys).toContain(`sonar:${agentId}`)
+    // Its repaints are not output: they send no ripple, and the light alone says it works.
     expect(keys).not.toContain(agentId)
+    expect(await litShapes()).toContain('working')
     await installPixelDrawProbe(window)
     await writeToPty(window, { sessionId, data: '<test-hook-done>\r' })
 
@@ -235,16 +233,17 @@ test('a working agent sends sonar, and a finished run flashes its window and sen
     // Retain multiple intensities; a sample after an await can miss the entire passing wave.
     expect(new Set(catches.filter(value => value > 0)).size).toBeGreaterThan(2)
     expect(catches.at(-1)).toBe(0)
-    // The rim glints in the sender's kind ink, as the prototype's colors.ink.
+    // The rim glints in the colour of finished work, whatever kind of window sent the wave.
     const glint = await window.evaluate(() => {
       const wall = document.querySelector('[data-testid="workspace-pixel-wall"]')!
-      return {
-        seen: [...new Set((window as SignalWindow).__coveGlints)],
-        ink: getComputedStyle(wall).getPropertyValue('--cove-kind-ai-ink').trim(),
-      }
+      const probe = document.createElement('i')
+      probe.style.color = 'var(--cove-wall-light-done)'
+      wall.append(probe)
+      const done = getComputedStyle(probe).color.match(/\d+/g)!.slice(0, 3).join(' ')
+      probe.remove()
+      return { seen: [...new Set((window as SignalWindow).__coveGlints)], done: `rgb(${done})` }
     })
-    expect(glint.ink).not.toBe('')
-    expect(glint.seen).toEqual([glint.ink])
+    expect(glint.seen).toEqual([glint.done])
     // The flash ends on its own.
     await expect(window.locator(`.react-flow__node[data-id="${agentId}"]`)).not.toHaveAttribute(
       'data-cove-signal',

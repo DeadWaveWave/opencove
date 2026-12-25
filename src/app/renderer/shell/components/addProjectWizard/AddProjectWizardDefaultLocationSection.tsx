@@ -1,4 +1,5 @@
 import React from 'react'
+import { classNames } from '@app/renderer/components/ui/classNames'
 import { SegmentedControl } from '@app/renderer/components/ui/SegmentedControl'
 import type { TranslateFn } from '@app/renderer/i18n'
 import { CoveSelect } from '@app/renderer/components/CoveSelect'
@@ -10,6 +11,7 @@ export function AddProjectWizardDefaultLocationSection({
   isBusy,
   canBrowseLocal,
   showRemote,
+  browseFirst,
   remoteEndpointsCount,
   endpointOptions,
   defaultLocationKind,
@@ -30,6 +32,8 @@ export function AddProjectWizardDefaultLocationSection({
   isBusy: boolean
   canBrowseLocal: boolean
   showRemote: boolean
+  /** Choosing a folder is the next step, so its button leads. */
+  browseFirst: boolean
   remoteEndpointsCount: number
   endpointOptions: Array<{ value: string; label: string }>
   defaultLocationKind: DefaultLocationKind
@@ -50,6 +54,10 @@ export function AddProjectWizardDefaultLocationSection({
     ? defaultLocationKind
     : 'local'
   const locationLabelId = React.useId()
+  const browseClassName = classNames(
+    'cove-window__action',
+    browseFirst ? 'cove-window__action--primary' : 'cove-window__action--ghost',
+  )
 
   return (
     <div className="cove-window__field-row">
@@ -93,7 +101,7 @@ export function AddProjectWizardDefaultLocationSection({
             />
             <button
               type="button"
-              className="cove-window__action cove-window__action--ghost"
+              className={browseClassName}
               disabled={isBusy || !canBrowseLocal}
               onClick={() => onBrowseDefaultLocalRootPath()}
               data-testid="workspace-project-create-default-local-browse"
@@ -146,7 +154,7 @@ export function AddProjectWizardDefaultLocationSection({
                 />
                 <button
                   type="button"
-                  className="cove-window__action cove-window__action--ghost"
+                  className={browseClassName}
                   disabled={isBusy || defaultRemoteEndpointId.trim().length === 0}
                   data-testid="workspace-project-create-default-remote-browse"
                   onClick={() => {

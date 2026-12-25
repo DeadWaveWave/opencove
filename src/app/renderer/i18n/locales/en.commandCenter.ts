@@ -1,10 +1,10 @@
 export const enCommandCenter = {
   commandCenter: {
     title: 'Command Center',
+    sidebar: 'Sidebar',
     placeholder: 'Search windows, Spaces, projects and commands…',
     empty: 'No results.',
-    metaEsc: 'Esc',
-    activeSpace: 'Space: {{name}}',
+    moreByTyping: '{{count}} more, type to find them',
     sections: {
       needsYou: 'Needs you',
       windows: 'Windows',
@@ -14,6 +14,18 @@ export const enCommandCenter = {
     },
     commands: {
       searchWorkspace: 'Search Current Project',
+      nextAttention: 'Next Agent That Needs You',
+      nextAttentionHint: 'Jump to the next waiting agent',
+      zoomToFit: 'Zoom to Fit',
+      zoomToFitHint: 'Show all windows, overview',
+      zoomToSelection: 'Zoom to Window',
+      zoomToSelectionHint: 'Focused window or selection',
+      cameraBack: 'Previous View',
+      cameraBackHint: 'Camera back',
+      cameraForward: 'Next View',
+      cameraForwardHint: 'Camera forward',
+      tidyUp: 'Tidy Up Windows',
+      tidyUpHint: 'Arrange all windows and Spaces, clean up',
       openSettings: 'Settings',
       openSettingsHint: 'Open Settings',
       spaceArchives: 'Space Archives',

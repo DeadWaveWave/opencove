@@ -1,11 +1,11 @@
 import React, { useEffect, useId, useRef, useState } from 'react'
 import {
   BannerIcon,
+  BugIcon,
   ChevronRightIcon,
   CloseIcon,
   MapIcon,
   NotificationIcon,
-  PlayIcon,
   SlidersIcon,
   SoundIcon,
 } from '@app/renderer/components/ui/pixelIcons'
@@ -24,7 +24,6 @@ import { availablePluginThemes } from '@contexts/plugins/domain/pluginThemes'
 import { usePluginRegistry } from '@contexts/plugins/presentation/renderer/usePluginRegistry'
 import { useThemeApplicationStatus } from '@contexts/plugins/presentation/renderer/themeApplication'
 
-/** A menu line into Settings: a pixel cursor points at it on hover and focus, as in a game menu. */
 function ControlCenterLink({
   label,
   trailing,
@@ -44,9 +43,6 @@ function ControlCenterLink({
       data-testid={testId}
       onClick={onSelect}
     >
-      <span className="control-center__link-cursor" aria-hidden="true">
-        <PlayIcon size={12} />
-      </span>
       <span className="control-center__link-label">{label}</span>
       <span className="control-center__link-trailing" aria-hidden="true">
         {trailing}
@@ -56,9 +52,9 @@ function ControlCenterLink({
 }
 
 /**
- * The quick menu behind the top bar's sliders, drawn as a pixel game window: the appearance as
- * three miniatures, four switches as tiles, and two lines into Settings. Everything else about
- * the look (window material, the wall, motion) lives in Settings › Appearance.
+ * The quick menu behind the top bar's sliders: the appearance as three miniatures, four switches
+ * as tiles, two lines into Settings and one to report an issue. Everything else about the look
+ * (window material, the background, motion) lives in Settings › Appearance.
  */
 export function ControlCenter({
   isOpen,
@@ -77,6 +73,7 @@ export function ControlCenter({
   onChangeSystemNotifications,
   onChangeSound,
   onOpenSettings,
+  onReportIssue,
 }: {
   isOpen: boolean
   anchorRef: React.RefObject<HTMLButtonElement | null>
@@ -99,6 +96,7 @@ export function ControlCenter({
   onChangeSound: (enabled: boolean) => void
   /** Opens Settings at a page, or where it was left. */
   onOpenSettings: (pageId: SettingsPageId | null) => void
+  onReportIssue: () => void
 }): React.JSX.Element | null {
   const { t } = useTranslation()
   const { plugins } = usePluginRegistry()
@@ -242,6 +240,16 @@ export function ControlCenter({
             testId="control-center-open-settings"
             onSelect={() => openSettings(null)}
           />
+          <ControlCenterLink
+            label={t('issueReport.open')}
+            trailing={<BugIcon />}
+            testId="control-center-report-issue"
+            onSelect={() => {
+              setReturnFocusOnClose(false)
+              onClose()
+              onReportIssue()
+            }}
+          />
         </div>
       </div>
     </>
@@ -258,7 +266,7 @@ export function ControlCenter({
   return isCompact ? (
     <Dialog
       {...surfaceProps}
-      className="control-center control-center--sheet cove-pixel-window"
+      className="control-center control-center--sheet"
       backdropClassName="control-center-backdrop"
       backdropTestId="control-center-backdrop"
       initialFocusRef={initialFocusRef}
@@ -272,8 +280,8 @@ export function ControlCenter({
       anchorRef={anchorRef}
       side="bottom"
       align="end"
-      offset={8}
-      className="control-center cove-pixel-window"
+      offset={12}
+      className="control-center"
       role="dialog"
     >
       {content}

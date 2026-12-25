@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { setFrameMotion } from './workspace-canvas.frame-signals.helpers'
 import { launchApp, seedWorkspaceState, testWorkspacePath } from './workspace-canvas.helpers'
-import { setMotionSignals } from './workspace-canvas.pixel-effects.helpers'
 import {
   installPtySessionCapture,
   resolveFirstAgentSessionId,
@@ -127,21 +126,30 @@ test('an edge beacon points at an out-of-view agent waiting for you and flies to
     await expect.poll(() => isInView(window, agent)).toBe(false)
     await expect(beacon).toBeVisible()
     await expect(beacon).toHaveAccessibleName(/Needs approval/)
-    await expect(beacon.locator('.workspace-edge-beacon__status')).toHaveText('· Needs approval')
-    const dot = beacon.locator('.workspace-edge-beacon__dot')
-    await expect(beacon).toHaveCSS('animation-name', 'none')
-    await expect(dot).toHaveCSS('animation-name', 'workspace-edge-beacon-pulse')
-    await expect(dot).toHaveCSS('animation-duration', '1.3s')
-    await expect(dot).toHaveCSS('width', '8px')
-    const ring = await beacon.evaluate(el => getComputedStyle(el).boxShadow)
-    expect(ring).toContain('0px 0px 0px 4px')
-    await setFrameMotion(window, true)
-    await expect(dot).toHaveCSS('animation-name', 'none')
-    await expect(beacon).toHaveCSS('box-shadow', ring)
-    await setFrameMotion(window, false)
-    await setMotionSignals(window, false)
-    await expect(dot).toHaveCSS('animation-name', 'none')
-    await expect(beacon).toHaveCSS('box-shadow', ring)
+    await expect(beacon.locator('.workspace-edge-beacon__status')).toHaveText('Needs approval')
+    // It stays inside the canvas and clear of the controls that float over it.
+    const covered = await beacon.evaluate(element => {
+      const box = element.getBoundingClientRect()
+      const canvas = document.querySelector('.workspace-canvas')!.getBoundingClientRect()
+      const outside =
+        box.left < canvas.left ||
+        box.top < canvas.top ||
+        box.right > canvas.right ||
+        box.bottom > canvas.bottom
+      return (
+        outside ||
+        [...document.querySelectorAll('.workspace-canvas-slab')].some(slab => {
+          const rect = slab.getBoundingClientRect()
+          return (
+            box.left < rect.right &&
+            rect.left < box.right &&
+            box.top < rect.bottom &&
+            rect.top < box.bottom
+          )
+        })
+      )
+    })
+    expect(covered).toBe(false)
     // The beacon sits on the edge facing the agent.
     const expectedSide = await window.evaluate(target => {
       const rect = document.querySelector(target)!.getBoundingClientRect()
@@ -150,7 +158,7 @@ test('an edge beacon points at an out-of-view agent waiting for you and flies to
         .getBoundingClientRect()
       const dx = rect.left + rect.width / 2 - (view.left + view.width / 2)
       const dy = rect.top + rect.height / 2 - (view.top + view.height / 2)
-      return Math.abs(dx) / (view.width / 2 - 132) >= Math.abs(dy) / (view.height / 2 - 28)
+      return Math.abs(dx) / (view.width / 2 - 132) >= Math.abs(dy) / (view.height / 2 - 26)
         ? dx > 0
           ? 'right'
           : 'left'

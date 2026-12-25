@@ -5,6 +5,8 @@ import {
 import type { SidebarAgentItemModel } from './sidebarAgents'
 import type { SidebarProjectTreeModel, SidebarSpaceGroupModel } from './sidebarTree'
 
+export type SidebarViewMode = NonNullable<SidebarViewSettings['mode']>
+
 export function projectSidebarView(
   tree: SidebarProjectTreeModel,
   view: SidebarViewSettings,

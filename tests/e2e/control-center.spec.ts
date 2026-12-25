@@ -22,13 +22,31 @@ async function seedControlCenterWorkspace(
 ): Promise<void> {
   await seedWorkspaceState(window, {
     activeWorkspaceId: id,
-    workspaces: [{ id, name: id, path: testWorkspacePath, nodes: [] }],
+    // The minimap shows once there is a window to show.
+    workspaces: [
+      {
+        id,
+        name: id,
+        path: testWorkspacePath,
+        nodes: [
+          {
+            id: `${id}-note`,
+            title: 'Note',
+            position: { x: 120, y: 120 },
+            width: 340,
+            height: 210,
+            kind: 'note',
+            task: { text: 'Note' },
+          },
+        ],
+      },
+    ],
     settings,
   })
 }
 
 test.describe('Control Center', () => {
-  test('opens as a pixel window with appearances, quick switches and lines into Settings', async ({
+  test('opens under its button with appearances, quick switches and lines into Settings', async ({
     browserName: _browserName,
   }, testInfo) => {
     const { electronApp, window } = await launchApp()
@@ -60,19 +78,15 @@ test.describe('Control Center', () => {
           '.cove-appearance-picker__thumbnail',
         )
         if (!body || sections.length !== 3 || faces.length !== 4 || thumbnails.length !== 3) {
-          throw new Error('Control Center pixel primitives are missing')
+          throw new Error('Control Center parts are missing')
         }
         const style = getComputedStyle(element)
         const bounds = element.getBoundingClientRect()
         return {
           width: bounds.width,
           height: bounds.height,
-          clipPath: style.clipPath,
           radius: style.borderTopLeftRadius,
-          ring: getComputedStyle(element, '::before').boxShadow,
           overflow: body.scrollWidth > body.clientWidth,
-          // The first section opens under the caption; the others part on a dotted rule.
-          rules: Array.from(sections, section => getComputedStyle(section).backgroundImage),
           faces: Array.from(faces, face => {
             const rect = face.getBoundingClientRect()
             return [rect.width, rect.height]
@@ -82,12 +96,8 @@ test.describe('Control Center', () => {
       })
       expect(visuals.width).toBeCloseTo(312, 0)
       expect(visuals.height).toBeLessThanOrEqual(600)
-      expect(visuals.clipPath).toContain('polygon')
-      expect(visuals.radius).toBe('0px')
-      expect(visuals.ring).toContain('inset')
+      expect(parseFloat(visuals.radius)).toBeGreaterThan(0)
       expect(visuals.overflow).toBe(false)
-      expect(visuals.rules[0]).toBe('none')
-      expect(visuals.rules.slice(1).every(rule => rule.includes('linear-gradient'))).toBe(true)
       expect(visuals.faces).toEqual([
         [44, 44],
         [44, 44],
@@ -310,11 +320,12 @@ test.describe('Control Center', () => {
       })
 
       const settingsButton = controlCenter.getByTestId('control-center-open-settings')
-      await settingsButton.focus()
+      const lastButton = controlCenter.getByTestId('control-center-report-issue')
+      await lastButton.focus()
       await window.keyboard.press('Tab')
       await expect(controlCenter.getByTestId('control-center-close')).toBeFocused()
       await window.keyboard.press('Shift+Tab')
-      await expect(settingsButton).toBeFocused()
+      await expect(lastButton).toBeFocused()
       await window.keyboard.press('Escape')
       await expect(controlCenter).toHaveCount(0)
       const trigger = window.getByTestId('app-header-control-center')

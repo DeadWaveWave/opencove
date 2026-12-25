@@ -94,8 +94,8 @@ test.describe('Workspace Canvas - Arrange', () => {
       await expect(
         window.locator('[data-testid="workspace-context-arrange-preserve-window-sizes"]'),
       ).toBeVisible()
-      const arrangePressedStyles = await window
-        .locator('[data-testid="workspace-context-arrange-by-menu"] button[aria-pressed="true"]')
+      const arrangeCheckedStyles = await window
+        .locator('[data-testid="workspace-context-arrange-by-menu"] [aria-checked="true"]')
         .evaluateAll(elements =>
           elements.map(element => ({
             id: element.getAttribute('data-testid'),
@@ -104,7 +104,7 @@ test.describe('Workspace Canvas - Arrange', () => {
           })),
         )
       expect(
-        arrangePressedStyles.every(style => style.focusVisible || style.outline === 'none'),
+        arrangeCheckedStyles.every(style => style.focusVisible || style.outline === 'none'),
       ).toBe(true)
       await expect(
         window.locator('[data-testid="workspace-context-arrange-magnetic-snapping"]'),
@@ -126,10 +126,6 @@ test.describe('Workspace Canvas - Arrange', () => {
       await expect(window.locator('[data-testid="workspace-context-arrange"]')).toBeVisible()
       await expect(
         window.locator('[data-testid="workspace-context-arrange-by-menu"]'),
-      ).toBeVisible()
-
-      await expect(
-        window.locator('.workspace-context-menu__section-title', { hasText: 'Space' }),
       ).toBeVisible()
 
       await window.screenshot({

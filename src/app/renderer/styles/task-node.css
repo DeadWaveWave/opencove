@@ -11,7 +11,6 @@
 
 .task-node__header {
   background: var(--cove-node-header-surface);
-  border-bottom: 1px solid var(--cove-node-header-border);
 }
 
 /* Room for the spinner over the header's leading edge. */
@@ -36,26 +35,6 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.task-node__title-proxy {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
-.task-node__timestamps {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  font-size: calc(10px * var(--cove-ui-font-scale));
-  color: var(--cove-text-muted);
 }
 
 .task-node__header-actions {
@@ -98,73 +77,6 @@
   outline-offset: 2px;
 }
 
-.task-node__meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 10px;
-  border-bottom: 1px solid var(--cove-border-subtle);
-  background: var(--cove-field);
-}
-
-/* In the generated families the plate rises into the header with no edge; a field band at its top
-   would draw that edge back, so the chips sit on the plate itself. */
-:root[data-cove-family='cove'] .task-node__meta {
-  background: transparent;
-}
-
-.task-node__priority {
-  display: inline-flex;
-  align-items: center;
-  border-radius: 999px;
-  border: 1px solid var(--cove-border);
-  padding: 2px 7px;
-  font-size: calc(10px * var(--cove-ui-font-scale));
-  letter-spacing: 0.2px;
-  color: var(--cove-text);
-  background: var(--cove-field);
-}
-
-.task-node__priority--low {
-  border-color: var(--cove-control-border-hover);
-}
-
-.task-node__priority--medium {
-  border-color: var(--cove-info-border);
-}
-
-.task-node__priority--high {
-  border-color: var(--cove-warning-border);
-}
-
-.task-node__priority--urgent {
-  border-color: var(--cove-danger-border);
-}
-
-.task-node__tags {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.task-node__tag {
-  display: inline-flex;
-  align-items: center;
-  border-radius: 999px;
-  border: 1px solid var(--cove-border);
-  padding: 2px 7px;
-  font-size: calc(10px * var(--cove-ui-font-scale));
-  color: var(--cove-text-muted);
-  background: var(--cove-field);
-}
-
-.task-node__tag--empty {
-  color: var(--cove-text-faint);
-  border-style: dashed;
-}
-
 .task-node__plate {
   overflow: hidden;
   flex: 1;
@@ -181,16 +93,10 @@
 .task-node__content {
   flex: 1;
   min-height: 0;
-  --task-node-plate-padding: 10px;
-  padding: var(--task-node-plate-padding);
+  padding: var(--cove-spacing-1) 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
-}
-
-.task-node__content label {
-  font-size: calc(11px * var(--cove-ui-font-scale));
-  color: var(--cove-text-muted);
 }
 
 .task-node__error {
@@ -198,63 +104,6 @@
   max-height: 50%;
   overflow: auto;
   overflow-wrap: anywhere;
-}
-
-.task-node__content p {
-  font-size: calc(12px * var(--cove-ui-font-scale));
-  color: var(--cove-text);
-  line-height: 1.45;
-  overflow: auto;
-  white-space: pre-wrap;
-}
-
-.task-node__content p,
-.task-node__requirement-input,
-.task-node__agents {
-  scrollbar-width: thin;
-  scrollbar-color: var(--cove-accent) var(--cove-field);
-}
-
-.task-node__content p::-webkit-scrollbar,
-.task-node__requirement-input::-webkit-scrollbar,
-.task-node__agents::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
-
-.task-node__content p::-webkit-scrollbar-track,
-.task-node__requirement-input::-webkit-scrollbar-track,
-.task-node__agents::-webkit-scrollbar-track {
-  background: var(--cove-field);
-  border-radius: 999px;
-}
-
-.task-node__content p::-webkit-scrollbar-thumb,
-.task-node__requirement-input::-webkit-scrollbar-thumb,
-.task-node__agents::-webkit-scrollbar-thumb {
-  background: var(--cove-accent);
-  border: 2px solid var(--cove-field);
-  border-radius: 999px;
-}
-
-.task-node__content p::-webkit-scrollbar-thumb:hover,
-.task-node__requirement-input::-webkit-scrollbar-thumb:hover,
-.task-node__agents::-webkit-scrollbar-thumb:hover {
-  background: var(--cove-accent-text);
-}
-
-.task-node__requirement-text {
-  cursor: text;
-  border-radius: 8px;
-  padding: 4px 6px;
-  margin: -4px -6px 0;
-  flex: 1;
-  min-height: 0;
-  transition: background 0.16s ease;
-}
-
-.task-node__requirement-text:hover {
-  background: var(--cove-surface-hover);
 }
 
 .task-node__inline-editor {
@@ -274,8 +123,7 @@
   background: transparent;
   color: var(--cove-text);
   border-radius: 0;
-  padding: 4px 6px;
-  margin: -4px -6px 0;
+  padding: 4px 0;
   font-size: calc(12px * var(--cove-ui-font-scale));
   line-height: 1.45;
   font-family: inherit;
@@ -307,7 +155,7 @@
 
 .task-node__resizer--left,
 .task-node__resizer--right {
-  top: 34px;
+  top: var(--cove-node-header-height);
   bottom: 8px;
   width: 10px;
   cursor: ew-resize;

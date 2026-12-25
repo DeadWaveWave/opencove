@@ -1,5 +1,5 @@
-import React from 'react'
-import { useTranslation, type TranslateFn } from '@app/renderer/i18n'
+import React, { useRef } from 'react'
+import { useTranslation } from '@app/renderer/i18n'
 import type { NodeDeleteConfirmationState } from '../types'
 import { Dialog } from '@app/renderer/components/ui/Dialog'
 import { WindowHeading } from '@app/renderer/components/WindowHeading'
@@ -11,48 +11,28 @@ interface NodeDeleteConfirmationWindowProps {
   confirmNodeDelete: () => Promise<void>
 }
 
-function renderDescription(
-  nodeDeleteConfirmation: NodeDeleteConfirmationState,
-  t: TranslateFn,
-): React.JSX.Element | string {
-  const { nodeIds, primaryNodeKind, primaryNodeTitle } = nodeDeleteConfirmation
-  if (nodeIds.length > 1) {
-    return t('nodeDeleteDialog.multipleDescription', { count: nodeIds.length })
-  }
-
-  if (primaryNodeKind === 'task') {
-    return (
-      <>
-        {t('nodeDeleteDialog.taskDescriptionPrefix')} <strong>{primaryNodeTitle}</strong>.
-      </>
-    )
-  }
-
-  return (
-    <>
-      {t('nodeDeleteDialog.nodeDescriptionPrefix', { kind: primaryNodeKind })}{' '}
-      <strong>{primaryNodeTitle}</strong>.
-    </>
-  )
-}
-
 export function NodeDeleteConfirmationWindow({
   nodeDeleteConfirmation,
   close,
   confirmNodeDelete,
 }: NodeDeleteConfirmationWindowProps): React.JSX.Element | null {
   const { t } = useTranslation()
+  const confirmRef = useRef<HTMLButtonElement>(null)
 
   if (!nodeDeleteConfirmation) {
     return null
   }
 
+  const { nodeIds, primaryNodeTitle, loss } = nodeDeleteConfirmation
+  const count = nodeIds.length
+  const what = loss ?? 'window'
   const heading =
-    nodeDeleteConfirmation.nodeIds.length > 1
-      ? t('nodeDeleteDialog.deleteNodes', { count: nodeDeleteConfirmation.nodeIds.length })
-      : nodeDeleteConfirmation.primaryNodeKind === 'task'
-        ? t('nodeDeleteDialog.deleteTask')
-        : t('nodeDeleteDialog.deleteNode')
+    count > 1 ? t('nodeDeleteDialog.deleteNodes', { count }) : t(`nodeDeleteDialog.titles.${what}`)
+  const description =
+    count > 1
+      ? t('nodeDeleteDialog.multipleDescription', { count })
+      : t(`nodeDeleteDialog.descriptions.${what}`, { title: primaryNodeTitle })
+  const onlyCloses = count === 1 && (what === 'window' || what === 'agentTurn')
 
   const actions = (
     <>
@@ -70,11 +50,18 @@ export function NodeDeleteConfirmationWindow({
         type="button"
         className="cove-window__action cove-window__action--danger workspace-task-creator__action workspace-task-creator__action--danger"
         data-testid="workspace-node-delete-confirm"
+        ref={confirmRef}
+        onKeyDown={event => {
+          // Enter confirms. A space is what follows when the close key was meant for a word.
+          if (event.key === ' ') {
+            event.preventDefault()
+          }
+        }}
         onClick={() => {
           void confirmNodeDelete()
         }}
       >
-        {t('common.delete')}
+        {onlyCloses ? t('common.close') : t('common.delete')}
       </button>
     </>
   )
@@ -88,12 +75,13 @@ export function NodeDeleteConfirmationWindow({
       data-testid="workspace-node-delete-confirmation"
       aria-label={heading}
       aria-describedby="workspace-node-delete-description"
+      initialFocusRef={confirmRef}
       onDismiss={() => {
         close()
       }}
     >
       <WindowHeading title={heading} icon={<TrashIcon size={18} />} />
-      <p id="workspace-node-delete-description">{renderDescription(nodeDeleteConfirmation, t)}</p>
+      <p id="workspace-node-delete-description">{description}</p>
       <div className="cove-window__actions workspace-task-delete__actions workspace-task-creator__actions">
         {actions}
       </div>

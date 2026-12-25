@@ -307,19 +307,15 @@ test.describe('Workspace Canvas - Selection (Spaces)', () => {
         throw new Error('failed to read node positions after marquee selection')
       }
 
-      const selectedSpaceTopHandle = window.locator(
-        '[data-testid="workspace-space-drag-marquee-space-keep-outside-top"]',
-      )
-      await expect(selectedSpaceTopHandle).toBeVisible()
-      const selectedSpaceTopHandleBox = await readLocatorClientRect(selectedSpaceTopHandle)
-
-      // The handle is wider than the window: grab a point of it that is on screen.
-      const windowWidth = await window.evaluate(() => window.innerWidth)
-      const dragStartX = Math.min(
-        selectedSpaceTopHandleBox.x + selectedSpaceTopHandleBox.width * 0.75,
-        windowWidth - 48,
-      )
-      const dragStartY = selectedSpaceTopHandleBox.y + selectedSpaceTopHandleBox.height * 0.5
+      // The caption moves its Space, except at its buttons, and the name of the checked-out branch
+      // decides how far to the right those are: grab it at the colour square it starts with.
+      const captionSquare = window
+        .getByTestId('workspace-space-caption-marquee-space-keep-outside')
+        .locator('.workspace-space-caption__square')
+      await expect(captionSquare).toBeVisible()
+      const captionSquareBox = await readLocatorClientRect(captionSquare)
+      const dragStartX = captionSquareBox.x + captionSquareBox.width * 0.5
+      const dragStartY = captionSquareBox.y + captionSquareBox.height * 0.5
       const dragEndX = dragStartX
       const dragEndY = dragStartY + 180
 
@@ -404,8 +400,8 @@ test.describe('Workspace Canvas - Selection (Spaces)', () => {
 
       const pane = window.locator('.workspace-canvas .react-flow__pane')
       await expect(pane).toBeVisible()
-      const regionA = window.locator('.workspace-space-region').filter({ hasText: 'Shift Keep A' })
-      const regionB = window.locator('.workspace-space-region').filter({ hasText: 'Shift Add B' })
+      const regionA = window.getByTestId('workspace-space-region-shift-marquee-space-a')
+      const regionB = window.getByTestId('workspace-space-region-shift-marquee-space-b')
       await expect(regionA).toBeVisible()
       await expect(regionB).toBeVisible()
       const boxA = await readLocatorClientRect(regionA)

@@ -43,6 +43,19 @@ export function isBuiltinUiTheme(value: unknown): value is BuiltinUiTheme {
 
 export const DEFAULT_UI_LANGUAGE: UiLanguage = 'en'
 
+const primaryLanguage = (tag: string): string => tag.toLowerCase().split('-')[0]!
+
+/** The first language of the system's list, as in `navigator.languages`, that the app speaks. */
+export function resolveSystemUiLanguage(preferred: readonly string[]): UiLanguage {
+  for (const tag of preferred) {
+    const spoken = UI_LANGUAGES.find(language => primaryLanguage(language) === primaryLanguage(tag))
+    if (spoken) {
+      return spoken
+    }
+  }
+  return DEFAULT_UI_LANGUAGE
+}
+
 export function isValidUiLanguage(value: unknown): value is UiLanguage {
   return typeof value === 'string' && UI_LANGUAGES.includes(value as UiLanguage)
 }

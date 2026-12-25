@@ -20,11 +20,11 @@ export interface WindowHeaderClose {
 }
 
 /**
- * Every window header has the same anatomy: label dot, kind tile, title, status, kind actions,
- * collapse, close. Kinds fill the slots; the order and the controls stay shared. The bar is the
- * drag surface and keeps no drag space of its own: the title runs to the controls. A title that
- * renames (InlineNodeTitleEditor) renames on a click and moves the window on a hold or a drag;
- * plain words select on a click. The tile is the one spot that only grabs.
+ * Every window header has the same anatomy: label dot, kind tile, title, kind actions, status,
+ * collapse, close. Kinds fill the slots; the order and the controls stay shared. The actions show
+ * only on demand (window-header.css), so they stand where their room looks like the title's. The bar
+ * is the drag surface. A title that renames (InlineNodeTitleEditor) is as wide as its words: a click
+ * on them renames, a hold or a drag moves the window; everything beside them belongs to the bar.
  */
 export function WindowHeader({
   className,
@@ -41,7 +41,7 @@ export function WindowHeader({
   commitProbeState,
 }: {
   className: string
-  /** What the window is; colours its tile and tints the header. Never draws the frame. */
+  /** What the window is; colours its icon. Never draws the frame. */
   kind: WindowKindFamily
   labelColor?: LabelColor | null
   /** The kind glyph; the tile around it is the header's. */
@@ -89,9 +89,9 @@ export function WindowHeader({
         {icon}
       </KindTile>
       {title}
-      {status ? <div className="cove-window-header__status">{status}</div> : null}
       <div className={classNames('cove-window-header__trailing nodrag', trailingClassName)}>
         {actions}
+        {status ? <div className="cove-window-header__status">{status}</div> : null}
         <WindowCollapseButton onClose={close.onClose} revealBeforeClose={close.revealBeforeClose} />
         <WindowCloseButton
           label={close.label}

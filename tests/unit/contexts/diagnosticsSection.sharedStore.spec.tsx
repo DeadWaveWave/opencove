@@ -64,7 +64,13 @@ describe('DiagnosticsSection on the shared diagnostics store', () => {
       },
     })
 
-    render(<DiagnosticsSection headerButtonEnabled={false} onChangeHeaderButtonEnabled={vi.fn()} />)
+    render(
+      <DiagnosticsSection
+        headerButtonEnabled={false}
+        onChangeHeaderButtonEnabled={vi.fn()}
+        onReportIssue={vi.fn()}
+      />,
+    )
 
     expect(within(tile('Long tasks')).getByText('0')).toBeVisible()
     expect(within(tile('Frame p95')).getByText('17.5 ms')).toBeVisible()
@@ -100,7 +106,13 @@ describe('DiagnosticsSection on the shared diagnostics store', () => {
     // The observer already counted a sixth task; the store gets it at its next publish.
     seeded.live = { count: 6, totalMs: 520 }
 
-    render(<DiagnosticsSection headerButtonEnabled={false} onChangeHeaderButtonEnabled={vi.fn()} />)
+    render(
+      <DiagnosticsSection
+        headerButtonEnabled={false}
+        onChangeHeaderButtonEnabled={vi.fn()}
+        onReportIssue={vi.fn()}
+      />,
+    )
     expect(within(tile('Long tasks')).getByText('0')).toBeVisible()
 
     act(() => {
@@ -143,7 +155,13 @@ describe('DiagnosticsSection on the shared diagnostics store', () => {
     store.setState({ frames })
     seeded.live = { count: 5, totalMs: 400 }
 
-    render(<DiagnosticsSection headerButtonEnabled={false} onChangeHeaderButtonEnabled={vi.fn()} />)
+    render(
+      <DiagnosticsSection
+        headerButtonEnabled={false}
+        onChangeHeaderButtonEnabled={vi.fn()}
+        onReportIssue={vi.fn()}
+      />,
+    )
     act(() => {
       store.setState({ frames: { ...frames, longTaskCount: 7, longTaskTotalMs: 520 } })
     })

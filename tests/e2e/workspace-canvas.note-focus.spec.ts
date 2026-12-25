@@ -73,7 +73,7 @@ test.describe('Workspace Canvas - Note Focus', () => {
           )
           const textarea = window.getByTestId('note-node-textarea')
           await expect(textarea).toBeVisible()
-          await expect(textarea).toHaveCSS('padding', '10px')
+          await expect(textarea).toHaveCSS('padding', '4px 8px 8px')
           await expectWheelScrollsBody(window, textarea)
         })
       }
@@ -169,7 +169,10 @@ test.describe('Workspace Canvas - Note Focus', () => {
       await expect(textarea).toBeVisible()
       await textarea.click({ position: { x: 48, y: 48 } })
       await expect(window.locator('.react-flow__node.selected')).toHaveCount(0)
-      await expect(window.locator('.workspace-selection-hint')).toHaveCount(0)
+      await expect(window.locator('.workspace-canvas')).toHaveAttribute(
+        'data-selected-node-count',
+        '0',
+      )
 
       await expect
         .poll(async () => {

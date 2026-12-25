@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { PerformanceDiagnosticsSnapshotResult } from '../../../src/shared/contracts/dto'
 import {
+  formatClockTime,
   getDisplayProcessSummary,
   isUsingElectronMetricsFallback,
   sortProcessSummaryByMemory,
@@ -30,6 +31,12 @@ function createSnapshot(
 }
 
 describe('performance diagnostics formatting', () => {
+  it('writes the time of a snapshot as a clock in the UI language', () => {
+    const local = new Date(2026, 4, 8, 15, 4, 5).toISOString()
+    expect(formatClockTime(local, 'zh-CN')).toBe('15:04:05')
+    expect(formatClockTime(local, 'en')).toMatch(/^03:04:05\sPM$/)
+  })
+
   it('falls back to Electron process metrics when process-tree rows are empty', () => {
     const snapshot = createSnapshot({
       electronMetrics: [

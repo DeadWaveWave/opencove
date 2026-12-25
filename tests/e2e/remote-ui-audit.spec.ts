@@ -12,6 +12,7 @@ import {
   stopRemoteWorker,
   switchSettingsPage,
 } from './m6.endpoints-mounts.integration.helpers'
+import { addProjectButton } from './add-project.helpers'
 
 const auditOutputDir = path.resolve(__dirname, '../../.opencove/ui-audit/remote-dark')
 
@@ -185,9 +186,7 @@ test.describe('Remote UI audit', () => {
 
       await closeSettings(window)
 
-      await window
-        .locator('[data-testid="workspace-sidebar-add-project"]')
-        .click({ noWaitAfter: true })
+      await addProjectButton(window).click({ noWaitAfter: true })
       const projectWizard = window.locator('[data-testid="workspace-project-create-window"]')
       await expect(projectWizard).toBeVisible()
       await window

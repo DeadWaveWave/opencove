@@ -8,35 +8,27 @@
   pointer-events: none;
 }
 
-/* With a wall behind them, the top bar and the sidebar are chrome glass. The wall draws the
-   frost under them and caps the cells there, so they need no backdrop-filter, and the glass
-   tint is the one the theme contrast checks hold for (`--cove-glass-chrome`; solid material
-   and reduced transparency make it opaque). Like window glass it is lit: a sheen fading down
-   from the top edge over the grain (--cove-chrome-background-image). */
-.app-shell:has(> .app-shell__wall > .workspace-pixel-wall) :is(.app-header, .workspace-sidebar) {
-  background: var(--cove-chrome-background-image), var(--cove-surface);
-  backdrop-filter: none;
-  box-shadow: none;
+/* With a wall behind them, the top bar and the sidebar are chrome glass, and read as one calm
+   surface: the wall draws the frost under them and caps the cells there, and only a faint shimmer
+   of it comes through, so words on them stay as clear as on a solid panel. Solid material and
+   reduced transparency make `--cove-surface` opaque, and this with it. The wall layer comes first
+   and its siblings look back at it: a `:has()` on the shell itself would have the browser check
+   the whole window again whenever something in it changes. */
+.app-shell__wall:has(> .workspace-pixel-wall) ~ :is(.app-header, .workspace-sidebar) {
+  background: color-mix(in srgb, var(--cove-surface) 40%, var(--cove-panel));
 }
 
-/* The project rail shares the sidebar's glass; its border still sets it apart. */
-.app-shell:has(> .app-shell__wall > .workspace-pixel-wall)
-  .workspace-sidebar
-  .workspace-project-rail {
-  background: transparent;
-}
-
-/* The settings page is one sheet of glass over the wall (Tide: `--cove-glass-sheet`, 72% dark,
-   80% light): its tab strip, panel, navigation and content let the sheet's tint through. While
-   it previews the focus zoom over the canvas it keeps its own transparent preview look. */
-.app-shell:has(> .app-shell__wall > .workspace-pixel-wall)
-  .settings-page:not(.settings-page--preview) {
-  background: var(--cove-surface-strong);
+/* The settings page is one sheet of glass over the wall, half solid: the lights behind it stay a
+   hint of colour, and never the shapes of the windows they belong to. Its tab strip, panel,
+   navigation and content let the sheet's tint through. While it previews the focus zoom over the
+   canvas it keeps its own transparent preview look. */
+.app-shell__wall:has(> .workspace-pixel-wall) ~ .settings-page:not(.settings-page--preview) {
+  background: color-mix(in srgb, var(--cove-surface-strong) 50%, var(--cove-panel));
   backdrop-filter: none;
 }
 
-.app-shell:has(> .app-shell__wall > .workspace-pixel-wall)
-  .settings-page:not(.settings-page--preview)
+.app-shell__wall:has(> .workspace-pixel-wall)
+  ~ .settings-page:not(.settings-page--preview)
   :is(
     .settings-page__tabs,
     .settings-panel,
@@ -46,8 +38,8 @@
   background: transparent;
 }
 
-.app-shell:has(> .app-shell__wall > .workspace-pixel-wall)
-  .settings-page:not(.settings-page--preview)
+.app-shell__wall:has(> .workspace-pixel-wall)
+  ~ .settings-page:not(.settings-page--preview)
   .settings-page__active-tab {
   background: var(--cove-settings-group-surface);
 }

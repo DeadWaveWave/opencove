@@ -1,3 +1,4 @@
+import { AGENT_PROVIDER_IDS } from '../contracts/dto/agent'
 import { APP_ERROR_CODES, type AppErrorDescriptor } from '../contracts/dto/error'
 import { OPEN_TARGET_FAILURE_REASONS } from '../contracts/dto/workspace'
 import { createAppError } from './appError'
@@ -20,7 +21,7 @@ const reasons: Record<string, readonly string[]> = {
     'conflict',
     'identityConflict',
   ],
-  'agent.launch_failed': ['mountUnavailable'],
+  'agent.launch_failed': ['mountUnavailable', 'executable_not_found'],
   'common.invalid_input': ['space_outside_worker_mount'],
   'persistence.owned_node_identity_conflict': [
     'retired',
@@ -138,6 +139,9 @@ export function toRendererAppErrorDescriptor(
         'caller_session_mismatch',
         'remote_spawning_unsupported',
       ])
+    }
+    if (details.reason === 'executable_not_found') {
+      enumField(details, input, 'provider', AGENT_PROVIDER_IDS)
     }
     if (code.startsWith('agent.')) {
       for (const key of ['pasteDispatchAttempted', 'submitDispatchAttempted', 'retryable']) {

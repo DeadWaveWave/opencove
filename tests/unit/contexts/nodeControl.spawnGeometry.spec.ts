@@ -71,9 +71,9 @@ it('spawns a CLI-created terminal at the estimate for its frame and font (#905)'
   })
 
   // The 900 px width is clamped to the terminal maximum of 720 px: (720 - 26) / (13 * 0.6) = 88.97
-  // and (500 - 50) / (13 * 1.15) = 30.1 at the default font size.
+  // and (500 - 52) / (13 * 1.15) = 29.97 at the default font size.
   expect(f.spawnTerminal).toHaveBeenCalledTimes(1)
-  expect(f.spawnTerminal.mock.calls[0]?.[2]).toEqual({ cols: 88, rows: 30 })
+  expect(f.spawnTerminal.mock.calls[0]?.[2]).toEqual({ cols: 88, rows: 29 })
 })
 
 it('estimates the CLI terminal size from the terminal font size setting (#905)', async () => {

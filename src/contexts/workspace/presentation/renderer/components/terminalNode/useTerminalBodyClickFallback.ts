@@ -15,7 +15,11 @@ export function useTerminalBodyClickFallback(
   onInteractionStart?: (options?: TerminalNodeInteractionOptions) => void,
 ) {
   const terminalBodyPointerDownRef = useRef<TerminalBodyPointerDraft | null>(null)
-  const ignoreNextTerminalBodyClickRef = useRef(false)
+  /**
+   * The click that follows a press on the terminal: a plain press has acted already when its click
+   * reaches the terminal, and one that ends a text selection never acts, wherever it lands.
+   */
+  const ignoredClickRef = useRef<'press' | 'selection' | null>(null)
 
   const handlePointerDownCapture = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) {
@@ -65,9 +69,9 @@ export function useTerminalBodyClickFallback(
       }
 
       if (draft.didDrag) {
-        ignoreNextTerminalBodyClickRef.current = true
+        ignoredClickRef.current = 'selection'
         window.setTimeout(() => {
-          ignoreNextTerminalBodyClickRef.current = false
+          ignoredClickRef.current = null
         }, 0)
         return
       }
@@ -78,9 +82,9 @@ export function useTerminalBodyClickFallback(
 
       // Links own navigation, but their click must still stay out of ReactFlow's
       // selection handler, whose selection rectangle takes focus from xterm.
-      ignoreNextTerminalBodyClickRef.current = true
+      ignoredClickRef.current = 'press'
       window.setTimeout(() => {
-        ignoreNextTerminalBodyClickRef.current = false
+        ignoredClickRef.current = null
         if (isLinkGesture) {
           return
         }
@@ -95,20 +99,22 @@ export function useTerminalBodyClickFallback(
   )
 
   const consumeIgnoredClick = useCallback((target: EventTarget | null) => {
-    if (!ignoreNextTerminalBodyClickRef.current) {
+    if (ignoredClickRef.current === null) {
       return false
     }
 
-    const interaction = resolveTerminalNodeInteraction(target)
-    if (
-      !interaction ||
-      interaction.normalizeViewport !== true ||
-      interaction.selectNode !== false
-    ) {
-      return false
+    if (ignoredClickRef.current === 'press') {
+      const interaction = resolveTerminalNodeInteraction(target)
+      if (
+        !interaction ||
+        interaction.normalizeViewport !== true ||
+        interaction.selectNode !== false
+      ) {
+        return false
+      }
     }
 
-    ignoreNextTerminalBodyClickRef.current = false
+    ignoredClickRef.current = null
     return true
   }, [])
 

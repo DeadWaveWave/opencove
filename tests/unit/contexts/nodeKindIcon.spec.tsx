@@ -1,12 +1,10 @@
 import React from 'react'
 import { readFileSync } from 'node:fs'
 import { fireEvent, render } from '@testing-library/react'
-import { ReactFlowProvider } from '@xyflow/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { AgentProvider } from '../../../src/contexts/settings/domain/agentSettings'
 import { NodeKindIcon } from '../../../src/contexts/workspace/presentation/renderer/components/shared/NodeKindIcon'
 import { TerminalNodeHeader } from '../../../src/contexts/workspace/presentation/renderer/components/terminalNode/TerminalNodeHeader'
-import { ImageNode } from '../../../src/contexts/workspace/presentation/renderer/components/ImageNode'
 
 describe('node kind decoration', () => {
   it('keeps each shared icon decorative and leaves header pointer handling with its owner', () => {
@@ -68,6 +66,33 @@ describe('node kind decoration', () => {
     expect(retired).not.toHaveAttribute('data-agent-provider')
     expect(terminal).toHaveAttribute('data-cove-pixel-glyph', 'terminal')
     expect(terminal).not.toHaveAttribute('data-agent-provider')
+  })
+
+  it('draws one certain task as the box of its state, and tasks at large as the ticked box', () => {
+    const { container } = render(
+      <>
+        <NodeKindIcon kind="task" taskStatus="todo" />
+        <NodeKindIcon kind="task" taskStatus="doing" />
+        <NodeKindIcon kind="task" taskStatus="ai_done" />
+        <NodeKindIcon kind="task" taskStatus="done" />
+        <NodeKindIcon kind="task" />
+      </>,
+    )
+    const icons = Array.from(container.querySelectorAll('svg'))
+    expect(icons.map(icon => icon.getAttribute('data-cove-pixel-glyph'))).toEqual([
+      'taskTodo',
+      'taskDoing',
+      'taskReview',
+      'task',
+      'task',
+    ])
+    expect(icons.map(icon => icon.getAttribute('data-cove-task-status'))).toEqual([
+      'todo',
+      'doing',
+      'ai_done',
+      'done',
+      null,
+    ])
   })
 
   it('takes the kind colour from kind tiles and far tiles', () => {
@@ -146,39 +171,5 @@ describe('node kind decoration', () => {
       'true',
     )
     expect(container.querySelector('[data-cove-node-kind-icon="terminal"]')).toBeNull()
-  })
-
-  it('keeps image decoration out of layout and hit testing without adding a header', () => {
-    const style = document.createElement('style')
-    style.textContent = readFileSync('src/app/renderer/styles/node-kind-icon.css', 'utf8')
-    document.head.append(style)
-    try {
-      const { container } = render(
-        <ReactFlowProvider>
-          <ImageNode
-            assetId="image-asset"
-            mimeType="image/png"
-            fileName="reference.png"
-            naturalWidth={480}
-            naturalHeight={320}
-            position={{ x: 0, y: 0 }}
-            width={480}
-            height={320}
-            onClose={() => undefined}
-            onResize={() => undefined}
-          />
-        </ReactFlowProvider>,
-      )
-      const frame = container.querySelector<HTMLElement>('.image-node')!
-      const badge = container.querySelector<HTMLElement>('.cove-node-kind-badge')!
-      expect(frame.style.width).toBe('480px')
-      expect(frame.style.height).toBe('320px')
-      expect(frame.querySelector('[class$="__header"]')).toBeNull()
-      expect(getComputedStyle(badge).position).toBe('absolute')
-      expect(getComputedStyle(badge).pointerEvents).toBe('none')
-      expect(getComputedStyle(badge.querySelector('svg')!).pointerEvents).toBe('none')
-    } finally {
-      style.remove()
-    }
   })
 })

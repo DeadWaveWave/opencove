@@ -91,10 +91,7 @@ test.describe('Workspace Canvas - Spaces (Edge Drag Smoothness)', () => {
         .filter({ hasText: 'edge drag root note' })
         .first()
       const dragSurface = rootNode.getByTestId('note-node-header-drag-surface')
-      const spaceRegion = window
-        .locator('.workspace-space-region')
-        .filter({ hasText: 'Edge Drag Space' })
-        .first()
+      const spaceRegion = window.getByTestId('workspace-space-region-edge-drag-space')
 
       await expect
         .poll(async () => {

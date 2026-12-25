@@ -150,7 +150,12 @@ export function useWorkspaceCanvasCreateChildSpace({
       })
 
       if (!result.ok) {
-        onShowMessage?.(t('messages.childSpaceCreateFailed'), 'warning')
+        onShowMessage?.(
+          result.code === 'nodes_not_in_parent'
+            ? t('messages.childSpaceRequiresParent')
+            : t('messages.childSpaceCreateFailed'),
+          'warning',
+        )
         return null
       }
 

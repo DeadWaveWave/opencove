@@ -28,6 +28,8 @@ export interface SettingsPanelProps {
   onCheckForUpdates: () => void
   onDownloadUpdate: () => void
   onInstallUpdate: () => void
+  /** Opens the report dialog over the settings. */
+  onReportIssue: () => void
   onClose: () => void
 }
 

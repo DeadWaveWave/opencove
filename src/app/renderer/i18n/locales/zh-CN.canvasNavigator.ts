@@ -1,0 +1,26 @@
+export const zhCNCanvasNavigator = {
+  canvasNavigator: {
+    label: '画布导航',
+    allSpaces: '全部',
+    map: '画布地图：点击或拖动来移动视图',
+    zoom: '缩放 {{percent}}%，恢复到 100%',
+    resetZoom: '恢复到 100%',
+    zoomIn: '放大',
+    zoomOut: '缩小',
+    zoomToFit: '显示全部窗口',
+    zoomToFitHint: '再按一次回到原处。',
+    filter: '按颜色筛选',
+    filteredBy: '只看{{color}}',
+  },
+  selectionBar: {
+    label: '已选中的内容',
+    spaces_one: '{{count}} 个 Space',
+    spaces_other: '{{count}} 个 Space',
+    windows_one: '{{count}} 个窗口',
+    windows_other: '{{count}} 个窗口',
+    arrange: '整理',
+    color: '颜色',
+    createSpace: '创建 Space',
+    close: '关闭',
+  },
+} as const

@@ -15,6 +15,7 @@ import { WorkspaceDirectoryViewMode } from './workspaceCanvas/view/WorkspaceDire
 import type { SpaceExplorerClipboardItem } from './workspaceCanvas/view/WorkspaceSpaceExplorerOverlay.operations'
 import type { SpaceExplorerOpenDocumentBlock } from './workspaceCanvas/hooks/useSpaceExplorer.guards'
 import type { ShowWorkspaceCanvasMessage } from './workspaceCanvas/types'
+import { isWindowHeader } from './shared/windowTitleGesture'
 
 export interface FolderNodeProps {
   id: string
@@ -146,7 +147,10 @@ export function FolderNode({
             shiftKey: event.shiftKey,
           })
         } else if (!event.target.closest('.nodrag')) {
-          onInteractionStart?.({ shiftKey: event.shiftKey })
+          onInteractionStart?.({
+            normalizeViewport: !isWindowHeader(event.target),
+            shiftKey: event.shiftKey,
+          })
         }
       }}
       onWheel={event => event.stopPropagation()}

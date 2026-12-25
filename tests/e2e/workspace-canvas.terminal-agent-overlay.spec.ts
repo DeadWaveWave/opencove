@@ -24,34 +24,12 @@ function hasVerifiedTerminalAgentMetadata(event: TerminalSessionMetadataEvent): 
   )
 }
 
-/**
- * Which kind plate a terminal's colour resolves to, both as published on its window and as the
- * theme xterm paints with (transparent terminals keep the plate's channels at zero alpha).
- */
-async function readTerminalPlate(terminal: Locator, nodeId: string) {
-  return await terminal.evaluate((element, id) => {
-    const channels = (value: string | undefined): string => {
-      const probe = document.body.appendChild(document.createElement('div'))
-      probe.style.color = value ?? ''
-      const rgb =
-        getComputedStyle(probe)
-          .color.match(/[\d.]+/g)
-          ?.slice(0, 3)
-          .join(',') ?? ''
-      probe.remove()
-      return rgb
-    }
-    const scope = getComputedStyle(element)
-    const plate = (colour: string): string =>
-      colour === channels(scope.getPropertyValue('--cove-kind-ai-plate'))
-        ? 'ai'
-        : colour === channels(scope.getPropertyValue('--cove-kind-shell-plate'))
-          ? 'shell'
-          : colour
-    const published = (element as HTMLElement).style.getPropertyValue('--cove-terminal-background')
-    const xterm = window.__opencoveTerminalSelectionTestApi?.getBackground(id)?.background
-    return { window: plate(channels(published)), xterm: plate(channels(xterm)) }
-  }, nodeId)
+/** The colour xterm paints with. */
+async function readTerminalBackground(window: Page, nodeId: string) {
+  return await window.evaluate(
+    id => window.__opencoveTerminalSelectionTestApi?.getBackground(id)?.background ?? null,
+    nodeId,
+  )
 }
 
 async function runOverlayLifecycle(options: {
@@ -64,18 +42,16 @@ async function runOverlayLifecycle(options: {
   const initialSessionId = await readRuntimeSessionId(window, nodeId)
   expect(initialSessionId).not.toBeNull()
   await expect(window.locator('html')).toHaveAttribute('data-cove-kind-colors', 'on')
-  await expect
-    .poll(() => readTerminalPlate(terminal, nodeId))
-    .toEqual({ window: 'shell', xterm: 'shell' })
+  await expect.poll(() => readTerminalBackground(window, nodeId)).not.toBeNull()
+  const background = await readTerminalBackground(window, nodeId)
 
   await terminal.locator('.xterm-helper-textarea').click()
   await window.keyboard.type('claude')
   await window.keyboard.press('Enter')
   await expectOverlayStubReady(terminal, 'claude-code')
-  // The same xterm keeps running; its colour follows the window to the AI plate.
-  await expect
-    .poll(() => readTerminalPlate(terminal, nodeId))
-    .toEqual({ window: 'ai', xterm: 'ai' })
+  // The window keeps its slab and its colours; only the icon says it is an agent now.
+  await expect(terminal.locator('[data-cove-part="kind-tile"]')).toHaveAttribute('data-kind', 'ai')
+  expect(await readTerminalBackground(window, nodeId)).toEqual(background)
 
   const sidebarItem = window.locator(
     `[data-testid="workspace-agent-item-workspace-overlay-${nodeId}"]`,
@@ -115,9 +91,11 @@ async function runOverlayLifecycle(options: {
   await expect(terminal.getByTestId('terminal-node-copy-last-message')).toHaveCount(0)
   await expect(terminal.getByTestId('terminal-node-reload-session')).toHaveCount(0)
   await expect(terminal.getByTestId('terminal-node-session-list')).toHaveCount(0)
-  await expect
-    .poll(() => readTerminalPlate(terminal, nodeId))
-    .toEqual({ window: 'shell', xterm: 'shell' })
+  await expect(terminal.locator('[data-cove-part="kind-tile"]')).toHaveAttribute(
+    'data-kind',
+    'shell',
+  )
+  expect(await readTerminalBackground(window, nodeId)).toEqual(background)
   await expect
     .poll(() => readPersistedNode(window, nodeId))
     .toMatchObject({

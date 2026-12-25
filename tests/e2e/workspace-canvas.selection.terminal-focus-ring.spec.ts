@@ -46,6 +46,7 @@ test.describe('Workspace Canvas - Selection', () => {
         terminal,
         '--cove-node-selection-border',
       )
+      const focusBorderColor = await readComputedColorToken(terminal, '--cove-node-border-focus')
       const defaultBorderColor = await readComputedColorToken(terminal, '--cove-node-border')
 
       const normalizeColor = (value: string) => value.replaceAll(/\s+/g, '').toLowerCase()
@@ -72,7 +73,9 @@ test.describe('Workspace Canvas - Selection', () => {
       await window.keyboard.type('hello')
 
       const borderAfterTyping = normalizeColor(await readBorderColor())
-      expect(borderAfterTyping).toBe(normalizeColor(selectionBorderColor))
+      // The window you work in wears a neutral line; the accent stays with a selection.
+      expect(borderAfterTyping).toBe(normalizeColor(focusBorderColor))
+      expect(borderAfterTyping).not.toBe(normalizeColor(selectionBorderColor))
       expect(borderAfterTyping).not.toBe(normalizeColor(defaultBorderColor))
     } finally {
       await electronApp.close()

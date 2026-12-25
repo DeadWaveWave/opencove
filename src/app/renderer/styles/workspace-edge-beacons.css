@@ -1,4 +1,4 @@
-/* Viewport edge beacons: titled pills pointing at windows that wait for you out of view. */
+/* Viewport edge beacons: each points at a window that waits for you out of view. */
 .workspace-edge-beacons {
   position: absolute;
   inset: 0;
@@ -9,63 +9,58 @@
 
 .workspace-edge-beacon {
   position: absolute;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--cove-spacing-2);
-  max-width: 240px;
   transform: translate(-50%, -50%);
-  border: 1px solid var(--cove-status-waiting, var(--cove-warning));
-  border-radius: var(--cove-radius-round);
-  background: var(--cove-acrylic-surface, var(--cove-surface-strong));
+  border: 1px solid var(--cove-border-subtle);
+  border-radius: var(--cove-radius-xs);
+  background: var(--cove-window-surface);
   color: var(--cove-text);
-  box-shadow: 0 0 0 4px
-    color-mix(in srgb, var(--cove-status-waiting, var(--cove-warning)) 16%, transparent);
+  font-weight: 400;
+  box-shadow: var(--cove-shadow-md);
   pointer-events: auto;
 }
 
-.workspace-edge-beacon__dot {
+.workspace-edge-beacon[data-side='left'] {
+  transform: translate(0, -50%);
+}
+
+.workspace-edge-beacon[data-side='right'] {
+  transform: translate(-100%, -50%);
+}
+
+.workspace-edge-beacon:not(:disabled):hover {
+  border-color: var(--cove-control-border-hover);
+  background:
+    linear-gradient(var(--cove-control-hover), var(--cove-control-hover)),
+    var(--cove-window-surface);
+}
+
+.workspace-edge-beacon .cove-button__content {
+  min-width: 0;
+}
+
+.workspace-edge-beacon svg {
   flex: none;
-  width: 8px;
-  height: 8px;
-  animation: workspace-edge-beacon-pulse 1.3s ease-in-out infinite;
-  background: var(--cove-status-waiting, var(--cove-warning));
+  width: var(--cove-icon-size-sm);
+  height: var(--cove-icon-size-sm);
 }
 
 .workspace-edge-beacon__title {
   min-width: 0;
   overflow: hidden;
-  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.workspace-edge-beacon__status,
-.workspace-edge-beacon__arrow {
+.workspace-edge-beacon__mark,
+.workspace-edge-beacon__status {
   flex: none;
   color: var(--cove-status-waiting-text, var(--cove-warning));
 }
 
+.workspace-edge-beacon__arrow {
+  color: var(--cove-text-muted);
+}
+
 .workspace-edge-beacon--more {
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
-}
-
-@keyframes workspace-edge-beacon-pulse {
-  0%,
-  100% {
-    opacity: 0.3;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
-[data-cove-frame-signals='off'] .workspace-edge-beacon__dot {
-  animation: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .workspace-edge-beacon__dot {
-    animation: none;
-  }
 }

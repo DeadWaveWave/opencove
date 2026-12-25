@@ -4,7 +4,7 @@ import {
   resolveUiThemeTerminalScheme,
   type UiTheme,
 } from '@contexts/settings/domain/uiSettings'
-import { readTerminalAnsiTheme, resolveTerminalAnsiScheme } from './terminalAnsiTheme'
+import { readTerminalAnsiTheme } from './terminalAnsiTheme'
 
 export type TerminalThemeMode = 'sync-with-ui' | 'dark'
 
@@ -56,6 +56,14 @@ export function resolveTerminalUiTheme(mode: TerminalThemeMode): ResolvedUiTheme
   )
 }
 
+/**
+ * Programs print colours picked for a dark screen. On paper the pale ones cannot be read, so there
+ * xterm darkens them to 4.5:1; on a dark screen every colour stays as it was sent.
+ */
+export function resolveTerminalMinimumContrast(scheme: ResolvedUiTheme): number {
+  return scheme === 'light' ? 4.5 : 1
+}
+
 export function resolveTerminalTheme(
   mode: TerminalThemeMode = 'sync-with-ui',
   scope: Element | null = null,
@@ -76,14 +84,11 @@ export function resolveTerminalThemeFromComputedStyle(
     return value.length > 0 ? value : fallback
   }
 
-  return resolveTerminalAnsiScheme(
-    {
-      ...readTerminalAnsiTheme(computedStyle),
-      background: readCssVar('--cove-terminal-background', defaults.background),
-      foreground: readCssVar('--cove-terminal-foreground', defaults.foreground),
-      cursor: readCssVar('--cove-terminal-cursor', defaults.cursor),
-      selectionBackground: readCssVar('--cove-terminal-selection', defaults.selectionBackground),
-    },
-    resolvedTheme,
-  )
+  return {
+    ...readTerminalAnsiTheme(computedStyle),
+    background: readCssVar('--cove-terminal-background', defaults.background),
+    foreground: readCssVar('--cove-terminal-foreground', defaults.foreground),
+    cursor: readCssVar('--cove-terminal-cursor', defaults.cursor),
+    selectionBackground: readCssVar('--cove-terminal-selection', defaults.selectionBackground),
+  }
 }

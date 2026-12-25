@@ -1,8 +1,7 @@
 /*
- * Control center (shell/components/ControlCenter.tsx), drawn as a pixel game window
- * (.cove-pixel-window): a caption strip, then sections parted by 2px dotted rules, each led by a
- * 4px accent square. The settings lines read as a game menu: a pixel cursor points at the line
- * under the pointer or focus. The window clips to stepped corners, so only its body scrolls.
+ * Control center (shell/components/ControlCenter.tsx): the quick menu under the top bar's
+ * sliders. Its caption, two groups and the lines into Settings lie on one sheet; only the body
+ * scrolls.
  */
 .control-center {
   width: min(312px, calc(100vw - 24px));
@@ -10,7 +9,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  padding: 0;
+  border-radius: var(--cove-radius-md);
   transform-origin: top right;
 }
 
@@ -20,9 +19,7 @@
   min-height: 40px;
   align-items: center;
   gap: var(--cove-spacing-2);
-  padding: var(--cove-spacing-1) var(--cove-spacing-1) var(--cove-spacing-1) var(--cove-spacing-3);
-  background: var(--cove-pixel-fill);
-  box-shadow: inset 0 -2px 0 var(--cove-pixel-rule-color);
+  padding: var(--cove-spacing-1) var(--cove-spacing-1) 0 var(--cove-spacing-3);
   color: var(--cove-text-muted);
 }
 
@@ -32,7 +29,7 @@
   margin: 0;
   color: var(--cove-text);
   font-size: var(--cove-font-size-body);
-  font-weight: 600;
+  font-weight: 500;
   line-height: var(--cove-line-height-body);
   overflow-wrap: anywhere;
 }
@@ -60,7 +57,7 @@
 
 .control-center__section + .control-center__section,
 .control-center__links {
-  background: var(--cove-pixel-dots) left top / 4px 2px repeat-x;
+  border-top: 1px solid var(--cove-border-subtle);
 }
 
 .control-center__section-heading {
@@ -79,19 +76,8 @@
   margin: 0;
   color: var(--cove-text-muted);
   font-size: var(--cove-font-size-caption);
-  font-weight: 600;
+  font-weight: 400;
   line-height: var(--cove-line-height-caption);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-/* The section's marker: one 4px accent pixel. */
-.control-center__section-label::before {
-  content: '';
-  flex: none;
-  width: 4px;
-  height: 4px;
-  background: var(--cove-accent);
 }
 
 .control-center__current-theme {
@@ -121,45 +107,19 @@
   padding-block: var(--cove-spacing-2) 0;
 }
 
-/* A menu line: its words line up with the section labels, its cursor sits in the gutter before. */
+/* A menu line: its words line up with the section labels. */
 .control-center__link {
   min-height: var(--cove-control-height-md);
   justify-content: flex-start;
-  margin-inline: calc(-1 * var(--cove-spacing-1));
-  padding-inline: 0 var(--cove-spacing-1);
-  border-radius: 0;
-  clip-path: var(--cove-pixel-corners);
+  margin-inline: calc(-1 * var(--cove-spacing-2));
+  padding-inline: var(--cove-spacing-2);
+  font-weight: 400;
 }
 
 .control-center__link .cove-button__content {
-  display: grid;
+  display: flex;
   width: 100%;
-  grid-template-columns: 12px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--cove-spacing-1);
-}
-
-.control-center__link:hover {
-  background: var(--cove-pixel-fill);
-}
-
-.control-center__link:focus-visible {
-  outline: 2px solid var(--cove-focus-ring);
-  outline-offset: -2px;
-  box-shadow: none;
-}
-
-.control-center__link-cursor {
-  display: inline-flex;
-  margin-left: var(--cove-spacing-1);
-  color: var(--cove-accent-text);
-  visibility: hidden;
-}
-
-.control-center__link:hover .control-center__link-cursor,
-.control-center__link:focus-visible .control-center__link-cursor {
-  visibility: visible;
-  animation: cove-pixel-blink 960ms steps(1, end) infinite;
+  justify-content: space-between;
 }
 
 .control-center__link-label {
@@ -174,17 +134,11 @@
   color: var(--cove-text-faint);
 }
 
-/* The shortcut as a pixel keycap: a flat fill shaded 2px along its bottom. */
 .control-center__keycap {
-  padding: 0 var(--cove-spacing-1) 2px;
-  background: var(--cove-pixel-fill);
-  box-shadow: inset 0 -2px 0 var(--cove-pixel-shade);
-  clip-path: var(--cove-pixel-corners);
-  color: var(--cove-text-muted);
+  color: var(--cove-text-faint);
   font-family: inherit;
   font-size: var(--cove-font-size-caption);
   font-variant-numeric: tabular-nums;
-  line-height: var(--cove-line-height-caption);
   white-space: nowrap;
 }
 
@@ -194,9 +148,8 @@
     max(var(--cove-spacing-2), env(safe-area-inset-bottom));
 }
 
-/* A sheet has no material of its own, and the window's ring needs a positioned box. */
+/* A sheet has no material of its own. */
 .control-center--sheet {
-  position: relative;
   width: min(480px, 100%);
   max-height: calc(100dvh - 32px);
   background: var(--cove-popover);
@@ -215,12 +168,5 @@
 @media (pointer: coarse) {
   .control-center__link {
     min-height: 44px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .control-center__link:hover .control-center__link-cursor,
-  .control-center__link:focus-visible .control-center__link-cursor {
-    animation: none;
   }
 }

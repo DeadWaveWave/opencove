@@ -88,6 +88,7 @@ describe('the Space branch rename dialog', () => {
 
   it('reports the typed branch name through its named callback', () => {
     const onBranchNameChange = vi.fn()
+    const submitBranchRename = vi.fn(async () => undefined)
     render(
       <WorkspaceSpaceBranchRenameDialog
         {...({
@@ -95,7 +96,7 @@ describe('the Space branch rename dialog', () => {
           branchRenameInputRef: React.createRef<HTMLInputElement>(),
           onBranchNameChange,
           closeBranchRename: vi.fn(),
-          submitBranchRename: vi.fn(async () => undefined),
+          submitBranchRename,
         } as never)}
       />,
     )
@@ -105,5 +106,12 @@ describe('the Space branch rename dialog', () => {
     })
 
     expect(onBranchNameChange).toHaveBeenCalledExactlyOnceWith('feature/x')
+
+    // Enter that ends an input method's composition keeps its text; the next one submits.
+    const input = screen.getByTestId('workspace-space-branch-rename-input')
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true })
+    expect(submitBranchRename).not.toHaveBeenCalled()
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(submitBranchRename).toHaveBeenCalledTimes(1)
   })
 })

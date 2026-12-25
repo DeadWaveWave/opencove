@@ -10,10 +10,11 @@
   --cove-ui-font-scale: calc(var(--cove-user-font-scale) * var(--cove-theme-font-scale));
   --cove-font-ui: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --cove-node-title-font-size: 13px;
-  --cove-node-header-height: 34px;
-  --cove-node-header-padding-inline: 9px;
+  --cove-node-header-height: 36px;
+  --cove-node-header-padding-inline: 14px;
   --cove-node-icon-size: 16px;
-  --cove-window-header-glyph-size: 12px;
+  --cove-window-header-glyph-size: 13.5px;
+  --cove-window-body-inset: 6px;
   --cove-compact-icon-size: 25px;
   --cove-compact-working-duration: 2.4s;
   --cove-compact-working-delay: -85ms;
@@ -24,14 +25,16 @@
      component keeps its own state/color-aware fallback until a theme supplies one. */
   --cove-node-shadow-hover: initial;
   --cove-node-shadow-focus: initial;
+  --cove-node-border-focus: initial;
+  --cove-node-focus-veil: transparent;
   --cove-space-surface: initial;
   --cove-space-border: initial;
   --cove-space-shadow: initial;
   --cove-space-caption-surface: initial;
   --cove-control-gap: 6px;
-  --cove-menu-row-height: 30px;
-  --cove-sidebar-row-height: 30px;
-  --cove-app-header-height: 36px;
+  --cove-menu-row-height: 28px;
+  --cove-sidebar-row-height: 28px;
+  --cove-app-header-height: 44px;
   --cove-accent: #5e9cff;
   --cove-label-gray: #8e8e93;
   --cove-label-red: #ff453a;
@@ -56,15 +59,13 @@
   --cove-backdrop: rgba(3, 6, 12, 0.54);
   --cove-shadow-color-elevated: rgba(0, 0, 0, 0.42);
   --cove-shadow-color-panel: rgba(0, 0, 0, 0.58);
-  --cove-font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  --cove-font-mono:
+    ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
   --cove-mask-opaque: #000;
   /* Collapsed cards: 0 in dark appearances, 1 in light ones; card rules mix their two looks by it.
      The canvas writes the far-zoom card scale over the default. */
   --cove-card-daylight: 0;
   --cove-card-zoom: 1;
-  /* A pixel control's bevel: lit along its top, shaded along its bottom (ui-pixel.css). */
-  --cove-pixel-light: rgb(255 255 255 / 0.2);
-  --cove-pixel-shade: rgb(0 0 0 / 0.24);
 
   /* Shared interaction vocabulary. Components consume these semantic tokens
      instead of rebuilding theme colors and geometry locally. */
@@ -114,6 +115,7 @@
   --cove-pixel-grid-opacity: 0.64;
 
   /* Type scale (size / line height); sizes follow the user's font scale. */
+  --cove-font-size-wordmark: calc(56px * var(--cove-ui-font-scale));
   --cove-font-size-display: calc(24px * var(--cove-ui-font-scale));
   --cove-line-height-display: calc(32px * var(--cove-ui-font-scale));
   --cove-font-size-title: calc(18px * var(--cove-ui-font-scale));
@@ -159,6 +161,9 @@
   --cove-shadow-md: 0 10px 28px
     color-mix(in srgb, var(--cove-shadow-color-elevated) 68%, transparent);
   --cove-shadow-lg: 0 24px 64px color-mix(in srgb, var(--cove-shadow-color-panel) 82%, transparent);
+  /* Level with React Flow's own layer and after it, so over the bare canvas and nothing else. */
+  --cove-z-canvas-pane: 4;
+  --cove-z-canvas-chrome: 24;
   --cove-z-header: 40;
   --cove-z-popover: 140;
   --cove-z-dialog: 160;
@@ -180,11 +185,9 @@
   --cove-overlay-danger-status-surface: rgba(60, 18, 27, 0.66);
   --cove-overlay-danger-status-text: rgba(255, 226, 232, 0.94);
   --cove-overlay-danger-divider: rgba(156, 68, 84, 0.24);
-  --cove-overlay-danger-lead: rgba(255, 240, 242, 0.98);
   --cove-overlay-danger-supporting: rgba(236, 210, 216, 0.84);
   --cove-overlay-danger-option-strong: rgba(255, 241, 244, 0.98);
   --cove-overlay-danger-option-text: rgba(233, 208, 214, 0.8);
-  --cove-overlay-danger-path: rgba(255, 226, 232, 0.95);
 
   --cove-overlay-warning-backdrop: rgba(12, 6, 9, 0.64);
   --cove-overlay-warning-border: rgba(232, 103, 120, 0.34);
@@ -199,13 +202,11 @@
   --cove-node-border: rgba(107, 138, 236, 0.65);
   --cove-node-surface: rgba(10, 17, 33, 0.94);
   --cove-node-background-image: none;
-  --cove-chrome-background-image: none;
   /* Drawn at startup by bootstrap/installGlassGrain.ts, which sets them inline on the root. */
   --cove-glass-grain-dark: none;
   --cove-glass-grain-light: none;
-  --cove-node-label-header-tint: 17%;
   --cove-node-label-border-tint: 30%;
-  --cove-node-radius: var(--cove-radius-lg);
+  --cove-node-radius: var(--cove-radius-md);
   /* At a window's padding box, inside its 1px border: where frames clip their content. */
   --cove-node-inner-radius: calc(var(--cove-node-radius) - 1px);
   --cove-node-header-surface: rgba(23, 36, 66, 0.96);
@@ -223,6 +224,11 @@
   --cove-terminal-selection: rgba(94, 156, 255, 0.35);
   --cove-terminal-cursor: #d6e4ff;
 
+  /* The first-run scene's three tones of light, from the darkest points to the brightest. On a light
+     theme they are its inks, and the brightest is the paper around the sun. */
+  --cove-scene-deep: var(--cove-accent-8);
+  --cove-scene-light: var(--cove-accent-11);
+  --cove-scene-pale: var(--cove-accent-12);
   --cove-canvas-control-surface: rgba(10, 18, 40, 0.72);
   --cove-canvas-control-surface-hover: rgba(16, 28, 58, 0.9);
   --cove-canvas-control-border: rgba(106, 151, 255, 0.35);
@@ -243,18 +249,6 @@
   --cove-space-region-shadow-selected:
     inset 0 0 0 1px rgba(170, 235, 255, 0.34), 0 0 0 1px rgba(95, 178, 255, 0.44),
     0 0 22px rgba(95, 178, 255, 0.38);
-
-  --cove-canvas-minimap-surface: rgba(9, 16, 34, 0.75);
-  --cove-canvas-minimap-border: rgba(101, 148, 255, 0.32);
-  --cove-canvas-minimap-mask: rgba(110, 170, 255, 0.84);
-  --cove-canvas-minimap-mask-surface: rgba(73, 132, 255, 0.16);
-  --cove-canvas-minimap-opacity-idle: 0.42;
-  --cove-canvas-minimap-opacity-hover: 0.96;
-  --cove-canvas-minimap-node-agent: rgba(111, 188, 255, 0.78);
-  --cove-canvas-minimap-node-task: rgba(173, 166, 255, 0.78);
-  --cove-canvas-minimap-node-image: rgba(255, 214, 142, 0.78);
-  --cove-canvas-minimap-node-default: rgba(130, 156, 255, 0.78);
-  --cove-canvas-minimap-node-stroke: rgba(0, 0, 0, 0.18);
 
   --cove-settings-panel-background: color-mix(
     in srgb,
@@ -289,6 +283,11 @@
 }
 
 :root[data-cove-theme='light'] {
+  /* On paper the dots are ink; text's own step of the accent would be too heavy for them. */
+  --cove-wall-light-working: var(--cove-accent);
+  --cove-scene-deep: var(--cove-accent-11);
+  --cove-scene-light: var(--cove-accent-8);
+  --cove-scene-pale: var(--cove-neutral-1);
   --cove-card-daylight: 1;
   --cove-pixel-blue: #2c64a1;
   --cove-pixel-cyan: #247f8f;
@@ -339,11 +338,9 @@
   --cove-overlay-danger-status-surface: rgba(232, 103, 120, 0.12);
   --cove-overlay-danger-status-text: rgba(127, 50, 63, 0.9);
   --cove-overlay-danger-divider: rgba(232, 103, 120, 0.18);
-  --cove-overlay-danger-lead: rgba(17, 24, 39, 0.92);
   --cove-overlay-danger-supporting: rgba(71, 85, 105, 0.88);
   --cove-overlay-danger-option-strong: rgba(17, 24, 39, 0.92);
   --cove-overlay-danger-option-text: rgba(71, 85, 105, 0.82);
-  --cove-overlay-danger-path: rgba(127, 50, 63, 0.92);
 
   --cove-overlay-warning-backdrop: rgba(15, 23, 42, 0.34);
   --cove-overlay-warning-border: rgba(232, 103, 120, 0.2);
@@ -391,18 +388,6 @@
   --cove-space-region-shadow-selected:
     inset 0 0 0 1px rgba(94, 156, 255, 0.22), 0 0 0 1px rgba(94, 156, 255, 0.24),
     0 0 18px rgba(94, 156, 255, 0.16);
-
-  --cove-canvas-minimap-surface: rgba(255, 255, 255, 0.72);
-  --cove-canvas-minimap-border: rgba(17, 24, 39, 0.12);
-  --cove-canvas-minimap-mask: rgba(94, 156, 255, 0.8);
-  --cove-canvas-minimap-mask-surface: rgba(94, 156, 255, 0.1);
-  --cove-canvas-minimap-opacity-idle: 0.55;
-  --cove-canvas-minimap-opacity-hover: 0.96;
-  --cove-canvas-minimap-node-agent: rgba(78, 164, 255, 0.72);
-  --cove-canvas-minimap-node-task: rgba(152, 136, 255, 0.66);
-  --cove-canvas-minimap-node-image: rgba(255, 206, 120, 0.66);
-  --cove-canvas-minimap-node-default: rgba(94, 156, 255, 0.55);
-  --cove-canvas-minimap-node-stroke: rgba(17, 24, 39, 0.14);
 }
 
 [data-cove-label-color='gray'] {
@@ -452,6 +437,16 @@ body,
   overflow: hidden;
 }
 
+/* Words for a screen reader, where the eye reads a mark. */
+.cove-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 body {
   font-family: var(--cove-font-ui);
   font-size: calc(16px * var(--cove-ui-font-scale));
@@ -460,8 +455,7 @@ body {
 }
 
 .app-shell {
-  --cove-primary-sidebar-expanded-width: 280px;
-  --cove-primary-sidebar-rail-width: 72px;
+  --cove-primary-sidebar-expanded-width: 260px;
   --cove-primary-sidebar-width: var(--cove-primary-sidebar-expanded-width);
   display: grid;
   grid-template-columns: var(--cove-primary-sidebar-width) minmax(0, 1fr);

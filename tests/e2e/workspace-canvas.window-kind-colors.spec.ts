@@ -1,25 +1,26 @@
 import { expect, test, type Page } from '@playwright/test'
 import { clearAndSeedWorkspace, launchApp } from './workspace-canvas.helpers'
 
-async function readTerminalTile(window: Page) {
+async function readTerminalIcon(window: Page) {
   return await window
     .locator('.react-flow__node[data-id="kind-colour-terminal"] [data-cove-part="kind-tile"]')
     .evaluate(tile => {
       const style = getComputedStyle(tile)
       const probe = document.createElement('span')
-      probe.style.backgroundColor = style.getPropertyValue('--cove-kind-neutral-tile')
+      probe.style.color = 'var(--cove-kind-neutral-glyph)'
       document.body.append(probe)
-      const neutral = getComputedStyle(probe).backgroundColor
+      const neutral = getComputedStyle(probe).color
       probe.remove()
       return {
         kind: (tile as HTMLElement).dataset.kind,
-        background: style.backgroundColor,
+        ink: style.color,
+        fill: style.backgroundColor,
         neutral,
       }
     })
 }
 
-test('window kind colours colour the tile and can be turned off in Settings', async () => {
+test('window kind colours colour the icon and can be turned off in Settings', async () => {
   const { electronApp, window } = await launchApp()
   try {
     await clearAndSeedWorkspace(
@@ -38,9 +39,10 @@ test('window kind colours colour the tile and can be turned off in Settings', as
     await expect(window.locator('html')).toHaveAttribute('data-cove-family', 'cove')
     await expect(window.locator('html')).toHaveAttribute('data-cove-kind-colors', 'on')
 
-    const on = await readTerminalTile(window)
+    const on = await readTerminalIcon(window)
     expect(on.kind).toBe('shell')
-    expect(on.background).not.toBe(on.neutral)
+    expect(on.ink).not.toBe(on.neutral)
+    expect(on.fill).toBe('rgba(0, 0, 0, 0)')
 
     await window.getByTestId('app-header-settings').click()
     await window.getByTestId('settings-section-nav-appearance').click()
@@ -51,9 +53,9 @@ test('window kind colours colour the tile and can be turned off in Settings', as
     await window.getByTestId('settings-panel-close').click()
 
     await expect(window.locator('html')).toHaveAttribute('data-cove-kind-colors', 'off')
-    const off = await readTerminalTile(window)
+    const off = await readTerminalIcon(window)
     expect(off.kind).toBe('shell')
-    expect(off.background).toBe(off.neutral)
+    expect(off.ink).toBe(off.neutral)
     await expect
       .poll(async () =>
         window.evaluate(async () => {

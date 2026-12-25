@@ -36,7 +36,7 @@ async function quitApp(electronApp: ElectronApplication): Promise<void> {
   await expect.poll(() => appProcess.exitCode !== null || appProcess.signalCode !== null).toBe(true)
 }
 
-test('restores Space disclosure and keeps root agents visible after two cold restarts', async ({
+test('restores Space and project canvas disclosure after two cold restarts', async ({
   browserName: _,
 }, testInfo) => {
   const userDataDir = await createTestUserDataDir()
@@ -79,13 +79,19 @@ test('restores Space disclosure and keeps root agents visible after two cold res
     })
     const toggle = (id: string) => window.getByTestId(`workspace-space-toggle-${id}-${id}-space`)
     const expectGroups = async (id: string, expanded: boolean): Promise<void> => {
+      const rootExpanded = id !== 'project-a'
       await Promise.all([
         expect(toggle(id)).toHaveAttribute('aria-expanded', String(expanded)),
         expect(window.getByTestId(`workspace-agent-item-${id}-${id}-space-agent`)).toHaveCount(
           expanded ? 1 : 0,
         ),
-        expect(window.getByTestId(`workspace-agent-item-${id}-${id}-root-agent`)).toHaveCount(1),
-        expect(window.getByTestId(`workspace-space-toggle-${id}-project-root`)).toHaveCount(0),
+        expect(window.getByTestId(`workspace-agent-item-${id}-${id}-root-agent`)).toHaveCount(
+          rootExpanded ? 1 : 0,
+        ),
+        expect(window.getByTestId(`workspace-space-toggle-${id}-project-root`)).toHaveAttribute(
+          'aria-expanded',
+          String(rootExpanded),
+        ),
       ])
     }
     const selectProject = async (id: string): Promise<void> => {
@@ -114,7 +120,7 @@ test('restores Space disclosure and keeps root agents visible after two cold res
     await expectGroups('project-b', true)
     await selectProject('project-a')
     await expectGroups('project-a', false)
-    await testInfo.attach('restored-space-disclosure-with-visible-root-agents', {
+    await testInfo.attach('restored-sidebar-disclosure', {
       body: await window.screenshot(),
       contentType: 'image/png',
     })

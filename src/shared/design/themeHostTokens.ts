@@ -3,7 +3,7 @@
  * colours; a family replaces every one of them so none shows through (enforced by the token tests).
  */
 import { toCss, type Rgb } from './oklch'
-import { kindRoles, type GeneratedTheme, type KindFamilyId } from './themeGenerator'
+import { type GeneratedTheme } from './themeGenerator'
 
 /** Accent scale index of the primary hover: one step away from the dark on-accent text. */
 export const ACCENT_HOVER_STEP = { dark: 9, light: 7 } as const
@@ -30,12 +30,10 @@ export function dangerDialog(theme: GeneratedTheme) {
     statusText: [dark ? r[11]! : r[10]!, dark ? 0.94 : 1] as Ink,
     text: {
       title: [strong, dark ? 0.98 : 0.92],
-      lead: [strong, dark ? 0.98 : 0.92],
       'option-strong': [strong, dark ? 0.98 : 0.92],
       supporting: [supporting, dark ? 0.84 : 1],
       'option-text': [supporting, dark ? 0.8 : 0.94],
       summary: [r[10]!, dark ? 0.76 : 0.86],
-      path: [dark ? r[11]! : r[10]!, dark ? 0.95 : 0.92],
     } satisfies Record<string, Ink>,
   }
 }
@@ -97,7 +95,6 @@ export function hostTokens(theme: GeneratedTheme): Record<string, string> {
   const n = theme.neutral
   const a = theme.accent
   const ink12 = n[11]!
-  const kind = (id: KindFamilyId) => kindRoles(theme, id).solid
   const shade = (darkAlpha: number, lightAlpha: number) =>
     dark ? black(darkAlpha) : toCss(ink12, lightAlpha)
   return {
@@ -107,8 +104,8 @@ export function hostTokens(theme: GeneratedTheme): Record<string, string> {
     '--cove-node-shadow-color': shade(0.45, 0.14),
     '--cove-node-selection-border': dark ? mix(a[9]!, 88) : mix(a[8]!, 72),
     '--cove-node-selection-shadow': `0 0 0 1px ${dark ? mix(a[9]!, 42) : mix(a[8]!, 18)}, 0 18px 40px ${shade(0.52, 0.18)}`,
-    // Terminal windows share the window glass; the reading plate is --cove-terminal-background.
-    '--cove-terminal-node-surface': 'var(--cove-node-surface)',
+    // A terminal window is one slab: its frame is the colour xterm paints.
+    '--cove-terminal-node-surface': 'var(--cove-terminal-background)',
     '--cove-terminal-node-header-surface': 'var(--cove-node-header-surface)',
     '--cove-toggle-track-on': 'var(--cove-accent)',
     '--cove-toggle-track-off': 'var(--cove-neutral-8)',
@@ -123,16 +120,6 @@ export function hostTokens(theme: GeneratedTheme): Record<string, string> {
     '--cove-canvas-control-border-hover': mix(a[8]!, dark ? 80 : 65),
     '--cove-canvas-control-text': 'var(--cove-text-muted)',
     '--cove-canvas-control-text-hover': 'var(--cove-text)',
-    '--cove-canvas-minimap-surface': dark ? mix(n[1]!, 75) : mix(n[0]!, 72),
-    '--cove-canvas-minimap-border': 'var(--cove-neutral-6)',
-    '--cove-canvas-minimap-mask': dark ? mix(a[9]!, 84) : mix(a[8]!, 80),
-    '--cove-canvas-minimap-mask-surface': mix(a[8]!, dark ? 14 : 10),
-    // Window marks use the CVD-validated kind families: agents AI, tasks plan, images media.
-    '--cove-canvas-minimap-node-agent': mix(kind('ai'), dark ? 78 : 72),
-    '--cove-canvas-minimap-node-task': mix(kind('plan'), dark ? 78 : 66),
-    '--cove-canvas-minimap-node-image': mix(kind('media'), dark ? 78 : 66),
-    '--cove-canvas-minimap-node-default': mix(kind('knowledge'), dark ? 70 : 55),
-    '--cove-canvas-minimap-node-stroke': shade(0.18, 0.14),
     ...spaceRegionTokens(theme),
     ...dialogTokens(theme),
   }

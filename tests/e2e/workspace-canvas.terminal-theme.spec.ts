@@ -53,8 +53,8 @@ test.describe('Workspace Canvas - Terminal Theme', () => {
         )
         .toBe('light')
       await expect(terminalBody).toHaveAttribute('data-cove-terminal-theme', 'light')
-      // Cove Light's shell plate (#eefcf4): a terminal reads on its window kind's plate.
-      await expect(terminalBody).toHaveCSS('background-color', 'rgb(238, 252, 244)')
+      // Cove Light's window slab (#fdfcf9): a terminal reads on the same slab as every window.
+      await expect(terminalBody).toHaveCSS('background-color', 'rgb(253, 252, 249)')
 
       await window.locator('.settings-panel__close').click()
 

@@ -2,13 +2,40 @@ import { useMemo } from 'react'
 import { MarkerType, type Edge, type Node } from '@xyflow/react'
 import { useTranslation } from '@app/renderer/i18n'
 import type { TerminalNodeData } from '../../../types'
+import { getNodeDisplaySize, type CollapsedIds } from '../../../utils/canvasCollapse'
+import { useWorkspaceCollapse } from '../collapse/WorkspaceCollapseContext'
 import { isAgentWorking } from '../helpers'
+
+/** Neighbours lie 12px apart. In a gap that small a link is a bent hairline, and says nothing new. */
+const MIN_LINK_GAP = 48
+
+function areNeighbours(
+  a: Node<TerminalNodeData>,
+  b: Node<TerminalNodeData>,
+  collapsedNodeIds: CollapsedIds,
+): boolean {
+  const sizeA = getNodeDisplaySize(a, collapsedNodeIds)
+  const sizeB = getNodeDisplaySize(b, collapsedNodeIds)
+  const gapX = Math.max(
+    a.position.x - (b.position.x + sizeB.width),
+    b.position.x - (a.position.x + sizeA.width),
+    0,
+  )
+  const gapY = Math.max(
+    a.position.y - (b.position.y + sizeB.height),
+    b.position.y - (a.position.y + sizeA.height),
+    0,
+  )
+  return Math.hypot(gapX, gapY) < MIN_LINK_GAP
+}
 
 export function resolveWorkspaceCanvasAgentEdges({
   nodes,
+  collapsedNodeIds,
   formatRoleEdgeLabel,
 }: {
   nodes: Node<TerminalNodeData>[]
+  collapsedNodeIds: CollapsedIds
   formatRoleEdgeLabel: (roleName: string) => string
 }): Edge[] {
   const nodeById = new Map(nodes.map(node => [node.id, node]))
@@ -21,7 +48,11 @@ export function resolveWorkspaceCanvasAgentEdges({
       }
 
       const linkedAgentNode = nodeById.get(linkedAgentNodeId)
-      if (!linkedAgentNode || linkedAgentNode.data.kind !== 'agent') {
+      if (
+        !linkedAgentNode ||
+        linkedAgentNode.data.kind !== 'agent' ||
+        areNeighbours(taskNode, linkedAgentNode, collapsedNodeIds)
+      ) {
         return []
       }
 
@@ -112,11 +143,13 @@ export function resolveWorkspaceCanvasAgentEdges({
 
 export function useWorkspaceCanvasTaskAgentEdges(nodes: Node<TerminalNodeData>[]): Edge[] {
   const { t } = useTranslation()
+  const { collapsedNodeIds } = useWorkspaceCollapse()
 
   return useMemo(() => {
     return resolveWorkspaceCanvasAgentEdges({
       nodes,
+      collapsedNodeIds,
       formatRoleEdgeLabel: roleName => t('roleNode.edgeLabel', { role: roleName }),
     })
-  }, [nodes, t])
+  }, [collapsedNodeIds, nodes, t])
 }

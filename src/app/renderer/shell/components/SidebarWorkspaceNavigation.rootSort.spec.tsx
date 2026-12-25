@@ -71,9 +71,9 @@ function Navigation({ workspace }: { workspace: WorkspaceState }) {
   )
 }
 
-describe('root Agent sorting without a visible root group', () => {
+describe('root Agent sorting under the project canvas', () => {
   it('binds multiple root Agents to their existing project-scoped sortable group', () => {
-    const { container } = render(
+    render(
       <>
         <Navigation workspace={makeWorkspace('alpha', ['first', 'second'])} />
         <Navigation workspace={makeWorkspace('beta', ['first', 'second'])} />
@@ -88,9 +88,10 @@ describe('root Agent sorting without a visible root group', () => {
           createAgentSortableId(workspaceId, SIDEBAR_UNASSIGNED_SPACE_GROUP_ID, nodeId),
         )
       }
+      expect(screen.getByTestId(`workspace-space-root-${workspaceId}`)).toHaveTextContent(
+        'Project canvas',
+      )
     }
-    expect(container.querySelector('.workspace-space-group--root')).toBeNull()
-    expect(container.querySelector('[data-testid^="workspace-space-root-"]')).toBeNull()
   })
 
   it('leaves one root Agent as an ordinary clickable row', () => {

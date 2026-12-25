@@ -85,10 +85,10 @@ vi.mock(
 )
 
 vi.mock(
-  '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/WorkspaceMinimapDock',
+  '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/WorkspaceCanvasNavigator',
   () => {
     return {
-      WorkspaceMinimapDock: () => null,
+      WorkspaceCanvasNavigator: () => null,
     }
   },
 )

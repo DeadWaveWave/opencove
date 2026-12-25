@@ -1,9 +1,7 @@
 import type { Node } from '@xyflow/react'
 import type { TerminalNodeData } from '../../types'
-import { isEditableDomTarget } from './domTargets'
+import { INPUT_FOCUS_WAIT_MS, isEditableDomTarget, leavesPendingInputFocus } from './domTargets'
 import { focusPrimaryNodeContent } from './focusPrimaryNodeContent'
-
-const ACTIVATION_WAIT_MS = 1000
 
 /** One short-lived focus request per canvas, separate from decoration and terminal autofocus. */
 export function createWorkspaceCreationActivation({
@@ -54,7 +52,7 @@ export function createWorkspaceCreationActivation({
       !scope?.isConnected ||
       !node ||
       document.visibilityState === 'hidden' ||
-      performance.now() - pending.requestedAt >= ACTIVATION_WAIT_MS
+      performance.now() - pending.requestedAt >= INPUT_FOCUS_WAIT_MS
     ) {
       cancel()
       return
@@ -84,8 +82,13 @@ export function createWorkspaceCreationActivation({
       cancel()
     }
   }
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (leavesPendingInputFocus(event)) {
+      cancel()
+    }
+  }
   window.addEventListener('pointerdown', cancel, true)
-  window.addEventListener('keydown', cancel, true)
+  window.addEventListener('keydown', onKeyDown, true)
   window.addEventListener('blur', cancel)
   document.addEventListener('visibilitychange', onVisibility)
 
@@ -122,16 +125,17 @@ export function createWorkspaceCreationActivation({
         childList: true,
         subtree: true,
         attributes: true,
-        attributeFilter: ['data-testid', 'inert', 'aria-hidden', 'disabled'],
+        // React Flow hides a new window by its style until it has measured it.
+        attributeFilter: ['data-testid', 'inert', 'aria-hidden', 'disabled', 'style'],
       })
-      deadline = window.setTimeout(cancel, ACTIVATION_WAIT_MS)
+      deadline = window.setTimeout(cancel, INPUT_FOCUS_WAIT_MS)
       schedule()
     },
     dispose(): void {
       disposed = true
       cancel()
       window.removeEventListener('pointerdown', cancel, true)
-      window.removeEventListener('keydown', cancel, true)
+      window.removeEventListener('keydown', onKeyDown, true)
       window.removeEventListener('blur', cancel)
       document.removeEventListener('visibilitychange', onVisibility)
     },

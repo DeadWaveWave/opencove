@@ -16,7 +16,7 @@ import {
   readPixelTheme,
 } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/view/pixelLayer/renderer'
 import { createPixelFrameScheduler } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/view/pixelLayer/scheduler'
-import { createPixelWallPreview } from './pixelWallPreview'
+import { createPixelWallPreview } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/view/pixelWall/wallPreview'
 import type {
   PixelNodeFrame,
   PixelViewport,

@@ -59,12 +59,18 @@ test.describe('Workspace Canvas - Persistence', () => {
       await window.keyboard.press('Enter')
       await expect(terminal).toContainText(token)
 
-      await window.locator('.workspace-item').nth(1).click()
-      await expect(window.locator('.workspace-item').nth(1)).toHaveClass(/workspace-item--active/)
+      await window.getByTestId('workspace-item-workspace-b').click()
+      await expect(window.getByTestId('workspace-item-workspace-b')).toHaveAttribute(
+        'aria-current',
+        'page',
+      )
       await expect(window.locator('.terminal-node')).toHaveCount(1)
 
-      await window.locator('.workspace-item').nth(0).click()
-      await expect(window.locator('.workspace-item').nth(0)).toHaveClass(/workspace-item--active/)
+      await window.getByTestId('workspace-item-workspace-a').click()
+      await expect(window.getByTestId('workspace-item-workspace-a')).toHaveAttribute(
+        'aria-current',
+        'page',
+      )
       await expect(window.locator('.terminal-node')).toHaveCount(1)
       await expect(window.locator('.terminal-node').first()).toContainText(token)
     } finally {
@@ -146,12 +152,18 @@ test.describe('Workspace Canvas - Persistence', () => {
       }
       await expect(terminal).toContainText(headToken, { timeout: 20_000 })
 
-      await window.locator('.workspace-item').nth(1).click()
-      await expect(window.locator('.workspace-item').nth(1)).toHaveClass(/workspace-item--active/)
+      await window.getByTestId('workspace-item-workspace-b').click()
+      await expect(window.getByTestId('workspace-item-workspace-b')).toHaveAttribute(
+        'aria-current',
+        'page',
+      )
       await expect(window.locator('.terminal-node')).toHaveCount(1)
 
-      await window.locator('.workspace-item').nth(0).click()
-      await expect(window.locator('.workspace-item').nth(0)).toHaveClass(/workspace-item--active/)
+      await window.getByTestId('workspace-item-workspace-a').click()
+      await expect(window.getByTestId('workspace-item-workspace-a')).toHaveAttribute(
+        'aria-current',
+        'page',
+      )
       await expect(window.locator('.terminal-node')).toHaveCount(1)
 
       const restoredTerminal = window.locator('.terminal-node').first()
@@ -243,8 +255,11 @@ test.describe('Workspace Canvas - Persistence', () => {
       await window.keyboard.type(`sleep 1; echo ${token}; exit`)
       await window.keyboard.press('Enter')
 
-      await window.locator('.workspace-item').nth(1).click()
-      await expect(window.locator('.workspace-item').nth(1)).toHaveClass(/workspace-item--active/)
+      await window.getByTestId('workspace-item-workspace-b').click()
+      await expect(window.getByTestId('workspace-item-workspace-b')).toHaveAttribute(
+        'aria-current',
+        'page',
+      )
       await expect(window.locator('.terminal-node')).toHaveCount(1)
 
       await expect
@@ -260,8 +275,11 @@ test.describe('Workspace Canvas - Persistence', () => {
         )
         .toBe(0)
 
-      await window.locator('.workspace-item').nth(0).click()
-      await expect(window.locator('.workspace-item').nth(0)).toHaveClass(/workspace-item--active/)
+      await window.getByTestId('workspace-item-workspace-a').click()
+      await expect(window.getByTestId('workspace-item-workspace-a')).toHaveAttribute(
+        'aria-current',
+        'page',
+      )
       await expect(window.locator('.terminal-node')).toHaveCount(1)
       await expect(window.locator('.terminal-node').first()).toContainText(token)
     } finally {
@@ -335,8 +353,11 @@ test.describe('Workspace Canvas - Persistence', () => {
 
       await expect(terminal).toContainText('OPENCOVE_ARROW_HISTORY_START', { timeout: 20_000 })
 
-      await window.locator('.workspace-item').nth(1).click()
-      await expect(window.locator('.workspace-item').nth(1)).toHaveClass(/workspace-item--active/)
+      await window.getByTestId('workspace-item-workspace-b').click()
+      await expect(window.getByTestId('workspace-item-workspace-b')).toHaveAttribute(
+        'aria-current',
+        'page',
+      )
 
       await expect
         .poll(
@@ -375,8 +396,11 @@ test.describe('Workspace Canvas - Persistence', () => {
         )
         .toBe(true)
 
-      await window.locator('.workspace-item').nth(0).click()
-      await expect(window.locator('.workspace-item').nth(0)).toHaveClass(/workspace-item--active/)
+      await window.getByTestId('workspace-item-workspace-a').click()
+      await expect(window.getByTestId('workspace-item-workspace-a')).toHaveAttribute(
+        'aria-current',
+        'page',
+      )
 
       const restoredTerminal = window.locator('.terminal-node').first()
       await expect(restoredTerminal).toContainText(rawModeDoneToken, { timeout: 20_000 })

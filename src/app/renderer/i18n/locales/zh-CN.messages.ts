@@ -75,6 +75,8 @@ export const zhCNMessages = {
   nodeParentUnavailableHint:
     '运行“opencove node get --node @self”查看创建关系，再运行“opencove node list”选择接收方。',
   agentLaunchFailed: 'Agent 启动失败：{{message}}',
+  agentNotFound: '没有找到 {{agent}}。请先安装它，或在「设置 → Agent」中改用其他 Agent。',
+  unnamedAgentNotFound: '没有找到它的程序。请先安装它，或在「设置 → Agent」中改用其他 Agent。',
   agentResumeFailed: 'Agent 继续失败：{{message}}',
   terminalAgentReexecFailed: '无法在此终端中重新启动 Agent：{{message}}',
   terminalAgentReexecTimeout: 'Agent 未返回终端提示符，因此没有输入任何命令。',
@@ -113,7 +115,7 @@ export const zhCNMessages = {
   agentSpaceDirectoryMismatch: 'Agent 窗口不能进入或离开目录不同的 Space。',
   terminalSpaceDirectoryMismatch: '终端窗口不能进入或离开目录不同的 Space。',
   taskSpaceMoveBlocked: '带有活动 Agent 的任务不能在 Space 之间移动。',
-  spaceRequiresNode: '空间至少要包含一个任务或 Agent。',
+  spaceRequiresNode: 'Space 至少要包含一个任务或 Agent。',
   childSpaceCreateFailed: '创建 Space 失败。',
   childSpaceRequiresSelection: '请先选择同一个 Space 内的窗口。',
   childSpaceRequiresParent: '只能用同一个父 Space 内的窗口创建 Space。',

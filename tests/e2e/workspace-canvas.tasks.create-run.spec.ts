@@ -78,7 +78,7 @@ test.describe('Workspace Canvas - Tasks (Create & Run)', () => {
       await taskNode.locator('[data-testid="task-node-inline-title-input"]').fill('Login retry')
       await taskNode.locator('[data-testid="task-node-inline-title-input"]').blur()
       await expect(taskNode.locator('.task-node__title')).toHaveText('Login retry')
-      await expect(taskNode.locator('.task-node__priority')).toHaveText('MEDIUM')
+      await expect(taskNode.locator('.task-node__priority')).toHaveText('Medium')
       await expect(taskNode.locator('[data-testid="task-node-tags"]')).toContainText('No tags')
 
       await taskNode.locator('[data-testid="task-node-run-agent"]').click()

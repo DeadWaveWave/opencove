@@ -1,0 +1,197 @@
+/* The canvas's own controls (view/WorkspaceCanvasChrome.tsx). They live in the top bar and the
+   sidebar; what the shell has no place for floats in this layer. */
+.workspace-canvas-chrome {
+  position: absolute;
+  inset: 0;
+  z-index: var(--cove-z-canvas-chrome);
+  display: grid;
+  grid-template: 'start center corner' auto / minmax(0, 1fr) auto minmax(0, 1fr);
+  align-content: end;
+  align-items: end;
+  gap: var(--cove-spacing-3);
+  padding: var(--cove-spacing-4);
+  container-type: size;
+  pointer-events: none;
+}
+
+.workspace-canvas__top-overlays {
+  position: absolute;
+  top: var(--cove-spacing-3);
+  left: var(--cove-spacing-3);
+  max-width: calc(100% - 2 * var(--cove-spacing-3));
+}
+
+.workspace-canvas-chrome__center {
+  grid-area: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--cove-spacing-2);
+  min-width: 0;
+}
+
+.workspace-canvas-chrome__corner {
+  grid-area: corner;
+  justify-self: end;
+}
+
+/* One floating plate for every control over the canvas. */
+.workspace-canvas-slab {
+  border: 1px solid var(--cove-border-subtle);
+  border-radius: var(--cove-radius-md);
+  color: var(--cove-text-muted);
+  box-shadow: var(--cove-shadow-md);
+  background: var(--cove-window-surface);
+  pointer-events: auto;
+}
+
+.workspace-canvas__action-bar {
+  z-index: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--cove-spacing-2);
+  height: 44px;
+  padding-inline: var(--cove-spacing-2);
+  user-select: none;
+}
+
+.workspace-canvas__action-bar--docked {
+  height: auto;
+  padding: 0;
+}
+
+.workspace-canvas__action-bar-button {
+  width: var(--cove-control-height-sm);
+  padding: 0;
+  border-color: transparent;
+}
+
+.workspace-canvas__action-bar-button:not(:disabled):hover,
+.workspace-canvas__action-bar-button:is([data-active], [aria-expanded='true']) {
+  border-color: transparent;
+  background: var(--cove-control-hover);
+  color: var(--cove-text);
+}
+
+.workspace-canvas__action-bar-button .cove-button__content :is(svg, img) {
+  width: var(--cove-icon-size-md);
+  height: var(--cove-icon-size-md);
+}
+
+/* Name and shortcut on one line, what a press does under it. */
+.workspace-canvas-tool-tip {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: var(--cove-spacing-3);
+  row-gap: 2px;
+}
+
+.workspace-canvas-tool-tip__shortcut {
+  color: var(--cove-text-muted);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.workspace-canvas-tool-tip__hint {
+  grid-column: 1 / -1;
+  color: var(--cove-text-muted);
+  font-size: var(--cove-font-size-caption);
+}
+
+/* What the pointer carries while a tool is dragged onto the canvas. */
+.workspace-canvas-drop-preview {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: var(--cove-spacing-2);
+  max-width: 240px;
+  padding: var(--cove-spacing-1) var(--cove-spacing-2);
+  color: var(--cove-text);
+  font-size: var(--cove-font-size-secondary);
+  line-height: var(--cove-line-height-secondary);
+  transform: translate(-50%, calc(-100% - var(--cove-spacing-2)));
+  pointer-events: none;
+}
+
+.workspace-canvas-drop-preview > :is(svg, img) {
+  flex: none;
+  width: var(--cove-icon-size-md);
+  height: var(--cove-icon-size-md);
+}
+
+.workspace-canvas-drop-preview__target {
+  overflow: hidden;
+  color: var(--cove-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspace-selection-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  height: 44px;
+  padding-inline: var(--cove-spacing-2);
+  animation: workspace-selection-bar-enter var(--cove-motion-normal) var(--cove-ease-standard);
+}
+
+.workspace-selection-bar .cove-button,
+.workspace-selection-bar .cove-icon-button {
+  border-color: transparent;
+  font-weight: 400;
+}
+
+.workspace-selection-bar__count {
+  min-width: 0;
+  overflow: hidden;
+  padding-inline: var(--cove-spacing-2);
+  color: var(--cove-text);
+  font-size: var(--cove-font-size-body);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspace-selection-bar__divider {
+  width: 1px;
+  height: var(--cove-spacing-4);
+  margin-inline: var(--cove-spacing-1);
+  background: var(--cove-border-subtle);
+}
+
+@keyframes workspace-selection-bar-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* No room for both side by side: the navigator stands on the tools' slab. */
+@container (max-width: 760px) {
+  .workspace-canvas-chrome__center,
+  .workspace-canvas-chrome__corner {
+    grid-column: 1 / -1;
+  }
+
+  .workspace-canvas-chrome__corner {
+    grid-row: 1;
+  }
+
+  .workspace-canvas-chrome__center {
+    grid-row: 2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace-selection-bar {
+    animation: none;
+  }
+}
+
+/* The top bar moves the window when it is dragged; its tools do not. */
+.app-header__canvas-tools {
+  display: flex;
+  align-items: center;
+  -webkit-app-region: no-drag;
+}

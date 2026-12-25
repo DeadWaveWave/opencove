@@ -324,6 +324,7 @@ export default function UiGallery(): React.JSX.Element {
         <div className="ui-gallery__row">
           <StatusPill tone="working">Working</StatusPill>
           <StatusPill tone="waiting">Needs you</StatusPill>
+          <StatusPill tone="finished">Finished</StatusPill>
           <StatusPill tone="neutral">Standby</StatusPill>
           <StatusPill tone="failed">Failed</StatusPill>
         </div>
@@ -424,7 +425,7 @@ export default function UiGallery(): React.JSX.Element {
         </MenuItem>
         <div className="cove-menu-split">
           <MenuItem icon={<PlayIcon />} shortcut={{ label: '⌘A', ariaKeyShortcuts: 'Meta+A' }}>
-            Run Agent
+            New Agent
           </MenuItem>
           <MenuItem aria-label="Choose Agent" submenu={{ open: false }} />
         </div>

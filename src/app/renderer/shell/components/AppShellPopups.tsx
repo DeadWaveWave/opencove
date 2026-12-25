@@ -39,6 +39,8 @@ export function AppShellPopups({
   onSelectWorkspace,
   onSelectSpace,
   onSelectNode,
+  onNextAttention,
+  onReportIssue,
   isSpaceArchivesOpen,
   canvasInputModeSetting,
   canvasWheelBehaviorSetting,
@@ -47,6 +49,7 @@ export function AppShellPopups({
   onCloseSpaceArchives,
   isAddProjectWizardOpen,
   addProjectWizardAnchor,
+  addProjectWizardLocalPath,
   onCloseAddProjectWizard,
   projectContextMenu,
   projectMountManager,
@@ -67,10 +70,12 @@ export function AppShellPopups({
   onRequestOpenEndpoints: () => void
   onOpenSpaceArchives: () => void
   onTogglePrimarySidebar: () => void
-  onAddWorkspace: (anchor?: { x: number; y: number }) => void
+  onAddWorkspace: () => void
   onSelectWorkspace: (workspaceId: string) => void
   onSelectSpace: (spaceId: string) => void
   onSelectNode: (workspaceId: string, nodeId: string) => void
+  onNextAttention: () => void
+  onReportIssue: () => void
   isSpaceArchivesOpen: boolean
   canvasInputModeSetting: 'mouse' | 'trackpad' | 'auto'
   canvasWheelBehaviorSetting: CanvasWheelBehavior
@@ -79,6 +84,7 @@ export function AppShellPopups({
   onCloseSpaceArchives: () => void
   isAddProjectWizardOpen: boolean
   addProjectWizardAnchor: { x: number; y: number }
+  addProjectWizardLocalPath: string | null
   onCloseAddProjectWizard: () => void
   projectContextMenu: ProjectContextMenuState | null
   projectMountManager: ProjectMountManagerState | null
@@ -148,6 +154,8 @@ export function AppShellPopups({
           onSelectSpace(spaceId)
         }}
         onSelectNode={onSelectNode}
+        onNextAttention={onNextAttention}
+        onReportIssue={onReportIssue}
       />
 
       <SpaceArchiveRecordsWindow
@@ -164,7 +172,10 @@ export function AppShellPopups({
 
       {isAddProjectWizardOpen ? (
         <AddProjectWizardWindow
+          // The next dropped folder starts over, also while the window shows why the last one failed.
+          key={addProjectWizardLocalPath}
           anchor={addProjectWizardAnchor}
+          initialLocalPath={addProjectWizardLocalPath}
           existingWorkspaces={workspaces}
           remoteWorkersEnabled={remoteWorkersEnabled}
           onClose={() => {

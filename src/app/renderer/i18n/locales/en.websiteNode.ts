@@ -30,6 +30,7 @@ export const enWebsiteNode = {
   iframeUnavailableDetail:
     'Some sites block embedded browsers with their own security policy. Use the full browser in the desktop client for full access.',
   enterFullscreen: 'Full screen',
+  asleep: 'Asleep',
   exitFullscreen: 'Exit full screen',
   close: 'Close',
   urlPlaceholder: 'Enter URL',

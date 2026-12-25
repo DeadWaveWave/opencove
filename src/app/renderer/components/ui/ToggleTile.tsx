@@ -15,9 +15,8 @@ export interface ToggleTileProps {
 }
 
 /**
- * A quick switch drawn as a pixel tile, as in a control center: a square face with the icon and a
- * light, the name underneath. On fills the face with the accent and lights the light. The name
- * stays the same either way; the state is the face, not the words.
+ * A quick switch, as in a control center: a face with the icon, the name underneath. On tints the
+ * face with the accent. The name stays the same either way; the state is the face, not the words.
  */
 export function ToggleTile({
   pressed,
@@ -43,8 +42,7 @@ export function ToggleTile({
       onClick={() => onPressedChange(!pressed)}
     >
       <span className="cove-toggle-tile__face" aria-hidden="true">
-        <span className="cove-toggle-tile__icon">{icon}</span>
-        <span className="cove-toggle-tile__light" />
+        {icon}
       </span>
       <span className="cove-toggle-tile__label">{label}</span>
       {description ? (

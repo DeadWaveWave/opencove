@@ -30,9 +30,6 @@ export async function prepareDragScene(page: Page, windowCount = 24) {
       rect: { x: -40, y: index * 400 - 40, width: 3440, height: 280 },
     })),
   })
-  await expect(
-    page.getByTestId('workspace-space-minimap-workspace-seeded-drag-space-0'),
-  ).toBeVisible()
   await expect(page.getByTestId('workspace-pixel-wall')).toHaveAttribute(
     'data-cove-wall-state',
     'ready',
@@ -87,12 +84,11 @@ export async function prepareDragScene(page: Page, windowCount = 24) {
   await page.waitForTimeout(1200)
 }
 
-/** Real header mousedown, then renderer-owned mousemoves: no runner round trips between frames. */
+/** Real mousedown on a window drawn as a card, then renderer-owned mousemoves: no runner round trips between frames. */
 export async function sampleContinuousDrag(page: Page, frameCount = 240) {
   const node = page.locator(`.react-flow__node[data-id="${DRAG_NODE}"]`)
-  const header = node.getByTestId('note-node-header-drag-surface')
-  await expect(header).toBeInViewport()
-  const box = (await header.boundingBox())!
+  await expect(node).toBeInViewport()
+  const box = (await node.boundingBox())!
   const origin = { x: box.x + 10, y: box.y + box.height / 2 }
   await page.mouse.move(origin.x, origin.y)
   await page.mouse.down()
@@ -107,7 +103,6 @@ export async function sampleContinuousDrag(page: Page, frameCount = 240) {
         api.resetWindowCommitCounts()
         const wall = window.__opencovePixelWallTestApi!
         const wallBefore = wall.getFrameCount()
-        let minimapMutations = 0
         const dragged = document.querySelector<HTMLElement>(
           `.react-flow__node[data-id="${nodeId}"]`,
         )!
@@ -117,12 +112,6 @@ export async function sampleContinuousDrag(page: Page, frameCount = 240) {
           positionChanges += records.length
         })
         positions.observe(dragged, { attributes: true, attributeFilter: ['style'] })
-        const mutations = new MutationObserver(records => {
-          minimapMutations += records.length
-        })
-        document.querySelectorAll('.workspace-space-minimap').forEach(minimap => {
-          mutations.observe(minimap, { attributes: true, childList: true, subtree: true })
-        })
         let rectReads = 0
         const readRect = Element.prototype.getBoundingClientRect
         Element.prototype.getBoundingClientRect = function () {
@@ -163,7 +152,6 @@ export async function sampleContinuousDrag(page: Page, frameCount = 240) {
           await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
         } finally {
           Element.prototype.getBoundingClientRect = readRect
-          mutations.disconnect()
           positions.disconnect()
           longFrames.push(...observer.takeRecords().map(entry => entry.duration))
           observer.disconnect()
@@ -202,7 +190,6 @@ export async function sampleContinuousDrag(page: Page, frameCount = 240) {
           persistedPositionDuringDrag: persisted.workspaces?.[0]?.nodes?.find(
             (item: { id: string }) => item.id === nodeId,
           )?.position,
-          minimapMutations,
           rectReads,
           positionChanges,
           beforeTransform,

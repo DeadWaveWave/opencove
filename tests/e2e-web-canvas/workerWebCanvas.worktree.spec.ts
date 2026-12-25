@@ -67,6 +67,9 @@ async function initRepo(repoPath: string): Promise<void> {
   await runGit(['commit', '-m', 'init'], repoPath)
 }
 
+/** Low enough that the caption above the frame, with the Space's menu, is in view. */
+const SPACE_RECT = { x: 0, y: 80, width: 1200, height: 800 }
+
 async function resolveSpaceContextMenuPosition(
   page: import('@playwright/test').Page,
   spaceId: string,
@@ -76,10 +79,9 @@ async function resolveSpaceContextMenuPosition(
 
   return await pane.evaluate((paneEl, targetSpaceId) => {
     const paneRect = paneEl.getBoundingClientRect()
-    const anchor =
-      document.querySelector(`[data-testid="workspace-space-files-${targetSpaceId}"]`) ??
-      document.querySelector(`[data-testid="workspace-space-menu-${targetSpaceId}"]`)
-    const spaceEl = anchor?.closest('.workspace-space-region') ?? null
+    const spaceEl = document.querySelector(
+      `[data-testid="workspace-space-region-${targetSpaceId}"]`,
+    )
 
     if (!spaceEl) {
       throw new Error(`Space region not found: ${targetSpaceId}`)
@@ -88,7 +90,7 @@ async function resolveSpaceContextMenuPosition(
     const spaceRect = spaceEl.getBoundingClientRect()
     const blocks = Array.from(
       document.querySelectorAll(
-        '.terminal-node, .task-node, .note-node, .website-node, .document-node, .workspace-space-region__label-group',
+        '.terminal-node, .task-node, .note-node, .website-node, .document-node, .workspace-space-caption__row',
       ),
     ).map(element => element.getBoundingClientRect())
 
@@ -193,7 +195,7 @@ test.describe('Worker web canvas - Worktree', () => {
             name: 'Main',
             directoryPath: repoPath,
             nodeIds: [],
-            rect: { x: 0, y: 0, width: 1200, height: 800 },
+            rect: SPACE_RECT,
           },
         ],
       }),
@@ -264,7 +266,7 @@ test.describe('Worker web canvas - Worktree', () => {
             name: 'Main',
             directoryPath: repoPath,
             nodeIds: [],
-            rect: { x: 0, y: 0, width: 1200, height: 800 },
+            rect: SPACE_RECT,
           },
         ],
         settings: {

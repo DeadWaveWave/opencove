@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react'
+import { useAppState } from '@app/renderer/appStatePort/appStatePort'
 import { WebsiteNode } from '../WebsiteNode'
 import type { Point, TerminalNodeData } from '../../types'
 import type { LabelColor } from '@shared/types/labelColor'
@@ -20,6 +21,7 @@ export function WorkspaceCanvasWebsiteNodeType({
   browserSearchEngine: BrowserSearchEngineId
 }): ReactElement | null {
   const { window: windowCommands, website } = useCanvasNodeCommands()
+  const cardsEnabled = useAppState(state => state.agentSettings.canvasFarViewEnabled)
   const labelColor =
     (data as TerminalNodeData & { effectiveLabelColor?: LabelColor | null }).effectiveLabelColor ??
     null
@@ -39,6 +41,7 @@ export function WorkspaceCanvasWebsiteNodeType({
       browserMode={data.website.browserMode ?? 'native'}
       browserDefaultMode={browserDefaultMode}
       browserSearchEngine={browserSearchEngine}
+      cardsEnabled={cardsEnabled}
       isFullscreen={data.website.isFullscreen === true}
       previousFrame={data.website.previousFrame ?? null}
       labelColor={labelColor}

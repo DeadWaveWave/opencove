@@ -65,7 +65,7 @@ export async function assertAgentExecutablePresent(input: {
     return
   }
   throw createAppError('agent.launch_failed', {
-    debugMessage: `${input.provider} is not installed: "${input.command}" was not found on this Worker's PATH. Install it, or set its executable path in Settings → Agent.`,
+    debugMessage: `${input.provider} is not installed: "${input.command}" was not found on this Worker's PATH. Install it, or choose another agent in Settings → Agent.`,
     details: { reason: 'executable_not_found', provider: input.provider, command: input.command },
   })
 }

@@ -19,31 +19,27 @@
 @import './styles/app-header.css' layer(opencove);
 @import './styles/command-center.css' layer(opencove);
 @import './styles/control-center.css' layer(opencove);
+@import './styles/agent-status-mark.css' layer(opencove);
 @import './styles/agent-island.css' layer(opencove);
 @import './styles/performance-monitor.css' layer(opencove);
 @import './styles/workspace-search-panel.css' layer(opencove);
 @import './styles/workspace-sidebar.css' layer(opencove);
-@import './styles/workspace-sidebar.surface.css' layer(opencove);
-@import './styles/workspace-sidebar.view.css' layer(opencove);
-@import './styles/workspace-sidebar.dnd.css' layer(opencove);
-@import './styles/workspace-space-card.css' layer(opencove);
-@import './styles/project-tile.css' layer(opencove);
-@import './styles/workspace-sidebar.rail.css' layer(opencove);
-@import './styles/workspace-attention-inbox.css' layer(opencove);
 @import './styles/workspace-sidebar.fade.css' layer(opencove);
 @import './styles/primary-sidebar-layout.css' layer(opencove);
-@import './styles/workspace-agent-item.css' layer(opencove);
+@import './styles/first-run.css' layer(opencove);
+@import './styles/agent-provider-icon.css' layer(opencove);
 @import './styles/workspace-canvas.css' layer(opencove);
-@import './styles/workspace-canvas-action-bar.css' layer(opencove);
+@import './styles/workspace-canvas-chrome.css' layer(opencove);
+@import './styles/workspace-canvas-navigator.css' layer(opencove);
 @import './styles/workspace-pixel-layer.css' layer(opencove);
 @import './styles/app-shell-wall.css' layer(opencove);
+@import './styles/workspace-empty-canvas.css' layer(opencove);
 @import './styles/app-showcase.css' layer(opencove);
 @import './styles/workspace-edge-beacons.css' layer(opencove);
 @import './styles/window-signals.css' layer(opencove);
 @import './styles/workspace-overlays.css' layer(opencove);
 @import './styles/workspace-overlays.spaces.explorer.preview.css' layer(opencove);
 @import './styles/workspace-context-menu.css' layer(opencove);
-@import './styles/workspace-pr-chip.css' layer(opencove);
 @import './styles/terminal-node.css' layer(opencove);
 @import './styles/terminal-links.css' layer(opencove);
 @import './styles/terminal-node.recovery.css' layer(opencove);
@@ -67,7 +63,7 @@
 @import './styles/image-node.css' layer(opencove);
 @import './styles/node-chrome.css' layer(opencove);
 @import './styles/window-header.css' layer(opencove);
-@import './styles/window-plate.css' layer(opencove);
+@import './styles/window-scrollbars.css' layer(opencove);
 @import './styles/node-kind-icon.css' layer(opencove);
 @import './styles/node-selected-drag-surface.css' layer(opencove);
 @import './styles/settings-panel.css' layer(opencove);
@@ -101,18 +97,19 @@
 @import './styles/space-archives-window.css' layer(opencove);
 @import './styles/menu-surfaces.css' layer(opencove);
 
-@import './styles/themes/space-color-identity.css' layer(opencove);
+@import './styles/workspace-space-regions.css' layer(opencove);
 /* Generated Cove tokens (pnpm design:tokens); the theme owner sets data-cove-family='cove' for Cove. */
 @import './styles/themes/generated/cove.css' layer(opencove);
 @import './styles/node-color-identity.css' layer(opencove);
 @import './styles/window-kind-identity.css' layer(opencove);
 @import './styles/workspace-far-view.css' layer(opencove);
-@import './styles/workspace-canvas-hud.css' layer(opencove);
+@import './styles/workspace-glance-view.css' layer(opencove);
+@import './styles/workspace-space-cards.css' layer(opencove);
+@import './styles/session-reply.css' layer(opencove);
 @import './styles/themes/reduced-transparency.css' layer(opencove);
 @import './styles/node-collapse.css' layer(opencove);
 @import './styles/node-collapse-card.css' layer(opencove);
 @import './styles/node-collapse-motion.css' layer(opencove);
-@import './styles/workspace-space-collapse.css' layer(opencove);
 
 @import './styles/theme-components.css' layer(opencove);
 

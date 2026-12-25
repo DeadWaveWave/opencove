@@ -14,7 +14,7 @@ import {
 } from '../../support/canvasStoreTestHarness'
 import { seedWorkspaceCanvasStore } from '../../support/workspaceCanvasStoreHarness'
 
-function createNoteNode(id: string, title: string): Node<TerminalNodeData> {
+function createNoteNode(id: string, title: string, text = title): Node<TerminalNodeData> {
   return {
     id,
     type: 'noteNode',
@@ -35,9 +35,7 @@ function createNoteNode(id: string, title: string): Node<TerminalNodeData> {
       expectedDirectory: null,
       agent: null,
       task: null,
-      note: {
-        text: title,
-      },
+      note: { text },
     },
     draggable: true,
     selectable: true,
@@ -109,7 +107,7 @@ describe('workspace canvas node delete confirmation', () => {
       <CanvasStoreTestProvider>
         <SeededHarness
           closeNode={closeNode}
-          nodes={[createNoteNode('note-1', 'Lonely note')]}
+          nodes={[createNoteNode('note-1', 'Lonely note', '')]}
           spaces={[
             {
               id: 'space-1',
@@ -140,7 +138,10 @@ describe('workspace canvas node delete confirmation', () => {
       <CanvasStoreTestProvider>
         <SeededHarness
           closeNode={closeNode}
-          nodes={[createNoteNode('note-1', 'First note'), createNoteNode('note-2', 'Second note')]}
+          nodes={[
+            createNoteNode('note-1', 'First note', ''),
+            createNoteNode('note-2', 'Second note'),
+          ]}
           spaces={[
             {
               id: 'space-1',
@@ -162,6 +163,35 @@ describe('workspace canvas node delete confirmation', () => {
       expect(closeNode).toHaveBeenCalledWith('note-1')
     })
     expect(screen.getByTestId('confirmation-state').textContent).toBe('null')
+  })
+
+  it('asks before a close that loses text, and closes once confirmed', async () => {
+    const closeNode = vi.fn(async () => undefined)
+    render(
+      <CanvasStoreTestProvider>
+        <SeededHarness
+          closeNode={closeNode}
+          nodes={[createNoteNode('note-1', 'Groceries', 'Buy milk')]}
+          spaces={[]}
+        />
+      </CanvasStoreTestProvider>,
+    )
+
+    fireEvent.click(screen.getByTestId('request-close'))
+
+    expect(JSON.parse(screen.getByTestId('confirmation-state').textContent!)).toMatchObject({
+      nodeIds: ['note-1'],
+      primaryNodeTitle: 'Groceries',
+      loss: 'note',
+    })
+    expect(closeNode).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByTestId('confirm-delete'))
+
+    await waitFor(() => {
+      expect(screen.getByTestId('confirmation-state').textContent).toBe('null')
+    })
+    expect(closeNode).toHaveBeenCalledExactlyOnceWith('note-1')
   })
 
   it('annotates multi-node delete when it would empty a space', async () => {

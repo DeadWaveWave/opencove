@@ -11,15 +11,14 @@ interface GlResources {
   rectBuffer: WebGLBuffer
   rectCapacity: number
   texture: WebGLTexture
-  /** The frost reads the same cells with linear filtering; the wall reads them sharp. */
-  linear: WebGLSampler
   wallUniforms: Record<string, WebGLUniformLocation | null>
   frostUniforms: Record<string, WebGLUniformLocation | null>
   textureWidth: number
   textureHeight: number
 }
 
-const SHARED_UNIFORMS = ['uCells', 'uGrid', 'uDpr', 'uOrigin', 'uCell', 'uGap', 'uGapColor']
+const SHARED_UNIFORMS = ['uCells', 'uGrid', 'uDpr', 'uOrigin', 'uCell', 'uGround']
+const LATTICE_UNIFORMS = ['uHeight', 'uDot', 'uLattice', 'uPitch', 'uDensity', 'uHalfway']
 
 function compile(gl: WebGL2RenderingContext, vertexSource: string, fragmentSource: string) {
   const shader = (type: number, source: string) => {
@@ -79,16 +78,11 @@ function createResources(gl: WebGL2RenderingContext): GlResources {
   gl.bindVertexArray(null)
   const texture = gl.createTexture()!
   gl.bindTexture(gl.TEXTURE_2D, texture)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1)
-  const linear = gl.createSampler()!
-  gl.samplerParameteri(linear, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
-  gl.samplerParameteri(linear, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
-  gl.samplerParameteri(linear, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-  gl.samplerParameteri(linear, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
   return {
     wall,
     wallVao,
@@ -98,18 +92,27 @@ function createResources(gl: WebGL2RenderingContext): GlResources {
     rectBuffer,
     rectCapacity,
     texture,
-    linear,
-    wallUniforms: uniformsOf(gl, wall, [...SHARED_UNIFORMS, 'uHeight']),
+    wallUniforms: uniformsOf(gl, wall, [...SHARED_UNIFORMS, ...LATTICE_UNIFORMS]),
     frostUniforms: uniformsOf(gl, frost, [...SHARED_UNIFORMS, 'uSize', 'uRadius']),
     textureWidth: 0,
     textureHeight: 0,
   }
 }
 
+/** Rasterizers that run every pixel's shader on the CPU: hundreds of ms a frame, before any key. */
+const SOFTWARE_RENDERER = /swiftshader|llvmpipe|softpipe|software|basic render/i
+
+/** Some browsers hand out such a context although it was asked for without the caveat. */
+function drawsInSoftware(gl: WebGL2RenderingContext): boolean {
+  const info = gl.getExtension('WEBGL_debug_renderer_info')
+  const renderer: unknown = gl.getParameter(info?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER)
+  return typeof renderer === 'string' && SOFTWARE_RENDERER.test(renderer)
+}
+
 /**
- * The wall on WebGL2: the CPU uploads one colour per cell as a small texture and the GPU draws
- * cells and seams in one pass, then the frosted glass behind every window in one instanced pass
- * whose cost follows window area. Returns null when WebGL2 is unavailable or would only run in
+ * The wall on WebGL2: the CPU uploads the light, one texel per cell, and the GPU draws it as
+ * dots in one pass, then the frosted glass behind every window in one instanced pass whose cost
+ * follows window area. Returns null when WebGL2 is unavailable or would only run in
  * software, so the caller falls back to Canvas 2D. A lost context is reported and, once the
  * browser restores it, every resource is rebuilt.
  */
@@ -127,6 +130,10 @@ export function createWallGl(
     failIfMajorPerformanceCaveat: true,
   })
   if (!gl) {
+    return null
+  }
+  if (drawsInSoftware(gl)) {
+    gl.getExtension('WEBGL_lose_context')?.loseContext()
     return null
   }
   let resources: GlResources | null = createResources(gl)
@@ -157,7 +164,7 @@ export function createWallGl(
       if (!resources || gl.isContextLost()) {
         return
       }
-      const { grid, cells, gapColor } = frame
+      const { grid, cells, ground, dot, lattice } = frame
       const width = Math.round(frame.width * frame.dpr)
       const height = Math.round(frame.height * frame.dpr)
       if (canvas.width !== width) {
@@ -206,13 +213,17 @@ export function createWallGl(
         gl.uniform1f(uniforms.uDpr!, frame.dpr)
         gl.uniform2f(uniforms.uOrigin!, grid.originX, grid.originY)
         gl.uniform1f(uniforms.uCell!, grid.screenCell)
-        gl.uniform1f(uniforms.uGap!, grid.gap)
-        gl.uniform3f(uniforms.uGapColor!, gapColor[0] / 255, gapColor[1] / 255, gapColor[2] / 255)
+        gl.uniform3f(uniforms.uGround!, ground[0] / 255, ground[1] / 255, ground[2] / 255)
       }
       gl.disable(gl.BLEND)
       gl.useProgram(r.wall)
       shared(r.wallUniforms)
       gl.uniform1f(r.wallUniforms.uHeight!, frame.height)
+      gl.uniform3f(r.wallUniforms.uDot!, dot[0] / 255, dot[1] / 255, dot[2] / 255)
+      gl.uniform2f(r.wallUniforms.uLattice!, lattice.originX, lattice.originY)
+      gl.uniform1f(r.wallUniforms.uPitch!, lattice.pitch)
+      gl.uniform1f(r.wallUniforms.uDensity!, lattice.density)
+      gl.uniform1f(r.wallUniforms.uHalfway!, lattice.halfway)
       gl.bindVertexArray(r.wallVao)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
       // Windows, then the shell's chrome: one instanced frost draw each, as their corners differ.
@@ -232,10 +243,8 @@ export function createWallGl(
         shared(r.frostUniforms)
         gl.uniform2f(r.frostUniforms.uSize!, frame.width, frame.height)
         gl.uniform1f(r.frostUniforms.uRadius!, glass.radius)
-        gl.bindSampler(0, r.linear)
         gl.bindVertexArray(r.frostVao)
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, glass.count)
-        gl.bindSampler(0, null)
         gl.disable(gl.BLEND)
       }
       gl.bindVertexArray(null)
@@ -246,7 +255,6 @@ export function createWallGl(
       canvas.removeEventListener('webglcontextrestored', onRestored)
       if (resources && !gl.isContextLost()) {
         gl.deleteTexture(resources.texture)
-        gl.deleteSampler(resources.linear)
         gl.deleteBuffer(resources.wallBuffer)
         gl.deleteBuffer(resources.rectBuffer)
         gl.deleteVertexArray(resources.wallVao)

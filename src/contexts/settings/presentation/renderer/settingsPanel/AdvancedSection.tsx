@@ -16,6 +16,7 @@ export function AdvancedSection({
   onChangeBrowserSearchEngine,
   onChangeWebsiteWindowPasteEnabled,
   onChangePerformanceMonitorHeaderButtonEnabled,
+  onReportIssue,
 }: {
   websiteWindowPolicy: WebsiteWindowPolicy
   browserDefaultMode: BrowserMode
@@ -27,6 +28,7 @@ export function AdvancedSection({
   onChangeBrowserSearchEngine: (engine: BrowserSearchEngineId) => void
   onChangeWebsiteWindowPasteEnabled: (enabled: boolean) => void
   onChangePerformanceMonitorHeaderButtonEnabled: (enabled: boolean) => void
+  onReportIssue: () => void
 }): React.JSX.Element {
   return (
     <>
@@ -43,6 +45,7 @@ export function AdvancedSection({
       <DiagnosticsSection
         headerButtonEnabled={performanceMonitorHeaderButtonEnabled}
         onChangeHeaderButtonEnabled={onChangePerformanceMonitorHeaderButtonEnabled}
+        onReportIssue={onReportIssue}
       />
     </>
   )

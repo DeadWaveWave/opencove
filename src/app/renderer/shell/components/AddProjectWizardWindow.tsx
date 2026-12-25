@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { classNames } from '@app/renderer/components/ui/classNames'
 import { FolderPlusIcon } from '@app/renderer/components/ui/pixelIcons'
 import {
   AnchoredOperationPopover,
@@ -20,11 +21,14 @@ import { useAddProjectWizardRemoteEndpoints } from './addProjectWizard/useAddPro
 
 export function AddProjectWizardWindow({
   anchor = { x: 24, y: 64 },
+  initialLocalPath = null,
   existingWorkspaces,
   remoteWorkersEnabled,
   onClose,
 }: {
   anchor?: AnchoredOperationPopoverAnchor
+  /** A folder of this computer to add at once; the form only opens if that fails. */
+  initialLocalPath?: string | null
   existingWorkspaces: WorkspaceState[]
   remoteWorkersEnabled: boolean
   onClose: () => void
@@ -45,7 +49,15 @@ export function AddProjectWizardWindow({
     null,
   )
   const [isWorkerModeResolved, setIsWorkerModeResolved] = useState(false)
-  const didOpenNativePickerRef = useRef(false)
+  const didStartAtOnceRef = useRef(false)
+  // The first project needs no form either: it is a folder to pick, and the form is what is left
+  // when nothing was picked.
+  const [isAddingAtOnce, setIsAddingAtOnce] = useState(
+    initialLocalPath !== null || existingWorkspaces.length === 0,
+  )
+  if (isAddingAtOnce && error !== null) {
+    setIsAddingAtOnce(false)
+  }
   const addRemoteEndpointButtonRef = useRef<HTMLButtonElement | null>(null)
 
   const {
@@ -119,49 +131,60 @@ export function AddProjectWizardWindow({
     extraMounts: [],
   })
 
-  const chooseLocalFolder = useCallback(
-    async (createImmediately: boolean) => {
-      if (!canBrowseLocal || isBusy) {
-        return
-      }
-
-      const selected = await window.opencoveApi.workspace.selectDirectory()
-      if (!selected) {
-        if (!remoteWorkersEnabled) {
-          onClose()
-        }
-        return
-      }
-
+  const addLocalFolder = useCallback(
+    async (path: string, name: string) => {
       setDefaultLocationKind('local')
-      setDefaultLocalRootPath(selected.path)
-      setDefaultLocalMountName(selected.name)
-      if (createImmediately) {
-        await createProject({
-          derivedProjectName: selected.name || basename(selected.path),
-          defaultLocationKind: 'local',
-          defaultLocalRootPath: selected.path,
-          defaultLocalMountName: selected.name,
-          extraMounts: [],
-        })
-      }
+      setDefaultLocalRootPath(path)
+      setDefaultLocalMountName(name)
+      await createProject({
+        derivedProjectName: name || basename(path),
+        defaultLocationKind: 'local',
+        defaultLocalRootPath: path,
+        defaultLocalMountName: name,
+        extraMounts: [],
+      })
     },
-    [canBrowseLocal, createProject, isBusy, onClose, remoteWorkersEnabled],
+    [createProject],
   )
 
-  useEffect(() => {
-    if (
-      remoteWorkersEnabled ||
-      !isWorkerModeResolved ||
-      !canBrowseLocal ||
-      didOpenNativePickerRef.current
-    ) {
+  const chooseLocalFolder = useCallback(async () => {
+    if (!canBrowseLocal || isBusy) {
       return
     }
 
-    didOpenNativePickerRef.current = true
-    void chooseLocalFolder(true)
-  }, [canBrowseLocal, chooseLocalFolder, isWorkerModeResolved, remoteWorkersEnabled])
+    const selected = await window.opencoveApi.workspace.selectDirectory().catch(() => null)
+    if (!selected) {
+      if (remoteWorkersEnabled) {
+        setIsAddingAtOnce(false)
+      } else {
+        onClose()
+      }
+      return
+    }
+
+    await addLocalFolder(selected.path, selected.name)
+  }, [addLocalFolder, canBrowseLocal, isBusy, onClose, remoteWorkersEnabled])
+
+  useEffect(() => {
+    if (!isWorkerModeResolved || !canBrowseLocal || didStartAtOnceRef.current) {
+      return
+    }
+    if (initialLocalPath !== null) {
+      didStartAtOnceRef.current = true
+      void addLocalFolder(initialLocalPath, basename(initialLocalPath))
+    } else if (isAddingAtOnce || !remoteWorkersEnabled) {
+      didStartAtOnceRef.current = true
+      void chooseLocalFolder()
+    }
+  }, [
+    addLocalFolder,
+    canBrowseLocal,
+    chooseLocalFolder,
+    initialLocalPath,
+    isAddingAtOnce,
+    isWorkerModeResolved,
+    remoteWorkersEnabled,
+  ])
 
   const openRemotePicker = useCallback(() => {
     const endpointId = defaultRemoteEndpointId.trim()
@@ -178,11 +201,15 @@ export function AddProjectWizardWindow({
     })
   }, [defaultRemoteEndpointId, defaultRemoteRootPath, endpointOptions])
 
-  if (!remoteWorkersEnabled && canBrowseLocal && !error) {
+  if ((isAddingAtOnce || !remoteWorkersEnabled) && canBrowseLocal && !error) {
     return null
   }
 
   const displayError = error ?? endpointError
+  const needsFolder =
+    defaultLocationKind === 'local'
+      ? canBrowseLocal && defaultLocalRootPath.trim().length === 0
+      : defaultRemoteRootPath.trim().length === 0
 
   return (
     <>
@@ -190,7 +217,10 @@ export function AddProjectWizardWindow({
         <AnchoredOperationPopover
           anchor={anchor}
           ariaLabel={t('addProjectWizard.title')}
-          className="workspace-project-create-popover"
+          className={classNames(
+            'workspace-project-create-popover',
+            isEndpointRegistrationOpen && 'workspace-project-create-popover--behind-dialog',
+          )}
           dismissDisabled={isBusy}
           estimatedHeight={defaultLocationKind === 'remote' ? 430 : 280}
           estimatedWidth={360}
@@ -219,6 +249,7 @@ export function AddProjectWizardWindow({
               isBusy={isBusy}
               canBrowseLocal={canBrowseLocal}
               showRemote={remoteWorkersEnabled}
+              browseFirst={needsFolder}
               remoteEndpointsCount={remoteOverviews.length}
               endpointOptions={endpointOptions}
               defaultLocationKind={defaultLocationKind}
@@ -247,7 +278,7 @@ export function AddProjectWizardWindow({
                 setDefaultLocalMountName(basename(value))
               }}
               onBrowseDefaultLocalRootPath={() => {
-                void chooseLocalFolder(true)
+                void chooseLocalFolder()
               }}
               onChangeDefaultRemoteEndpointId={setDefaultRemoteEndpointId}
               onChangeDefaultRemoteRootPath={value => {
@@ -274,14 +305,17 @@ export function AddProjectWizardWindow({
               </button>
               <button
                 type="button"
-                className="cove-window__action cove-window__action--primary"
+                className={classNames(
+                  'cove-window__action',
+                  needsFolder ? 'cove-window__action--ghost' : 'cove-window__action--primary',
+                )}
                 disabled={isBusy}
                 onClick={() => {
                   void createProject()
                 }}
                 data-testid="workspace-project-create-confirm"
               >
-                {isBusy ? t('common.loading') : t('common.create')}
+                {isBusy ? t('common.loading') : t('common.add')}
               </button>
             </div>
           </section>

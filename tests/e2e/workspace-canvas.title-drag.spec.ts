@@ -69,11 +69,16 @@ test.describe('Workspace Canvas - Title bar is the drag surface', () => {
         const input = node.getByTestId(kind.input)
         await expect(title).toBeVisible()
 
-        // No drag space sits beside the title: it runs to the controls.
-        await expect(header.locator('.cove-window-header__drag')).toHaveCount(0)
+        // The title is as wide as its words; a click beside it is on the window and renames nothing.
         const titleBox = await box(title)
         const trailing = await box(header.locator('.cove-window-header__trailing'))
-        expect(trailing.x - (titleBox.x + titleBox.width)).toBeLessThanOrEqual(12)
+        const beside = {
+          x: (titleBox.x + titleBox.width + trailing.x) / 2,
+          y: titleBox.y + titleBox.height / 2,
+        }
+        expect(trailing.x - (titleBox.x + titleBox.width)).toBeGreaterThan(40)
+        await window.mouse.click(beside.x, beside.y)
+        await expect(input).toHaveCount(0)
 
         // A click renames.
         await title.click()

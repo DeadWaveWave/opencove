@@ -347,7 +347,7 @@ test.describe('Workspace Canvas - Agent Sidebar', () => {
         })
         .first()
 
-      await expect(window.locator('.workspace-space-group--root')).toHaveCount(0)
+      await expect(window.getByTestId('workspace-space-root-workspace-seeded')).toBeVisible()
       await expect(doingItem).toBeVisible()
       await expect(requestItem).toBeVisible()
       await expect(doneItem).toBeVisible()

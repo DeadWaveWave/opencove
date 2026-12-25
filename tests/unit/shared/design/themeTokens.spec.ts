@@ -9,12 +9,9 @@ import { PLUGIN_THEME_TOKENS } from '@contexts/plugins/domain/pluginThemeTypes'
 import { contrastRatio, rgbToOklab, type Rgb } from '@shared/design/oklch'
 import {
   GLASS,
-  KIND_FAMILIES,
   THEME_FAMILY_LIST,
   generateFamilyTheme,
-  kindRoles,
   type Appearance,
-  type KindFamilyId,
 } from '@shared/design/themeGenerator'
 import {
   renderFamilyStylesheet,
@@ -28,7 +25,6 @@ const GENERATED_DIR = resolve(STYLES_DIR, 'themes/generated')
 const FAMILIES = THEME_FAMILY_LIST.map(family => family.id)
 const APPEARANCES: Appearance[] = ['dark', 'light']
 const CASES = FAMILIES.flatMap(family => APPEARANCES.map(appearance => ({ family, appearance })))
-const KIND_IDS = Object.keys(KIND_FAMILIES) as KindFamilyId[]
 
 const hex = (c: Rgb): string => `#${c.map(v => v.toString(16).padStart(2, '0')).join('')}`
 const LITERAL_COLOR = /#[\da-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(/i
@@ -71,64 +67,37 @@ describe('generated theme tokens', () => {
   )
 
   it.each(CASES)(
-    'lays each kind of window on its own solid plate with no edge for $family/$appearance',
+    'makes every window one solid neutral slab, the terminal included, for $family/$appearance',
     ({ family, appearance }) => {
       const theme = generateFamilyTheme(family, appearance)
       const tokens = themeTokens(theme)
-      // The theme's own plate: neutral windows, and every window with kind colours off.
-      expect(tokens['--cove-reading-plate']).toBe(hex(theme.roles.plate))
-      expect(tokens['--cove-kind-neutral-plate']).toBe(tokens['--cove-reading-plate'])
-      // Outside a window (previews, scrims) the terminal colour is the shell plate; in one it is
-      // its own kind's plate (terminal-node.css).
-      expect(tokens['--cove-terminal-background']).toBe(tokens['--cove-kind-shell-plate'])
-      expect(tokens['--cove-glass-plate']).toBeUndefined()
-      // Never pure black or white: a faint wash of the accent's hue, or of the window kind's
-      // (owner calls, round 4), lifted off the darkest (or lightest) neutral. Near white the sRGB
-      // gamut holds less chroma for most hues, so light plates carry what their hue can.
-      const extreme = rgbToOklab(theme.neutral[0]!)[0]
-      const minChroma = appearance === 'dark' ? 0.015 : 0.01
-      const plates = [
-        ['neutral', theme.input.accentHue],
-        ...KIND_IDS.map(id => [id, KIND_FAMILIES[id].hue] as const),
-      ] as const
-      for (const [id, expectedHue] of plates) {
-        const plate = kindRoles(theme, id).plate
-        expect(tokens[`--cove-kind-${id}-plate`], id).toBe(hex(plate))
-        const [L, a, b] = rgbToOklab(plate)
-        const hue = (Math.atan2(b, a) * 180) / Math.PI
-        expect(Math.hypot(a, b), id).toBeGreaterThanOrEqual(minChroma)
-        expect(Math.hypot(a, b), id).toBeLessThanOrEqual(0.035)
-        expect(Math.abs(((hue - expectedHue + 540) % 360) - 180), id).toBeLessThanOrEqual(8)
-        expect(appearance === 'dark' ? L - extreme : extreme - L, id).toBeGreaterThanOrEqual(0.01)
-      }
-      // It melts into the frame (window-plate.css): no line, edge or glare of its own.
-      expect(tokens['--cove-reading-plate-line']).toBeUndefined()
-      expect(tokens['--cove-reading-plate-edge']).toBeUndefined()
-      expect(tokens['--cove-reading-plate-glare']).toBeUndefined()
+      expect(tokens['--cove-node-surface']).toBe(hex(theme.roles.plate))
+      expect(tokens['--cove-terminal-background']).toBe(tokens['--cove-node-surface'])
+      expect(tokens['--cove-terminal-node-surface']).toBe('var(--cove-terminal-background)')
+      // Kinds show in their icon only: no slab of a kind's own.
+      expect(
+        Object.keys(tokens).filter(name => /^--cove-(kind|card)-\w+-plate$/.test(name)),
+      ).toEqual([])
+      // Neutral, with a cast too faint to name: the theme's own in dark, warm paper in light.
+      const [L, a, b] = rgbToOklab(theme.roles.plate)
+      expect(Math.hypot(a, b)).toBeGreaterThan(0.001)
+      expect(Math.hypot(a, b)).toBeLessThanOrEqual(0.016)
+      expect(appearance === 'dark' ? b < 0 : b > 0).toBe(true)
+      // It still parts from the canvas it lies on.
+      const canvas = rgbToOklab(theme.roles.canvas)[0]
+      expect(L - canvas).toBeGreaterThanOrEqual(0.03)
     },
   )
 
   it.each(CASES)(
-    'lights window and chrome glass with a sheen, grain and a specular rim for $family/$appearance',
+    'puts grain on acrylic and nothing on windows for $family/$appearance',
     ({ family, appearance }) => {
       const tokens = themeTokens(generateFamilyTheme(family, appearance))
-      const glass = GLASS[appearance]
-      expect(tokens['--cove-glass-sheen']).toBe(`rgb(255 255 255 / ${glass.sheen})`)
-      expect(tokens['--cove-glass-rim-hi']).toBe(`rgb(255 255 255 / ${glass.rimHi})`)
-      expect(tokens['--cove-glass-rim-lo']).toBe(`rgb(255 255 255 / ${glass.rimLo})`)
       // The grain image is drawn at startup (bootstrap/installGlassGrain.ts); before that, and in
       // tests, there is none.
       expect(tokens['--cove-glass-grain']).toBe(`var(--cove-glass-grain-${appearance}, none)`)
       expect(tokens['--cove-acrylic-grain']).toBe('var(--cove-glass-grain)')
-      expect(tokens['--cove-node-background-image']).toBe(
-        'linear-gradient(180deg, var(--cove-glass-sheen), transparent 30%), var(--cove-glass-grain)',
-      )
-      expect(tokens['--cove-chrome-background-image']).toBe(
-        'linear-gradient(180deg, var(--cove-glass-sheen), transparent 60%), var(--cove-glass-grain)',
-      )
-      expect(tokens['--cove-node-rim']).toBe(
-        'linear-gradient(162deg, var(--cove-glass-rim-hi), var(--cove-glass-rim-lo) 30%, transparent 54%, var(--cove-glass-rim-lo))',
-      )
+      expect(tokens['--cove-node-background-image']).toBe('none')
     },
   )
 
@@ -163,8 +132,7 @@ describe('generated theme tokens', () => {
         check(`text / ${name}`, roles.text, background, 4.5)
         check(`muted / ${name}`, roles.textMuted, background, 4.5)
         check(`accent text / ${name}`, roles.accentText, background, 4.5)
-        // Faint text carries tertiary metadata only, like today's themes (about 3.6:1).
-        check(`faint / ${name}`, roles.textFaint, background, 3)
+        check(`faint / ${name}`, roles.textFaint, background, 4.5)
         check(`focus ring / ${name}`, roles.focusRing, background, 3)
       }
       check('on accent / accent', roles.onAccent, roles.accent, 4.5)
@@ -173,6 +141,21 @@ describe('generated theme tokens', () => {
       expect(failures).toEqual([])
     },
   )
+
+  it('writes amber words in the amber made for text', () => {
+    // --cove-status-waiting draws lines and fills; as ink it is only 3.6:1 on the light window.
+    const inked = readdirSync(STYLES_DIR)
+      .filter(name => name.endsWith('.css'))
+      .filter(name => {
+        const root = postcss.parse(readFileSync(resolve(STYLES_DIR, name), 'utf8'))
+        let found = false
+        root.walkDecls('color', decl => {
+          found ||= decl.value.includes('var(--cove-status-waiting)')
+        })
+        return found
+      })
+    expect(inked).toEqual([])
+  })
 
   it.each(CASES)(
     'replaces every literal colour base.css declares for $family/$appearance',
@@ -195,21 +178,10 @@ describe('generated theme tokens', () => {
       const dark = generateFamilyTheme(family, 'dark')
       const scope = terminalScopeTokens(dark)
       expect([...shadowed].filter(token => !(token in scope))).toEqual([])
-      // Only the frame may follow the shell; everything else resolves without the shell's scales.
-      // The terminal colour is the window kind's plate (terminal-node.css), so the scope carries
-      // the dark plates a terminal window can pick from.
-      const follows = new Set(['--cove-terminal-node-surface', '--cove-terminal-background'])
-      expect(
-        Object.entries(scope).filter(
-          ([name, value]) => value.includes('var(') && !follows.has(name),
-        ),
-      ).toEqual([])
-      expect(scope['--cove-terminal-background']).toBe(
-        `var(--cove-terminal-kind-plate, ${scope['--cove-kind-shell-plate']})`,
-      )
-      for (const id of ['shell', 'ai', 'neutral'] as const) {
-        expect(scope[`--cove-kind-${id}-plate`], id).toBe(hex(kindRoles(dark, id).plate))
-      }
+      // Everything resolves without the shell's scales, and the frame is the terminal's own dark.
+      expect(Object.entries(scope).filter(([, value]) => value.includes('var('))).toEqual([])
+      expect(scope['--cove-terminal-background']).toBe(hex(dark.roles.plate))
+      expect(scope['--cove-terminal-node-surface']).toBe(scope['--cove-terminal-background'])
     },
   )
 

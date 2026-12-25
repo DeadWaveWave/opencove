@@ -20,16 +20,16 @@ import {
   WorkspaceSpaceBranchRenameDialog,
   type BranchRenameState,
 } from './WorkspaceSpaceBranchRenameDialog'
-import {
-  WorkspaceSpaceRegionItem,
-  type WorkspaceSpaceBranchBadge,
-} from './WorkspaceSpaceRegionItem'
+import { WorkspaceSpaceCaption } from './WorkspaceSpaceCaption'
+import { WorkspaceSpaceRegionItem } from './WorkspaceSpaceRegionItem'
+import { resolveSpaceBranchBadge } from './spaceBranchBadge'
+import { resolveSpaceCaptionHeadroom } from './spaceCaptions'
 import type { CanvasUiState } from '../../../store/canvasStore.ui'
 import { selectDragSurfaceMode } from '../../../store/canvasStore.selection'
 import {
   normalizeComparablePath,
   resolveClosestWorktree,
-  toShortSha,
+  resolveSpaceMountIdsKey,
 } from './WorkspaceSpaceRegionsOverlay.helpers'
 import {
   resolveGitStatusRepoKey,
@@ -71,6 +71,7 @@ export function WorkspaceSpaceRegionsOverlay({
   const {
     commitRename: commitSpaceRename,
     startRename: startSpaceRename,
+    focusInViewport: focusSpace,
     dragHandlePointerDown: handleSpaceDragHandlePointerDown,
     openActionMenu: onOpenSpaceMenu,
   } = commands.spaces
@@ -85,19 +86,7 @@ export function WorkspaceSpaceRegionsOverlay({
   const [refreshNonce, setRefreshNonce] = React.useState(0)
   const [branchRename, setBranchRename] = React.useState<BranchRenameState | null>(null)
 
-  const mountIds = React.useMemo(() => {
-    const unique = new Set<string>()
-    spaceVisuals.forEach(space => {
-      const mountId = space.targetMountId?.trim() ?? ''
-      if (mountId.length > 0) {
-        unique.add(mountId)
-      }
-    })
-
-    return [...unique].sort((left, right) => left.localeCompare(right))
-  }, [spaceVisuals])
-
-  const mountIdsKey = React.useMemo(() => mountIds.join('|'), [mountIds])
+  const mountIdsKey = React.useMemo(() => resolveSpaceMountIdsKey(spaceVisuals), [spaceVisuals])
 
   const worktreeDirectoriesKey = React.useMemo(() => {
     const unique = new Set<string>()
@@ -166,6 +155,21 @@ export function WorkspaceSpaceRegionsOverlay({
       return left.name.localeCompare(right.name, undefined, { sensitivity: 'base' })
     })
   }, [spaceVisuals])
+
+  /** Each Space at the frame it is drawn with: the drag preview when there is one. */
+  const drawnSpaces = React.useMemo(
+    () =>
+      orderedSpaceVisuals.map(space => ({
+        space,
+        id: space.id,
+        rect: spaceFramePreview?.get(space.id) ?? space.rect,
+      })),
+    [orderedSpaceVisuals, spaceFramePreview],
+  )
+  const captionHeadroom = React.useMemo(
+    () => resolveSpaceCaptionHeadroom(drawnSpaces),
+    [drawnSpaces],
+  )
 
   React.useEffect(() => {
     if (!branchRename?.spaceId) {
@@ -296,103 +300,86 @@ export function WorkspaceSpaceRegionsOverlay({
   return (
     <>
       <ViewportPortal>
-        {orderedSpaceVisuals.map(space => {
-          const normalizedDirectoryPath = normalizeComparablePath(space.directoryPath)
-          const resolvedRect = spaceFramePreview?.get(space.id) ?? space.rect
-          const isSelected = selectedSpaceIdSet.has(space.id)
-          const isExplorerOpen = openExplorerSpaceId === space.id
-          const resolvedWorktreeInfo = resolveClosestWorktree(worktrees, space.directoryPath)
-          const normalizedResolvedWorktreePath = resolvedWorktreeInfo
-            ? normalizeComparablePath(resolvedWorktreeInfo.path)
-            : null
-          const isWorkspaceRootWorktree =
-            normalizedResolvedWorktreePath !== null &&
-            normalizedResolvedWorktreePath === normalizedWorkspacePath
-
-          const shouldShowRepoSummary = !isWorkspaceRootWorktree || isSelected
-
-          const resolvedBranchBadge: WorkspaceSpaceBranchBadge | null =
-            shouldShowRepoSummary && resolvedWorktreeInfo
-              ? resolvedWorktreeInfo.branch
-                ? {
-                    kind: t('worktree.branch'),
-                    value: resolvedWorktreeInfo.branch,
-                    title: resolvedWorktreeInfo.branch,
-                  }
-                : resolvedWorktreeInfo.head
-                  ? {
-                      kind: t('worktree.detached'),
-                      value: toShortSha(resolvedWorktreeInfo.head),
-                      title: resolvedWorktreeInfo.head,
-                    }
-                  : null
-              : null
-
-          const branchKey = shouldShowRepoSummary
-            ? (resolvedWorktreeInfo?.branch?.trim() ?? '')
-            : ''
-          const pullRequestKey =
-            shouldShowRepoSummary && branchKey.length > 0
-              ? toPullRequestKey(space.targetMountId, branchKey)
-              : ''
-          const resolvedPullRequestSummary =
-            pullRequestKey.length > 0 ? (pullRequestsByKey[pullRequestKey] ?? null) : null
-
-          const statusRepoKey = resolveGitStatusRepoKey({
-            normalizedDirectoryPath,
-            normalizedWorkspacePath,
-            normalizedWorktreePath: normalizedResolvedWorktreePath,
-          })
-          const resolvedChangedFileCount = shouldShowRepoSummary
-            ? (changedFilesByRepoKey.get(statusRepoKey) ?? null)
-            : null
-          const allowBranchRename = Boolean(resolvedWorktreeInfo && !isWorkspaceRootWorktree)
-
-          return (
-            <WorkspaceSpaceRegionItem
-              key={space.id}
-              space={space}
-              resolvedRect={resolvedRect}
-              isSelected={isSelected}
-              isExplorerOpen={isExplorerOpen}
-              isDragSurfaceSelectionMode={isDragSurfaceSelectionMode}
-              githubPullRequestsEnabled={githubPullRequestsEnabled}
-              busyOperationLabel={
-                branchRename?.spaceId === space.id && branchRename.isSubmitting
-                  ? t('branchRenameDialog.renaming')
-                  : (busyOperationBySpaceId.get(space.id) ?? null)
-              }
-              editingSpaceId={editingSpaceId}
-              spaceRenameDraft={spaceRenameDraft}
-              onSpaceRenameDraftChange={ui.setSpaceRenameDraft}
-              commitSpaceRename={commitSpaceRename}
-              cancelSpaceRename={ui.cancelSpaceRename}
-              startSpaceRename={startSpaceRename}
-              handleSpaceDragHandlePointerDown={handleSpaceDragHandlePointerDown}
-              updateHandleCursor={updateHandleCursor}
-              resolvedWorktreeInfo={resolvedWorktreeInfo}
-              allowBranchRename={allowBranchRename}
-              resolvedChangedFileCount={resolvedChangedFileCount}
-              resolvedBranchBadge={resolvedBranchBadge}
-              resolvedPullRequestSummary={resolvedPullRequestSummary}
-              onStartBranchRename={({ spaceId, spaceName, worktreePath, branchName, anchor }) => {
-                setBranchRename({
-                  spaceId,
-                  spaceName,
-                  worktreePath,
-                  targetMountId: space.targetMountId,
-                  currentName: branchName,
-                  nextName: branchName,
-                  isSubmitting: false,
-                  error: null,
-                  anchor,
-                })
-              }}
-              onToggleExplorer={toggleExplorer}
-              onOpenSpaceMenu={onOpenSpaceMenu}
-            />
-          )
-        })}
+        {drawnSpaces.map(({ space, rect }) => (
+          <WorkspaceSpaceRegionItem
+            key={space.id}
+            space={space}
+            resolvedRect={rect}
+            isSelected={selectedSpaceIdSet.has(space.id)}
+            isDragSurfaceSelectionMode={isDragSurfaceSelectionMode}
+            busyOperationLabel={
+              branchRename?.spaceId === space.id && branchRename.isSubmitting
+                ? t('branchRenameDialog.renaming')
+                : (busyOperationBySpaceId.get(space.id) ?? null)
+            }
+            handleSpaceDragHandlePointerDown={handleSpaceDragHandlePointerDown}
+            updateHandleCursor={updateHandleCursor}
+          />
+        ))}
+        <div className="workspace-space-captions">
+          {drawnSpaces.map(({ space, rect }) => {
+            const isSelected = selectedSpaceIdSet.has(space.id)
+            const worktree = resolveClosestWorktree(worktrees, space.directoryPath)
+            const normalizedWorktreePath = worktree ? normalizeComparablePath(worktree.path) : null
+            const isRootWorktree =
+              normalizedWorktreePath !== null && normalizedWorktreePath === normalizedWorkspacePath
+            // The project's own branch says nothing about a Space until you ask about the Space.
+            const showsRepo = !isRootWorktree || isSelected
+            const branch = showsRepo ? (worktree?.branch?.trim() ?? '') : ''
+            return (
+              <WorkspaceSpaceCaption
+                key={space.id}
+                space={space}
+                rect={rect}
+                headroom={captionHeadroom.get(space.id) ?? null}
+                isSelected={isSelected}
+                isExplorerOpen={openExplorerSpaceId === space.id}
+                isRenaming={editingSpaceId === space.id}
+                renameDraft={spaceRenameDraft}
+                branchBadge={showsRepo ? resolveSpaceBranchBadge(worktree, t) : null}
+                worktree={worktree}
+                allowBranchRename={!isRootWorktree}
+                changedFileCount={
+                  showsRepo
+                    ? (changedFilesByRepoKey.get(
+                        resolveGitStatusRepoKey({
+                          normalizedDirectoryPath: normalizeComparablePath(space.directoryPath),
+                          normalizedWorkspacePath,
+                          normalizedWorktreePath,
+                        }),
+                      ) ?? null)
+                    : null
+                }
+                pullRequest={
+                  githubPullRequestsEnabled && branch.length > 0
+                    ? (pullRequestsByKey[toPullRequestKey(space.targetMountId, branch)] ?? null)
+                    : null
+                }
+                onRenameDraftChange={ui.setSpaceRenameDraft}
+                onCommitRename={commitSpaceRename}
+                onCancelRename={ui.cancelSpaceRename}
+                onStartRename={startSpaceRename}
+                onFocusSpace={focusSpace}
+                onDragPointerDown={handleSpaceDragHandlePointerDown}
+                onStartBranchRename={({ spaceId, spaceName, worktreePath, branchName, anchor }) => {
+                  setBranchRename({
+                    spaceId,
+                    spaceName,
+                    worktreePath,
+                    targetMountId: space.targetMountId,
+                    currentName: branchName,
+                    nextName: branchName,
+                    isSubmitting: false,
+                    error: null,
+                    anchor,
+                  })
+                }}
+                onToggleExplorer={toggleExplorer}
+                onOpenSpaceMenu={onOpenSpaceMenu}
+              />
+            )
+          })}
+        </div>
       </ViewportPortal>
 
       <WorkspaceSpaceBranchRenameDialog

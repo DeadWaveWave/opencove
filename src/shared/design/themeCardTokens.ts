@@ -1,5 +1,5 @@
 /**
- * Collapsed card ramps: six levels per tone for the pixel pile, plus the card's solid plate.
+ * Collapsed card ramps: six levels per tone for the pixel pile, on the window slab.
  * Level 0 sits just off the plate and level 5 is the strongest: bright in dark themes, deep ink in
  * light ones, so "a higher level" always means "more contrast with the plate". Every tone shares
  * one lightness per level (OKLab), so no colour reads denser than another; waiting amber keeps
@@ -33,12 +33,6 @@ const LEVEL_C: Record<Appearance, readonly number[]> = {
   dark: [0.42, 0.6, 0.8, 1, 1, 0.36],
   light: [0.3, 0.48, 0.66, 0.82, 0.95, 0.85],
 }
-/** Card plates: a touch deeper than the window plate in dark, the window plate in light. */
-const PLATE: Record<Appearance, { l: number; c: number }> = {
-  dark: { l: 0.211, c: 0.026 },
-  light: { l: 0.978, c: 0.018 },
-}
-
 function toneHueChroma(tone: CardTone, ap: Appearance, theme: GeneratedTheme): [number, number] {
   switch (tone) {
     case 'waiting':
@@ -57,26 +51,13 @@ function toneHueChroma(tone: CardTone, ap: Appearance, theme: GeneratedTheme): [
   }
 }
 
-export interface CardRamp {
-  levels: readonly Rgb[]
-  plate: Rgb
-}
-
-export function cardRamps(theme: GeneratedTheme): Record<CardTone, CardRamp> {
+export function cardRamps(theme: GeneratedTheme): Record<CardTone, readonly Rgb[]> {
   const ap = theme.input.appearance
-  const ramps = {} as Record<CardTone, CardRamp>
+  const ramps = {} as Record<CardTone, readonly Rgb[]>
   for (const tone of CARD_TONES) {
     const [hue, chroma] = toneHueChroma(tone, ap, theme)
     const L = tone === 'waiting' ? WAITING_L[ap] : LEVEL_L[ap]
-    const plateChroma = tone === 'neutral' ? PLATE[ap].c / 2 : PLATE[ap].c
-    ramps[tone] = {
-      levels: L.map((l, i) => oklch(l, chroma * LEVEL_C[ap][i]!, hue)),
-      plate: oklch(
-        PLATE[ap].l + (tone === 'waiting' && ap === 'dark' ? 0.017 : 0),
-        plateChroma,
-        hue,
-      ),
-    }
+    ramps[tone] = L.map((l, i) => oklch(l, chroma * LEVEL_C[ap][i]!, hue))
   }
   return ramps
 }
@@ -98,16 +79,15 @@ const CARD_CHROME: Record<Appearance, Record<string, string>> = {
 }
 
 /**
- * `--cove-card-<tone>-<0…5>` and `--cove-card-<tone>-plate`, which the card reads at draw time,
- * and the card's shadow and edge for the appearance.
+ * `--cove-card-<tone>-<0…5>`, which the card reads at draw time, and the card's shadow and edge for
+ * the appearance.
  */
 export function cardRampTokens(theme: GeneratedTheme): Record<string, string> {
   return {
     ...Object.fromEntries(
-      Object.entries(cardRamps(theme)).flatMap(([tone, ramp]) => [
-        ...ramp.levels.map((color, level) => [`--cove-card-${tone}-${level}`, toCss(color)]),
-        [`--cove-card-${tone}-plate`, toCss(ramp.plate)],
-      ]),
+      Object.entries(cardRamps(theme)).flatMap(([tone, ramp]) =>
+        ramp.map((color, level) => [`--cove-card-${tone}-${level}`, toCss(color)]),
+      ),
     ),
     ...CARD_CHROME[theme.input.appearance],
   }

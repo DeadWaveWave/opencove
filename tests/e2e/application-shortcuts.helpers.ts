@@ -8,14 +8,28 @@ import {
   launchApp,
 } from './workspace-canvas.helpers'
 
-export async function sendAppKey(app: ElectronApplication, key: string): Promise<void> {
-  await app.evaluate(({ BrowserWindow }, keyCode) => {
-    const contents = BrowserWindow.getAllWindows()[0].webContents
-    const modifiers = process.platform === 'darwin' ? ['meta'] : ['control']
-    contents.sendInputEvent({ type: 'keyDown', keyCode, modifiers })
-    contents.sendInputEvent({ type: 'keyUp', keyCode, modifiers })
-  }, key)
+/** Presses Cmd (macOS) or Ctrl plus the key, as the keyboard does: Main sees it first. */
+export async function sendAppKey(
+  app: ElectronApplication,
+  key: string,
+  { shift = false }: { shift?: boolean } = {},
+): Promise<void> {
+  await app.evaluate(
+    ({ BrowserWindow }, { keyCode, withShift }) => {
+      const contents = BrowserWindow.getAllWindows()[0].webContents
+      const modifiers: Array<'meta' | 'control' | 'shift'> = [
+        process.platform === 'darwin' ? 'meta' : 'control',
+        ...(withShift ? (['shift'] as const) : []),
+      ]
+      contents.sendInputEvent({ type: 'keyDown', keyCode, modifiers })
+      contents.sendInputEvent({ type: 'keyUp', keyCode, modifiers })
+    },
+    { keyCode: key, withShift: shift },
+  )
 }
+
+/** The chord that closes a window from anywhere, a focused terminal included. */
+const closesFromTerminal = { shift: process.platform !== 'darwin' }
 
 export function applicationShortcutTests(): void {
   for (const kind of ['terminal', 'note'] as const) {
@@ -57,10 +71,20 @@ export function applicationShortcutTests(): void {
           })
           return inputs
         })
-        await sendAppKey(electronApp, 'w')
+        await sendAppKey(electronApp, 'w', kind === 'terminal' ? closesFromTerminal : {})
         expect(
           await received.evaluate(inputs => inputs.some(input => input.key.toLowerCase() === 'w')),
         ).toBe(true)
+        if (kind === 'note') {
+          // What was typed would be gone for good, so the note asks; Enter says yes.
+          await expect(window.getByTestId('workspace-node-delete-confirm')).toBeFocused()
+          // Whoever meant to delete a word types on, or presses the key again: the note stays.
+          await window.keyboard.type('two more words')
+          await sendAppKey(electronApp, 'w')
+          await expect(window.getByTestId('workspace-node-delete-confirm')).toBeFocused()
+          await expect(target).toBeVisible()
+          await window.keyboard.press('Enter')
+        }
         await expect(target).toHaveCount(0)
         await expect(window.locator('.react-flow__node[data-id="input-keep"]')).toBeVisible()
         await expect(window.locator('.workspace-canvas')).toBeVisible()
@@ -69,6 +93,37 @@ export function applicationShortcutTests(): void {
       }
     })
   }
+
+  test('Ctrl+W reaches the program in the focused terminal and closes nothing', async () => {
+    test.skip(process.platform === 'darwin', 'Cmd+W closes on macOS, and no program sees it')
+    const { electronApp, window } = await launchApp()
+    try {
+      await clearAndSeedWorkspace(window, [
+        {
+          id: 'delete-word',
+          title: 'Delete word',
+          position: { x: 50, y: 80 },
+          width: 640,
+          height: 360,
+        },
+      ])
+      const terminal = window.locator('.react-flow__node[data-id="delete-word"]')
+      await terminal.locator('.xterm').click()
+      await expect(terminal.locator('.xterm-helper-textarea')).toBeFocused()
+      await window.keyboard.type(
+        `node -e "process.stdin.setRawMode(true);console.log('ready'.toUpperCase());process.stdin.on('data',key=>console.log('got-'+key.toString('hex')))"`,
+      )
+      await window.keyboard.press('Enter')
+      await expect(terminal.locator('.xterm')).toContainText('READY')
+      await sendAppKey(electronApp, 'w')
+      await expect(terminal.locator('.xterm')).toContainText('got-17')
+      await expect(terminal).toBeVisible()
+      await sendAppKey(electronApp, 'w', closesFromTerminal)
+      await expect(terminal).toHaveCount(0)
+    } finally {
+      await electronApp.close()
+    }
+  })
 
   test('close shortcut keeps an empty canvas alive and closes only the selected node', async () => {
     const { electronApp, window } = await launchApp()

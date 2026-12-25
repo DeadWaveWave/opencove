@@ -106,7 +106,8 @@ export const enSettingsPanelLayout = {
     pixelEffects: {
       help: 'Effects follow the current theme. Each switch is independent and respects reduced motion.',
       workingLabel: 'Agent Working Effect',
-      workingHelp: 'Show the current theme’s working animation. Stops when waiting or idle.',
+      workingHelp:
+        'The light around an agent’s window moves while it works, waits for you, finishes or fails. Off, it holds still.',
       creationLabel: 'Node Creation Effect',
       creationHelp: 'Reveal new nodes with the current theme’s animation.',
       closeLabel: 'Node Closing Effect',
@@ -116,12 +117,12 @@ export const enSettingsPanelLayout = {
       backgroundStyle_minimal: 'Minimal',
       backgroundStyle_off: 'Off',
       backgroundHelp_pixel:
-        'A wall of glass pixels in the theme’s colours, calmer behind every window.',
+        'Fine dots with slow currents of light, in the theme’s colours. The more windows you open, the calmer it gets.',
       backgroundHelp_minimal: 'A quiet dot grid that stays still until something happens.',
       backgroundHelp_off: 'The plain dot grid, with no background effects.',
-      twinkleLabel: 'Background Twinkle',
+      twinkleLabel: 'Moving Background',
       twinkleHelp:
-        'Let a few pixels twinkle and the colour clouds drift. Off, the wall holds still. Pixel background only.',
+        'Let the currents under the canvas drift and light up around the pointer. Off, they hold still. Pixel background only.',
     },
     help: 'Adjust the interface, editor-adjacent text, and terminal rendering in one place.',
     interfaceFontSizeHelp: 'Controls app chrome, panels, menus, and form text.',

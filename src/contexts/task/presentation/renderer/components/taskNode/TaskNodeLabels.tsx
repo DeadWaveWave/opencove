@@ -26,7 +26,7 @@ export function TaskNodeLabels({
         data-testid="task-node-priority"
       >
         <FlagIcon size={12} className="task-node__priority-flag" />
-        <span>{getTaskPriorityLabel(t, priority).toUpperCase()}</span>
+        <span>{getTaskPriorityLabel(t, priority)}</span>
       </span>
 
       <span className="task-node__tags" data-testid="task-node-tags">

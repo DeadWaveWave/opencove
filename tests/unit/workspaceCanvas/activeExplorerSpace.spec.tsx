@@ -40,7 +40,7 @@ describe('active Explorer Space display geometry', () => {
         spaceId: draggedId,
         startFlow: { x: 0, y: 0 },
         startClient: { x: 0, y: 0 },
-        shiftKey: false,
+        togglesSelection: false,
         targetSpace: target,
         handle: { kind: 'move' },
         nodes: [],

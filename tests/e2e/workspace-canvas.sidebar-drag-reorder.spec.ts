@@ -54,19 +54,17 @@ test.describe('Workspace Canvas - Sidebar Drag Reorder', () => {
         ],
       })
 
-      const projectItem = window.locator('[data-testid="workspace-item-workspace-icon-a"]')
-      await expect(projectItem.locator('.workspace-item__folder-icon')).toHaveAttribute(
-        'data-cove-project-icon-id',
-        'default',
-      )
+      const projectItem = window.getByTestId('workspace-item-workspace-icon-a')
+      await expect(projectItem.locator('.workspace-item__icon')).toHaveCount(0)
 
       await projectItem.click({ button: 'right' })
       await window.locator('[data-testid="workspace-project-context-menu-icon-code"]').click()
 
-      await expect(projectItem.locator('.workspace-item__folder-icon')).toHaveAttribute(
+      await expect(projectItem.locator('.workspace-item__icon')).toHaveAttribute(
         'data-cove-project-icon-id',
         'code',
       )
+      expect((await projectItem.locator('.workspace-item__icon').boundingBox())?.width).toBe(18)
       await expect
         .poll(
           async () => {
@@ -91,8 +89,14 @@ test.describe('Workspace Canvas - Sidebar Drag Reorder', () => {
 
     try {
       await seedWorkspaceState(window, {
-        activeWorkspaceId: 'workspace-drag-a',
+        activeWorkspaceId: 'workspace-drag-current',
         workspaces: [
+          {
+            id: 'workspace-drag-current',
+            name: 'Project Current',
+            path: `${testWorkspacePath}-current`,
+            nodes: [],
+          },
           {
             id: 'workspace-drag-a',
             name: 'Project Alpha',
@@ -114,13 +118,14 @@ test.describe('Workspace Canvas - Sidebar Drag Reorder', () => {
         ],
       })
 
+      // The current project heads the sidebar and stays put; the others reorder below it.
       const workspaceNames = window.locator('.workspace-item__name')
-      await expect(workspaceNames).toHaveCount(3)
-      await expect(workspaceNames.nth(0)).toHaveText('Project Alpha')
-      await expect(workspaceNames.nth(1)).toHaveText('Project Beta')
-      await expect(workspaceNames.nth(2)).toHaveText('Project Gamma')
+      await expect(workspaceNames).toHaveCount(4)
+      await expect(workspaceNames.nth(1)).toHaveText('Project Alpha')
+      await expect(workspaceNames.nth(2)).toHaveText('Project Beta')
+      await expect(workspaceNames.nth(3)).toHaveText('Project Gamma')
 
-      // Drag "Project Alpha" (first) down to "Project Gamma" (third) position
+      // Drag "Project Alpha" down to where "Project Gamma" is
       const firstItem = window
         .locator('.workspace-item')
         .filter({ hasText: 'Project Alpha' })
@@ -157,7 +162,7 @@ test.describe('Workspace Canvas - Sidebar Drag Reorder', () => {
           },
           { timeout: 8_000 },
         )
-        .toEqual(['Project Beta', 'Project Gamma', 'Project Alpha'])
+        .toEqual(['Project Current', 'Project Beta', 'Project Gamma', 'Project Alpha'])
 
       // Verify persistence — reload and check order is maintained
       await expect
@@ -178,7 +183,7 @@ test.describe('Workspace Canvas - Sidebar Drag Reorder', () => {
           },
           { timeout: 15_000 },
         )
-        .toEqual(['Project Beta', 'Project Gamma', 'Project Alpha'])
+        .toEqual(['Project Current', 'Project Beta', 'Project Gamma', 'Project Alpha'])
     } finally {
       await electronApp.close()
     }
@@ -378,7 +383,7 @@ test.describe('Workspace Canvas - Sidebar Drag Reorder', () => {
         ],
       })
 
-      const activeItem = window.locator('.workspace-item.workspace-item--active')
+      const activeItem = window.locator('.workspace-item[aria-current="page"]')
       await expect(activeItem).toContainText('Click Alpha')
 
       // Click the second workspace — should select it, not start a drag

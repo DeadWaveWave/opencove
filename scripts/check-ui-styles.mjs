@@ -70,7 +70,7 @@ const AGENT_PROVIDER_BRAND_COLORS = colorSet([
 
 export const DEFAULT_RAW_COLOR_ALLOWLIST = new Map([
   ['src/app/renderer/styles/terminal-node.theme-opencode.css', OPENCODE_TERMINAL_COLORS],
-  ['src/app/renderer/styles/workspace-agent-item.css', AGENT_PROVIDER_BRAND_COLORS],
+  ['src/app/renderer/styles/agent-provider-icon.css', AGENT_PROVIDER_BRAND_COLORS],
 ])
 
 function normalizePath(filePath) {

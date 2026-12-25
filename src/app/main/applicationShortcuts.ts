@@ -31,7 +31,7 @@ export function registerApplicationShortcuts(window: BrowserWindow): () => void 
       if (window.isDestroyed() || BrowserWindow.fromWebContents(contents) !== window) {
         return
       }
-      const result = policy.handle(input)
+      const result = policy.handle(input, { inPage: contents === hostContents })
       if (result.consumed) {
         event.preventDefault()
       }

@@ -11,7 +11,6 @@
 
 .note-node__header {
   background: var(--cove-node-header-surface);
-  border-bottom: 1px solid var(--cove-node-header-border);
 }
 
 .note-node__title {
@@ -19,12 +18,8 @@
   min-width: 0;
   display: flex;
   align-items: center;
-  font-size: calc(12px * var(--cove-ui-font-scale));
+  font-size: var(--cove-font-size-secondary);
   line-height: 1.2;
-}
-
-.note-node__title-display--placeholder {
-  color: var(--cove-text-faint);
 }
 
 .note-node__action {
@@ -35,7 +30,7 @@
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--cove-radius-xs);
   background: transparent;
   color: var(--cove-text-muted);
   cursor: pointer;
@@ -65,22 +60,234 @@
   outline-offset: 2px;
 }
 
-.note-node__textarea {
-  overflow: auto;
+.note-node__body {
   flex: 1;
-  align-self: stretch;
   min-height: 0;
-  /* Stretched, not 100%: the textarea is the reading plate, and 100% plus the plate's side
-     margins ran past the frame's right edge. */
-  width: auto;
+  overflow: auto;
+}
+
+.note-node__sheet {
+  position: relative;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 14px in line with the header's icon: the body's inset plus this. */
+.note-node__preview,
+.note-node__textarea {
+  padding: var(--cove-spacing-1) var(--cove-spacing-2) var(--cove-spacing-2);
+  color: var(--cove-text);
+  font-size: var(--cove-font-size-body);
+  line-height: calc(21em / 13);
+}
+
+.note-node__textarea {
+  flex: 1;
   min-width: 0;
+  min-height: 0;
+  overflow: auto;
   resize: none;
   border: none;
   outline: none;
-  padding: 10px;
   background: transparent;
-  color: var(--cove-text);
-  font-size: calc(12px * var(--cove-ui-font-scale));
-  line-height: 1.45;
   font-family: inherit;
+}
+
+.note-node__textarea::placeholder {
+  color: var(--cove-text-faint);
+}
+
+.note-node__sheet > .note-node__textarea {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* While the note reads as Markdown the editor only catches the click; the body scrolls. */
+.note-node__sheet[data-cove-note-preview] > .note-node__textarea {
+  overflow: hidden;
+  opacity: 0;
+}
+
+.note-node__preview {
+  overflow-wrap: anywhere;
+}
+
+.note-node__preview > * {
+  margin: 0 0 var(--cove-spacing-2);
+}
+
+.note-node__preview > :last-child {
+  margin-bottom: 0;
+}
+
+.note-node__preview :is(h1, h2, h3, h4, h5, h6) {
+  font-size: var(--cove-font-size-body);
+  font-weight: var(--cove-font-weight-medium);
+}
+
+.note-node__preview > :is(h1, h2, h3, h4, h5, h6):not(:first-child) {
+  margin-top: var(--cove-spacing-4);
+}
+
+.note-node__preview h1 {
+  font-size: var(--cove-font-size-title);
+  line-height: calc(24px * var(--cove-ui-font-scale));
+}
+
+.note-node__preview h2 {
+  font-size: var(--cove-font-size-emphasis);
+  line-height: calc(22px * var(--cove-ui-font-scale));
+}
+
+.note-node__preview strong {
+  font-weight: var(--cove-font-weight-medium);
+}
+
+.note-node__preview :is(p, li, blockquote, td) {
+  color: var(--cove-text-muted);
+}
+
+.note-node__preview strong {
+  color: var(--cove-text);
+}
+
+/* A writer's own line breaks stay. */
+.note-node__preview p {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.note-node__preview > p {
+  margin-bottom: var(--cove-spacing-2);
+}
+
+.note-node__preview :is(ul, ol) {
+  padding: 0;
+  list-style: none;
+}
+
+.note-node__preview li {
+  position: relative;
+  margin-top: var(--cove-spacing-1);
+  padding-left: var(--cove-spacing-4);
+}
+
+.note-node__preview > :is(ul, ol) > li:first-child {
+  margin-top: 0;
+}
+
+.note-node__preview ul > li:not(.task-list-item)::before {
+  position: absolute;
+  top: calc(0.5lh - 2px);
+  left: 3px;
+  width: 4px;
+  height: 4px;
+  background: var(--cove-text-faint);
+  content: '';
+}
+
+.note-node__preview ol > li {
+  padding-left: var(--cove-spacing-6);
+  counter-increment: note-item;
+}
+
+/* A task shows its checkbox in that place. */
+.note-node__preview ol > li:not(.task-list-item)::before {
+  position: absolute;
+  left: 0;
+  color: var(--cove-text-faint);
+  font-variant-numeric: tabular-nums;
+  content: counter(note-item) '.';
+}
+
+.note-node__preview li.task-list-item {
+  padding-left: var(--cove-spacing-6);
+}
+
+.note-node__checkbox {
+  --cove-checkbox-line: 1lh;
+  position: absolute;
+  top: 0;
+  left: calc((16px - var(--cove-control-height-xs)) / 2);
+  z-index: 1;
+  min-height: 0;
+}
+
+.note-node__checkbox .cove-checkbox__input:checked + .cove-checkbox__box {
+  border-color: transparent;
+  background: var(--cove-surface-hover);
+  color: var(--cove-text-muted);
+}
+
+.note-node__preview li:has(> .note-node__checkbox :checked) {
+  color: var(--cove-text-faint);
+}
+
+.note-node__preview a {
+  position: relative;
+  z-index: 1;
+  color: var(--cove-accent-text);
+  text-decoration: none;
+}
+
+.note-node__preview a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.note-node__preview code {
+  padding-inline: var(--cove-spacing-1);
+  border-radius: var(--cove-radius-2xs);
+  background: var(--cove-surface-hover);
+  color: var(--cove-text);
+  font-family: var(--cove-font-mono);
+  font-size: var(--cove-font-size-secondary);
+}
+
+.note-node__preview pre {
+  padding: var(--cove-spacing-2) var(--cove-spacing-3);
+  border-radius: var(--cove-radius-xs);
+  background: var(--cove-field);
+  line-height: calc(18px * var(--cove-ui-font-scale));
+  white-space: pre-wrap;
+}
+
+.note-node__preview pre code {
+  padding: 0;
+  background: none;
+}
+
+.note-node__preview blockquote {
+  padding-left: var(--cove-spacing-3);
+  border-left: 2px solid var(--cove-border);
+}
+
+.note-node__preview hr {
+  height: 1px;
+  margin: var(--cove-spacing-3) 0;
+  border: 0;
+  background: var(--cove-border-subtle);
+}
+
+.note-node__table {
+  overflow-x: auto;
+}
+
+.note-node__preview table {
+  border-collapse: collapse;
+  font-size: var(--cove-font-size-secondary);
+}
+
+.note-node__preview :is(th, td) {
+  padding: var(--cove-spacing-1) var(--cove-spacing-4) var(--cove-spacing-1) 0;
+  border-bottom: 1px solid var(--cove-border-subtle);
+  text-align: start;
+}
+
+.note-node__preview th {
+  color: var(--cove-text-faint);
+  font-weight: var(--cove-font-weight-regular);
 }

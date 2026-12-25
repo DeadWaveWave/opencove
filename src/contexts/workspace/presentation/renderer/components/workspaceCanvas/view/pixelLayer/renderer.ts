@@ -23,6 +23,8 @@ export interface PixelTheme {
   mint: string
   warning: string
   danger: string
+  /** A finished run: its sparks. */
+  done: string
 }
 
 export function readPixelTheme(canvas: HTMLCanvasElement): PixelTheme & PixelKindTheme {
@@ -50,6 +52,7 @@ export function readPixelTheme(canvas: HTMLCanvasElement): PixelTheme & PixelKin
     mint: color('--cove-pixel-mint'),
     warning: color('--cove-warning'),
     danger: color('--cove-danger'),
+    done: color('--cove-wall-light-done'),
   }
 }
 

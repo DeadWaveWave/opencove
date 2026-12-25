@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WorkspaceState } from '@contexts/workspace/presentation/renderer/types'
 import { useAppStore } from '../store/useAppStore'
 import type { SidebarSpaceGroupModel } from '../utils/sidebarTree'
-import { SidebarWorkspaceNavigation, SpaceItemOverlay } from './SidebarWorkspaceItem'
+import { SidebarWorkspaceNavigation } from './SidebarWorkspaceItem'
 
 function createPinnedNavigationTree(): {
   workspace: WorkspaceState
@@ -47,36 +47,6 @@ describe('SidebarWorkspaceItem', () => {
     useAppStore.setState({ workspaces: [] })
   })
 
-  it('renders a leaf space icon without disclosure semantics', () => {
-    const leafGroup: SidebarSpaceGroupModel = {
-      id: 'leaf-space',
-      kind: 'space',
-      name: 'Leaf space',
-      labelColor: 'orange',
-      space: {
-        id: 'leaf-space',
-        name: 'Leaf space',
-        directoryPath: '/tmp/leaf-space',
-        targetMountId: null,
-        labelColor: 'orange',
-        nodeIds: [],
-        rect: null,
-      },
-      agents: [],
-    }
-
-    const { container } = render(<SpaceItemOverlay group={leafGroup} isExpanded />)
-    const spaceItem = container.querySelector('.workspace-space-item')
-    const railMarker = spaceItem?.querySelector('svg')
-
-    expect(railMarker).not.toBeNull()
-    expect(railMarker?.getAttribute('aria-hidden')).toBe('true')
-    expect(railMarker?.classList.contains('workspace-tree-triangle')).toBe(false)
-    expect(spaceItem?.querySelector('.workspace-space-item__toggle')).toBeNull()
-    expect(spaceItem?.querySelector('.workspace-space-item__chevron')).toBeNull()
-    expect(spaceItem?.getAttribute('aria-expanded')).toBeNull()
-  })
-
   it('shows a pinned space unpin control on the sidebar row', () => {
     const { workspace, group } = createPinnedNavigationTree()
     useAppStore.setState({ workspaces: [workspace] })
@@ -97,6 +67,7 @@ describe('SidebarWorkspaceItem', () => {
             },
             agentCount: 0,
             workingAgentCount: 0,
+            waitingAgentCount: 0,
           }}
           isActive
           collapsedSpaceGroupIds={{}}
@@ -116,7 +87,7 @@ describe('SidebarWorkspaceItem', () => {
     expect(useAppStore.getState().workspaces[0]?.spaces[0]?.pinned).toBe(false)
   })
 
-  describe('Space cards', () => {
+  describe('Space branches', () => {
     const original = window.opencoveApi
     afterEach(() => {
       window.opencoveApi = original
@@ -180,6 +151,7 @@ describe('SidebarWorkspaceItem', () => {
               },
               agentCount: 0,
               workingAgentCount: 0,
+              waitingAgentCount: 0,
             }}
             isActive
             collapsedSpaceGroupIds={{}}
@@ -195,7 +167,7 @@ describe('SidebarWorkspaceItem', () => {
       expect(await within(review).findByText('pr/431')).toBeTruthy()
       const build = screen.getByTestId('workspace-space-item-branch-project-build')
       expect(build.querySelector('.workspace-space-item__meta-branch')).toBeNull()
-      // Two cards, one repository: listed once.
+      // Two Spaces, one repository: listed once.
       expect(listWorktrees).toHaveBeenCalledTimes(1)
       expect(listWorktrees).toHaveBeenCalledWith({ repoPath: '/tmp/branch-project' })
     })

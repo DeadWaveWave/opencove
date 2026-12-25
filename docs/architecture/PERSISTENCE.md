@@ -290,8 +290,9 @@ Flush 失败时必须记录并返回 degraded，不能静默当作 durable shutd
 
 Sidebar root-canvas and Space-group disclosure preferences live in settings as
 `sidebarCollapsedSpaceGroupIds`, using the workspace-scoped group identity
-(`workspaceId:groupId`; the root-canvas group ID is `project-root`). The single-project
-navigation opens from the project icon rail and has no project disclosure control.
+(`workspaceId:groupId`; the root-canvas group ID is `project-root`). The current project
+leads the sidebar and has no project disclosure control; unfolding another project's row in
+place is not stored.
 `sidebarCollapsedWorkspaceIds` is retained for legacy data compatibility but does not
 hide the active project's navigation. Only `true` entries are retained; missing or
 invalid legacy values default to expanded. Explicit expansion removes that group's

@@ -8,13 +8,15 @@ import {
   quantizeCardZoom,
   resolveCanvasLod,
   resolveCardLod,
+  resolveWindowLod,
+  WINDOW_LOD_ATTRIBUTE,
   type CanvasLod,
   type CardLod,
+  type WindowLod,
 } from './canvasLod'
 
 /** Space regions render through React Flow's viewport portal, outside the window tree. */
 const SPACE_LAYER_SELECTOR = '.react-flow__viewport-portal'
-const OVERVIEW_ATTRIBUTE = 'data-cove-space-overview'
 const IDENTITY_STRIPE_PROPERTY = '--cove-node-identity-stripe-height'
 
 interface InlineWrite {
@@ -25,9 +27,9 @@ interface InlineWrite {
 /**
  * Canvas projection owns these transient values independently of themes and effects. Zoom is read
  * from the store without rendering. Values that follow every zoom step live on the Space layer; the
- * canvas root, which every window inherits from, changes only when the stripe, overview or level of
- * detail steps. It is the only writer of the levels of detail (`data-cove-lod`, and the cards'
- * `data-cove-card-lod` with its stepped `--cove-card-zoom`).
+ * canvas root, which every window inherits from, changes only when the stripe or a level of detail
+ * steps. It is the only writer of the levels of detail (`data-cove-lod`, the windows'
+ * `data-cove-window-lod`, and the cards' `data-cove-card-lod` with its stepped `--cove-card-zoom`).
  */
 export function useSpaceVisualScale(
   scopeRef: RefObject<HTMLDivElement | null>,
@@ -41,6 +43,7 @@ export function useSpaceVisualScale(
     let layer: HTMLElement | null = null
     let lod: CanvasLod = 'near'
     let cardLod: CardLod = 'full'
+    let windowLod: WindowLod = 'live'
     const properties = new Map<HTMLElement, Map<string, InlineWrite>>()
     const attributes = new Map<string, { element: HTMLElement; write: InlineWrite }>()
 
@@ -81,14 +84,12 @@ export function useSpaceVisualScale(
       const scale = resolveSpaceVisualScale(nextZoom)
       if (layer) {
         writeProperty(layer, '--cove-canvas-zoom', String(scale.zoom))
-        writeProperty(layer, '--cove-space-detail', scale.detail.toFixed(3))
-        writeProperty(layer, '--cove-space-annotation-scale', String(scale.annotation))
-        writeProperty(layer, '--cove-space-stroke-scale', String(scale.stroke))
       }
       writeProperty(scope, IDENTITY_STRIPE_PROPERTY, `${scale.identityStripe}px`)
-      writeAttribute(scope, OVERVIEW_ATTRIBUTE, String(scale.overview))
       lod = resolveCanvasLod(nextZoom, lod, farViewEnabled)
       writeAttribute(scope, CANVAS_LOD_ATTRIBUTE, lod)
+      windowLod = resolveWindowLod(nextZoom, windowLod, farViewEnabled)
+      writeAttribute(scope, WINDOW_LOD_ATTRIBUTE, windowLod)
       cardLod = resolveCardLod(nextZoom, cardLod)
       writeAttribute(scope, CARD_LOD_ATTRIBUTE, cardLod)
       // Full cards draw at canvas size; the zoom is only needed (and only written) below that.

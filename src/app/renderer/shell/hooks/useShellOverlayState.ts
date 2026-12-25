@@ -1,5 +1,16 @@
 import { useCallback, useState } from 'react'
 
+type Point = { x: number; y: number }
+
+/** Where the add-project popover opens when nothing on screen asked for it. */
+const DEFAULT_ADD_PROJECT_ANCHOR: Point = { x: 24, y: 64 }
+
+export interface AddProjectRequest {
+  anchor?: Point
+  /** A folder on this computer to add right away, for one that was dropped on the window. */
+  localPath?: string
+}
+
 export function useShellOverlayState(): {
   isCommandCenterOpen: boolean
   isControlCenterOpen: boolean
@@ -9,7 +20,8 @@ export function useShellOverlayState(): {
   isSpaceArchivesOpen: boolean
   isAddProjectWizardOpen: boolean
   isAgentActivityOpen: boolean
-  addProjectWizardAnchor: { x: number; y: number }
+  addProjectWizardAnchor: Point
+  addProjectWizardLocalPath: string | null
   hasBlockingOverlay: boolean
   toggleCommandCenter: () => void
   closeCommandCenter: () => void
@@ -23,7 +35,7 @@ export function useShellOverlayState(): {
   closeWorkspaceSearch: () => void
   openSpaceArchives: () => void
   closeSpaceArchives: () => void
-  openAddProjectWizard: (anchor?: { x: number; y: number }) => void
+  openAddProjectWizard: (request?: AddProjectRequest) => void
   closeAddProjectWizard: () => void
   setAgentActivityOpen: (open: boolean) => void
   closeTransientOverlays: () => void
@@ -37,7 +49,7 @@ export function useShellOverlayState(): {
   const [isAddProjectWizardOpen, setIsAddProjectWizardOpen] = useState(false)
   // The header's agent list: it shares the top right with the control center, so one closes the other.
   const [isAgentActivityOpen, setIsAgentActivityOpen] = useState(false)
-  const [addProjectWizardAnchor, setAddProjectWizardAnchor] = useState({ x: 24, y: 64 })
+  const [addProjectRequest, setAddProjectRequest] = useState<AddProjectRequest>({})
 
   const closeCommandCenter = useCallback((): void => setIsCommandCenterOpen(false), [])
   const closeControlCenter = useCallback((): void => setIsControlCenterOpen(false), [])
@@ -131,11 +143,9 @@ export function useShellOverlayState(): {
   }, [])
 
   const openAddProjectWizard = useCallback(
-    (anchor?: { x: number; y: number }): void => {
+    (request: AddProjectRequest = {}): void => {
       closeTransientOverlays()
-      if (anchor) {
-        setAddProjectWizardAnchor(anchor)
-      }
+      setAddProjectRequest(request)
       setIsAddProjectWizardOpen(true)
     },
     [closeTransientOverlays],
@@ -150,7 +160,8 @@ export function useShellOverlayState(): {
     isSpaceArchivesOpen,
     isAddProjectWizardOpen,
     isAgentActivityOpen,
-    addProjectWizardAnchor,
+    addProjectWizardAnchor: addProjectRequest.anchor ?? DEFAULT_ADD_PROJECT_ANCHOR,
+    addProjectWizardLocalPath: addProjectRequest.localPath ?? null,
     hasBlockingOverlay:
       isCommandCenterOpen ||
       isControlCenterOpen ||

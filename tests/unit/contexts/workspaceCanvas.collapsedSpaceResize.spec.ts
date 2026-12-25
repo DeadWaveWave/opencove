@@ -81,7 +81,7 @@ function resize({
     spaceId,
     startFlow: { x: 0, y: 0 },
     startClient: { x: 0, y: 0 },
-    shiftKey: false,
+    togglesSelection: false,
     targetSpace: spaces.find(item => item.id === spaceId)!,
     handle: { kind: 'resize', edges },
     nodes,

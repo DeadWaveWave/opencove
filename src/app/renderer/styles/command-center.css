@@ -2,17 +2,19 @@
   display: flex;
   justify-content: center;
   align-items: flex-start;
-  padding: calc(var(--cove-app-header-height) + 14px) 24px 24px;
-  background: color-mix(in srgb, var(--cove-backdrop) 64%, transparent);
+  padding: calc(var(--cove-app-header-height) + 8vh) var(--cove-spacing-6) var(--cove-spacing-6);
+  /* Dimmed, not blurred: you are choosing a place on the canvas behind it. */
+  background: color-mix(in srgb, var(--cove-backdrop) 80%, transparent);
+  backdrop-filter: none;
 }
 
 .cove-dialog.command-center {
   display: flex;
   flex-direction: column;
   width: min(640px, 100%);
-  max-height: min(620px, calc(100dvh - var(--cove-app-header-height) - 38px));
+  max-height: min(560px, 100%);
   border: 1px solid var(--cove-popover-border);
-  border-radius: 8px;
+  border-radius: var(--cove-radius-md);
   background: var(--cove-popover);
   color: var(--cove-text);
   box-shadow: var(--cove-shadow-lg);
@@ -23,26 +25,26 @@
   display: flex;
   flex-shrink: 0;
   align-items: center;
-  gap: 10px;
-  min-height: 54px;
-  padding: 8px 10px 8px 16px;
+  gap: var(--cove-spacing-3);
+  min-height: 48px;
+  padding: 0 var(--cove-spacing-3) 0 var(--cove-spacing-5);
   border-bottom: 1px solid var(--cove-border-subtle);
 }
 
 .command-center__search-icon {
-  flex: 0 0 auto;
-  color: var(--cove-accent-text);
+  flex: none;
+  color: var(--cove-text-faint);
 }
 
 .command-center__input {
   flex: 1;
   min-width: 0;
-  padding: 6px 0;
+  padding: var(--cove-spacing-2) 0;
   border: 0;
   outline: none;
   background: transparent;
   color: var(--cove-text);
-  font-size: calc(14px * var(--cove-ui-font-scale));
+  font-size: var(--cove-font-size-emphasis);
   line-height: 1.4;
 }
 
@@ -50,18 +52,27 @@
   color: var(--cove-text-faint);
 }
 
+/* On a keyboard the way out is a key, so the button is the key's name; on touch it is a cross. */
 .command-center__close {
   display: grid;
   place-items: center;
-  flex: 0 0 32px;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 4px;
+  flex: none;
+  min-width: 32px;
+  height: 28px;
+  padding: 0 var(--cove-spacing-2);
+  border: 0;
+  border-radius: var(--cove-radius-xs);
   background: transparent;
-  color: var(--cove-text-muted);
+  color: var(--cove-text-faint);
   cursor: pointer;
+  transition:
+    background-color var(--cove-motion-fast) var(--cove-ease-standard),
+    color var(--cove-motion-fast) var(--cove-ease-standard);
+}
+
+.command-center__close > kbd {
+  font-family: inherit;
+  font-size: var(--cove-font-size-secondary);
 }
 
 .command-center__close:hover {
@@ -74,123 +85,69 @@
   outline-offset: -2px;
 }
 
-.command-center__context {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--cove-border-subtle);
-  color: var(--cove-text-muted);
-  font-size: calc(11px * var(--cove-ui-font-scale));
-  line-height: 1.4;
-}
-
-.command-center__context > span:not(.command-center__context-divider) {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-}
-
-.command-center__context svg {
-  flex: 0 0 14px;
-  width: var(--cove-icon-size-md);
-  height: var(--cove-icon-size-md);
-}
-
-.command-center__context [data-cove-label-color] > svg {
-  color: var(--cove-label-color);
-}
-
-.command-center__context > span > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.command-center__context-divider {
-  flex-shrink: 0;
-  color: var(--cove-text-faint);
-}
-
+/* The list scrolls without a scrollbar; its last rows fade out while there is more below. */
 .command-center__results {
+  --command-center-fade: 20px;
   min-height: 0;
-  padding: 6px;
+  padding: var(--cove-spacing-2) var(--cove-spacing-2) var(--command-center-fade);
   overflow-y: auto;
   overscroll-behavior: contain;
-  scroll-padding-block: 6px;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to top, transparent, currentcolor var(--command-center-fade));
+}
+
+.command-center__results::-webkit-scrollbar {
+  display: none;
 }
 
 .command-center__empty {
-  padding: 28px 12px;
+  padding: var(--cove-spacing-3) var(--cove-spacing-3) var(--cove-spacing-2);
   color: var(--cove-text-muted);
-  font-size: calc(13px * var(--cove-ui-font-scale));
+  font-size: var(--cove-font-size-body);
   overflow-wrap: anywhere;
 }
 
 .command-center__section + .command-center__section {
-  margin-top: 6px;
-  padding-top: 6px;
-  border-top: 1px solid var(--cove-border-subtle);
+  margin-top: var(--cove-spacing-3);
 }
 
 .command-center__section-label {
-  padding: 6px 10px;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--cove-spacing-3);
+  padding: var(--cove-spacing-1) var(--cove-spacing-3);
   color: var(--cove-text-faint);
-  font-size: calc(11px * var(--cove-ui-font-scale));
-  font-weight: 500;
+  font-size: var(--cove-font-size-caption);
   line-height: 1.4;
 }
 
 .command-center__section-items {
   display: flex;
   flex-direction: column;
-  gap: 2px;
 }
 
 .command-center__item {
-  position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--cove-spacing-3);
   width: 100%;
   min-width: 0;
-  min-height: 38px;
-  padding: 8px 10px;
-  border: 1px solid transparent;
-  border-radius: 4px;
+  min-height: 32px;
+  padding: var(--cove-spacing-1) var(--cove-spacing-3);
+  border: 0;
+  border-radius: var(--cove-radius-xs);
   background: transparent;
   color: var(--cove-text);
+  font-size: var(--cove-font-size-body);
+  line-height: 1.4;
   text-align: left;
   cursor: pointer;
   touch-action: pan-y;
 }
 
-.command-center__item[data-cove-label-color] {
-  background: color-mix(in srgb, var(--cove-label-color) 6%, transparent);
-}
-
-.command-center__item[data-cove-label-color]::before {
-  content: '';
-  position: absolute;
-  top: 8px;
-  bottom: 8px;
-  left: 0;
-  width: 2px;
-  border-radius: 1px;
-  background: var(--cove-label-color);
-}
-
-.command-center__item:hover {
-  background: var(--cove-surface-hover);
-}
-
-.command-center__item--selected,
-.command-center__item--selected[data-cove-label-color] {
-  border-color: var(--cove-border);
-  background: var(--cove-control-selected);
+/* The pointer moves the selection, so one row is lit, never two. */
+.command-center__item--selected {
+  background: color-mix(in srgb, var(--cove-text) 9%, transparent);
 }
 
 .command-center__item:focus-visible {
@@ -201,86 +158,93 @@
 .command-center__item-icon {
   display: grid;
   place-items: center;
-  flex: 0 0 20px;
-  width: 20px;
-  height: 20px;
+  flex: none;
+  width: 18px;
+  height: 18px;
   color: var(--cove-text-muted);
 }
 
-.command-center__item-icon > svg {
+/* A window's colour stays in its glyph here, without the tile behind it. */
+.command-center__item-icon > .cove-kind-tile {
+  width: 18px;
+  height: 18px;
+  background: none;
+  box-shadow: none;
+}
+
+.command-center__item-icon > .cove-kind-tile > svg {
   width: var(--cove-icon-size-md);
   height: var(--cove-icon-size-md);
 }
 
-.command-center__item[data-cove-label-color] .command-center__item-icon {
-  color: var(--cove-label-color);
-}
-
-.command-center__item-title {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: calc(13px * var(--cove-ui-font-scale));
-  font-weight: 500;
-  line-height: 1.4;
+/* A Space is its colour and nothing else; one without a colour is an outline. */
+.command-center__space-mark {
+  width: 8px;
+  height: 8px;
+  background: var(--cove-label-color, transparent);
+  box-shadow: inset 0 0 0 1px var(--cove-label-color, var(--cove-text-faint));
 }
 
 .command-center__item-text {
-  display: grid;
+  display: flex;
   flex: 1;
+  align-items: baseline;
+  gap: var(--cove-spacing-3);
   min-width: 0;
-  gap: 1px;
 }
 
+.command-center__item-title,
 .command-center__item-subtitle {
+  min-width: 0;
   overflow: hidden;
-  color: var(--cove-text-muted);
-  font-size: var(--cove-font-size-caption);
-  line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* Matches the shortcut column of menus, so a command reads the same everywhere. */
+/* The title gives way last: what a row is called outranks where it lives. With a smaller factor it
+   would lose a fraction of a pixel first, and that cuts its last letters. */
+.command-center__item-subtitle {
+  flex-shrink: 100000;
+  color: var(--cove-text-faint);
+  font-size: var(--cove-font-size-secondary);
+}
+
 .command-center__item-trailing,
 .command-center__item-shortcut {
   flex: none;
+  color: var(--cove-text-faint);
   font-family: inherit;
   font-size: var(--cove-font-size-secondary);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.command-center__item-shortcut {
-  color: var(--cove-text-muted);
-}
-
 /* The Space a window lives in, right-aligned on the title's line. */
 .command-center__item-trailing {
   max-width: 40%;
   overflow: hidden;
-  color: var(--cove-text-muted);
   text-overflow: ellipsis;
 }
 
-.command-center__item-status {
-  flex: none;
+/* The same words and colours as the pill, as plain text on the row. */
+.command-center__item-status.cove-status-pill {
+  gap: var(--cove-spacing-2);
+  padding: 0;
+  background: none;
+  font-size: var(--cove-font-size-secondary);
+  font-weight: var(--cove-font-weight-regular);
 }
 
 .command-center__remote {
   display: grid;
   place-items: center;
-  flex: 0 0 16px;
-  width: 16px;
-  height: 16px;
-  color: var(--cove-text-muted);
+  flex: none;
+  color: var(--cove-text-faint);
 }
 
 .command-center__current {
   flex-shrink: 0;
-  color: var(--cove-accent-text);
+  color: var(--cove-text-muted);
 }
 
 @media (max-width: 720px) {
@@ -295,22 +259,16 @@
   }
 
   .command-center__input-row {
-    gap: 8px;
-    padding: 6px 6px 6px 12px;
+    padding: var(--cove-spacing-1) var(--cove-spacing-1) var(--cove-spacing-1) var(--cove-spacing-4);
   }
 
   .command-center__input {
-    font-size: max(16px, calc(14px * var(--cove-ui-font-scale)));
+    font-size: max(16px, var(--cove-font-size-emphasis));
   }
 
   .command-center__close {
-    flex-basis: 44px;
     width: 44px;
     height: 44px;
-  }
-
-  .command-center__context {
-    padding: 10px 12px;
   }
 
   .command-center__item {

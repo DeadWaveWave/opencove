@@ -94,9 +94,9 @@ test.describe('Workspace Canvas - Unified Node Chrome', () => {
       await expect(taskNode).toBeVisible()
       await expect(noteNode).toBeVisible()
 
-      await expect(terminalNode.locator('.terminal-node__header')).toHaveCSS('height', '34px')
-      await expect(taskNode.locator('.task-node__header')).toHaveCSS('height', '34px')
-      await expect(noteNode.locator('.note-node__header')).toHaveCSS('height', '34px')
+      await expect(terminalNode.locator('.terminal-node__header')).toHaveCSS('height', '36px')
+      await expect(taskNode.locator('.task-node__header')).toHaveCSS('height', '36px')
+      await expect(noteNode.locator('.note-node__header')).toHaveCSS('height', '36px')
 
       const terminalClose = terminalNode.locator('.terminal-node__close')
       const taskMore = taskNode.locator('.task-node__icon-button--more')
@@ -121,8 +121,7 @@ test.describe('Workspace Canvas - Unified Node Chrome', () => {
         }),
       )
 
-      // Content is inset 6px from the frame's sides and bottom, and reads on the window's one
-      // reading plate, a layer under the whole window that fades into the frame.
+      // Content is inset 6px from the frame's sides and bottom, and reads on the window's slab.
       await Promise.all(
         [terminalNode, taskNode, noteNode].map(async node => {
           const body = node.locator('[data-cove-part="window-body"]')
@@ -130,11 +129,6 @@ test.describe('Workspace Canvas - Unified Node Chrome', () => {
           await expect(body).toHaveCSS('margin-right', '6px')
           await expect(body).toHaveCSS('margin-bottom', '6px')
           await expect(body).toHaveCSS('background-image', 'none')
-          const plate = node.locator(':scope > [data-cove-part="window-plate"]')
-          await expect(plate).toHaveCSS('position', 'absolute')
-          expect(await plate.evaluate(element => getComputedStyle(element).maskImage)).toContain(
-            'linear-gradient',
-          )
         }),
       )
     } finally {
@@ -142,7 +136,7 @@ test.describe('Workspace Canvas - Unified Node Chrome', () => {
     }
   })
 
-  test('edits titles only from the title hit area, which fills each title bar', async () => {
+  test('edits titles only from their words, on a title bar that is one drag surface', async () => {
     const { electronApp, window } = await launchApp()
 
     try {
@@ -260,16 +254,15 @@ test.describe('Workspace Canvas - Unified Node Chrome', () => {
       await expect(agentTitleDisplay).toBeVisible()
       await expect(taskTitleDisplay).toBeVisible()
 
-      // Every renaming title is its window's drag surface and runs up to the controls; only the
-      // kind tile beside it grabs without renaming. The whole bar shows the grab cursor, the
-      // title included, so that it reads as the place to move the window from.
+      // A renaming title is as wide as its words and grabs its window too; the bar beside it and
+      // the kind tile grab without renaming. The whole bar shows the grab cursor, the title
+      // included, so that it reads as the place to move the window from.
       const headers = [terminalHeader, agentHeader, taskHeader]
       const probes = await Promise.all(
         [terminalTitleDisplay, agentTitleDisplay, taskTitleDisplay].map(title =>
           title.evaluate(element => {
             const header = element.closest('[data-cove-part="window-header"]')!
             const tile = header.querySelector('[data-cove-part="kind-tile"]')!
-            const controls = element.closest('[data-cove-part="window-title"]')!.nextElementSibling!
             const titleBox = element.getBoundingClientRect()
             const tileBox = tile.getBoundingClientRect()
             const points = [
@@ -287,7 +280,7 @@ test.describe('Workspace Canvas - Unified Node Chrome', () => {
               title: element.textContent,
               titleBox: titleBox.toJSON(),
               tileBox: tileBox.toJSON(),
-              gapToControls: controls.getBoundingClientRect().left - titleBox.right,
+              textWidth: element.scrollWidth,
               hits: points.map((point, index) => {
                 const hit = document.elementFromPoint(point.x, point.y)
                 const target = index === 2 ? tile : element
@@ -306,7 +299,7 @@ test.describe('Workspace Canvas - Unified Node Chrome', () => {
 
       for (const probe of probes) {
         const diagnostic = JSON.stringify(probe, null, 2)
-        expect(probe.gapToControls, diagnostic).toBeLessThanOrEqual(12)
+        expect(probe.titleBox.width, diagnostic).toBeLessThanOrEqual(probe.textWidth + 1)
         expect(
           probe.hits.map(hit => hit.onTarget),
           diagnostic,

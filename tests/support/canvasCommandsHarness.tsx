@@ -37,7 +37,7 @@ const MEMBERS = {
     'create',
     'createFromTemplate',
   ],
-  arrange: ['all', 'canvas', 'inSpace', 'setPreserveSizes'],
+  arrange: ['all', 'canvas', 'inSpace', 'selection', 'setPreserveSizes'],
   spaces: [
     'createFromSelection',
     'createFromDirectory',
@@ -49,7 +49,8 @@ const MEMBERS = {
     'activateAll',
     'setActiveFromNavigation',
     'commitRename',
-    'activateTitle',
+    'startRename',
+    'focusInViewport',
     'setLabelColor',
     'dragHandlePointerDown',
     'openActionMenu',
@@ -77,9 +78,16 @@ const MEMBERS = {
     'materializeQuickPreview',
     'beginQuickPreviewDrag',
   ],
-  selection: ['clear', 'convertSelectedNote', 'setLabelColorOverride'],
+  selection: [
+    'clear',
+    'toggleWindow',
+    'convertSelectedNote',
+    'setLabelColorOverride',
+    'requestClose',
+  ],
   tasks: ['closeEditor', 'generateEditorTitle', 'saveEdits', 'confirmDelete'],
   drops: ['cancelWorktreeMismatch', 'continueWorktreeMismatch'],
+  camera: ['zoomToFit', 'zoomToWindow', 'zoomToSelection', 'back', 'forward'],
 } as const satisfies {
   [Family in Exclude<keyof CanvasCommands, 'shell'>]: readonly (keyof CanvasCommands[Family])[]
 }

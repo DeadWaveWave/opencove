@@ -64,10 +64,20 @@ describe('requestViewportNodeInputFocus', () => {
     expect(frames.size).toBe(0)
   })
 
+  it('is not stopped by the shortcut that asked for it being held down', () => {
+    dispose = requestViewportNodeInputFocus('agent-1')
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'J', ctrlKey: true, repeat: true }))
+    const input = mountTerminal()
+
+    flushFrame()
+
+    expect(document.activeElement).toBe(input)
+  })
+
   it('expires when no input appears and releases its frame', () => {
     const now = vi.spyOn(performance, 'now').mockReturnValue(0)
     dispose = requestViewportNodeInputFocus('agent-1')
-    now.mockReturnValue(1001)
+    now.mockReturnValue(5001)
 
     flushFrame()
 

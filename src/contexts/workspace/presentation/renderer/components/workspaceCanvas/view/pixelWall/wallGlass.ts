@@ -8,9 +8,13 @@ export interface WallGlass {
   radius: number
 }
 
+/** The dots stop this far from a window, in CSS px at every zoom: a calm line all around it. */
+export const WALL_SHORE = 3
+
 /**
- * Where the frosted glass goes: every window that is at least partly in view, in CSS px.
- * `radiusWorld` is the windows' corner radius on the canvas, which scales with the zoom.
+ * Where the frosted glass goes: every window that is at least partly in view, in CSS px, and the
+ * shore around it. `radiusWorld` is the windows' corner radius on the canvas, which scales with
+ * the zoom.
  */
 export function projectWallGlass(
   windows: ReadonlyArray<{ x: number; y: number; width: number; height: number }>,
@@ -21,17 +25,17 @@ export function projectWallGlass(
   const rects = out && out.length >= windows.length * 4 ? out : new Float32Array(windows.length * 4)
   let count = 0
   for (const frame of windows) {
-    const x = frame.x * view.zoom + view.x
-    const y = frame.y * view.zoom + view.y
-    const width = frame.width * view.zoom
-    const height = frame.height * view.zoom
+    const x = frame.x * view.zoom + view.x - WALL_SHORE
+    const y = frame.y * view.zoom + view.y - WALL_SHORE
+    const width = frame.width * view.zoom + 2 * WALL_SHORE
+    const height = frame.height * view.zoom + 2 * WALL_SHORE
     if (x + width <= 0 || y + height <= 0 || x >= view.width || y >= view.height) {
       continue
     }
     rects.set([x, y, width, height], count * 4)
     count++
   }
-  return { rects, count, radius: radiusWorld * view.zoom }
+  return { rects, count, radius: radiusWorld * view.zoom + WALL_SHORE }
 }
 
 /** The windows' corner radius on the canvas (`--cove-node-radius`), in world px. */

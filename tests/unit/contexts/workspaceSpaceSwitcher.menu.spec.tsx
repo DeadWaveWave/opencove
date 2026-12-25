@@ -254,9 +254,9 @@ describe('WorkspaceSpaceRegionsOverlay space actions', () => {
     })
 
     expect(screen.getByTestId('workspace-space-label-space-1')).toBeInTheDocument()
-    expect(await screen.findByTestId('workspace-space-worktree-branch-space-1')).toHaveTextContent(
-      'Branch',
-    )
+    expect(
+      await screen.findByTestId('workspace-space-worktree-branch-space-1'),
+    ).toHaveAccessibleName('Branch feat/infra-pill')
     expect(screen.getByTestId('workspace-space-worktree-branch-space-1')).toHaveTextContent(
       'feat/infra-pill',
     )

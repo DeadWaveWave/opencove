@@ -11,7 +11,8 @@ test.describe('workspace canvas action bar', () => {
       await expect(window.getByTestId('workspace-canvas-action-bar-new-terminal')).toBeVisible()
       await expect(window.getByTestId('workspace-canvas-action-bar-new-note')).toBeVisible()
       await expect(window.getByTestId('workspace-canvas-action-bar-new-task')).toBeVisible()
-      await expect(window.getByTestId('workspace-canvas-action-bar-new-website')).toBeVisible()
+      // Website windows are an experiment that starts off, and its tool would create nothing.
+      await expect(window.getByTestId('workspace-canvas-action-bar-new-website')).toHaveCount(0)
       await expect(window.getByTestId('workspace-canvas-action-bar-new-space')).toBeVisible()
       await expect(window.getByText('NEW', { exact: true })).toHaveCount(0)
       await expect(window.locator('.workspace-canvas__action-bar-grip')).toHaveCount(0)

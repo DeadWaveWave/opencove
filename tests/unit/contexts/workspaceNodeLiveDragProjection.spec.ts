@@ -423,7 +423,7 @@ describe('Space drag baseline of a window the drag does not hold (#760)', () => 
       spaceId: 'space',
       startFlow: { x: 0, y: 0 },
       startClient: { x: 0, y: 0 },
-      shiftKey: false,
+      togglesSelection: false,
       initialRect: SPACE_RECT,
       allNodePositions: new Map([['w', OLD]]),
       initialNodePositions: new Map(),

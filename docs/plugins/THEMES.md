@@ -90,9 +90,9 @@ every colour with the same pipeline:
 - `accent` is required: hue `0`–`360`, chroma `0`–`0.2`.
 - `contrast` spreads the steps apart, from `0` to `1`. Optional; it defaults to `0.35`.
 
-Within these ranges every generated theme meets the host's contrast rules: body
-and secondary text at least 4.5:1 and graphics at least 3:1, including over
-window glass and the pixel background. Lightness is fixed per step; out-of-gamut
+Within these ranges every generated theme meets the host's contrast rules: text
+at least 4.5:1 and graphics at least 3:1; body and secondary text also over
+glass and the pixel background. Lightness is fixed per step; out-of-gamut
 colours lose chroma and never shift hue. Window kind colours, labels and status
 colours keep their meaning.
 
@@ -157,10 +157,9 @@ Public material tokens:
 
 - `--cove-node-background-image`, `--cove-node-shadow`, `--cove-node-shadow-hover`,
   `--cove-node-shadow-focus`, `--cove-node-header-border`, `--cove-pixel-header-filter`
-  (built-in themes set it to `none`: window frames are a pre-composited tint and content
-  sits on the reading plate; a theme that sets a blur pays for it on every visible window).
-  Cove-based themes light window glass through `--cove-node-background-image`: a sheen fading
-  down from the top edge over a fine grain. Setting it replaces that light.
+  (built-in themes set it to `none`: windows are solid slabs of `--cove-node-surface`; a theme
+  that sets a blur pays for it on every visible window). `--cove-node-background-image` is
+  `none` too; a theme may draw its own.
 - `--cove-space-surface`, `--cove-space-border`, `--cove-space-shadow`,
   `--cove-space-caption-surface`
 
@@ -202,7 +201,7 @@ parts are the supported skin contract:
 | Part | Surface |
 | --- | --- |
 | `window`, `window-header`, `window-title`, `window-body` | Shared node chrome and content boundary |
-| `space`, `space-title` | Space frame and caption; frame pseudo-elements draw the border/corners |
+| `space`, `space-title` | Space frame and the name in its caption; `::before` of the frame draws the hairline |
 | `compact-window`, `compact-base`, `compact-pixels`, `compact-title` | Collapsed card: root, card plate, pixel pile, title |
 | `sidebar`, `sidebar-project`, `sidebar-space`, `sidebar-agent` | Navigation surfaces |
 | `menu`, `popover` | Floating interaction surfaces; menus carry `data-material="acrylic"` |

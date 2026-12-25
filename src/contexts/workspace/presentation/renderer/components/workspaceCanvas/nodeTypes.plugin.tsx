@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import type { TerminalNodeData } from '../../types'
 import type { WorkspaceCanvasNodeTypeProps } from './nodeTypes.types'
 import { useCanvasNodeCommands } from './nodeTypes.context'
 import { useNodePosition } from './nodePosition'
@@ -12,19 +13,25 @@ import {
 import { PluginUnavailableNode } from '../PluginUnavailableNode'
 import { CanvasNodeWindow, type CanvasNodeWindowProps } from '../shared/CanvasNodeWindow'
 
+/** What a plugin calls its window now, unless you named the window yourself. */
+export function usePluginNodeTitle(id: string, data: TerminalNodeData): string {
+  const liveTitle = usePluginWindowTitle(id)
+  return data.titlePinnedByUser ? data.title : (liveTitle ?? data.title)
+}
+
 export function WorkspaceCanvasPluginNodeType({ data, id }: WorkspaceCanvasNodeTypeProps) {
   const windowCommands = useCanvasNodeCommands().window
   const nodePosition = useNodePosition(id)
   const enabled = usePluginEnabled(data.plugin?.pluginId ?? '')
   const manifest = usePluginManifest(data.plugin?.pluginId ?? '')
-  const liveTitle = usePluginWindowTitle(id)
+  const title = usePluginNodeTitle(id, data)
   useEffect(() => () => setPluginWindowTitle(id, null), [id])
   if (data.kind !== 'plugin' || !data.plugin) {
     return null
   }
   const windowProps: Omit<CanvasNodeWindowProps, 'children'> = {
     id,
-    title: data.titlePinnedByUser ? data.title : (liveTitle ?? data.title),
+    title,
     pluginId: data.plugin.pluginId,
     position: nodePosition,
     width: data.width,
@@ -33,11 +40,9 @@ export function WorkspaceCanvasPluginNodeType({ data, id }: WorkspaceCanvasNodeT
       void windowCommands.close(id)
     },
     onResize: frame => windowCommands.resize(id, frame),
+    // Only the header reports a press, as the body is the plugin's: it selects, and the camera stays.
     onInteractionStart: ({ shiftKey }) => {
       windowCommands.select(id, shiftKey ? { toggle: true } : undefined)
-      if (!shiftKey) {
-        windowCommands.focusForInteraction(id)
-      }
     },
   }
   const unavailableReason = !manifest?.view
@@ -75,7 +80,7 @@ export function WorkspaceCanvasPluginNodeType({ data, id }: WorkspaceCanvasNodeT
             typeof data.plugin.workspaceId === 'string' ? data.plugin.workspaceId : undefined
           }
           directoryPath={data.plugin.mountId ? undefined : data.plugin.repoPath}
-          onTitleChange={title => setPluginWindowTitle(id, title)}
+          onTitleChange={nextTitle => setPluginWindowTitle(id, nextTitle)}
           onViewReset={() => setPluginWindowTitle(id, null)}
         />
       </CanvasNodeWindow>

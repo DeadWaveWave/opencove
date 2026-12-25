@@ -184,7 +184,7 @@ test.describe('Workspace Canvas - Sidebar Drag Boundaries', () => {
     }
   })
 
-  test('keeps root space order stable when dropping onto another project in the rail', async () => {
+  test('keeps root space order stable when dropping onto another project', async () => {
     const { electronApp, window } = await launchApp()
 
     try {

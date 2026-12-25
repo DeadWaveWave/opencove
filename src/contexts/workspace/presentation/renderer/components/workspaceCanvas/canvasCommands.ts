@@ -5,6 +5,7 @@ import type { WorkspacePathOpenerRef } from '@shared/contracts/dto'
 import type { LabelColor, NodeLabelColorOverride } from '@shared/types/labelColor'
 import type { AgentNodeData, Point, TerminalNodeData } from '../../types'
 import type { WorkspaceArrangeStyle } from '../../utils/workspaceArrange'
+import type { SpaceFrameHandleMode } from '../../utils/spaceLayout'
 import type { SpaceExplorerOpenDocumentBlock } from './hooks/useSpaceExplorer.guards'
 import type {
   CreateNodeInput,
@@ -68,7 +69,23 @@ export interface CanvasArrangeCommands {
   all(style?: WorkspaceArrangeStyle): void
   canvas(style?: WorkspaceArrangeStyle): void
   inSpace(spaceId: string, style?: WorkspaceArrangeStyle): void
+  /**
+   * The windows that are selected when it runs, and those in the selected Spaces; nothing else
+   * moves out of their way.
+   */
+  selection(): void
   setPreserveSizes(enabled: boolean): void
+}
+
+export interface CanvasCameraCommands {
+  /** Shows every window and Space; the same zoom again returns to where the camera was. */
+  zoomToFit(): void
+  /** Shows one window as large as it reads best; again returns. */
+  zoomToWindow(nodeId: string): void
+  /** The focused window, or everything selected; again returns. */
+  zoomToSelection(): void
+  back(): void
+  forward(): void
 }
 
 export interface CanvasSpaceCommands {
@@ -89,12 +106,12 @@ export interface CanvasSpaceCommands {
   /** Up close, where a Space can be read, its title renames it. */
   startRename(spaceId: string): void
   /** Far away a Space's name is a way in: it flies to the Space. */
-  focusInViewport(spaceId: string): boolean
+  focusInViewport(spaceId: string, options?: { minZoom?: number }): boolean
   setLabelColor(spaceId: string, labelColor: LabelColor | null): void
   dragHandlePointerDown(
     event: React.PointerEvent<HTMLDivElement> | React.MouseEvent<HTMLDivElement>,
     spaceId: string,
-    options?: { mode?: 'auto' | 'region' },
+    options?: { mode?: SpaceFrameHandleMode },
   ): void
   openActionMenu(spaceId: string, anchor: FlowPoint): void
   copyPath(spaceId: string): Promise<void> | void
@@ -139,10 +156,14 @@ export interface CanvasExplorerCommands {
 
 export interface CanvasSelectionCommands {
   clear(): void
+  /** Adds one window to the selection, or takes it out again. */
+  toggleWindow(nodeId: string): void
   /** Converts the note that is the only selected window when it runs. */
   convertSelectedNote(): void
-  /** Sets the label colour of the windows that are selected when it runs. */
+  /** Sets the label colour of the windows and the Spaces that are selected when it runs. */
   setLabelColorOverride(override: NodeLabelColorOverride): void
+  /** Asks before it closes the windows that are selected when it runs. */
+  requestClose(): void
 }
 
 export interface CanvasTaskWindowCommands {
@@ -162,12 +183,13 @@ export interface CanvasShellCommands {
   readonly showMessage?: ShowWorkspaceCanvasMessage
 }
 
-/** The whole surface: eleven families. No ref, no setter, and no state. */
+/** The whole surface: twelve families. No ref, no setter, and no state. */
 export interface CanvasCommands {
   readonly create: CanvasCreateCommands
   readonly agents: CanvasAgentCommands
   readonly roles: CanvasRoleActionCommands
   readonly arrange: CanvasArrangeCommands
+  readonly camera: CanvasCameraCommands
   readonly spaces: CanvasSpaceCommands
   readonly worktrees: CanvasWorktreeCommands
   readonly explorer: CanvasExplorerCommands

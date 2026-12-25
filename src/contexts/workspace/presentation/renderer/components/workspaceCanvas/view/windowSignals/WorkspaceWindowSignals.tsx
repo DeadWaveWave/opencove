@@ -2,9 +2,8 @@ import { useEffect, useRef, type RefObject } from 'react'
 import type { Node } from '@xyflow/react'
 import type { TerminalNodeData } from '../../../../types'
 import { resolveAgentPresentation } from '../../../../utils/agentPresentation'
-import { resolveWindowKindFamily } from '../../../../utils/windowKindFamily'
 import { readWallLightPalette } from '../pixelWall/wallPalette'
-import { clearWindowSignals, readCompletionColor, showWindowSignal } from './frameSignals'
+import { clearWindowSignals, showWindowSignal } from './frameSignals'
 import { getPtyEventHub } from '@app/renderer/shell/utils/ptyEventHub'
 import { createRuntimeCompletionDetector, createWindowSignalDetector } from './signalDetector'
 import { createWindowStatusFrames } from './windowStatusFrames'
@@ -13,14 +12,6 @@ import { publishWindowSignal } from './windowSignalEvents'
 /** How long a finished run's frame flash and a failure's glitch stay on the frame. */
 const COMPLETE_MS = 1000
 const FAIL_MS = 280
-
-function completionColor(scope: HTMLElement, data: TerminalNodeData) {
-  const family =
-    document.documentElement.dataset.coveKindColors === 'off'
-      ? 'neutral'
-      : resolveWindowKindFamily(data)
-  return readCompletionColor(scope, family, readWallLightPalette(scope)[family])
-}
 
 /**
  * The one owner of completion and failure signals (Tide 5.4d): it watches agent state, flashes
@@ -79,7 +70,7 @@ export function WorkspaceWindowSignals({
       if (!node || !resolveAgentPresentation(node.data).isAgent) {
         return
       }
-      showWindowSignal(scope, node.id, 'complete', completionColor(scope, node.data), COMPLETE_MS)
+      showWindowSignal(scope, node.id, 'complete', readWallLightPalette(scope).done, COMPLETE_MS)
       publishWindowSignal({ kind: 'complete', nodeId: node.id })
     })
   }, [canvasRef])
@@ -108,7 +99,7 @@ export function WorkspaceWindowSignals({
       ) {
         continue
       }
-      const color = signal.kind === 'fail' ? lights.failed : completionColor(scope, node.data)
+      const color = signal.kind === 'fail' ? lights.failed : lights.done
       showWindowSignal(
         scope,
         signal.id,

@@ -110,8 +110,11 @@ test.describe('Workspace Canvas - Persistence ANSI screen restore', () => {
       // eslint-disable-next-line no-console
       console.log('[ansi-screen] before switch has frame', beforeSwitchHasFrame)
 
-      await window.locator('.workspace-item').nth(1).click()
-      await expect(window.locator('.workspace-item').nth(1)).toHaveClass(/workspace-item--active/)
+      await window.getByTestId('workspace-item-workspace-b').click()
+      await expect(window.getByTestId('workspace-item-workspace-b')).toHaveAttribute(
+        'aria-current',
+        'page',
+      )
       const afterUnmountCache = await window.evaluate(() => {
         return (
           window.__opencoveTerminalSelectionTestApi?.getCachedScreenStateSummary?.('node-a') ?? null
@@ -120,8 +123,11 @@ test.describe('Workspace Canvas - Persistence ANSI screen restore', () => {
       // eslint-disable-next-line no-console
       console.log('[ansi-screen] after unmount cache', afterUnmountCache)
 
-      await window.locator('.workspace-item').nth(0).click()
-      await expect(window.locator('.workspace-item').nth(0)).toHaveClass(/workspace-item--active/)
+      await window.getByTestId('workspace-item-workspace-a').click()
+      await expect(window.getByTestId('workspace-item-workspace-a')).toHaveAttribute(
+        'aria-current',
+        'page',
+      )
 
       const afterRestoreSize = await window.evaluate(() => {
         return window.__opencoveTerminalSelectionTestApi?.getSize?.('node-a') ?? null

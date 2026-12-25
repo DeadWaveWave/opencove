@@ -9,7 +9,6 @@ const viewport = { x: 0, y: 0, zoom: 1, width: 1000, height: 800 }
 
 describe('Tide canvas sparks', () => {
   it.each([
-    ['lod', 10, 40, 260, 0],
     ['complete', 26, 260, 700, 0],
     ['fail', 14, 150, 560, 320],
   ] as const)(
@@ -35,7 +34,7 @@ describe('Tide canvas sparks', () => {
 
   // A late first frame (a compositor stall after a zoom, macOS Electron 45 in CI) must not
   // consume the effect: the clock starts when a spark is first sampled for painting.
-  it.each(['lod', 'complete', 'fail'] as const)(
+  it.each(['complete', 'fail'] as const)(
     'starts the %s clock at the first sampled frame, not at spawn',
     kind => {
       const field = createPixelSparks(() => 0.5)
@@ -43,7 +42,7 @@ describe('Tide canvas sparks', () => {
       const first = field.sample(5_000)
       expect(first.length).toBeGreaterThan(0)
       expect(first.every(spark => spark.alpha === 1)).toBe(true)
-      const life = { lod: 260, complete: 700, fail: 560 }[kind]
+      const life = { complete: 700, fail: 560 }[kind]
       expect(field.sample(5_000 + life / 2)[0]!.alpha).toBeCloseTo((1 - 0.5) ** 1.2)
       expect(field.sample(5_000 + life)).toEqual([])
     },
@@ -51,9 +50,9 @@ describe('Tide canvas sparks', () => {
 
   it('keeps the spawn time when the first frame is stamped before it', () => {
     const field = createPixelSparks(() => 0.5)
-    field.spawn('lod', rect, '#123456', 100)
+    field.spawn('complete', rect, '#123456', 100)
     expect(field.sample(90)[0]!.alpha).toBe(1)
-    expect(field.sample(100 + 130)[0]!.alpha).toBeCloseTo((1 - 130 / 260) ** 1.2)
+    expect(field.sample(100 + 350)[0]!.alpha).toBeCloseTo((1 - 350 / 700) ** 1.2)
   })
 
   it.each([0.3, 1, 2])('scales spark sizes by clamp(zoom, .55, 1.2) and snaps at zoom %s', zoom => {
@@ -78,9 +77,9 @@ describe('Tide canvas sparks', () => {
 
   it('bounds the field to 1200 newest particles and clears all activity', () => {
     const field = createPixelSparks(() => 0.5)
-    field.spawn('complete', rect, 'old', 0)
-    for (let i = 0; i < 120; i++) {
-      field.spawn('lod', rect, 'new', 10)
+    field.spawn('fail', rect, 'old', 0)
+    for (let i = 0; i < 47; i++) {
+      field.spawn('complete', rect, 'new', 10)
     }
     const samples = field.sample(10)
     expect(samples).toHaveLength(1200)

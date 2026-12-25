@@ -24,8 +24,10 @@ import type { LabelColor } from '@shared/types/labelColor'
 import { InlineNodeTitleEditor } from '@contexts/workspace/presentation/renderer/components/shared/InlineNodeTitleEditor'
 import { NodeKindIcon } from '@contexts/workspace/presentation/renderer/components/shared/NodeKindIcon'
 import { WindowHeader } from '@contexts/workspace/presentation/renderer/components/shared/WindowHeader'
-import { isWindowTitleGesture } from '@contexts/workspace/presentation/renderer/components/shared/windowTitleGesture'
-import { WindowPlate } from '@contexts/workspace/presentation/renderer/components/shared/WindowPlate'
+import {
+  isWindowHeader,
+  isWindowTitleGesture,
+} from '@contexts/workspace/presentation/renderer/components/shared/windowTitleGesture'
 import { EditIcon } from '@app/renderer/components/ui/pixelIcons'
 import { IconButton } from '@app/renderer/components/ui/IconButton'
 import { PixelSpinner } from '@app/renderer/components/ui/PixelSpinner'
@@ -234,7 +236,10 @@ export function TaskNode({
         }
 
         event.stopPropagation()
-        onInteractionStart?.({ shiftKey: event.shiftKey })
+        onInteractionStart?.({
+          normalizeViewport: !isWindowHeader(event.target),
+          shiftKey: event.shiftKey,
+        })
       }}
       onWheel={event => {
         if (shouldStopWheelPropagation(event.currentTarget)) {
@@ -257,7 +262,7 @@ export function TaskNode({
         className="task-node__header"
         kind="plan"
         labelColor={labelColor}
-        icon={<NodeKindIcon kind="task" />}
+        icon={<NodeKindIcon kind="task" taskStatus={status} />}
         title={
           <InlineNodeTitleEditor
             value={title}
@@ -289,10 +294,8 @@ export function TaskNode({
           onClose,
         }}
       />
-
-      <WindowPlate kind="plan" />
       {/* The card under the header: the status and labels, the requirement, then the sessions and
-          the run button, all one body on the plate with dotted rules between the rows. */}
+          the run button. */}
       <div className="task-node__plate" data-cove-part="window-body">
         <div className="task-node__meta" data-testid="task-node-meta">
           <TaskNodeStatusSteps status={status} onStatusChange={onStatusChange} />

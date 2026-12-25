@@ -11,7 +11,6 @@
 
 .document-node__header {
   background: var(--cove-node-header-surface);
-  border-bottom: 1px solid var(--cove-node-header-border);
 }
 
 .document-node__title {

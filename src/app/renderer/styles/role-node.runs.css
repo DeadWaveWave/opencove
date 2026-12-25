@@ -32,7 +32,6 @@
 
 .role-node__run:disabled {
   cursor: default;
-  filter: none;
   opacity: 0.6;
 }
 

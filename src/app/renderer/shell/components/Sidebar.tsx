@@ -1,6 +1,11 @@
 import { PluginSidebar } from '@contexts/plugins/presentation/renderer/PluginSidebar'
 import React, { useCallback, useEffect, useState } from 'react'
-import { MoreIcon, SettingsIcon } from '@app/renderer/components/ui/pixelIcons'
+import {
+  CloseIcon,
+  FolderPlusIcon,
+  MoreIcon,
+  SettingsIcon,
+} from '@app/renderer/components/ui/pixelIcons'
 import {
   DndContext,
   DragOverlay,
@@ -16,10 +21,10 @@ import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { useTranslation } from '@app/renderer/i18n'
 import { IconButton } from '@app/renderer/components/ui/IconButton'
 import type { PersistNotice, ProjectContextMenuState } from '../types'
-import type { WorkspaceState } from '@contexts/workspace/presentation/renderer/types'
-import { SidebarToolbar } from './SidebarToolbar'
+import { useAgentNameWords, type WorkspaceState } from '@contexts/workspace/presentation/renderer'
+import { ProjectIcon } from './ProjectIcon'
 import { SidebarProjectBranch } from './SidebarProjectBranch'
-import { buildSidebarProjectTree } from '../utils/sidebarTree'
+import { buildSidebarProjectTree, type SidebarProjectTreeModel } from '../utils/sidebarTree'
 import { SidebarAgentItemOverlay } from './SidebarAgentItems'
 import {
   getTreeChildGroups,
@@ -35,27 +40,22 @@ import {
   type SidebarDragItemData,
 } from './SidebarDnd'
 import { useSidebarListScroll } from './useSidebarListScroll'
-import { SidebarProjectRailItem } from './SidebarProjectRailItem'
+import { SidebarProjectRow } from './SidebarProjectRow'
 import { SidebarRemoteDetails } from './SidebarRemoteDetails'
 import { useWorkspaceMountDetails } from '../hooks/useWorkspaceMountSummaries'
 import { useAppStore } from '../store/useAppStore'
 import { toggleSidebarCollapsedId } from '@contexts/settings/domain/sidebarTreeSettings'
-import {
-  setSidebarItemHidden,
-  type SidebarViewMode,
-} from '@contexts/settings/domain/sidebarViewSettings'
+import { setSidebarItemHidden } from '@contexts/settings/domain/sidebarViewSettings'
 import { projectSidebarView } from '../utils/sidebarView'
-import { SidebarViewControls } from './SidebarViewControls'
-import { SidebarAttentionInbox } from './SidebarAttentionInbox'
-import { summarizeAgentActivity } from '../utils/agentActivitySummary'
+import { SidebarViewMenu } from './SidebarViewMenu'
 import { useAgentsNeedingYou } from '../store/useAgentAttentionStore'
+import { useShellSlotRef } from '../shellSlots'
 
 /** Docked, or hidden entirely when collapsed (Tide: no rail is left behind). */
 export type SidebarVariant = 'docked' | 'hidden'
 type SidebarProps = {
   variant?: SidebarVariant
   isMobile?: boolean
-  isMenuOpen?: boolean
   onClose?: () => void
   onInteractionActiveChange?: (active: boolean) => void
   currentNodeId?: string | null
@@ -79,8 +79,6 @@ type SidebarProps = {
     activeNodeId: string,
     overNodeId: string,
   ) => void
-  onPointerEnter?: React.PointerEventHandler<HTMLElement>
-  onPointerLeave?: React.PointerEventHandler<HTMLElement>
 }
 
 type ActiveSidebarDragItem = {
@@ -91,7 +89,6 @@ type ActiveSidebarDragItem = {
 export function Sidebar({
   variant = 'docked',
   isMobile = false,
-  isMenuOpen = false,
   onClose,
   onInteractionActiveChange,
   currentNodeId = null,
@@ -107,21 +104,12 @@ export function Sidebar({
   onReorderWorkspaces,
   onReorderWorkspaceRootSpaces = () => undefined,
   onReorderWorkspaceSidebarAgents = () => undefined,
-  onPointerEnter,
-  onPointerLeave,
 }: SidebarProps): React.JSX.Element {
   const { t } = useTranslation()
+  const navigatorRef = useShellSlotRef('canvas-navigator')
   const needsYou = useAgentsNeedingYou()
-  const trees = workspaces.map(workspace => buildSidebarProjectTree(workspace, needsYou))
-  const waitingAgents = summarizeAgentActivity(workspaces, needsYou).waiting
-  // Tile badges count the inbox's own rows, so an unanswered Agent shows in both.
-  const waitingCountByWorkspace = new Map<string, number>()
-  for (const agent of waitingAgents) {
-    waitingCountByWorkspace.set(
-      agent.workspaceId,
-      (waitingCountByWorkspace.get(agent.workspaceId) ?? 0) + 1,
-    )
-  }
+  const words = useAgentNameWords()
+  const trees = workspaces.map(workspace => buildSidebarProjectTree(workspace, needsYou, words))
   const mountDetails = useWorkspaceMountDetails({ workspaces })
   const sensors = useSensors(
     useSensor(MouseSensor, {
@@ -134,18 +122,14 @@ export function Sidebar({
     state => state.agentSettings.sidebarCollapsedSpaceGroupIds,
   )
   const setAgentSettings = useAppStore(state => state.setAgentSettings)
-  const [previewWorkspaceId, setPreviewWorkspaceId] = useState<string | null>(null)
+  const [unfoldedProjectIds, setUnfoldedProjectIds] = useState<ReadonlySet<string>>(new Set())
   const [isRemoteDetailsOpen, setIsRemoteDetailsOpen] = useState(false)
   const [restoredLabel, setRestoredLabel] = useState<string | null>(null)
   const sidebarView = useAppStore(state => state.agentSettings.sidebarView)
-  useEffect(() => setPreviewWorkspaceId(null), [activeWorkspaceId])
   const isInteractionActive = activeDragItem !== null || isRemoteDetailsOpen
-  const isPreviewLocked = isInteractionActive || isMenuOpen
-  const displayedTree =
-    trees.find(tree => tree.workspace.id === (previewWorkspaceId ?? activeWorkspaceId)) ??
-    trees.find(tree => tree.workspace.id === activeWorkspaceId) ??
-    trees[0]
-  const projectedView = displayedTree ? projectSidebarView(displayedTree, sidebarView) : null
+  const currentTree = trees.find(tree => tree.workspace.id === activeWorkspaceId) ?? trees[0]
+  const otherTrees = trees.filter(tree => tree !== currentTree)
+  const currentView = currentTree ? projectSidebarView(currentTree, sidebarView) : null
   useEffect(() => {
     if (!restoredLabel) {
       return
@@ -279,19 +263,37 @@ export function Sidebar({
       : null
   const className = `workspace-sidebar workspace-sidebar--${variant}${isMobile ? ' workspace-sidebar--mobile' : ''}`
 
-  return (
-    <aside
-      className={className}
-      data-cove-part="sidebar"
-      data-testid="workspace-sidebar"
-      data-cove-preview-workspace-id={displayedTree?.workspace.id}
-      onPointerLeave={event => {
-        if (!isPreviewLocked) {
-          setPreviewWorkspaceId(null)
-        }
-        onPointerLeave?.(event)
+  const openProjectMenu = (workspaceId: string, x: number, y: number): void =>
+    onOpenProjectContextMenu({ workspaceId, x, y, target: { kind: 'project', workspaceId } })
+
+  const renderNavigation = (tree: SidebarProjectTreeModel): React.JSX.Element => (
+    <SidebarWorkspaceNavigation
+      tree={tree}
+      isActive={tree.workspace.id === activeWorkspaceId}
+      currentNodeId={currentNodeId}
+      collapsedSpaceGroupIds={collapsedSpaceGroupIds}
+      onToggleSpaceGroup={handleToggleSpaceGroup}
+      onSelectSpace={onSelectSpace}
+      onOpenProjectContextMenu={onOpenProjectContextMenu}
+      onSelectAgentNode={onSelectAgentNode}
+      onRestoreSidebarItem={(kind, itemId, name) => {
+        setAgentSettings(previous => ({
+          ...previous,
+          sidebarView: setSidebarItemHidden(
+            previous.sidebarView,
+            kind,
+            tree.workspace.id,
+            itemId,
+            false,
+          ),
+        }))
+        setRestoredLabel(name)
       }}
-    >
+    />
+  )
+
+  return (
+    <aside className={className} data-cove-part="sidebar" data-testid="workspace-sidebar">
       <DndContext
         sensors={sensors}
         collisionDetection={sidebarCollisionDetection}
@@ -304,157 +306,160 @@ export function Sidebar({
         onDragCancel={() => setActiveDragItem(null)}
         onDragEnd={handleDragEnd}
       >
-        <div className="workspace-project-rail" data-testid="workspace-project-rail">
-          <div
-            ref={setSidebarListRef}
-            className="workspace-sidebar__list"
-            data-cove-scroll-fade={sidebarListScrollFade}
-            onScroll={handleSidebarListScroll}
-          >
-            <SortableContext
-              items={trees.map(tree => tree.workspace.id)}
-              strategy={verticalListSortingStrategy}
-            >
-              {trees.map(tree => (
-                <SidebarProjectRailItem
-                  key={tree.workspace.id}
-                  workspace={tree.workspace}
-                  isActive={tree.workspace.id === activeWorkspaceId}
-                  isPreviewed={tree.workspace.id === displayedTree?.workspace.id}
-                  remote={mountDetails[tree.workspace.id]?.remote ?? null}
-                  waitingAgentCount={waitingCountByWorkspace.get(tree.workspace.id) ?? 0}
-                  workingAgentCount={tree.workingAgentCount}
-                  onPreview={workspaceId => {
-                    if (!isPreviewLocked && !isMobile) {
-                      setPreviewWorkspaceId(workspaceId)
-                    }
+        <div
+          ref={setSidebarListRef}
+          className="workspace-sidebar__list"
+          data-testid="workspace-sidebar-navigation"
+          data-cove-scroll-fade={sidebarListScrollFade}
+          onScroll={handleSidebarListScroll}
+        >
+          {currentTree && currentView ? (
+            <>
+              <header className="workspace-sidebar__project-header">
+                <button
+                  type="button"
+                  className="workspace-sidebar__project workspace-item"
+                  data-cove-part="sidebar-project"
+                  data-testid={`workspace-item-${currentTree.workspace.id}`}
+                  aria-current={currentTree.workspace.id === activeWorkspaceId ? 'page' : undefined}
+                  title={currentTree.workspace.name}
+                  onClick={() => onSelectWorkspace(currentTree.workspace.id)}
+                  onContextMenu={event => {
+                    event.preventDefault()
+                    openProjectMenu(currentTree.workspace.id, event.clientX, event.clientY)
                   }}
-                  onProjectPointerEnter={onPointerEnter}
-                  onSelectWorkspace={workspaceId => {
-                    setPreviewWorkspaceId(null)
-                    onSelectWorkspace(workspaceId)
-                  }}
-                  onOpenProjectContextMenu={onOpenProjectContextMenu}
+                >
+                  {currentTree.workspace.iconId ? (
+                    <ProjectIcon
+                      iconId={currentTree.workspace.iconId}
+                      className="workspace-item__icon"
+                    />
+                  ) : null}
+                  <span className="workspace-item__name">{currentTree.workspace.name}</span>
+                  <SidebarProjectBranch workspace={currentTree.workspace} />
+                </button>
+                <SidebarRemoteDetails
+                  key={currentTree.workspace.id}
+                  remote={mountDetails[currentTree.workspace.id]?.remote ?? null}
+                  onOpenChange={setIsRemoteDetailsOpen}
                 />
-              ))}
-            </SortableContext>
-          </div>
-          <div className="workspace-sidebar__footer" data-testid="workspace-sidebar-footer">
-            <SidebarToolbar isMobile={isMobile} onClose={onClose} onAddProject={onAddProject} />
-            {onOpenSettings ? (
-              <IconButton
-                className="workspace-sidebar__toolbar-button"
-                data-testid="app-header-settings"
-                label={t('common.settings')}
-                onClick={() => onOpenSettings()}
-              >
-                <SettingsIcon />
-              </IconButton>
-            ) : null}
-          </div>
-        </div>
-        {
-          <div className="workspace-sidebar__navigation" data-testid="workspace-sidebar-navigation">
-            {displayedTree ? (
-              <>
-                <header className="workspace-sidebar__project-header">
-                  <h2 title={displayedTree.workspace.name}>
-                    <span className="workspace-sidebar__project-name">
-                      {displayedTree.workspace.name}
-                    </span>
-                    <SidebarProjectBranch workspace={displayedTree.workspace} />
-                  </h2>
-                  <SidebarRemoteDetails
-                    key={displayedTree.workspace.id}
-                    remote={mountDetails[displayedTree.workspace.id]?.remote ?? null}
-                    onOpenChange={setIsRemoteDetailsOpen}
-                  />
-                  <button
-                    type="button"
-                    className="workspace-sidebar__more"
-                    data-testid={`workspace-project-more-${displayedTree.workspace.id}`}
-                    aria-label={t('sidebar.projectMore')}
-                    title={t('sidebar.projectMore')}
-                    onClick={event => {
-                      const rect = event.currentTarget.getBoundingClientRect()
-                      const workspaceId = displayedTree.workspace.id
-                      onOpenProjectContextMenu({
-                        workspaceId,
-                        x: rect.right,
-                        y: rect.bottom,
-                        target: { kind: 'project', workspaceId },
-                      })
-                    }}
-                  >
-                    <MoreIcon size={18} />
-                  </button>
-                </header>
-                <SidebarViewControls
-                  key={`view-mode-${displayedTree.workspace.id}`}
-                  mode={sidebarView.mode}
-                  hiddenWaitingCount={projectedView?.hiddenWaitingCount ?? 0}
+                <SidebarViewMenu
+                  mode={sidebarView.mode ?? 'normal'}
+                  hiddenWaitingCount={currentView.hiddenWaitingCount}
                   onChange={mode =>
                     setAgentSettings(previous => ({
                       ...previous,
-                      sidebarView: {
-                        ...previous.sidebarView,
-                        mode: mode as SidebarViewMode,
-                      },
+                      sidebarView: { ...previous.sidebarView, mode },
                     }))
                   }
                 />
-                {persistNotice ? (
-                  <div
-                    className={`workspace-sidebar__persist-alert workspace-sidebar__persist-alert--${persistNotice.tone}`}
-                  >
-                    <strong>{t('sidebar.persistence')}</strong>
-                    <span>{persistNotice.message}</span>
+                <IconButton
+                  size="xs"
+                  className="workspace-sidebar__action"
+                  data-testid={`workspace-project-more-${currentTree.workspace.id}`}
+                  label={t('sidebar.projectMore')}
+                  onClick={event => {
+                    const rect = event.currentTarget.getBoundingClientRect()
+                    openProjectMenu(currentTree.workspace.id, rect.right, rect.bottom)
+                  }}
+                >
+                  <MoreIcon size={18} />
+                </IconButton>
+              </header>
+              {persistNotice ? (
+                <div className="workspace-sidebar__persist-alert" data-tone={persistNotice.tone}>
+                  <strong>{t('sidebar.persistence')}</strong>
+                  <span>{persistNotice.message}</span>
+                </div>
+              ) : null}
+              {renderNavigation(currentView.tree)}
+              {currentView.matchingAgentCount === 0 &&
+              currentView.tree.spaceGroups.length === 0 &&
+              (sidebarView.mode ?? 'normal') !== 'normal' ? (
+                <p className="workspace-sidebar__empty">{t('sidebar.noMatches')}</p>
+              ) : null}
+              <PluginSidebar projectId={currentTree.workspace.id} />
+              <SortableContext
+                items={otherTrees.map(tree => tree.workspace.id)}
+                strategy={verticalListSortingStrategy}
+              >
+                {otherTrees.length > 0 ? (
+                  <div className="workspace-sidebar__projects">
+                    {otherTrees.map(tree => {
+                      const { id } = tree.workspace
+                      const isUnfolded = unfoldedProjectIds.has(id)
+                      return (
+                        <SidebarProjectRow
+                          key={id}
+                          workspace={tree.workspace}
+                          remote={mountDetails[id]?.remote ?? null}
+                          waitingAgentCount={tree.waitingAgentCount}
+                          workingAgentCount={tree.workingAgentCount}
+                          isUnfolded={isUnfolded}
+                          onToggleUnfolded={() =>
+                            setUnfoldedProjectIds(previous => {
+                              const next = new Set(previous)
+                              if (!next.delete(id)) {
+                                next.add(id)
+                              }
+                              return next
+                            })
+                          }
+                          onSelectWorkspace={onSelectWorkspace}
+                          onOpenProjectContextMenu={onOpenProjectContextMenu}
+                        >
+                          {isUnfolded
+                            ? renderNavigation(projectSidebarView(tree, sidebarView).tree)
+                            : null}
+                        </SidebarProjectRow>
+                      )
+                    })}
                   </div>
                 ) : null}
-                <div className="workspace-sidebar__tree-scroll">
-                  <SidebarAttentionInbox
-                    items={waitingAgents}
-                    onSelectAgentNode={onSelectAgentNode}
-                  />
-                  <SidebarWorkspaceNavigation
-                    tree={projectedView?.tree ?? displayedTree}
-                    isActive={displayedTree.workspace.id === activeWorkspaceId}
-                    currentNodeId={currentNodeId}
-                    collapsedSpaceGroupIds={collapsedSpaceGroupIds}
-                    onToggleSpaceGroup={handleToggleSpaceGroup}
-                    onSelectSpace={onSelectSpace}
-                    onOpenProjectContextMenu={onOpenProjectContextMenu}
-                    onSelectAgentNode={onSelectAgentNode}
-                    onRestoreSidebarItem={(kind, itemId, name) => {
-                      setAgentSettings(previous => ({
-                        ...previous,
-                        sidebarView: setSidebarItemHidden(
-                          previous.sidebarView,
-                          kind,
-                          displayedTree.workspace.id,
-                          itemId,
-                          false,
-                        ),
-                      }))
-                      setRestoredLabel(name)
-                    }}
-                  />
-                  <PluginSidebar projectId={displayedTree.workspace.id} />
-                  {projectedView?.matchingAgentCount === 0 &&
-                  projectedView.tree.spaceGroups.length === 0 &&
-                  (sidebarView.mode ?? 'normal') !== 'normal' ? (
-                    <p className="workspace-sidebar__empty">{t('sidebar.noMatches')}</p>
-                  ) : null}
-                </div>
-                <div className="workspace-sidebar__feedback" role="status" aria-live="polite">
-                  {restoredLabel ? t('sidebar.restored', { name: restoredLabel }) : null}
-                </div>
-              </>
-            ) : (
-              <p className="workspace-sidebar__empty">{t('sidebar.noProjectYet')}</p>
-            )}
-          </div>
-        }
+              </SortableContext>
+            </>
+          ) : (
+            <p className="workspace-sidebar__empty">{t('sidebar.noProjectYet')}</p>
+          )}
+        </div>
+        <div className="workspace-sidebar__feedback" role="status" aria-live="polite">
+          {restoredLabel ? t('sidebar.restored', { name: restoredLabel }) : null}
+        </div>
+        {/* The canvas puts its map and zoom here while the sidebar is docked. */}
+        {variant === 'docked' && !isMobile ? (
+          <div ref={navigatorRef} className="workspace-sidebar__navigator" />
+        ) : null}
+        <div className="workspace-sidebar__footer" data-testid="workspace-sidebar-footer">
+          {onOpenSettings ? (
+            <IconButton
+              data-testid="app-header-settings"
+              label={t('common.settings')}
+              onClick={() => onOpenSettings()}
+            >
+              <SettingsIcon size={18} />
+            </IconButton>
+          ) : null}
+          <IconButton
+            className="workspace-sidebar__add-project"
+            data-testid="workspace-sidebar-add-project"
+            label={t('sidebar.addProject')}
+            onClick={event => {
+              const rect = event.currentTarget.getBoundingClientRect()
+              onAddProject({ x: Math.round(rect.right + 6), y: Math.round(rect.top) })
+            }}
+          >
+            <FolderPlusIcon size={18} />
+          </IconButton>
+          {isMobile ? (
+            <IconButton
+              data-testid="workspace-sidebar-close"
+              label={t('common.close')}
+              onClick={onClose}
+            >
+              <CloseIcon size={18} />
+            </IconButton>
+          ) : null}
+        </div>
         <DragOverlay dropAnimation={sidebarDropAnimation}>
           {activeTree ? <WorkspaceItemOverlay tree={activeTree} /> : null}
           {activeSpaceGroup ? <SpaceItemOverlay group={activeSpaceGroup} /> : null}

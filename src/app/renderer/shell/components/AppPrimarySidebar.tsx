@@ -30,7 +30,6 @@ export function AppPrimarySidebar({
       workspaces={workspaces}
       activeWorkspaceId={activeWorkspaceId}
       persistNotice={persistNotice}
-      isMenuOpen={isMenuOpen}
       variant={controller.variant}
       isMobile={controller.isMobile}
       onClose={controller.close}
@@ -53,10 +52,7 @@ export function AppPrimarySidebar({
       aria-label={t('commandCenter.sidebar')}
       returnFocus={triggerRef}
       inertRootSelector=".workspace-main, .settings-page, .app-header"
-      focusOutsideSelectors={[
-        '.workspace-project-context-menu',
-        '.workspace-sidebar__filter-options',
-      ]}
+      focusOutsideSelectors={['.workspace-project-context-menu', '.workspace-sidebar-view-menu']}
       dismissOnPointerDownOutside={!isMenuOpen}
       dismissOnEscape={!isMenuOpen}
     >

@@ -6,24 +6,18 @@ import {
   type SidebarAnimationResult,
 } from './app-header.primary-sidebar-animation.helpers'
 
-function expectStableProjectRail(result: SidebarAnimationResult): void {
+function expectStableProject(result: SidebarAnimationResult): void {
   const samples = [result.before, ...result.samples]
-  expect(samples.every(sample => sample.sameRail)).toBe(true)
   expect(samples.every(sample => sample.sameWorkspaceItem)).toBe(true)
-  expect(samples.every(sample => sample.sameProjectIcon)).toBe(true)
-  expect(samples.every(sample => sample.railSpaceCount === 0 && sample.railAgentCount === 0)).toBe(
-    true,
-  )
   const range = (values: number[]) => Math.max(...values) - Math.min(...values)
-  expect(range(samples.map(sample => sample.railWidth))).toBeLessThanOrEqual(1)
-  expect(range(samples.map(sample => sample.projectIconCenterX))).toBeLessThanOrEqual(1)
-  expect(range(samples.map(sample => sample.projectIconCenterY))).toBeLessThanOrEqual(1)
+  expect(range(samples.map(sample => sample.workspaceItemLeft))).toBeLessThanOrEqual(1)
+  expect(range(samples.map(sample => sample.workspaceItemTop))).toBeLessThanOrEqual(1)
   expect(result.samples.at(-1)?.sidebarTransition).toBe('idle')
 }
 
 test.describe('Primary Sidebar Animation', () => {
   for (const uiTheme of ['dark', 'light'] as const) {
-    test(`keeps the project rail stable while hiding and reopening navigation in ${uiTheme}`, async ({
+    test(`keeps the current project in place while hiding and reopening the sidebar in ${uiTheme}`, async ({
       browserName: _browserName,
     }, testInfo) => {
       const { electronApp, window } = await launchApp()
@@ -64,7 +58,7 @@ test.describe('Primary Sidebar Animation', () => {
         const sidebar = window.getByTestId('workspace-sidebar')
         await expect(sidebar).toHaveClass(/workspace-sidebar--docked/)
         const collapse = await sampleSidebarToggle(window, workspaceId)
-        expectStableProjectRail(collapse)
+        expectStableProject(collapse)
         expect(collapse.endClassName).toContain('workspace-sidebar--hidden')
         expect(collapse.samples.at(-1)?.panelCount).toBe(1)
         expect(collapse.samples.at(-1)?.sidebarVisibility).toBe('hidden')
@@ -72,7 +66,7 @@ test.describe('Primary Sidebar Animation', () => {
         expect(collapse.samples.at(-1)?.sidebarWidth).toBeLessThan(collapse.before.sidebarWidth)
 
         const expand = await sampleSidebarToggle(window, workspaceId)
-        expectStableProjectRail(expand)
+        expectStableProject(expand)
         expect(expand.endClassName).toContain('workspace-sidebar--docked')
         expect(expand.samples.at(-1)?.panelCount).toBe(1)
         expect(expand.samples.at(-1)?.sidebarVisibility).toBe('visible')

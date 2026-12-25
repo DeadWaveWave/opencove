@@ -6,6 +6,7 @@ import { persistMissingLocalViewStateFromAppState } from '@contexts/workspace/pr
 import { startTransition, useCallback, useEffect, useRef, useState } from 'react'
 import {
   DEFAULT_AGENT_SETTINGS,
+  resolveSystemUiLanguage,
   type AgentSettings,
   type StandardWindowSizeBucket,
 } from '@contexts/settings/domain/agentSettings'
@@ -20,6 +21,7 @@ import {
 import { getPersistencePort } from '@contexts/workspace/presentation/renderer/utils/persistence/port'
 import { resolveCanvasCanonicalBucketFromViewport } from '@contexts/workspace/presentation/renderer/utils/workspaceNodeSizing'
 import { useAppStore } from '../store/useAppStore'
+import { adoptInstalledAgent } from './adoptInstalledAgent'
 import {
   mergeHydratedNode,
   prepareWorkspaceRuntimeNodes,
@@ -335,7 +337,11 @@ export function useHydrateAppState({
       }
 
       clearWorkerConnectionFailure()
-      let resolvedSettings = persisted?.settings ?? DEFAULT_AGENT_SETTINGS
+      let resolvedSettings = persisted?.settings ?? {
+        ...DEFAULT_AGENT_SETTINGS,
+        // A first start speaks the system's language; from then on the setting decides.
+        language: resolveSystemUiLanguage(navigator.languages),
+      }
       if (!hasStandardWindowSizeBucket) {
         resolvedSettings = {
           ...resolvedSettings,
@@ -347,9 +353,7 @@ export function useHydrateAppState({
         return
       }
 
-      if (persisted) {
-        await applyUiLanguage(resolvedSettings.language)
-      }
+      await applyUiLanguage(resolvedSettings.language)
 
       if (!isSnapshotCurrent()) {
         return
@@ -373,6 +377,7 @@ export function useHydrateAppState({
         setAgentSettings(resolvedSettings)
         setIsHydrated(true)
         setIsPersistReady(true)
+        void adoptInstalledAgent(resolvedSettings, setAgentSettings)
         return
       }
 

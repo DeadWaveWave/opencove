@@ -382,10 +382,10 @@ describe('Control Surface HTTP server (session.prepareOrRevive)', () => {
         }
       )?.value?.nodes?.[0]
 
-      // A 480 x 320 node at the default font size: (480 - 26) / 7.8 and (320 - 50) / 14.95.
-      expect(spawnCalls).toEqual([{ cols: 58, rows: 18 }])
+      // A 480 x 320 node at the default font size: (480 - 26) / 7.8 and (320 - 52) / 14.95.
+      expect(spawnCalls).toEqual([{ cols: 58, rows: 17 }])
       expect(preparedNode?.sessionId).toBe('terminal-session-1')
-      expect(preparedNode?.terminalGeometry).toEqual({ cols: 58, rows: 18 })
+      expect(preparedNode?.terminalGeometry).toEqual({ cols: 58, rows: 17 })
     } finally {
       await disposeAndCleanup({
         server,

@@ -5,6 +5,7 @@ import type { SpaceDragState } from '../types'
 import {
   resolveInteractiveSpaceFrameHandle,
   type SpaceFrameHandle,
+  type SpaceFrameHandleMode,
 } from '../../../utils/spaceLayout'
 import { finalizeWorkspaceSpaceDrag } from './useSpaceDrag.finalize'
 import { applyProjectedWorkspaceSpaceDragLayout } from './useSpaceDrag.applyLayout'
@@ -14,6 +15,7 @@ import {
   resolveSpaceMoveWithPresentation,
 } from './useSpaceDrag.presentation'
 import { createSpaceDragState } from './useSpaceDrag.startState'
+import { isMacLikePlatform } from './useTrackpadGestures.helpers'
 import { useCanvasCollapseStore } from '../../../store/useCanvasCollapseStore'
 import {
   useCanvasInteractionCommands,
@@ -35,7 +37,7 @@ export function useWorkspaceCanvasSpaceDrag({ workspaceId, reactFlow }: UseSpace
   handleSpaceDragHandlePointerDown: (
     event: React.PointerEvent<HTMLDivElement> | React.MouseEvent<HTMLDivElement>,
     spaceId: string,
-    options?: { mode?: 'auto' | 'region' },
+    options?: { mode?: SpaceFrameHandleMode },
   ) => void
 } {
   const ui = useCanvasUiCommands()
@@ -236,7 +238,7 @@ export function useWorkspaceCanvasSpaceDrag({ workspaceId, reactFlow }: UseSpace
         // down set; its selection is a select only (S7, Decision 10).
         endLiveNodes()
         setSpaceDragFramePreview(null)
-        applySpaceClickSelection(dragState.spaceId, { toggle: dragState.shiftKey })
+        applySpaceClickSelection(dragState.spaceId, { toggle: dragState.togglesSelection })
         spaceDragStateRef.current = null
         spaceDragSawPointerMoveRef.current = false
         setSnapGuides(null)
@@ -350,7 +352,7 @@ export function useWorkspaceCanvasSpaceDrag({ workspaceId, reactFlow }: UseSpace
     (
       event: React.PointerEvent<HTMLDivElement> | React.MouseEvent<HTMLDivElement>,
       spaceId: string,
-      options?: { mode?: 'auto' | 'region' },
+      options?: { mode?: SpaceFrameHandleMode },
     ) => {
       if (event.button !== 0) {
         return
@@ -366,7 +368,11 @@ export function useWorkspaceCanvasSpaceDrag({ workspaceId, reactFlow }: UseSpace
         return
       }
 
-      if (!event.shiftKey && !readSelection().spaceIds.includes(spaceId)) {
+      // The same keys as on a window's card (`useCardSelectionClick`): a Space can be a card too. On
+      // macOS Control and a press open the menu instead, and a card gets no click from it.
+      const togglesSelection =
+        event.shiftKey || event.metaKey || (event.ctrlKey && !isMacLikePlatform())
+      if (!togglesSelection && !readSelection().spaceIds.includes(spaceId)) {
         applySpaceClickSelection(spaceId)
       }
 
@@ -399,7 +405,7 @@ export function useWorkspaceCanvasSpaceDrag({ workspaceId, reactFlow }: UseSpace
           x: event.clientX,
           y: event.clientY,
         },
-        shiftKey: event.shiftKey,
+        togglesSelection,
         targetSpace,
         handle,
         nodes,

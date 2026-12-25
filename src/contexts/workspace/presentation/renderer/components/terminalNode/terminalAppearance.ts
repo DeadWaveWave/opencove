@@ -3,7 +3,7 @@ import type { ResolvedUiTheme } from '@shared/contracts/dto'
 import { resolveUiThemeTerminalScheme, type UiTheme } from '@contexts/settings/domain/uiSettings'
 import {
   readTerminalAnsiTheme,
-  resolveTerminalAnsiScheme,
+  TERMINAL_ANSI_THEME_ENTRIES,
   terminalAnsiThemesEqual,
   type TerminalAnsiTheme,
 } from './terminalAnsiTheme'
@@ -126,12 +126,7 @@ export function resolveTerminalAppearanceValue({
     themeId,
     uiScheme,
     terminalScheme,
-    // A dark contributed palette is already authored for dark terminal semantics.
-    // Keep stripping light-theme ANSI overrides when the user forces a dark terminal.
-    xtermTheme:
-      terminalThemeMode === 'sync-with-ui' && themeId.startsWith('plugin:') && uiScheme === 'dark'
-        ? { ...xtermTheme }
-        : resolveTerminalAnsiScheme(xtermTheme, terminalScheme),
+    xtermTheme: { ...xtermTheme },
     cssTokens: { ...cssTokens },
   }
 }
@@ -231,7 +226,8 @@ export function resolveDesiredTerminalAppearanceValue({
   if (terminalThemeMode === 'sync-with-ui') {
     // The theme owner writes only explicit token overrides inline. Carry those
     // into the probe so built-in terminal scopes cannot shadow an authored value.
-    for (const variable of TERMINAL_APPEARANCE_CSS_VARIABLES) {
+    const ansiVariables = TERMINAL_ANSI_THEME_ENTRIES.map(([, variable]) => variable)
+    for (const variable of [...TERMINAL_APPEARANCE_CSS_VARIABLES, ...ansiVariables]) {
       const value = document.documentElement.style.getPropertyValue(variable)
       if (value) {
         probe.style.setProperty(variable, value)

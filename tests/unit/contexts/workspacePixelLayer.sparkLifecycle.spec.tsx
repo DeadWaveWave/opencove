@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { pixelNode } from './workspacePixelLayer.fixtures'
 import { WorkspacePixelLayer } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/view/WorkspacePixelLayer'
 import { publishWindowSignal } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/view/windowSignals/windowSignalEvents'
-import { SPACE_VISUAL_SCALE_EVENT } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/view/spaceVisualScale'
 
 const store = vi.hoisted(() => ({ getState: vi.fn(), subscribe: vi.fn(() => () => {}) }))
 vi.mock('@xyflow/react', () => ({ useStoreApi: () => store }))
@@ -17,7 +16,6 @@ describe('pixel signal routing and lifetime', () => {
   let hidden: boolean
   let reduced: boolean
   let motionChange: () => void
-  let storeChange: () => void
   let frames: Map<number, FrameRequestCallback>
   const context = {
     fillRect: vi.fn(),
@@ -38,7 +36,7 @@ describe('pixel signal routing and lifetime', () => {
   ]
   const view = (working = true) =>
     render(
-      <div className="workspace-canvas" data-cove-lod="near">
+      <div className="workspace-canvas">
         <WorkspacePixelLayer nodes={nodes} options={{ ...options, working }} />
       </div>,
     )
@@ -71,10 +69,6 @@ describe('pixel signal routing and lifetime', () => {
       },
       removeEventListener: () => {},
     } as MediaQueryList)
-    store.subscribe.mockImplementation(listener => {
-      storeChange = listener
-      return () => {}
-    })
     store.getState.mockReturnValue({
       transform: [0, 0, 1],
       width: 1000,
@@ -113,45 +107,6 @@ describe('pixel signal routing and lifetime', () => {
     },
   )
 
-  it('sheds ten sparks per visible window only on actual LOD changes, using current projection', () => {
-    const mounted = view()
-    tick(0)
-    const scope = mounted.container.firstElementChild!
-    act(() => scope.dispatchEvent(new Event(SPACE_VISUAL_SCALE_EVENT)))
-    tick(100)
-    expect(context.fillRect).not.toHaveBeenCalled()
-    // The LOD owner dispatches before the pixel layer's store subscriber refreshes its cache.
-    store.getState.mockReturnValue({
-      transform: [50, 20, 0.2],
-      width: 1000,
-      height: 800,
-      nodeLookup: new Map(),
-    })
-    act(() => {
-      scope.setAttribute('data-cove-lod', 'far')
-      scope.dispatchEvent(new Event(SPACE_VISUAL_SCALE_EVENT))
-      storeChange()
-    })
-    tick(200)
-    expect(context.fillRect).toHaveBeenCalledTimes(20)
-    for (const [x, y] of context.fillRect.mock.calls) {
-      expect(x).toBeLessThan(140)
-      expect(y).toBeLessThan(90)
-    }
-    tick(1000)
-    expect(frames.size).toBe(0)
-    context.fillRect.mockClear()
-    act(() => scope.dispatchEvent(new Event(SPACE_VISUAL_SCALE_EVENT)))
-    tick(1100)
-    expect(context.fillRect).not.toHaveBeenCalled()
-    act(() => {
-      scope.setAttribute('data-cove-lod', 'near')
-      scope.dispatchEvent(new Event(SPACE_VISUAL_SCALE_EVENT))
-    })
-    tick(1200)
-    expect(context.fillRect).toHaveBeenCalledTimes(20)
-  })
-
   it.each(['disabled', 'reduced', 'hidden'] as const)(
     'suppresses and clears particles when %s, without replay',
     mode => {
@@ -163,7 +118,7 @@ describe('pixel signal routing and lifetime', () => {
       context.fillRect.mockClear()
       if (mode === 'disabled') {
         mounted.rerender(
-          <div className="workspace-canvas" data-cove-lod="near">
+          <div className="workspace-canvas">
             <WorkspacePixelLayer nodes={nodes} options={{ ...options, working: false }} />
           </div>,
         )
@@ -186,7 +141,7 @@ describe('pixel signal routing and lifetime', () => {
       expect(frames.size).toBe(0)
       if (mode === 'disabled') {
         mounted.rerender(
-          <div className="workspace-canvas" data-cove-lod="near">
+          <div className="workspace-canvas">
             <WorkspacePixelLayer nodes={nodes} options={options} />
           </div>,
         )

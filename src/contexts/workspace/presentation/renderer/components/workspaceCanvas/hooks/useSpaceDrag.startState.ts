@@ -8,7 +8,7 @@ interface CreateSpaceDragStateParams {
   spaceId: string
   startFlow: Point
   startClient: Point
-  shiftKey: boolean
+  togglesSelection: boolean
   targetSpace: WorkspaceSpaceState
   handle: SpaceFrameHandle
   nodes: Node<TerminalNodeData>[]
@@ -21,7 +21,7 @@ export function createSpaceDragState({
   spaceId,
   startFlow,
   startClient,
-  shiftKey,
+  togglesSelection,
   targetSpace,
   handle,
   nodes,
@@ -50,7 +50,7 @@ export function createSpaceDragState({
     spaceId,
     startFlow,
     startClient,
-    shiftKey,
+    togglesSelection,
     initialRect: targetSpace.rect!,
     allNodePositions: new Map(
       nodes.map(node => [node.id, { x: node.position.x, y: node.position.y }]),

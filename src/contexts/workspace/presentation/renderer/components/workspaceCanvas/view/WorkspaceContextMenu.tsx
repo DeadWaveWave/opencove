@@ -33,6 +33,7 @@ export function WorkspaceContextMenu({
   createTaskFromContextMenu,
   openRoleCreator,
   openAgentLauncher,
+  defaultAgentProvider,
   agentProviderOrder,
   agentExecutablePathOverrideByProvider,
   openAgentLauncherForProvider,
@@ -129,14 +130,9 @@ export function WorkspaceContextMenu({
     setOpenSubmenu('arrangeBy')
   }, [cancelScheduledSubmenuClose])
 
-  const openQuickCommandsSubmenu = useCallback(() => {
+  const openQuickMenu = useCallback(() => {
     cancelScheduledSubmenuClose()
-    setOpenSubmenu('quick-commands')
-  }, [cancelScheduledSubmenuClose])
-
-  const openQuickPhrasesSubmenu = useCallback(() => {
-    cancelScheduledSubmenuClose()
-    setOpenSubmenu('quick-phrases')
+    setOpenSubmenu('quick-menu')
   }, [cancelScheduledSubmenuClose])
 
   const openProjectRolesSubmenu = useCallback(() => {
@@ -182,8 +178,7 @@ export function WorkspaceContextMenu({
   const menuRef = React.useRef<HTMLDivElement | null>(null)
   const submenuRef = React.useRef<HTMLDivElement | null>(null)
   const agentProviderToggleRef = React.useRef<HTMLButtonElement | null>(null)
-  const quickCommandsButtonRef = React.useRef<HTMLButtonElement | null>(null)
-  const quickPhrasesButtonRef = React.useRef<HTMLButtonElement | null>(null)
+  const quickMenuButtonRef = React.useRef<HTMLButtonElement | null>(null)
   const roleButtonRef = React.useRef<HTMLButtonElement | null>(null)
   const arrangeByButtonRef = React.useRef<HTMLButtonElement | null>(null)
   const labelColorButtonRef = React.useRef<HTMLButtonElement | null>(null)
@@ -306,15 +301,13 @@ export function WorkspaceContextMenu({
       ? arrangeByButtonRef.current
       : openSubmenu === 'agent-providers'
         ? agentProviderToggleRef.current
-        : openSubmenu === 'quick-commands'
-          ? quickCommandsButtonRef.current
-          : openSubmenu === 'quick-phrases'
-            ? quickPhrasesButtonRef.current
-            : openSubmenu === 'project-roles'
-              ? roleButtonRef.current
-              : openSubmenu === 'label-color'
-                ? labelColorButtonRef.current
-                : null
+        : openSubmenu === 'quick-menu'
+          ? quickMenuButtonRef.current
+          : openSubmenu === 'project-roles'
+            ? roleButtonRef.current
+            : openSubmenu === 'label-color'
+              ? labelColorButtonRef.current
+              : null
   const measuredSubmenuAnchorRect = activeSubmenuAnchor?.getBoundingClientRect() ?? null
   const submenuMaxHeight = Math.min(SUBMENU_MAX_HEIGHT, viewportHeight - VIEWPORT_PADDING * 2)
   const submenuVisibleHeight =
@@ -389,6 +382,7 @@ export function WorkspaceContextMenu({
             roleButtonRef={roleButtonRef}
             openProjectRolesSubmenu={openProjectRolesSubmenu}
             isProjectRolesSubmenuOpen={openSubmenu === 'project-roles'}
+            defaultAgentProvider={defaultAgentProvider}
             openAgentLauncher={openAgentLauncher}
             createSpaceFromContextMenu={createSpaceFromContextMenu}
             canCreateSpace={contextMenu.kind === 'pane'}
@@ -398,17 +392,9 @@ export function WorkspaceContextMenu({
             isAgentProviderSubmenuOpen={openSubmenu === 'agent-providers'}
             pinnedQuickCommands={pinnedQuickCommands}
             runQuickCommand={runQuickCommand}
-            quickCommandsButtonRef={quickCommandsButtonRef}
-            openQuickCommandsSubmenu={openQuickCommandsSubmenu}
-            isQuickCommandsSubmenuOpen={openSubmenu === 'quick-commands'}
-            quickPhrasesButtonRef={quickPhrasesButtonRef}
-            openQuickPhrasesSubmenu={openQuickPhrasesSubmenu}
-            isQuickPhrasesSubmenuOpen={openSubmenu === 'quick-phrases'}
-            openQuickMenuSettings={() => {
-              closeContextMenu()
-              setOpenSubmenu(null)
-              openQuickMenuSettings()
-            }}
+            quickMenuButtonRef={quickMenuButtonRef}
+            openQuickMenu={openQuickMenu}
+            isQuickMenuOpen={openSubmenu === 'quick-menu'}
             canArrangeCurrentScope={canArrangeCurrentScope}
             commitArrangeAndClose={() => {
               commitArrangeAndClose()
@@ -416,8 +402,6 @@ export function WorkspaceContextMenu({
             arrangeByButtonRef={arrangeByButtonRef}
             openArrangeSubmenu={openArrangeSubmenu}
             isArrangeSubmenuOpen={openSubmenu === 'arrangeBy'}
-            magneticSnappingEnabled={magneticSnappingEnabled}
-            onToggleMagneticSnapping={onToggleMagneticSnapping}
           />
         ) : (
           <WorkspaceContextSelectionMenuContent
@@ -460,6 +444,8 @@ export function WorkspaceContextMenu({
         arrangeOrder={arrangeOrder}
         arrangeSpaceFit={arrangeSpaceFit}
         arrangePreserveWindowSizes={arrangePreserveWindowSizes}
+        magneticSnappingEnabled={magneticSnappingEnabled}
+        onToggleMagneticSnapping={onToggleMagneticSnapping}
         handleArrangeScopeSelect={handleArrangeScopeSelect}
         handleArrangeOrderSelect={handleArrangeOrderSelect}
         handleArrangeSpaceFitSelect={handleArrangeSpaceFitSelect}
@@ -470,8 +456,7 @@ export function WorkspaceContextMenu({
         projectRoles={projectRoles}
         openRoleCreator={openRoleCreator}
         keepAgentProviderSubmenuOpen={keepAgentProviderSubmenuOpen}
-        keepQuickCommandsSubmenuOpen={openQuickCommandsSubmenu}
-        keepQuickPhrasesSubmenuOpen={openQuickPhrasesSubmenu}
+        keepQuickMenuOpen={openQuickMenu}
         keepProjectRolesSubmenuOpen={openProjectRolesSubmenu}
         keepLabelColorSubmenuOpen={openLabelColorSubmenu}
         scheduleSubmenuClose={scheduleSubmenuClose}

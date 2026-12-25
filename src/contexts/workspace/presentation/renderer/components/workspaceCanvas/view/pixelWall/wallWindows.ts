@@ -1,10 +1,8 @@
 import type { InternalNode, Node } from '@xyflow/react'
 import type { TerminalNodeData } from '../../../../types'
 import { resolveAgentPresentation } from '../../../../utils/agentPresentation'
-import { resolveWindowKindFamily, type WindowKindFamily } from '../../../../utils/windowKindFamily'
 import type { WallViewport } from './wallGrid'
-import type { WallWindowRect } from './wallCells'
-import { RIPPLE_WINDOW_INTERVAL_MS } from './ripples'
+import type { WallWindowRect } from './wallWorkLight'
 import type { WallLightPalette } from './wallPalette'
 import {
   resolveWorkLight,
@@ -13,10 +11,15 @@ import {
   type WorkLightState,
 } from './workLight'
 
+/**
+ * Output lights a terminal only after it was silent this long. A log that never stops flashes once
+ * and then rests, so a light that stays on always means an agent.
+ */
+export const OUTPUT_SILENCE_MS = 3000
+
 interface TrackedWindow {
   id: string
   rect: Omit<WallWindowRect, 'light'>
-  family: WindowKindFamily
   state: WorkLightState
   sessionId: string | null
   acceptsOutput: boolean
@@ -25,6 +28,9 @@ interface TrackedWindow {
 interface WindowEvents {
   running: boolean
   state: WorkLightState
+  /** The last output, whether or not it lit the window. */
+  heardAt: number | null
+  /** The last output that lit the window. */
   outputAt: number | null
   flashAt: number | null
   bornAt: number | null
@@ -78,6 +84,7 @@ export function createWallWindowTracker(initialNodeIds?: Iterable<string>) {
           events.set(node.id, {
             state,
             running: presentation.status === 'running',
+            heardAt: null,
             outputAt: null,
             flashAt: null,
             bornAt: restored ? null : now,
@@ -99,8 +106,7 @@ export function createWallWindowTracker(initialNodeIds?: Iterable<string>) {
         }
         next.push({
           id: node.id,
-          rect: { x, y, width, height, card: node.data.collapsePresentation?.collapsed === true },
-          family: resolveWindowKindFamily(node.data),
+          rect: { x, y, width, height },
           state,
           sessionId: node.data.sessionId,
           // Agent message events (ACP) may drive output signals later; raw PTY repaints cannot.
@@ -116,14 +122,13 @@ export function createWallWindowTracker(initialNodeIds?: Iterable<string>) {
       }
       windows = next
     },
-    /** Records output and returns the window that produced it, or null for another session. */
+    /** Records output. Returns the window it lights, or null when it lights none. */
     observeOutput(
       sessionId: string,
       now: number,
     ): {
       id: string
       center: { x: number; y: number }
-      family: WindowKindFamily
       rect: TrackedWindow['rect']
     } | null {
       if (!sessionId) {
@@ -131,11 +136,12 @@ export function createWallWindowTracker(initialNodeIds?: Iterable<string>) {
       }
       const window = windows.find(candidate => candidate.sessionId === sessionId)
       const record = window ? events.get(window.id) : undefined
-      if (
-        !window?.acceptsOutput ||
-        !record ||
-        (record.outputAt !== null && now - record.outputAt < RIPPLE_WINDOW_INTERVAL_MS)
-      ) {
+      if (!window?.acceptsOutput || !record) {
+        return null
+      }
+      const silence = record.heardAt === null ? Infinity : now - record.heardAt
+      record.heardAt = now
+      if (silence < OUTPUT_SILENCE_MS) {
         return null
       }
       record.outputAt = now
@@ -143,16 +149,11 @@ export function createWallWindowTracker(initialNodeIds?: Iterable<string>) {
       return {
         id: window.id,
         center: { x: x + width / 2, y: y + height / 2 },
-        family: window.family,
         rect: window.rect,
       }
     },
-    /** A window's centre, frame and kind, for the waves it sends. */
-    find(id: string): {
-      center: { x: number; y: number }
-      rect: TrackedWindow['rect']
-      family: WindowKindFamily
-    } | null {
+    /** A window's centre and frame, for the waves it sends. */
+    find(id: string): { center: { x: number; y: number }; rect: TrackedWindow['rect'] } | null {
       const window = windows.find(candidate => candidate.id === id)
       if (!window) {
         return null
@@ -161,31 +162,11 @@ export function createWallWindowTracker(initialNodeIds?: Iterable<string>) {
       return {
         center: { x: x + width / 2, y: y + height / 2 },
         rect: window.rect,
-        family: window.family,
       }
     },
     /** Every window's frame, for the shockwave's sweep. */
     frames(): Array<{ id: string; rect: TrackedWindow['rect'] }> {
       return windows.map(({ id, rect }) => ({ id, rect }))
-    },
-    /** Working agents' centres and kinds, for their sonar waves. */
-    working(view?: WallViewport): Array<{
-      id: string
-      center: { x: number; y: number }
-      family: WindowKindFamily
-      rect: TrackedWindow['rect']
-    }> {
-      return windows
-        .filter(
-          window =>
-            window.state === 'working' && (!view || isWindowOnScreen(window.rect, view, 200)),
-        )
-        .map(({ id, rect, family }) => ({
-          id,
-          rect,
-          center: { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 },
-          family,
-        }))
     },
     /** Centres of the windows waiting for you, for their pulse rings. */
     waiting(
@@ -222,14 +203,15 @@ export function createWallWindowTracker(initialNodeIds?: Iterable<string>) {
           outputAt: record?.outputAt ?? null,
           flashAt: record?.flashAt ?? null,
           bornAt: record?.bornAt ?? null,
-          seed: record?.seed ?? 0,
         })
         animating ||= light.animating
-        const color = light.tone === 'kind' ? palette[window.family] : palette[light.tone]
+        if (light.intensity <= 0) {
+          return window.rect
+        }
+        const { intensity, shape, tone } = light
         return {
           ...window.rect,
-          light: { color, intensity: light.intensity },
-          active: window.state === 'working' || window.state === 'waiting',
+          light: { color: palette[tone], intensity, shape, phase: record?.seed ?? 0 },
         }
       })
       return { windows: resolved, animating }

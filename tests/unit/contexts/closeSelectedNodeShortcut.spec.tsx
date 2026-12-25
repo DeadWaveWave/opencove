@@ -20,7 +20,7 @@ function Harness(props: Props) {
   return null
 }
 
-function fixture(selected = ['a'], kind = 'terminal') {
+function fixture(selected = ['a'], kind = 'terminal', platform = 'linux') {
   let listener: (event: ApplicationShortcutEvent) => void = () => undefined
   const unsubscribe = vi.fn()
   vi.stubGlobal('opencoveApi', {
@@ -39,6 +39,7 @@ function fixture(selected = ['a'], kind = 'terminal') {
   seedWorkspaceCanvasStore({ workspaceId: CANVAS_STORE_TEST_WORKSPACE_ID, nodes })
   const props: Props = {
     enabled: true,
+    platform,
     canvasRef: { current: canvas },
     closeNode: vi.fn().mockResolvedValue(undefined),
     onShowMessage: vi.fn(),
@@ -59,6 +60,67 @@ afterEach(() => {
   vi.unstubAllGlobals()
   document.body.innerHTML = ''
 })
+
+function pressCtrlW(target: Element, init: KeyboardEventInit = {}) {
+  const event = new KeyboardEvent('keydown', {
+    key: 'w',
+    code: 'KeyW',
+    ctrlKey: true,
+    bubbles: true,
+    cancelable: true,
+    ...init,
+  })
+  act(() => void target.dispatchEvent(event))
+  return event
+}
+
+describe('Ctrl+W, which Main leaves to the page on Windows and Linux', () => {
+  it('reaches the program in the terminal that has the focus', () => {
+    const f = fixture()
+    const input = f.canvas.querySelector('input')!
+    input.parentElement!.dataset.coveFocusScope = 'terminal'
+    input.focus()
+    const reachedTerminal = vi.fn()
+    input.addEventListener('keydown', reachedTerminal)
+    const event = pressCtrlW(input)
+    expect(reachedTerminal).toHaveBeenCalledOnce()
+    expect(event.defaultPrevented).toBe(false)
+    expect(f.props.closeNode).not.toHaveBeenCalled()
+    // Ctrl+Shift+W, which Main sends on, closes that same window.
+    f.send()
+    expect(f.props.closeNode).toHaveBeenCalledExactlyOnceWith('a')
+    f.result.unmount()
+  })
+  it('closes the selected window from anywhere else, once per press', () => {
+    const f = fixture()
+    expect(pressCtrlW(document.body).defaultPrevented).toBe(true)
+    expect(pressCtrlW(document.body, { repeat: true }).defaultPrevented).toBe(true)
+    expect(f.props.closeNode).toHaveBeenCalledExactlyOnceWith('a')
+    f.result.unmount()
+  })
+  it.each([{ shiftKey: true }, { altKey: true }, { metaKey: true }, { ctrlKey: false }])(
+    'ignores the key with other modifiers %o',
+    init => {
+      const f = fixture()
+      expect(pressCtrlW(document.body, init).defaultPrevented).toBe(false)
+      expect(f.props.closeNode).not.toHaveBeenCalled()
+      f.result.unmount()
+    },
+  )
+  it('means nothing on macOS, where Cmd+W closes', () => {
+    const f = fixture(['a'], 'terminal', 'darwin')
+    expect(pressCtrlW(document.body).defaultPrevented).toBe(false)
+    expect(f.props.closeNode).not.toHaveBeenCalled()
+    f.result.unmount()
+  })
+  it('stops with the canvas', () => {
+    const f = fixture()
+    f.result.rerender(<Harness {...f.props} enabled={false} />)
+    expect(pressCtrlW(document.body).defaultPrevented).toBe(false)
+    f.result.unmount()
+  })
+})
+
 describe('selected node close shortcut', () => {
   it('closes a selected node that only the store holds', () => {
     const f = fixture([])
@@ -125,6 +187,19 @@ describe('selected node close shortcut', () => {
     f.result.rerender(<Harness {...f.props} enabled={false} />)
     expect(f.unsubscribe).toHaveBeenCalledOnce()
     expect(f.props.closeNode).not.toHaveBeenCalled()
+    f.result.unmount()
+  })
+  it('closes nothing behind an open dialog, its own question included', () => {
+    const f = fixture()
+    const dialog = document.createElement('div')
+    dialog.setAttribute('aria-modal', 'true')
+    document.body.append(dialog)
+    f.send()
+    expect(pressCtrlW(dialog).defaultPrevented).toBe(true)
+    expect(f.props.closeNode).not.toHaveBeenCalled()
+    dialog.remove()
+    f.send()
+    expect(f.props.closeNode).toHaveBeenCalledExactlyOnceWith('a')
     f.result.unmount()
   })
   it('closes only a single selected node and suppresses concurrent requests', async () => {

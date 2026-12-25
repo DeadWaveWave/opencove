@@ -14,6 +14,7 @@ import { NodeResizeHandles } from './shared/NodeResizeHandles'
 import { useNodeFrameResize } from '../utils/nodeFrameResize'
 import { resolveCanonicalNodeMinSize } from '../utils/workspaceNodeSizing'
 import { shouldStopWheelPropagation } from './taskNode/helpers'
+import { isWindowHeader } from './shared/windowTitleGesture'
 
 const EMPTY_IDS: ReadonlySet<string> = new Set()
 
@@ -152,7 +153,10 @@ export function RoleNode({
         }
 
         event.stopPropagation()
-        onInteractionStart?.({ shiftKey: event.shiftKey })
+        onInteractionStart?.({
+          normalizeViewport: !isWindowHeader(event.target),
+          shiftKey: event.shiftKey,
+        })
       }}
       onWheel={event => {
         if (shouldStopWheelPropagation(event.currentTarget)) {

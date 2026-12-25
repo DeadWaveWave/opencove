@@ -22,10 +22,7 @@ import {
   WorkspaceContextLabelColorSubmenu,
 } from './WorkspaceContextMenuParts'
 import type { OpenSubmenu } from './WorkspaceContextMenu.types'
-import {
-  WorkspaceContextQuickCommandsSubmenu,
-  WorkspaceContextQuickPhrasesSubmenu,
-} from './WorkspaceContextMenuQuickMenuParts'
+import { WorkspaceContextQuickSubmenu } from './WorkspaceContextQuickSubmenu'
 import { WorkspaceContextProjectRolesSubmenu } from './WorkspaceContextRoleMenuParts'
 
 export function WorkspaceContextSubmenus({
@@ -41,6 +38,8 @@ export function WorkspaceContextSubmenus({
   arrangeOrder,
   arrangeSpaceFit,
   arrangePreserveWindowSizes,
+  magneticSnappingEnabled,
+  onToggleMagneticSnapping,
   handleArrangeScopeSelect,
   handleArrangeOrderSelect,
   handleArrangeSpaceFitSelect,
@@ -51,8 +50,7 @@ export function WorkspaceContextSubmenus({
   projectRoles,
   openRoleCreator,
   keepAgentProviderSubmenuOpen,
-  keepQuickCommandsSubmenuOpen,
-  keepQuickPhrasesSubmenuOpen,
+  keepQuickMenuOpen,
   keepProjectRolesSubmenuOpen,
   keepLabelColorSubmenuOpen,
   scheduleSubmenuClose,
@@ -80,6 +78,8 @@ export function WorkspaceContextSubmenus({
   arrangeOrder: WorkspaceArrangeOrder
   arrangeSpaceFit: WorkspaceArrangeSpaceFit
   arrangePreserveWindowSizes: boolean
+  magneticSnappingEnabled: boolean
+  onToggleMagneticSnapping: () => void
   handleArrangeScopeSelect: (scope: ArrangeScope) => void
   handleArrangeOrderSelect: (order: WorkspaceArrangeOrder) => void
   handleArrangeSpaceFitSelect: (fit: WorkspaceArrangeSpaceFit) => void
@@ -90,8 +90,7 @@ export function WorkspaceContextSubmenus({
   projectRoles: ProjectRoleDefinition[]
   openRoleCreator: () => void
   keepAgentProviderSubmenuOpen: () => void
-  keepQuickCommandsSubmenuOpen: () => void
-  keepQuickPhrasesSubmenuOpen: () => void
+  keepQuickMenuOpen: () => void
   keepProjectRolesSubmenuOpen: () => void
   keepLabelColorSubmenuOpen: () => void
   scheduleSubmenuClose: () => void
@@ -112,10 +111,7 @@ export function WorkspaceContextSubmenus({
     contextMenu.kind === 'pane' &&
     openSubmenu === 'agent-providers' &&
     sortedInstalledProviders.length > 0
-  const shouldShowQuickCommandsSubmenu =
-    contextMenu.kind === 'pane' && openSubmenu === 'quick-commands'
-  const shouldShowQuickPhrasesSubmenu =
-    contextMenu.kind === 'pane' && openSubmenu === 'quick-phrases'
+  const shouldShowQuickMenu = contextMenu.kind === 'pane' && openSubmenu === 'quick-menu'
   const shouldShowProjectRolesSubmenu =
     contextMenu.kind === 'pane' && openSubmenu === 'project-roles'
   const shouldShowLabelColorSubmenu =
@@ -137,6 +133,8 @@ export function WorkspaceContextSubmenus({
           arrangeOrder={arrangeOrder}
           arrangeSpaceFit={arrangeSpaceFit}
           preserveWindowSizes={arrangePreserveWindowSizes}
+          magneticSnappingEnabled={magneticSnappingEnabled}
+          onToggleMagneticSnapping={onToggleMagneticSnapping}
           onSelectScope={handleArrangeScopeSelect}
           onSelectOrder={handleArrangeOrderSelect}
           onSelectSpaceFit={handleArrangeSpaceFitSelect}
@@ -157,33 +155,17 @@ export function WorkspaceContextSubmenus({
         />
       ) : null}
 
-      {shouldShowQuickCommandsSubmenu ? (
-        <WorkspaceContextQuickCommandsSubmenu
+      {shouldShowQuickMenu ? (
+        <WorkspaceContextQuickSubmenu
           onBack={closeSubmenu}
           onDismiss={closeContextMenu}
           commands={enabledQuickCommands}
-          submenuRef={submenuRef}
-          style={sharedSubmenuStyle}
-          keepSubmenuOpen={keepQuickCommandsSubmenuOpen}
-          scheduleSubmenuClose={scheduleSubmenuClose}
-          runQuickCommand={runQuickCommand}
-          openQuickMenuSettings={() => {
-            closeContextMenu()
-            closeSubmenu()
-            openQuickMenuSettings()
-          }}
-        />
-      ) : null}
-
-      {shouldShowQuickPhrasesSubmenu ? (
-        <WorkspaceContextQuickPhrasesSubmenu
-          onBack={closeSubmenu}
-          onDismiss={closeContextMenu}
           phrases={enabledQuickPhrases}
           submenuRef={submenuRef}
           style={sharedSubmenuStyle}
-          keepSubmenuOpen={keepQuickPhrasesSubmenuOpen}
+          keepSubmenuOpen={keepQuickMenuOpen}
           scheduleSubmenuClose={scheduleSubmenuClose}
+          runQuickCommand={runQuickCommand}
           insertQuickPhrase={insertQuickPhrase}
           openQuickMenuSettings={() => {
             closeContextMenu()

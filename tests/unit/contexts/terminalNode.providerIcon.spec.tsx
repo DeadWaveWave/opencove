@@ -69,7 +69,7 @@ describe('terminal frame pixel kind identity', () => {
     const style = document.createElement('style')
     style.textContent = [
       'src/app/renderer/styles/base.css',
-      'src/app/renderer/styles/workspace-agent-item.css',
+      'src/app/renderer/styles/agent-provider-icon.css',
       'src/app/renderer/styles/node-kind-icon.css',
       'src/app/renderer/styles/window-header.css',
     ]
@@ -91,8 +91,8 @@ describe('terminal frame pixel kind identity', () => {
       const icon = container.querySelector<SVGElement>('[data-agent-provider="codex"]')!
       const computed = getComputedStyle(icon)
       expect(icon.parentElement).toHaveAttribute('data-cove-part', 'kind-tile')
-      expect(computed.width).toBe('12px')
-      expect(computed.height).toBe('12px')
+      expect(computed.width).toBe('100%')
+      expect(computed.height).toBe('100%')
       expect(computed.pointerEvents).toBe('none')
       expect(icon).not.toHaveAttribute('tabindex')
       expect(icon.closest('button, .nodrag')).toBeNull()

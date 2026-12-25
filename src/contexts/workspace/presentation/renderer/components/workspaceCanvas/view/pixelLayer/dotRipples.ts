@@ -1,7 +1,6 @@
 import type { Node } from '@xyflow/react'
 import type { TerminalNodeData } from '../../../../types'
 import { resolveAgentPresentation } from '../../../../utils/agentPresentation'
-import { resolveWindowKindFamily } from '../../../../utils/windowKindFamily'
 import {
   forEachRingCell,
   rippleRadius,
@@ -17,8 +16,7 @@ import type { PixelNode } from './model'
 const DOT_GAP = 24
 
 /**
- * Output ripples on the 「简约」 dot grid: the dots the wavefront passes grow and light up in the
- * window's kind colour. Dots sit on world multiples of the gap, so the ring is computed on cells
+ * Output ripples on the 「简约」 dot grid: the dots the wavefront passes grow and light up. Dots sit on world multiples of the gap, so the ring is computed on cells
  * whose centres are those dots.
  */
 export function drawDotRipples(
@@ -113,7 +111,7 @@ export function emitOutputRipple(
       x: (x + width / 2 - viewport.x) / viewport.zoom,
       y: (y + height / 2 - viewport.y) / viewport.zoom,
     },
-    readWallLightPalette(scope)[resolveWindowKindFamily(data)],
+    readWallLightPalette(scope).working,
     now,
     { initialRadius: rippleRadius(source.rect) / viewport.zoom },
   )
@@ -123,7 +121,6 @@ export function emitOutputRipple(
 export function emitSonarRipples(
   field: ReturnType<typeof createRippleField>,
   working: readonly PixelNode[],
-  nodes: readonly Node<TerminalNodeData>[],
   viewport: PixelViewport,
   scope: Element,
   now: number,
@@ -132,12 +129,8 @@ export function emitSonarRipples(
   if (due.length === 0 || viewport.zoom <= 0) {
     return
   }
-  const palette = readWallLightPalette(scope)
+  const { working: color } = readWallLightPalette(scope)
   for (const node of due) {
-    const data = nodes.find(candidate => candidate.id === node.id)?.data
-    if (!data) {
-      continue
-    }
     const { x, y, width, height } = node.rect
     field.emit(
       `sonar:${node.id}`,
@@ -145,7 +138,7 @@ export function emitSonarRipples(
         x: (x + width / 2 - viewport.x) / viewport.zoom,
         y: (y + height / 2 - viewport.y) / viewport.zoom,
       },
-      palette[resolveWindowKindFamily(data)],
+      color,
       now,
       {
         type: 'sonar',

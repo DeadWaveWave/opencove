@@ -11,11 +11,17 @@ import {
   toKeyChord,
 } from '@contexts/settings/domain/keybindings'
 import { useReadCanvasDocument } from '../../../store/canvasStoreContext'
+import type { CanvasCameraCommands } from '../canvasCommands'
+import { isTerminalDomTarget } from '../domTargets'
 import type { SpatialNavigationDirection } from './spatialNavigation'
 import { resolveCycledSpaceId, resolveIdleSpaceIds } from './useShortcuts.helpers'
 import { ownsCanvasAgentShortcut } from './useShortcuts.scope'
 
-const TERMINAL_FOCUS_SCOPE_SELECTOR = '[data-cove-focus-scope="terminal"]'
+/**
+ * Commands that only move you around. They work while you type in a terminal or a note, which is
+ * where you are when you want to look elsewhere; their chords mean nothing to a shell.
+ */
+const MOVES_AROUND_PATTERN = /^workspaceCanvas\.(?:navigate(?:Node|Space)|camera|zoomTo)/
 
 function isEditableKeyboardTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) {
@@ -30,15 +36,6 @@ function isEditableKeyboardTarget(target: EventTarget | null): boolean {
   return tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT'
 }
 
-function isTerminalFocusActive(target: EventTarget | null): boolean {
-  if (target instanceof Element) {
-    return !!target.closest(TERMINAL_FOCUS_SCOPE_SELECTOR)
-  }
-
-  const activeElement = document.activeElement instanceof Element ? document.activeElement : null
-  return !!activeElement?.closest(TERMINAL_FOCUS_SCOPE_SELECTOR)
-}
-
 export function useWorkspaceCanvasShortcuts({
   enabled,
   platform,
@@ -46,13 +43,14 @@ export function useWorkspaceCanvasShortcuts({
   disableWhenTerminalFocused,
   activeSpaceId,
   canvasRef,
-  createSpaceFromSelectedNodes,
+  createSpace,
   createNoteAtViewportCenter,
   createTerminalAtViewportCenter,
   createAgentAtViewportCenter,
   activateSpace,
   navigateNode,
   navigateSpace,
+  camera,
 }: {
   enabled: boolean
   platform: string | undefined
@@ -60,13 +58,14 @@ export function useWorkspaceCanvasShortcuts({
   disableWhenTerminalFocused: boolean
   activeSpaceId: string | null
   canvasRef: React.RefObject<HTMLDivElement | null>
-  createSpaceFromSelectedNodes: () => void
+  createSpace: () => void
   createNoteAtViewportCenter: () => void
   createTerminalAtViewportCenter: () => Promise<void>
   createAgentAtViewportCenter: () => Promise<void>
   activateSpace: (spaceId: string) => void
   navigateNode: (direction: SpatialNavigationDirection) => void
   navigateSpace: (direction: SpatialNavigationDirection) => void
+  camera: CanvasCameraCommands
 }): void {
   const readDocument = useReadCanvasDocument()
   const chordToCommand = useMemo(
@@ -108,19 +107,13 @@ export function useWorkspaceCanvasShortcuts({
         return
       }
 
-      const isSpatialNavigationCommand =
-        commandId.startsWith('workspaceCanvas.navigateNode') ||
-        commandId.startsWith('workspaceCanvas.navigateSpace')
+      const movesAround = MOVES_AROUND_PATTERN.test(commandId)
 
-      if (!isSpatialNavigationCommand && isEditableKeyboardTarget(event.target)) {
+      if (!movesAround && isEditableKeyboardTarget(event.target)) {
         return
       }
 
-      if (
-        !isSpatialNavigationCommand &&
-        disableWhenTerminalFocused &&
-        isTerminalFocusActive(event.target)
-      ) {
+      if (!movesAround && disableWhenTerminalFocused && isTerminalDomTarget(event.target)) {
         return
       }
 
@@ -129,7 +122,7 @@ export function useWorkspaceCanvasShortcuts({
 
       switch (commandId) {
         case 'workspaceCanvas.createSpace':
-          createSpaceFromSelectedNodes()
+          createSpace()
           return
         case 'workspaceCanvas.createNote':
           createNoteAtViewportCenter()
@@ -139,6 +132,18 @@ export function useWorkspaceCanvasShortcuts({
           return
         case 'workspaceCanvas.createAgent':
           void createAgentAtViewportCenter()
+          return
+        case 'workspaceCanvas.zoomToFit':
+          camera.zoomToFit()
+          return
+        case 'workspaceCanvas.zoomToSelection':
+          camera.zoomToSelection()
+          return
+        case 'workspaceCanvas.cameraBack':
+          camera.back()
+          return
+        case 'workspaceCanvas.cameraForward':
+          camera.forward()
           return
         case 'workspaceCanvas.navigateNodeLeft':
           navigateNode('left')
@@ -207,9 +212,10 @@ export function useWorkspaceCanvasShortcuts({
     activeSpaceId,
     activateSpace,
     createNoteAtViewportCenter,
-    createSpaceFromSelectedNodes,
+    createSpace,
     createTerminalAtViewportCenter,
     createAgentAtViewportCenter,
+    camera,
     canvasRef,
     disableWhenTerminalFocused,
     enabled,

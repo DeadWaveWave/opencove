@@ -165,13 +165,12 @@ test.describe('Workspace Canvas - Spatial Pixel Materials', () => {
         )
         .evaluateAll(elements =>
           elements.map(element => ({
-            // The kind wash, painted over the header in its ::after.
-            image: getComputedStyle(element, '::after').backgroundImage,
+            image: getComputedStyle(element).backgroundImage,
             label: element.closest<HTMLElement>('.react-flow__node')?.dataset.coveLabelColor,
           })),
         )
       expect(headers).toHaveLength(7)
-      expect(headers.every(header => header.image.includes('linear-gradient'))).toBe(true)
+      expect(headers.every(header => header.image === 'none')).toBe(true)
       expect(headers.every(header => header.label === undefined)).toBe(true)
       await Promise.all(
         MATERIAL_NODE_KINDS.map(kind => {
@@ -187,23 +186,20 @@ test.describe('Workspace Canvas - Spatial Pixel Materials', () => {
         }),
       )
       const terminal = window.locator(`[data-id="${MATERIAL_TERMINAL}"] .terminal-node`)
-      // The terminal reads on its kind's plate: solid and dark, one layer under the whole window.
-      const plateColor = await terminal.locator('[data-cove-part="window-plate"]').evaluate(
+      // The terminal reads on its window's slab: solid and dark.
+      const slabColor = await terminal.evaluate(
         element =>
           getComputedStyle(element)
             .backgroundColor.match(/[\d.]+/g)
             ?.map(Number) ?? [],
       )
-      expect(plateColor[3] ?? 1).toBe(1)
-      expect(Math.max(...plateColor.slice(0, 3))).toBeLessThan(48)
+      expect(slabColor[3] ?? 1).toBe(1)
+      expect(Math.max(...slabColor.slice(0, 3))).toBeLessThan(48)
       const space = window.getByTestId('workspace-space-region-pixel-build-space')
-      await expect(space).toHaveCSS('border-top-style', 'solid')
+      // One hairline, drawn as an inset shadow so that it stays 1px on screen at every zoom.
       expect(
-        await space.evaluate(element => {
-          const border = getComputedStyle(element, '::before')
-          return { style: border.borderTopStyle, width: Number.parseFloat(border.borderTopWidth) }
-        }),
-      ).toEqual({ style: 'solid', width: 1 })
+        await space.evaluate(element => getComputedStyle(element, '::before').boxShadow),
+      ).toMatch(/ 0px 0px 0px 1px inset$/)
       await expect(window.getByTestId('workspace-space-label-pixel-review-space')).toContainText(
         'Review worktree',
       )

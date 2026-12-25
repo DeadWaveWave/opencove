@@ -9,6 +9,7 @@ import {
 import { once } from 'node:events'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import path from 'path'
+import { answerFolderDialog } from './add-project.helpers'
 import {
   captureElectronCrashDumps,
   captureElectronProcessDiagnostics,
@@ -149,6 +150,8 @@ function shouldDisableElectronSandboxForLinuxCi(): boolean {
 
 function resolveElectronLaunchArgs(deviceScaleFactor?: number): string[] {
   const chromiumArgs = [
+    // A new profile speaks the system's language, and the tests read English.
+    '--lang=en-US',
     ...(shouldDisableElectronSandboxForLinuxCi()
       ? ['--no-sandbox', '--disable-dev-shm-usage']
       : []),
@@ -429,6 +432,8 @@ async function launchAppInMode(
     await window.waitForFunction(
       () => typeof globalThis.window.opencoveApi?.controlSurface?.invoke === 'function',
     )
+    // The first project opens it at once, and a test can neither see nor close it.
+    await answerFolderDialog(electronApp, null)
     cleanupUserDataDir = options.cleanupUserDataDir ?? true
     return { electronApp, window, readProcessOutput: () => diagnostics.text() }
   } catch (error) {

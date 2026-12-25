@@ -5,7 +5,7 @@
   position: fixed;
   top: 16px;
   right: 16px;
-  z-index: 30;
+  z-index: var(--cove-z-toast);
   display: flex;
   flex-direction: column;
   gap: 4px;

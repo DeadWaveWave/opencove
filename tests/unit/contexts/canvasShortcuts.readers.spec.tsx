@@ -508,7 +508,7 @@ describe('the creation activation', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
-  it('waits for the element of a node of an inactive workspace and gives up after a second', () => {
+  it('waits for the element of a node of an inactive workspace and gives up after five seconds', () => {
     // Workspace A is still shown but no longer active when its node is committed and announced,
     // so the canvas view never held the node: the request is accepted from the store, finds no
     // element and is cancelled when the wait is over.
@@ -522,7 +522,7 @@ describe('the creation activation', () => {
       publishWorkspaceNodeCreated('node')
     })
     expect(vi.getTimerCount()).toBeGreaterThan(0)
-    act(() => void vi.advanceTimersByTime(1001))
+    act(() => void vi.advanceTimersByTime(5001))
 
     expect(vi.getTimerCount()).toBe(0)
   })

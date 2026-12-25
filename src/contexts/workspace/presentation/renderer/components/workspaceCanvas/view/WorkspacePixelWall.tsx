@@ -5,15 +5,9 @@ import { useShellWallCovered, useShellWallLayer } from '@app/renderer/shell/shel
 import { useShowcaseMode } from '@app/renderer/shell/showcase/showcaseMode'
 import { getPtyEventHub } from '@app/renderer/shell/utils/ptyEventHub'
 import type { TerminalNodeData } from '../../../types'
-import { createPixelFrameScheduler } from './pixelLayer/scheduler'
+import { createPixelFrameScheduler, PIXEL_FRAME_RATE } from './pixelLayer/scheduler'
 import { fillWallCells } from './pixelWall/wallCells'
-import { createWallDissolve } from './pixelWall/wallDissolve'
-import {
-  createRippleField,
-  rippleRadius,
-  SONAR_INTERVAL_MS,
-  BEACON_INTERVAL_MS,
-} from './pixelWall/ripples'
+import { createRippleField, rippleRadius, BEACON_INTERVAL_MS } from './pixelWall/ripples'
 import { createWindowGlints } from './windowSignals/windowGlints'
 import { subscribeWindowSignal } from './windowSignals/windowSignalEvents'
 import { projectWallGlass, readWallGlassRadius } from './pixelWall/wallGlass'
@@ -30,19 +24,27 @@ import { createWallGl } from './pixelWall/wallGl'
 import { createWall2d } from './pixelWall/wall2d'
 import { recordWallFrame } from './pixelWall/wallProbe'
 import { resolveWallGrid } from './pixelWall/wallGrid'
+import { resolveWallLattice, WALL_DOT, WALL_REST_STEP } from './pixelWall/wallLattice'
 import { readWallLightPalette, readWallPalette } from './pixelWall/wallPalette'
 import { createWallWindowTracker } from './pixelWall/wallWindows'
 import { observeWallFocus } from './pixelWall/wallFocusApi'
 
-/** Showcase mode's clouds drift this many times faster (Tide 6.1). */
-const SHOWCASE_CLOUD_SPEED = 4
+/** Showcase mode's currents drift this many times faster. */
+const SHOWCASE_CURRENT_SPEED = 4
+/** The currents lie deep under the canvas: they follow this share of a pan. */
+const CURRENT_DEPTH = 0.35
+/** Frames a second when the dots are painted on the CPU, which text you are typing needs first. */
+const FALLBACK_FRAME_RATE = 12
+const FALLBACK_TYPING_FRAME_RATE = 2
+const TYPING_PAUSE_MS = 600
 
 /**
- * The pixel wall behind the canvas (Tide phase 5.2). Ambient motion follows the decorative
- * frame scheduler (30fps focused; one still frame while the window is not in front; none while
- * hidden or with reduced motion); a pan or zoom repaints on the next display frame, so the wall never trails windows.
- * Each window lights the cells around it (5.3b); that light is meaningful, so it keeps
- * breathing with twinkle off; reduced motion or signals off holds it at a fixed level.
+ * The water the canvas lies on: a lattice of dots, dark until something lights it. Ambient motion
+ * follows the decorative frame scheduler (30fps focused; one still frame while the window is not
+ * in front; none while hidden or with reduced motion); a pan or zoom repaints on the next display
+ * frame, so the dots never trail windows. A window that works, waits for you, failed or has just
+ * finished lights the water around it. That light is meaningful, so it keeps moving with the
+ * ambient motion off; reduced motion or signals off holds it at a fixed level.
  *
  * In the app the wall fills the window (Tide): it is painted into the shell's wall layer, and
  * the top bar and sidebar float on it as frosted glass with the same cap as behind windows.
@@ -51,16 +53,16 @@ export const WorkspacePixelWall = memo(function WorkspacePixelWall({
   ambient = true,
   signals = true,
 }: {
-  /** 「背景闪烁」: twinkle and cloud drift. Off, the wall holds still and paints only on change. */
+  /** 「背景动态」: currents and cursor light. Off, the wall holds still and paints only on change. */
   ambient?: boolean
-  /** Waiting pulses and working sonar, which follow the Agent working effect switch. */
+  /** Work light in motion and waves, which follow the Agent working effect switch. */
   signals?: boolean
 }): React.JSX.Element | null {
   const store = useStoreApi<Node<TerminalNodeData>>()
   const layer = useShellWallLayer()
   const covered = useShellWallCovered()
   const coveredRef = useRef(covered)
-  // Showcase mode: the wall keeps moving even with twinkle off, and its clouds drift faster.
+  // Showcase mode: the wall keeps moving even with ambient motion off, and drifts faster.
   const showcase = useShowcaseMode()
   const showcaseRef = useRef(showcase)
   const ambientRef = useRef(ambient)
@@ -115,13 +117,12 @@ export const WorkspacePixelWall = memo(function WorkspacePixelWall({
     const measure = () => {
       placement = readPlacement()
       chrome = resolveWallChrome(placement)
-      // Before the first frame the host shows the wall's grid (Tide 5.5): a static CSS grid
-      // aligned with the cells of this view, which the first WebGL frame then continues.
-      const staticGrid = resolveWallGrid(placeWallViewport({ x, y, zoom }, placement))
-      host.style.setProperty('--cove-wall-cell', `${staticGrid.screenCell}px`)
-      host.style.setProperty('--cove-wall-gap', `${staticGrid.gap}px`)
-      host.style.setProperty('--cove-wall-origin-x', `${staticGrid.originX - staticGrid.gap / 2}px`)
-      host.style.setProperty('--cove-wall-origin-y', `${staticGrid.originY - staticGrid.gap / 2}px`)
+      // Before the first frame the host shows the resting dots of this view, drawn by CSS, which
+      // the first WebGL frame then continues.
+      const resting = resolveWallLattice(placeWallViewport({ x, y, zoom }, placement))
+      host.style.setProperty('--cove-wall-dots', `${resting.pitch * WALL_REST_STEP}px`)
+      host.style.setProperty('--cove-wall-origin-x', `${resting.originX - WALL_DOT / 2}px`)
+      host.style.setProperty('--cove-wall-origin-y', `${resting.originY - WALL_DOT / 2}px`)
     }
     measure()
     let nodes = initial.nodes
@@ -130,8 +131,7 @@ export const WorkspacePixelWall = memo(function WorkspacePixelWall({
     let cells: Uint8ClampedArray | undefined
     let screenCell = 0
     let lightsAnimating = false
-    let dissolving = false
-    const dissolve = createWallDissolve()
+    const current = { x: 0, y: 0 }
     const ripples = createRippleField()
     const glints = createWindowGlints(() => store.getState().domNode ?? document)
 
@@ -163,17 +163,9 @@ export const WorkspacePixelWall = memo(function WorkspacePixelWall({
           minIntervalMs: BEACON_INTERVAL_MS,
         })
       }
-      const sonar = signalTime === null ? [] : tracker.working(canvasView)
-      for (const { id, center, family, rect } of sonar) {
-        ripples.emit(`sonar:${id}`, center, lights[family], signalTime!, {
-          type: 'sonar',
-          initialRadius: rippleRadius(rect),
-          minIntervalMs: SONAR_INTERVAL_MS,
-        })
-      }
       const waves = signalTime === null ? [] : ripples.sample(signalTime)
       glints.update(tracker.frames(), coveredRef.current ? [] : waves)
-      lightsAnimating = lit.animating || waves.length > 0 || pulsing.length > 0 || sonar.length > 0
+      lightsAnimating = lit.animating || waves.length > 0 || pulsing.length > 0
       // Under a sheet that covers the canvas (settings) the whole wall is behind glass and the
       // windows are hidden, so it frosts everything and draws no window glass.
       const frosted = coveredRef.current ? [{ x: 0, y: 0, width, height }] : chrome
@@ -182,8 +174,9 @@ export const WorkspacePixelWall = memo(function WorkspacePixelWall({
         windows: lit.windows,
         ripples: waves,
         chrome: frosted,
-        cloudSpeed: showcaseRef.current ? SHOWCASE_CLOUD_SPEED : 1,
-        // Cursor light follows the ambient setting even when showcase animates the clouds.
+        current,
+        currentSpeed: showcaseRef.current ? SHOWCASE_CURRENT_SPEED : 1,
+        // Cursor light follows the ambient setting even when showcase moves the currents.
         spot: ambientRef.current && ambientSeconds !== null ? spot : null,
       })
       const glass = projectWallGlass(
@@ -195,10 +188,7 @@ export const WorkspacePixelWall = memo(function WorkspacePixelWall({
       glassRects = glass.rects
       const chromeGlass = packWallChrome(frosted, chromeRects)
       chromeRects = chromeGlass.rects
-      // A change of cell size dissolves over 120ms instead of jumping.
-      const shown = dissolve.apply(grid, cells, now === null || reducedMotion ? null : now)
-      dissolving = shown.animating
-      recordWallFrame(shown.cells, {
+      recordWallFrame(cells, {
         animated: ambientSeconds !== null || lightsAnimating,
         lights: lit.windows,
         glassCount: glass.count,
@@ -214,8 +204,10 @@ export const WorkspacePixelWall = memo(function WorkspacePixelWall({
       }
       return {
         grid,
-        cells: shown.cells,
-        gapColor: palette.gap,
+        cells,
+        lattice: resolveWallLattice(view),
+        ground: palette.cell,
+        dot: palette.dot,
         glass,
         chrome: chromeGlass,
         width,
@@ -224,6 +216,10 @@ export const WorkspacePixelWall = memo(function WorkspacePixelWall({
       }
     }
 
+    let lastKeyAt = Number.NEGATIVE_INFINITY
+    const onKeyDown = () => {
+      lastKeyAt = performance.now()
+    }
     let scheduler: ReturnType<typeof createPixelFrameScheduler> | null = null
     const controller = createPixelWallController({
       createGl: callbacks => createWallGl(glCanvas, callbacks),
@@ -241,9 +237,16 @@ export const WorkspacePixelWall = memo(function WorkspacePixelWall({
       draw: now =>
         controller.render(now) &&
         !reducedMotion &&
-        (ambientRef.current || showcaseRef.current || lightsAnimating || dissolving),
+        (ambientRef.current || showcaseRef.current || lightsAnimating),
       // A window behind other apps rests on one still frame: no rAF loop, no timer.
       unfocused: 'still',
+      focusedRate: () => {
+        if (host.dataset.coveWallRenderer !== '2d') {
+          return PIXEL_FRAME_RATE.focused
+        }
+        const typing = performance.now() - lastKeyAt < TYPING_PAUSE_MS
+        return typing ? FALLBACK_TYPING_FRAME_RATE : FALLBACK_FRAME_RATE
+      },
     })
     scheduler = activeScheduler
     const repaint = () => {
@@ -293,6 +296,11 @@ export const WorkspacePixelWall = memo(function WorkspacePixelWall({
         tracker.sync(state.nodeLookup, performance.now())
       }
       if (moved || windowsChanged) {
+        // Whatever was in the middle of the canvas went this far; the currents follow part of it.
+        const middleX = placement.canvas.width / 2
+        const middleY = placement.canvas.height / 2
+        current.x -= CURRENT_DEPTH * (((middleX - x) / zoom) * nextZoom + nextX - middleX)
+        current.y -= CURRENT_DEPTH * (((middleY - y) / zoom) * nextZoom + nextY - middleY)
         x = nextX
         y = nextY
         zoom = nextZoom
@@ -305,13 +313,6 @@ export const WorkspacePixelWall = memo(function WorkspacePixelWall({
       glassRadius = readWallGlassRadius(host)
       repaint()
     }
-    // Window kind colours switch on the root without a theme change.
-    const kindColors =
-      typeof MutationObserver === 'function' ? new MutationObserver(onThemeChange) : null
-    kindColors?.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['data-cove-kind-colors'],
-    })
     // Output only brightens a light; without a PTY bridge there is nothing to observe.
     const unsubscribeOutput = window.opencoveApi?.pty
       ? getPtyEventHub().onData(event => {
@@ -324,7 +325,7 @@ export const WorkspacePixelWall = memo(function WorkspacePixelWall({
             return
           }
           // A ripple only says output arrived; it never implies a tool call or success.
-          ripples.emit(source.id, source.center, lights[source.family], at, {
+          ripples.emit(source.id, source.center, lights.working, at, {
             initialRadius: rippleRadius(source.rect),
           })
           activeScheduler.invalidate()
@@ -336,16 +337,13 @@ export const WorkspacePixelWall = memo(function WorkspacePixelWall({
         return
       }
       const at = performance.now()
-      const family =
-        document.documentElement.dataset.coveKindColors === 'off' ? 'neutral' : source.family
-      const ink = getComputedStyle(host).getPropertyValue(`--cove-kind-${family}-ink`).trim()
       const options = {
         initialRadius: rippleRadius(source.rect),
         sourceId: nodeId,
-        glint: ink || `rgb(${lights[family].join(' ')})`,
+        glint: `rgb(${lights.done.join(' ')})`,
       }
       if (kind === 'complete') {
-        ripples.emit(`complete:${nodeId}`, source.center, lights[source.family], at, {
+        ripples.emit(`complete:${nodeId}`, source.center, lights.done, at, {
           ...options,
           type: 'complete',
         })
@@ -390,6 +388,8 @@ export const WorkspacePixelWall = memo(function WorkspacePixelWall({
     }
     window.addEventListener('pointermove', onPointerMove, { passive: true })
     window.addEventListener('pointerout', onPointerOut)
+    // Captured, because a terminal keeps its keys to itself.
+    window.addEventListener('keydown', onKeyDown, { capture: true, passive: true })
     activeScheduler.setFocused(windowFocus.isFocused())
     syncVisibility()
     repaint()
@@ -398,7 +398,6 @@ export const WorkspacePixelWall = memo(function WorkspacePixelWall({
       unsubscribeStore()
       unsubscribeOutput()
       unsubscribeSignals()
-      kindColors?.disconnect()
       resizeObserver?.disconnect()
       window.removeEventListener('opencove-theme-changed', onThemeChange)
       media.removeEventListener('change', onMotionChange)
@@ -406,6 +405,7 @@ export const WorkspacePixelWall = memo(function WorkspacePixelWall({
       windowFocus.dispose()
       window.removeEventListener('pointermove', onPointerMove)
       window.removeEventListener('pointerout', onPointerOut)
+      window.removeEventListener('keydown', onKeyDown, { capture: true })
       repaintRef.current = null
       activeScheduler.dispose()
       glints.clear()

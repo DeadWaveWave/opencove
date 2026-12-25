@@ -12,6 +12,13 @@ cat prompt.txt | opencove agent prompt --node node-123 --text-file -
 Use exactly one of `--text` or `--text-file`. Idle agents need an observed completed turn or [new Claude `/clear` readiness](CLAUDE_CLEAR_PROMPT.md); authoritative working agents accept steering in the current turn. A newly opened or resumed session may need a turn completed
 in its terminal before this command can be used.
 
+The canvas sends its replies with the same command and `whenBusy: "steer"`: from an agent's card, and from the
+selection bar to several agents at once. Each agent gets the text once. A refused message stays in the field with its
+reason; an agent that waits on a dialog gets no field, only the way to its window. Text you had typed before it started
+to wait stays in sight, and cannot be sent until the dialog is answered. The canvas allows 12 s for a delivery, less
+than the 15 s the app waits for the Worker, so that a slow delivery still ends with a reason. When no answer comes at
+all, the message may have arrived: the field asks you to check the window and does not call it not sent.
+
 The command attempts one bracketed paste into the current editor. If the paste reaches the editor and Enter submits it, any existing draft is
 submitted too. Check for drafts and dialogs with
 `opencove agent read --node <selector> --screen` before sending a prompt.

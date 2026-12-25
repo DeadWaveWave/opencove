@@ -17,8 +17,7 @@ export type OpenSubmenu =
   | 'agent-providers'
   | 'label-color'
   | 'project-roles'
-  | 'quick-commands'
-  | 'quick-phrases'
+  | 'quick-menu'
   | null
 
 export interface WorkspaceContextMenuProps {
@@ -32,6 +31,7 @@ export interface WorkspaceContextMenuProps {
   createTaskFromContextMenu: () => void
   openRoleCreator: () => void
   openAgentLauncher: () => void
+  defaultAgentProvider: AgentProvider
   agentProviderOrder: AgentProvider[]
   agentExecutablePathOverrideByProvider: AgentExecutablePathOverrideByProvider<AgentProvider>
   openAgentLauncherForProvider: (provider: AgentProvider) => void

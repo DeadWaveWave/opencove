@@ -557,7 +557,6 @@ describe('the push-away of the interaction callers', () => {
         onSpacesChange,
         nodeCreation: { createNodeForSession, createNoteNode },
         launchAgentAtFlowPosition: vi.fn(),
-        createSpaceFromSelectedNodes: vi.fn(),
         activateSpace: vi.fn(),
         setActiveSpaceIdFromNodeNavigation: vi.fn(),
         clearNodeSelection: vi.fn(),

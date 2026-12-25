@@ -42,7 +42,6 @@ describe('AppHeader update indicator', () => {
         onToggleCommandCenter={() => undefined}
         onTogglePerformanceMonitor={() => undefined}
         onClosePerformanceMonitor={() => undefined}
-        onToggleIssueReport={() => undefined}
         onCloseIssueReport={() => undefined}
         onOpenSettings={() => undefined}
         onCheckForUpdates={() => undefined}
@@ -74,7 +73,6 @@ describe('AppHeader update indicator', () => {
         onToggleCommandCenter={() => undefined}
         onTogglePerformanceMonitor={() => undefined}
         onClosePerformanceMonitor={() => undefined}
-        onToggleIssueReport={() => undefined}
         onCloseIssueReport={() => undefined}
         onOpenSettings={() => undefined}
         onCheckForUpdates={() => undefined}

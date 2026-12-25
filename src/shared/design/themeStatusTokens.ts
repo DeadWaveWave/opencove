@@ -2,7 +2,7 @@
  * Status pill colors. Status hues appear only in pills and signals, always with text; waiting is
  * yellow and failed is red, kept apart from the plan family's orange.
  */
-import { mixOver, toCss, type Rgb } from './oklch'
+import { mixOver, oklch, toCss, type Rgb } from './oklch'
 import type { GeneratedTheme } from './themeGenerator'
 
 /** Color roles, not states: standby, exited and stopped all read as neutral. */
@@ -25,7 +25,11 @@ export function statusPillColors(theme: GeneratedTheme): Record<PillTone, PillCo
   const tint = (color: Rgb, alpha: number) => mixOver(color, alpha, frame)
   return {
     working: { surface: tint(accent[8]!, dark ? 0.18 : 0.14), text: accent[10]! },
-    waiting: { surface: tint(amber[8]!, dark ? 0.18 : 0.16), text: amber[10]! },
+    // The text step of amber is brown on paper, as dark as the grey words beside it.
+    waiting: {
+      surface: tint(amber[8]!, dark ? 0.18 : 0.16),
+      text: dark ? amber[10]! : oklch(0.52, 0.112, 70),
+    },
     neutral: { surface: neutral[3]!, text: neutral[10]! },
     failed: { surface: tint(red[8]!, dark ? 0.18 : 0.12), text: red[10]! },
   }

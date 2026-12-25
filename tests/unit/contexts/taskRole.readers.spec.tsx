@@ -26,6 +26,7 @@ import {
 } from '../../support/taskRoleHarness'
 import { replaceSpacesInStore } from '../../support/workspaceCanvasStoreHarness'
 import { setDocumentNodes } from '../../support/documentNodes'
+import { pixelNode } from './workspacePixelLayer.fixtures'
 
 // The task run, the task resume, the role run, the task editor, the task node creation, the role
 // node creation and the delete confirmation read the committed document of the workspace whose
@@ -669,8 +670,8 @@ describe('the delete confirmation', () => {
     })
     expect(view.result.current.readUi().nodeDeleteConfirmation).toEqual({
       nodeIds: ['task-a'],
-      primaryNodeKind: 'task',
       primaryNodeTitle: 'Task A',
+      loss: 'task',
       emptyingSpaces: [{ id: 'space-a', name: 'space-a' }],
     })
 
@@ -719,19 +720,19 @@ describe('the delete confirmation', () => {
     const madeInA = view.result.current.confirmation
 
     await act(async () => {
-      setDocumentNodes(A, [taskNodeWith('task-a')])
-      await madeInA.requestNodeClose('task-a')
+      setDocumentNodes(A, [{ ...pixelNode(), id: 'shell-a' }])
+      await madeInA.requestNodeClose('shell-a')
     })
-    expect(closeNode).toHaveBeenLastCalledWith('task-a')
+    expect(closeNode).toHaveBeenLastCalledWith('shell-a')
 
     showB()
     await act(async () => {
-      await madeInA.requestNodeClose('task-a')
+      await madeInA.requestNodeClose('shell-a')
     })
     expect(closeNode).toHaveBeenCalledTimes(2)
 
     await act(async () => {
-      await view.result.current.confirmation.requestNodeClose('task-a')
+      await view.result.current.confirmation.requestNodeClose('shell-a')
     })
     expect(closeNode).toHaveBeenCalledTimes(2)
     expect(useAppStore.getState().activeWorkspaceId).toBe(B)

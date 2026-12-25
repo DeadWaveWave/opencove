@@ -136,6 +136,28 @@ describe('workspace canvas arrange hook', () => {
     })
   })
 
+  it('arranges the windows of a selected Space, and brings them into view', async () => {
+    const harness = createCanvasDocumentHarness({
+      nodes: scattered(['in-1', 'in-2', 'else']),
+      spaces: [createSpace('space', { x: 0, y: 0, width: 900, height: 700 }, ['in-1', 'in-2'])],
+    })
+    const view = renderCanvasNodeStore(harness, { extend: useArrangeUnderTest })
+    act(() => view.result.current.selection.select({ nodeIds: [], spaceIds: ['space'] }))
+
+    act(() => view.result.current.arrange.arrangeSelection())
+    await nextFrame()
+
+    const [first, second, other] = harness.readStoreDocument().nodes
+    expect([first, second].map(node => node.position)).not.toEqual([
+      { x: 0, y: 0 },
+      { x: 37, y: 11 },
+    ])
+    expect(other.position).toEqual({ x: 74, y: 22 })
+    expect(reactFlow.fitView).toHaveBeenCalledWith(
+      expect.objectContaining({ nodes: [{ id: 'in-1' }, { id: 'in-2' }] }),
+    )
+  })
+
   // The collapse state is read when the arrange runs: collapsed windows arrange as one block of
   // cards, and the Space shrinks to them.
   it('arranges the windows collapsed at that moment as cards', () => {

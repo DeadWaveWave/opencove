@@ -86,15 +86,11 @@ test.describe('Space Archives - Task card', () => {
       await expect(card).toBeVisible()
       await expect(card).toHaveAttribute('data-cove-part', 'window')
       await expect(card).toHaveAttribute('data-task-status', 'ai_done')
-      await expect(card.locator('[data-cove-part="window-plate"]')).toHaveAttribute(
-        'data-cove-kind',
-        'plan',
-      )
 
       // How far it had come, its labels, its requirement and its session; nothing to act on.
       await expect(card.locator('.task-node__step[data-filled="true"]')).toHaveCount(3)
-      await expect(card.locator('.task-node__status-name')).toHaveText('AI_DONE')
-      await expect(card.locator('.task-node__priority')).toHaveText('HIGH')
+      await expect(card.locator('.task-node__status-name')).toHaveText('AI done')
+      await expect(card.locator('.task-node__priority')).toHaveText('High')
       await expect(card.locator('.task-node__tag')).toHaveText(['#release', '#docs'])
       const requirement = card.getByRole('textbox', { name: 'Task Requirement' })
       await expect(requirement).toHaveValue('Write the round 4 release notes.')

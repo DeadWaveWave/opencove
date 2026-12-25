@@ -142,6 +142,7 @@ test('collapsed cards keep hover, selection, toolbar and keyboard feedback in bo
     await peerLaunch.click({ button: 'right' })
     await expect(window.getByTestId('workspace-node-close')).toHaveText('Close')
     await window.getByTestId('workspace-node-close').click()
+    await window.getByTestId('workspace-node-delete-confirm').click()
     await expect(note).toHaveCount(0)
     await expect(compact).toBeVisible()
   } catch (error) {
@@ -236,7 +237,7 @@ test('every window kind collapses to its card, and only running cards move while
     await window.emulateMedia({ reducedMotion: 'reduce' })
     await expect(doing.locator('canvas')).toHaveCount(0)
     await expect(doing).not.toHaveAttribute('data-animated')
-    await expect(doing.locator('.cove-collapsed-card__status')).toHaveText('DOING')
+    await expect(doing.locator('.cove-collapsed-card__status')).toHaveText('Doing')
   } catch (error) {
     await attachFailureFrame(window, test.info())
     throw error

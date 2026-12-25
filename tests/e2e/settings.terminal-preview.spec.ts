@@ -17,16 +17,8 @@ test('updates terminal preview material through the theme buttons without replac
     const terminal = preview.locator('[data-id="settings-preview-terminal"]')
     await expect(terminal.locator('svg[data-cove-pixel-icon="terminal"]')).toHaveCount(1)
     const body = terminal.locator('.settings-pixel-preview__body')
-    // Cove paints the reading plate on its own layer under the window; the body is clear.
-    const plate = terminal.locator('[data-cove-part="window-plate"]')
-    const header = terminal.locator('.settings-pixel-preview__header')
-    await expect(header).toHaveCSS('overflow', 'hidden')
-    const headerRadius = await header.evaluate(
-      element => getComputedStyle(element).borderTopLeftRadius,
-    )
-    expect(parseFloat(headerRadius)).toBeGreaterThan(0)
     const dark = {
-      plate: await plate.evaluate(element => getComputedStyle(element).backgroundColor),
+      slab: await terminal.evaluate(element => getComputedStyle(element).backgroundColor),
       accent: await body.evaluate(element =>
         getComputedStyle(element).getPropertyValue('--cove-accent'),
       ),
@@ -35,8 +27,8 @@ test('updates terminal preview material through the theme buttons without replac
     await expect(page.locator('html')).toHaveAttribute('data-cove-theme-id', 'light')
     expect(await preview.evaluate((element, previous) => element === previous, original)).toBe(true)
     await expect
-      .poll(() => plate.evaluate(element => getComputedStyle(element).backgroundColor))
-      .not.toBe(dark.plate)
+      .poll(() => terminal.evaluate(element => getComputedStyle(element).backgroundColor))
+      .not.toBe(dark.slab)
     expect(
       await body.evaluate(element => getComputedStyle(element).getPropertyValue('--cove-accent')),
     ).not.toBe(dark.accent)
@@ -45,7 +37,7 @@ test('updates terminal preview material through the theme buttons without replac
       const contentElement = element.querySelector('.settings-pixel-preview__body')!
       return element.getBoundingClientRect().bottom - contentElement.getBoundingClientRect().bottom
     })
-    // The body sits on the reading plate: one 6px inset above the frame's 1px border.
+    // The body sits on the slab: one 6px inset above the frame's 1px border.
     expect(bodyBottomGap).toBeGreaterThanOrEqual(6)
     expect(bodyBottomGap).toBeLessThanOrEqual(7)
     await preview.scrollIntoViewIfNeeded()
@@ -86,7 +78,8 @@ test('previews terminal typography in a stable themed window', async ({
       await expect(header).toHaveCSS('font-size', headerFont)
       expect(await preview.evaluate(element => element.clientHeight)).toBe(initialHeight)
       await expect(header.locator('svg[data-cove-pixel-icon="terminal"]')).toHaveCount(1)
-      const palette = await content.evaluate(element => {
+      // Header and content lie on one ground, the terminal's own.
+      const palette = await preview.evaluate(element => {
         const swatch = document.createElement('span')
         swatch.style.backgroundColor = 'var(--cove-terminal-background)'
         element.append(swatch)
@@ -97,17 +90,14 @@ test('previews terminal typography in a stable themed window', async ({
       expect(palette.actual).toBe(palette.expected)
       expect(palette.actual).not.toBe('rgba(0, 0, 0, 0)')
       const chrome = await header.evaluate(element => ({
-        band: getComputedStyle(element, '::before').backgroundImage,
+        ground: getComputedStyle(element).backgroundColor,
         material: getComputedStyle(element).backdropFilter,
         radius: getComputedStyle(element.parentElement!).borderRadius,
-        headerRadius: getComputedStyle(element).borderTopLeftRadius,
-        overflow: getComputedStyle(element).overflow,
+        overflow: getComputedStyle(element.parentElement!).overflow,
       }))
-      expect(chrome.band).toContain('linear-gradient')
-      // Window headers are a pre-composited tint, with no blur of their own.
+      expect(chrome.ground).toBe('rgba(0, 0, 0, 0)')
       expect(chrome.material).toBe('none')
       expect(chrome.radius).not.toBe('0px')
-      expect(parseFloat(chrome.headerRadius)).toBeGreaterThan(0)
       expect(chrome.overflow).toBe('hidden')
       for (const width of [1200, 720]) {
         await electronApp.evaluate(({ BrowserWindow }, size) => {

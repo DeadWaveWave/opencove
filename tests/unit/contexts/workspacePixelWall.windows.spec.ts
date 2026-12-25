@@ -1,19 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import type { TerminalNodeData } from '../../../src/contexts/workspace/presentation/renderer/types'
-import { createWallWindowTracker } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/pixelWall/wallWindows'
-import { getCollapsedNodeSize } from '../../../src/contexts/workspace/domain/collapsedNodeGeometry'
-import { createRippleField } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/pixelWall/ripples'
+import {
+  createWallWindowTracker,
+  OUTPUT_SILENCE_MS,
+} from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/pixelWall/wallWindows'
 import type { WallLightPalette } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/pixelWall/wallPalette'
 
 const lights: WallLightPalette = {
-  ai: [150, 110, 230],
-  shell: [60, 180, 120],
-  plan: [230, 150, 60],
-  knowledge: [80, 140, 230],
-  media: [220, 90, 120],
-  neutral: [140, 150, 160],
-  waiting: [240, 200, 20],
+  working: [100, 220, 250],
+  waiting: [240, 180, 20],
   failed: [240, 80, 80],
+  done: [190, 200, 210],
 }
 
 function windowNode(
@@ -35,36 +32,22 @@ function lookup(...nodes: ReturnType<typeof windowNode>[]) {
 }
 
 describe('pixel wall windows', () => {
-  it('lights each window in its kind colour at its state level', () => {
-    const tracker = createWallWindowTracker()
-    tracker.sync(lookup(windowNode('shell', { kind: 'terminal' })), 0)
-    const { windows, animating } = tracker.resolve(1000, lights)
-    expect(windows).toHaveLength(1)
-    expect(windows[0]).toMatchObject({ x: 0, y: 0, width: 300, height: 200 })
-    expect(windows[0]!.light).toEqual({ color: lights.shell, intensity: 0.46 })
-    expect(animating).toBe(false)
-  })
-
-  it('lights a collapsed window from its card, flagged so daylight can soften it', () => {
-    const card = getCollapsedNodeSize()
+  it('knows every window, and leaves the ones where nothing happens dark', () => {
     const tracker = createWallWindowTracker()
     tracker.sync(
       lookup(
-        windowNode(
-          'folded',
-          { kind: 'note', collapsePresentation: { collapsed: true, spaceHidden: false } },
-          { x: 40, y: 60, ...card },
-        ),
-        windowNode('open', { kind: 'note' }),
+        windowNode('shell', { kind: 'terminal' }),
+        windowNode('note', { kind: 'note' }),
+        windowNode('rest', { kind: 'agent', status: 'standby' }),
       ),
       0,
     )
-    const [folded, open] = tracker.resolve(1000, lights).windows
-    expect(folded).toMatchObject({ x: 40, y: 60, ...card, card: true })
-    expect(open!.card).toBe(false)
+    const { windows, animating } = tracker.resolve(1000, lights)
+    expect(windows).toEqual(Array(3).fill({ x: 0, y: 0, width: 300, height: 200 }))
+    expect(animating).toBe(false)
   })
 
-  it('turns waiting agents yellow and failed ones red, and breathes while working', () => {
+  it('lights agents by what they do, whichever provider runs them', () => {
     const tracker = createWallWindowTracker()
     tracker.sync(
       lookup(
@@ -75,106 +58,108 @@ describe('pixel wall windows', () => {
       0,
     )
     const { windows, animating } = tracker.resolve(1000, lights)
-    expect(windows.map(window => window.light?.color)).toEqual([
-      lights.waiting,
-      lights.failed,
-      lights.ai,
+    expect(windows.map(window => [window.light?.color, window.light?.shape])).toEqual([
+      [lights.waiting, 'waiting'],
+      [lights.failed, 'glow'],
+      [lights.working, 'working'],
     ])
     expect(animating).toBe(true)
   })
 
-  it('flares once when an agent finishes, and only on that transition', () => {
+  it('flares when an agent finishes, and only on that transition', () => {
     const tracker = createWallWindowTracker()
     tracker.sync(lookup(windowNode('agent', { kind: 'agent', status: 'running' })), 0)
     tracker.sync(lookup(windowNode('agent', { kind: 'agent', status: 'standby' })), 2000)
-    expect(tracker.resolve(2000, lights).windows[0]!.light?.intensity).toBeCloseTo(1)
-    expect(tracker.resolve(2000, lights).animating).toBe(true)
+    const { windows, animating } = tracker.resolve(2000, lights)
+    expect(windows[0]!.light).toMatchObject({ color: lights.done, intensity: 1 })
+    expect(animating).toBe(true)
     // A window that starts in standby (a reload) does not flare.
     const reloaded = createWallWindowTracker()
     reloaded.sync(lookup(windowNode('agent', { kind: 'agent', status: 'standby' })), 2000)
-    expect(reloaded.resolve(2000, lights).windows[0]!.light?.intensity).toBeCloseTo(0.6)
+    expect(reloaded.resolve(2000, lights).windows[0]!.light).toBeUndefined()
   })
 
-  it('brightens the window whose session produced output and ignores other sessions', () => {
+  it('lights the window whose session produced output and ignores other sessions', () => {
     const tracker = createWallWindowTracker()
     tracker.sync(lookup(windowNode('a', {}), windowNode('b', {})), 0)
     expect(tracker.observeOutput('b-session', 500)).toMatchObject({
       id: 'b',
       center: { x: 150, y: 100 },
-      family: 'shell',
     })
     expect(tracker.observeOutput('missing', 500)).toBeNull()
     const [a, b] = tracker.resolve(500, lights).windows
-    expect(b!.light!.intensity).toBeGreaterThan(a!.light!.intensity)
+    expect(a!.light).toBeUndefined()
+    expect(b!.light).toMatchObject({ color: lights.working, shape: 'glow' })
   })
 
-  it('ignores an agent repaint stream while throttling terminal output and light together', () => {
+  it('ignores an agent repaint stream', () => {
     const tracker = createWallWindowTracker()
     const baseline = createWallWindowTracker()
-    const nodes = lookup(
-      windowNode('agent', { kind: 'agent', status: 'running' }),
-      windowNode('shell', {}),
-    )
+    const nodes = lookup(windowNode('agent', { kind: 'agent', status: 'running' }))
     tracker.sync(nodes, 0)
     baseline.sync(nodes, 0)
-    const field = createRippleField()
-    const emitted: string[] = []
     for (let now = 0; now <= 3040; now += 80) {
-      for (const id of ['agent', 'shell']) {
-        const source = tracker.observeOutput(`${id}-session`, now)
-        if (source && field.emit(source.id, source.center, lights[source.family], now)) {
-          emitted.push(source.id)
-        }
-      }
-      expect(tracker.resolve(now, lights).windows[0]!.light).toEqual(
-        baseline.resolve(now, lights).windows[0]!.light,
-      )
+      expect(tracker.observeOutput('agent-session', now)).toBeNull()
+      expect(tracker.resolve(now, lights)).toEqual(baseline.resolve(now, lights))
     }
-    expect(emitted).toEqual(Array(5).fill('shell'))
-    // Repaints between accepted terminal output signals must not keep recharging the light.
-    const once = createWallWindowTracker()
-    once.sync(lookup(windowNode('shell', {})), 0)
-    once.observeOutput('shell-session', 2880)
-    expect(tracker.resolve(3040, lights).windows[1]!.light).toEqual(
-      once.resolve(3040, lights).windows[0]!.light,
-    )
   })
 
-  it('starts restored windows lit even before measurement, and fades only new identities', () => {
+  it('flashes once for a log that never stops, and again after a silence', () => {
+    const tracker = createWallWindowTracker()
+    tracker.sync(lookup(windowNode('log', {})), 0)
+    const flashes: number[] = []
+    const print = (now: number) => tracker.observeOutput('log-session', now) && flashes.push(now)
+    for (let now = 0; now <= 20_000; now += 400) {
+      print(now)
+    }
+    expect(flashes).toEqual([0])
+    // While it goes on, the canvas around it is dark and asks for no frames.
+    expect(tracker.resolve(20_000, lights)).toEqual({
+      windows: [{ x: 0, y: 0, width: 300, height: 200 }],
+      animating: false,
+    })
+    print(20_000 + OUTPUT_SILENCE_MS - 1)
+    print(20_000 + 2 * OUTPUT_SILENCE_MS)
+    expect(flashes).toEqual([0, 20_000 + 2 * OUTPUT_SILENCE_MS])
+  })
+
+  it('shows restored windows lit at once, and fades only new ones in', () => {
+    const failed = { kind: 'agent', status: 'failed' } as const
+    const level = 0.6
     const tracker = createWallWindowTracker(['restore'])
-    const restored = windowNode('restore', {}, { x: 0, y: 0, width: 0, height: 0 })
+    const restored = windowNode('restore', failed, { x: 0, y: 0, width: 0, height: 0 })
     tracker.sync(lookup(restored), 0)
     restored.measured = { width: 300, height: 200 }
-    tracker.sync(lookup(restored, windowNode('new', {})), 1000)
-    expect(tracker.resolve(1000, lights).windows.map(window => window.light!.intensity)).toEqual([
-      0.46, 0,
-    ])
-    expect(tracker.resolve(1350, lights).windows[1]!.light!.intensity).toBeCloseTo(0.23)
+    tracker.sync(lookup(restored, windowNode('new', failed)), 1000)
+    const intensities = (now: number) =>
+      tracker.resolve(now, lights).windows.map(window => window.light?.intensity ?? 0)
+    expect(intensities(1000)).toEqual([level, 0])
+    expect(intensities(1350)[1]).toBeCloseTo(level / 2)
     expect(tracker.resolve(1700, lights).animating).toBe(false)
     restored.hidden = true
     tracker.sync(lookup(restored), 2000)
     restored.hidden = false
     tracker.sync(lookup(restored), 3000)
-    expect(tracker.resolve(3000, lights).windows[0]!.light!.intensity).toBe(0.46)
+    expect(intensities(3000)[0]).toBe(level)
   })
 
-  it('fades the first new window in an empty canvas, but never an ongoing restore', () => {
+  it('fades in the first new window of an empty canvas, but never an ongoing restore', () => {
     const tracker = createWallWindowTracker([])
     tracker.sync(lookup(), 0)
-    tracker.sync(lookup(windowNode('new', {})), 1000)
-    expect(tracker.resolve(1000, lights).windows[0]!.light!.intensity).toBe(0)
+    tracker.sync(lookup(windowNode('new', { kind: 'agent', status: 'running' })), 1000)
+    expect(tracker.resolve(1000, lights).windows[0]!.light).toBeUndefined()
     tracker.sync(lookup(windowNode('restoring', { kind: 'agent', status: 'restoring' })), 2000)
-    expect(tracker.resolve(2000, lights).windows[0]!.light!.intensity).toBeGreaterThanOrEqual(0.64)
+    expect(tracker.resolve(2000, lights).windows[0]!.light?.intensity).toBeGreaterThan(0.5)
   })
 
   it('does not mistake a restored state becoming ready for a finished run', () => {
     const tracker = createWallWindowTracker()
     tracker.sync(lookup(windowNode('agent', { kind: 'agent', status: 'restoring' })), 0)
     tracker.sync(lookup(windowNode('agent', { kind: 'agent', status: 'standby' })), 1000)
-    expect(tracker.resolve(1000, lights).windows[0]!.light!.intensity).toBe(0.6)
+    expect(tracker.resolve(1000, lights).windows[0]!.light).toBeUndefined()
     tracker.sync(lookup(windowNode('agent', { kind: 'agent', status: 'running' })), 2000)
     tracker.sync(lookup(windowNode('agent', { kind: 'agent', status: 'standby' })), 3000)
-    expect(tracker.resolve(3000, lights).windows[0]!.light!.intensity).toBe(1)
+    expect(tracker.resolve(3000, lights).windows[0]!.light?.intensity).toBe(1)
   })
 
   it('gives working windows stable distinct phases and flashes a live failure only once', () => {
@@ -184,20 +169,22 @@ describe('pixel wall windows', () => {
       windowNode('beta', { kind: 'agent', status: 'running' }),
     )
     tracker.sync(running, 0)
-    const levels = tracker.resolve(600, lights).windows.map(window => window.light!.intensity)
-    expect(levels[0]).not.toBeCloseTo(levels[1]!, 6)
-    tracker
-      .resolve(3000, lights)
-      .windows.forEach((window, index) =>
-        expect(window.light!.intensity).toBeCloseTo(levels[index]!, 10),
-      )
+    const phases = (now: number) =>
+      tracker.resolve(now, lights).windows.map(window => window.light!.phase)
+    expect(phases(600)[0]).not.toBeCloseTo(phases(600)[1]!, 6)
+    expect(phases(3000)).toEqual(phases(600))
     const failed = lookup(windowNode('alpha', { kind: 'agent', status: 'failed' }))
+    const intensity = (now: number | null) =>
+      tracker.resolve(now, lights).windows[0]!.light!.intensity
     tracker.sync(failed, 1000)
-    expect(tracker.resolve(1000, lights).windows[0]!.light!.intensity).toBe(1)
+    expect(intensity(1000)).toBe(1)
     tracker.sync(failed, 2000)
-    expect(tracker.resolve(2250, lights).windows[0]!.light!.intensity).toBeCloseTo(0.925)
+    expect(intensity(1000 + 1500)).toBeCloseTo(0.6)
+    // Motion switched off in between forgets the flash instead of resuming it.
+    tracker.sync(running, 3000)
+    tracker.sync(failed, 4000)
     tracker.resolve(null, lights)
-    expect(tracker.resolve(2300, lights).windows[0]!.light!.intensity).toBe(0.9)
+    expect(intensity(4001)).toBeCloseTo(0.6)
   })
 
   it('holds fixed levels without a clock and forgets windows that are gone', () => {
@@ -211,36 +198,13 @@ describe('pixel wall windows', () => {
 })
 
 describe('pixel wall waiting windows', () => {
-  it('limits sonar and beacons to their respective screen margins', () => {
+  it('are only the ones on screen when a view is given', () => {
     const tracker = createWallWindowTracker()
-    tracker.sync(
-      lookup(
-        windowNode(
-          'work-in',
-          { kind: 'agent', status: 'running' },
-          { x: 1599, y: 0, width: 100, height: 100 },
-        ),
-        windowNode(
-          'work-out',
-          { kind: 'agent', status: 'running' },
-          { x: 1601, y: 0, width: 100, height: 100 },
-        ),
-        windowNode(
-          'wait-in',
-          { kind: 'agent', status: 'waiting' },
-          { x: 1439, y: 0, width: 100, height: 100 },
-        ),
-        windowNode(
-          'wait-out',
-          { kind: 'agent', status: 'waiting' },
-          { x: 1441, y: 0, width: 100, height: 100 },
-        ),
-      ),
-      0,
-    )
+    const waiting = (id: string, x: number) =>
+      windowNode(id, { kind: 'agent', status: 'waiting' }, { x, y: 0, width: 100, height: 100 })
+    tracker.sync(lookup(waiting('in', 1439), waiting('out', 1441)), 0)
     const view = { x: 0, y: 0, width: 600, height: 400, zoom: 0.5 }
-    expect(tracker.working(view).map(window => window.id)).toEqual(['work-in'])
-    expect(tracker.waiting(view).map(window => window.id)).toEqual(['wait-in'])
+    expect(tracker.waiting(view).map(window => window.id)).toEqual(['in'])
   })
 
   it('lists the windows waiting for you with their centres', () => {

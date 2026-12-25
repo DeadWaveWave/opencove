@@ -15,13 +15,16 @@ function isMobileLayout(): boolean {
 /**
  * The primary sidebar's layout. On desktop it is docked or, collapsed, hidden entirely (no
  * rail left behind); the top bar's sidebar button and ⌘B toggle it. Narrow windows open it as a
- * drawer instead.
+ * drawer instead. While there is no project there is nothing to show in it, and the user's choice
+ * stays as it was.
  */
 export function usePrimarySidebar({
+  isAvailable,
   isCollapsed,
   hasBlockingOverlay,
   onTogglePinned,
 }: {
+  isAvailable: boolean
   isCollapsed: boolean
   hasBlockingOverlay: boolean
   onTogglePinned: () => void
@@ -41,12 +44,15 @@ export function usePrimarySidebar({
   }, [close, hasBlockingOverlay])
 
   const toggle = useCallback(() => {
+    if (!isAvailable) {
+      return
+    }
     if (isMobile) {
       setDrawerOpen(previous => !previous)
     } else {
       onTogglePinned()
     }
-  }, [isMobile, onTogglePinned])
+  }, [isAvailable, isMobile, onTogglePinned])
 
   return {
     isMobile,

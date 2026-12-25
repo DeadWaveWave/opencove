@@ -46,7 +46,7 @@ async function enterOverview(page: Page) {
       .locator('.react-flow__viewport')
       .evaluate(element => new DOMMatrixReadOnly(getComputedStyle(element).transform).a)
   for (let step = 0; step < 10; step += 1) {
-    if ((await canvas.getAttribute('data-cove-space-overview')) === 'true') {
+    if ((await canvas.getAttribute('data-cove-lod')) === 'far') {
       return
     }
     const before = await readZoom()
@@ -59,7 +59,7 @@ async function enterOverview(page: Page) {
       throw error
     }
   }
-  await expect(canvas).toHaveAttribute('data-cove-space-overview', 'true')
+  await expect(canvas).toHaveAttribute('data-cove-lod', 'far')
 }
 
 for (const nesting of ['root', 'nested'] as const) {
@@ -102,8 +102,8 @@ for (const nesting of ['root', 'nested'] as const) {
         ),
       ])
       for (const frame of [terminal, note]) {
-        // Dividing DOM rectangles by zoom can differ by floating-point roundoff.
-        const epsilon = 1e-6
+        // Dividing DOM rectangles, whose transforms are single precision, by zoom rounds off.
+        const epsilon = 1e-3
         expect(frame.x).toBeGreaterThanOrEqual(space.x - epsilon)
         expect(frame.y).toBeGreaterThanOrEqual(space.y - epsilon)
         expect(frame.x + frame.width).toBeLessThanOrEqual(space.x + space.width + epsilon)
@@ -121,6 +121,7 @@ for (const nesting of ['root', 'nested'] as const) {
       const compactNote = window.getByTestId(`collapsed-node-${EXPANSION_PEER}`)
       await compactNote.getByTestId('node-expand').click({ button: 'right' })
       await window.getByTestId('workspace-node-close').click()
+      await window.getByTestId('workspace-node-delete-confirm').click()
       await expect(window.locator(`.react-flow__node[data-id="${EXPANSION_PEER}"]`)).toHaveCount(0)
       await shrinkSpace(window, 'right', 750)
       await expect
@@ -132,7 +133,10 @@ for (const nesting of ['root', 'nested'] as const) {
       expect((await readChildSpaceSnapshot(window)).spaces[MOTION_SPACE].height).toBeLessThan(240)
       await expect(window.getByTestId(`workspace-space-label-${MOTION_SPACE}`)).toBeVisible()
       await expect(window.getByTestId(`workspace-space-menu-${MOTION_SPACE}`)).toBeVisible()
-      const controls = await window.locator(spaceSelector).evaluate(element => {
+      // A caption this narrow keeps its actions out of the name's way until it is reached.
+      const caption = window.getByTestId(`workspace-space-caption-${MOTION_SPACE}`)
+      await window.getByTestId(`workspace-space-label-${MOTION_SPACE}`).hover()
+      const controls = await caption.evaluate(element => {
         return Array.from(element.querySelectorAll<HTMLButtonElement>('button')).map(button => {
           const rect = button.getBoundingClientRect()
           const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)
@@ -153,10 +157,7 @@ for (const nesting of ['root', 'nested'] as const) {
       })
       if (nesting === 'nested') {
         await enterOverview(window)
-        await window
-          .locator(spaceSelector)
-          .locator('.workspace-space-region__label-group--left')
-          .hover()
+        await window.getByTestId(`workspace-space-label-${MOTION_SPACE}`).hover()
         await testInfo.attach('compact-child-space-overview-controls', {
           body: await window.screenshot(),
           contentType: 'image/png',

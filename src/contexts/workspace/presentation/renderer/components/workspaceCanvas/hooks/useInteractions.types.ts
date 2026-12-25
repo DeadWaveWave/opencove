@@ -20,6 +20,7 @@ export interface UseWorkspaceCanvasInteractionsParams {
   readIsTrackpadCanvasMode: () => boolean
   focusNodeOnClick: boolean
   focusNodeTargetZoom: number
+  zoomToWindow: (nodeId: string) => void
   websiteWindowsEnabled: boolean
   websiteWindowPasteEnabled: boolean
   reactFlow: ReactFlowInstance<Node<TerminalNodeData>, Edge>

@@ -23,8 +23,6 @@
     :is(
       button.cove-window__action,
       button.workspace-task-creator__action,
-      button.cove-window__segment,
-      button.cove-window__icon-button,
       button.cove-window__heading-close,
       button.cove-select__trigger,
       button.cove-button
@@ -32,8 +30,7 @@
     min-height: 44px;
   }
 
-  :is(.cove-window, .anchored-operation-popover)
-    :is(.cove-window__icon-button, .cove-window__heading-close) {
+  :is(.cove-window, .anchored-operation-popover) :is(.cove-window__heading-close) {
     min-width: 44px;
   }
 
@@ -46,10 +43,6 @@
     ) {
     min-height: 44px;
     font-size: max(16px, calc(13px * var(--cove-ui-font-scale)));
-  }
-
-  .cove-window :is(.cove-window__checkbox, .workspace-task-creator__checkbox) {
-    min-height: 44px;
   }
 }
 

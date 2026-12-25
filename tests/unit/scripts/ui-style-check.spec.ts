@@ -66,7 +66,7 @@ describe('UI style check script', () => {
   it('allows only audited constants in provider protocol files', () => {
     const violations = checkUiStyleFiles([
       {
-        path: 'src/app/renderer/styles/workspace-agent-item.css',
+        path: 'src/app/renderer/styles/agent-provider-icon.css',
         content: `
           .claude { color: rgba(217, 119, 87, 0.96); }
           .new-color { color: rgba(1, 2, 3, 0.5); }

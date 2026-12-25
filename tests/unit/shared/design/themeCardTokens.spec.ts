@@ -15,15 +15,16 @@ describe('collapsed card ramps', () => {
     const ramps = cardRamps(generateFamilyTheme('cove', ap))
     const kinds = CARD_TONES.filter(tone => tone !== 'waiting')
     for (let level = 0; level < 6; level++) {
-      const values = kinds.map(tone => rgbToOklab(ramps[tone].levels[level]!)[0])
+      const values = kinds.map(tone => rgbToOklab(ramps[tone][level]!)[0])
       // sRGB rounding and gamut clipping leave a sliver; the eye sees one density.
       expect(Math.max(...values) - Math.min(...values)).toBeLessThan(0.012)
     }
   })
 
-  it.each(appearances)('rise in contrast with the plate level by level in %s', ap => {
-    for (const ramp of Object.values(cardRamps(generateFamilyTheme('cove', ap)))) {
-      const ratios = ramp.levels.map(color => contrastRatio(color, ramp.plate))
+  it.each(appearances)('rise in contrast with the window slab level by level in %s', ap => {
+    const theme = generateFamilyTheme('cove', ap)
+    for (const ramp of Object.values(cardRamps(theme))) {
+      const ratios = ramp.map(color => contrastRatio(color, theme.roles.plate))
       ratios.slice(1).forEach((ratio, index) => expect(ratio).toBeGreaterThan(ratios[index]!))
     }
   })
@@ -31,18 +32,17 @@ describe('collapsed card ramps', () => {
   it('keeps waiting amber brighter than the kinds, so it stays the call', () => {
     for (const ap of appearances) {
       const ramps = cardRamps(generateFamilyTheme('cove', ap))
-      const amber = rgbToOklab(ramps.waiting.levels[3]!)[0]
-      const kind = rgbToOklab(ramps.ai.levels[3]!)[0]
+      const amber = rgbToOklab(ramps.waiting[3]!)[0]
+      const kind = rgbToOklab(ramps.ai[3]!)[0]
       expect(amber).toBeGreaterThan(kind + 0.1)
     }
   })
 
-  it('emits a full ramp and plate for every tone, and the card chrome, in every theme family', () => {
+  it('emits a full ramp for every tone, and the card chrome, in every theme family', () => {
     for (const family of families) {
       for (const ap of appearances) {
         const tokens = cardRampTokens(generateFamilyTheme(family, ap))
-        expect(Object.keys(tokens)).toHaveLength(CARD_TONES.length * 7 + 4)
-        expect(tokens['--cove-card-waiting-plate']).toMatch(/^rgb\(/)
+        expect(Object.keys(tokens)).toHaveLength(CARD_TONES.length * 6 + 4)
         for (const name of ['shadow', 'shadow-hover', 'edge', 'edge-hover']) {
           expect(tokens[`--cove-card-${name}`]).toMatch(/rgb\(/)
         }

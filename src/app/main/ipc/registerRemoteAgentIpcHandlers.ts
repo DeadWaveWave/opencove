@@ -180,6 +180,8 @@ export function registerRemoteAgentIpcHandlers(options: {
   endpointResolver: ControlSurfaceRemoteEndpointResolver
   ptyRuntime: PtyRuntime
   startupReady?: Promise<void>
+  /** Answers for the agents on this computer; only for a Worker that runs here too. */
+  registerInstalledAgents?: () => void
 }): IpcRegistrationDisposable {
   const waitForStartupApproval = async (): Promise<void> => {
     await options.startupReady
@@ -191,39 +193,43 @@ export function registerRemoteAgentIpcHandlers(options: {
     }
   }
 
-  registerHandledIpc(
-    IPC_CHANNELS.agentListInstalledProviders,
-    async (): Promise<ListInstalledAgentProvidersResult> => ({
-      providers: [...SELECTABLE_AGENT_PROVIDERS],
-      availabilityByProvider: Object.fromEntries(
-        SELECTABLE_AGENT_PROVIDERS.map(provider => [
-          provider,
-          {
+  if (options.registerInstalledAgents) {
+    options.registerInstalledAgents()
+  } else {
+    registerHandledIpc(
+      IPC_CHANNELS.agentListInstalledProviders,
+      async (): Promise<ListInstalledAgentProvidersResult> => ({
+        providers: [...SELECTABLE_AGENT_PROVIDERS],
+        availabilityByProvider: Object.fromEntries(
+          SELECTABLE_AGENT_PROVIDERS.map(provider => [
             provider,
-            command: provider === 'claude-code' ? 'claude' : provider,
-            status: 'available',
-            executablePath: null,
-            source: null,
-            diagnostics: [
-              'Remote agent IPC assumes provider availability is managed by the worker.',
-            ],
-          },
-        ]),
-      ) as ListInstalledAgentProvidersResult['availabilityByProvider'],
-      fetchedAt: new Date().toISOString(),
-    }),
-    { defaultErrorCode: 'common.unexpected' },
-  )
+            {
+              provider,
+              command: provider === 'claude-code' ? 'claude' : provider,
+              status: 'available',
+              executablePath: null,
+              source: null,
+              diagnostics: [
+                'Remote agent IPC assumes provider availability is managed by the worker.',
+              ],
+            },
+          ]),
+        ) as ListInstalledAgentProvidersResult['availabilityByProvider'],
+        fetchedAt: new Date().toISOString(),
+      }),
+      { defaultErrorCode: 'common.unexpected' },
+    )
 
-  registerHandledIpc(
-    IPC_CHANNELS.agentInstallProvider,
-    async () => {
-      throw createAppError('common.unavailable', {
-        debugMessage: 'Agent provider installation is only available on the local desktop host.',
-      })
-    },
-    { defaultErrorCode: 'agent.install_failed' },
-  )
+    registerHandledIpc(
+      IPC_CHANNELS.agentInstallProvider,
+      async () => {
+        throw createAppError('common.unavailable', {
+          debugMessage: 'Agent provider installation is only available on the local desktop host.',
+        })
+      },
+      { defaultErrorCode: 'agent.install_failed' },
+    )
+  }
 
   registerHandledIpc(
     IPC_CHANNELS.agentListSessions,

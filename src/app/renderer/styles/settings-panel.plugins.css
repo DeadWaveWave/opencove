@@ -435,16 +435,11 @@
   }
 }
 
-.settings-plugin-list__actions,
 .settings-plugin-runtime__actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 12px;
-}
-
-.settings-plugin-list__actions {
-  justify-content: flex-end;
 }
 
 .settings-plugin-runtime {

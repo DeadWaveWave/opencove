@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test'
-import { launchApp } from './workspace-canvas.helpers'
+import { clearAndSeedWorkspace, launchApp } from './workspace-canvas.helpers'
 
 test.describe('Issue report', () => {
   test('generates a report from the header dialog', async () => {
     const { electronApp, window } = await launchApp()
 
     try {
+      await clearAndSeedWorkspace(window, [])
       const userDataPath = await electronApp.evaluate(({ app }) => app.getPath('userData'))
       const initialInnerWidth = await window.evaluate(() => window.innerWidth)
       await window.evaluate(
@@ -45,7 +46,8 @@ test.describe('Issue report', () => {
         .poll(async () => await window.evaluate(() => window.innerWidth))
         .not.toBe(initialInnerWidth)
 
-      await window.locator('[data-testid="app-header-report-issue"]').click()
+      await window.getByTestId('app-header-control-center').click()
+      await window.getByTestId('control-center-report-issue').click()
 
       const dialog = window.locator('[data-testid="issue-report-dialog"]')
       await expect(dialog).toBeVisible()

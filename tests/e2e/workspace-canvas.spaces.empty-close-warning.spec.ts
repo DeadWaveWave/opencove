@@ -17,7 +17,7 @@ test.describe('Workspace Canvas - Spaces (Empty Close Warning)', () => {
             height: 220,
             kind: 'note',
             task: {
-              text: 'Keep this visible',
+              text: '',
             },
           },
         ],

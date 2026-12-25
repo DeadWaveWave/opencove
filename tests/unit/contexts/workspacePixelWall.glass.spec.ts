@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { projectWallGlass } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/pixelWall/wallGlass'
+import {
+  projectWallGlass,
+  WALL_SHORE,
+} from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/pixelWall/wallGlass'
 
 describe('pixel wall glass', () => {
   const windows = [
@@ -15,15 +18,26 @@ describe('pixel wall glass', () => {
       12,
     )
     expect(glass.count).toBe(1)
-    expect([...glass.rects.slice(0, 4)]).toEqual([70, 35, 150, 100])
+    // Every side keeps a shore of the same width on screen, so windows never touch the dots.
+    expect([...glass.rects.slice(0, 4)]).toEqual([
+      70 - WALL_SHORE,
+      35 - WALL_SHORE,
+      150 + 2 * WALL_SHORE,
+      100 + 2 * WALL_SHORE,
+    ])
     // The window's corner radius scales with the canvas.
-    expect(glass.radius).toBe(6)
+    expect(glass.radius).toBe(6 + WALL_SHORE)
   })
 
   it('keeps a window that is only partly on screen', () => {
     const glass = projectWallGlass(windows, { x: 300, y: 0, zoom: 1, width: 800, height: 600 }, 12)
     expect(glass.count).toBe(2)
-    expect([...glass.rects.slice(4, 8)]).toEqual([-100, 0, 300, 200])
+    expect([...glass.rects.slice(4, 8)]).toEqual([
+      -100 - WALL_SHORE,
+      -WALL_SHORE,
+      300 + 2 * WALL_SHORE,
+      200 + 2 * WALL_SHORE,
+    ])
   })
 
   it('reuses its buffer and grows it for more windows', () => {

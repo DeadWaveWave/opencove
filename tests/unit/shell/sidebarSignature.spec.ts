@@ -129,6 +129,7 @@ const READS: Row[] = [
     }),
   },
   { field: 'agent status', change: withAgent({ status: 'running' }) },
+  { field: 'an agent that failed', change: withAgent({ status: 'failed' }) },
   {
     field: 'agent blocked reason',
     change: withAgent({

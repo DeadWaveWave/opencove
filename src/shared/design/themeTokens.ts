@@ -3,7 +3,7 @@
  * tokens, every v1 public token so installed plugin themes keep resolving, and the host tokens
  * that replace the standard theme's literal colours.
  */
-import type { Rgb } from './oklch'
+import { mixOver, oklch, type Rgb } from './oklch'
 import { hostTokens } from './themeHostTokens'
 import { cardRampTokens } from './themeCardTokens'
 import { statusPillTokens } from './themeStatusTokens'
@@ -31,7 +31,8 @@ export const PIXEL_CYAN_STEP = { dark: 8, light: 9 } as const
 const hex = (c: Rgb): string => `#${c.map(v => v.toString(16).padStart(2, '0')).join('')}`
 const rgba = (c: Rgb, alpha: number): string => `rgb(${c[0]} ${c[1]} ${c[2]} / ${alpha})`
 const percent = (alpha: number): string => `${Math.round(alpha * 100)}%`
-const kebab = (key: AnsiKey): string => key.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)
+const ansiToken = (key: AnsiKey): string =>
+  `--cove-terminal-ansi-${key.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)}`
 
 /** Opaque role colours. Tokens and the contrast tests both read these, so they cannot drift apart. */
 export interface RoleColors {
@@ -62,15 +63,14 @@ export function resolveRoleColors(theme: GeneratedTheme): RoleColors {
     frame,
     text: n[11]!,
     textMuted: n[10]!,
-    // Tertiary metadata only; placeholders and body copy use muted text or stronger.
-    textFaint: n[9]!,
+    // Branches, times, placeholders and older lines, at 11px: still text to read. Step 10 is far too
+    // light for that on paper, so there it is halfway to the muted ink.
+    textFaint: dark ? n[9]! : mixOver(n[10]!, 0.5, n[9]!),
     accent: a[8]!,
     accentText: a[10]!,
     onAccent: theme.roles.onAccent,
     focusRing: dark ? a[8]! : a[10]!,
-    // Terminals read on their kind's plate: this is the shell's, and an agent window picks the
-    // AI plate (terminal-node.css).
-    terminalBackground: theme.kindPlates.shell,
+    terminalBackground: theme.roles.plate,
     terminalForeground: n[11]!,
     terminalCursor: dark ? a[8]! : a[10]!,
   }
@@ -99,15 +99,19 @@ export function themeTokens(theme: GeneratedTheme): ThemeTokens {
   const glass = GLASS[ap]
   const frameStep = dark ? 'var(--cove-neutral-2)' : 'var(--cove-neutral-1)'
   const ink = theme.neutral[11]!
-  const shadow = dark ? rgba([0, 0, 0], 0.4) : rgba(ink, 0.14)
-  const shadowHover = dark ? rgba([0, 0, 0], 0.46) : rgba(ink, 0.18)
+  const nodeShadow = (depth: 0 | 1) =>
+    [
+      `inset 0 1px 0 rgb(255 255 255 / ${dark ? 0.035 : 0.8})`,
+      `0 1px 2px ${dark ? rgba([0, 0, 0], 0.5) : rgba(ink, 0.05)}`,
+      depth === 0
+        ? `0 10px 28px -6px ${dark ? rgba([0, 0, 0], 0.62) : rgba(ink, 0.14)}`
+        : `0 22px 56px -8px ${dark ? rgba([0, 0, 0], 0.8) : rgba(ink, 0.24)}`,
+    ].join(', ')
   const glassOf = (alpha: string) => `color-mix(in srgb, ${frameStep} ${alpha}, transparent)`
   // Constant mixes are emitted as computed colours; only runtime-tunable glass stays color-mix().
   const inkOverlay = (amount: number) => rgba(ink, amount / 100)
 
-  const ansi = Object.fromEntries(
-    ANSI_KEYS.map(key => [`--cove-terminal-ansi-${kebab(key)}`, hex(theme.ansi[key])]),
-  )
+  const ansi = Object.fromEntries(ANSI_KEYS.map(key => [ansiToken(key), hex(theme.ansi[key])]))
   const labels = Object.fromEntries(
     (Object.keys(LABEL_HUES) as Array<keyof typeof LABEL_HUES>).map(id => [
       `--cove-label-${id}`,
@@ -121,31 +125,22 @@ export function themeTokens(theme: GeneratedTheme): ThemeTokens {
     ...kindTokens(theme),
     '--cove-status-waiting': hex(theme.amber[8]!),
     '--cove-status-failed': hex(theme.red[8]!),
+    // Light, not text: the step of amber that reads as a line on paper is mustard as a glow.
+    '--cove-wall-light-waiting': dark ? 'var(--cove-status-waiting)' : hex(oklch(0.72, 0.16, 70)),
     ...statusPillTokens(theme),
     ...cardRampTokens(theme),
     '--cove-label-gray': hex(theme.neutral[8]!),
     ...labels,
-    '--cove-glass-frame': percent(glass.frame),
     '--cove-glass-chrome': percent(glass.chrome),
     '--cove-glass-sheet': percent(glass.sheet),
     '--cove-glass-acrylic': percent(glass.acrylic),
-    '--cove-glass-far-tint': percent(glass.farTint),
-    '--cove-glass-sheen': `rgb(255 255 255 / ${glass.sheen})`,
-    '--cove-glass-rim-hi': `rgb(255 255 255 / ${glass.rimHi})`,
-    '--cove-glass-rim-lo': `rgb(255 255 255 / ${glass.rimLo})`,
-    // Drawn once at startup (bootstrap/installGlassGrain.ts); glass has no grain until then.
+    // Drawn once at startup (bootstrap/installGlassGrain.ts); there is no grain until then.
     '--cove-glass-grain': `var(--cove-glass-grain-${ap}, none)`,
     '--cove-pixel-spot': hex(theme.pixel.spot),
     '--cove-pixel-cell': hex(theme.pixel.cell),
-    '--cove-pixel-gap': hex(theme.pixel.gap),
-    // A pixel control's bevel (ui-pixel.css): lit along its top, shaded along its bottom.
-    '--cove-pixel-light': rgba([255, 255, 255], 0.2),
-    '--cove-pixel-shade': rgba([0, 0, 0], 0.24),
+    '--cove-pixel-dot': hex(theme.pixel.dot),
     ...Object.fromEntries(
-      theme.pixel.clouds.map((c, i) => [`--cove-pixel-cloud-${i + 1}`, hex(c)]),
-    ),
-    ...Object.fromEntries(
-      theme.pixel.sparks.map((c, i) => [`--cove-pixel-spark-${i + 1}`, hex(c)]),
+      theme.pixel.currents.map((c, i) => [`--cove-pixel-current-${i + 1}`, hex(c)]),
     ),
 
     // v1 public tokens (plugin theme contract).
@@ -167,13 +162,10 @@ export function themeTokens(theme: GeneratedTheme): ThemeTokens {
     '--cove-accent-text': hex(roles.accentText),
     '--cove-accent-foreground': hex(roles.onAccent),
     '--cove-focus-ring': hex(roles.focusRing),
-    '--cove-node-surface': glassOf('var(--cove-glass-frame)'),
-    // Window content sits on a solid plate, so the wall never shows through what is being read.
-    // This is the theme's own; each window picks its kind's (`--cove-kind-*-plate`). It has no
-    // edge of its own: it melts into the glass frame on every side (window-plate.css).
-    '--cove-reading-plate': hex(theme.roles.plate),
+    // Windows are solid, so the canvas never shows through what is being read.
+    '--cove-node-surface': hex(theme.roles.plate),
     '--cove-node-header-surface': 'transparent',
-    '--cove-node-border': inkOverlay(dark ? 14 : 16),
+    '--cove-node-border': inkOverlay(dark ? 9 : 12),
     '--cove-terminal-background': hex(roles.terminalBackground),
     '--cove-terminal-foreground': hex(roles.terminalForeground),
     '--cove-terminal-cursor': hex(roles.terminalCursor),
@@ -183,24 +175,22 @@ export function themeTokens(theme: GeneratedTheme): ThemeTokens {
     '--cove-pixel-blue': 'var(--cove-kind-knowledge-solid)',
     '--cove-pixel-cyan': `var(--cove-accent-${PIXEL_CYAN_STEP[ap] + 1})`,
     '--cove-pixel-mint': 'var(--cove-kind-shell-solid)',
-    // Lit glass (Tide prototype): a sheen fading down from the top edge over the grain, and a
-    // specular rim lit from the top left. Reduced transparency zeroes all three.
-    '--cove-node-background-image':
-      'linear-gradient(180deg, var(--cove-glass-sheen), transparent 30%), var(--cove-glass-grain)',
-    '--cove-node-rim':
-      'linear-gradient(162deg, var(--cove-glass-rim-hi), var(--cove-glass-rim-lo) 30%, transparent 54%, var(--cove-glass-rim-lo))',
-    '--cove-chrome-background-image':
-      'linear-gradient(180deg, var(--cove-glass-sheen), transparent 60%), var(--cove-glass-grain)',
-    '--cove-node-shadow': `0 10px 28px ${shadow}`,
-    '--cove-node-shadow-hover': `0 14px 36px ${shadowHover}`,
-    '--cove-node-shadow-focus': `0 0 0 1px var(--cove-focus-ring), 0 10px 28px ${shadow}`,
+    '--cove-node-background-image': 'none',
+    // A lit top edge, a contact shadow and one soft drop. Focus only deepens the drop: the hairline
+    // carries the state (node-color-identity.css).
+    '--cove-node-shadow': nodeShadow(0),
+    '--cove-node-shadow-hover': nodeShadow(0),
+    '--cove-node-shadow-focus': nodeShadow(1),
+    '--cove-node-border-focus': inkOverlay(dark ? 24 : 30),
+    '--cove-node-focus-veil': dark ? 'rgb(255 255 255 / 0.014)' : 'transparent',
     '--cove-node-header-border': inkOverlay(8),
     // Glass is pre-composited over the wall; headers no longer pay for a backdrop filter.
     '--cove-pixel-header-filter': 'none',
-    '--cove-space-surface': inkOverlay(2),
-    '--cove-space-border': 'var(--cove-neutral-6)',
+    // A veil over the dots, not a tint: windows in a Space sit on a calm plane, light goes around it.
+    '--cove-space-surface': rgba(theme.neutral[dark ? 0 : 2]!, 0.66),
+    '--cove-space-border': inkOverlay(dark ? 7 : 10),
     '--cove-space-shadow': 'none',
-    '--cove-space-caption-surface': 'var(--cove-surface)',
+    '--cove-space-caption-surface': 'color-mix(in srgb, var(--cove-neutral-1) 94%, transparent)',
 
     ...hostTokens(theme),
   }
@@ -209,6 +199,7 @@ export function themeTokens(theme: GeneratedTheme): ThemeTokens {
 /** Tokens a dark terminal window re-declares (the shell may be light when terminals are forced dark). */
 const TERMINAL_SCOPE_TOKENS = [
   '--cove-node-border',
+  '--cove-node-border-focus',
   '--cove-node-header-border',
   '--cove-node-shadow-color',
   '--cove-node-selection-border',
@@ -226,31 +217,17 @@ const TERMINAL_SCOPE_TOKENS = [
   '--cove-border-subtle',
   '--cove-field',
   '--cove-surface-hover',
-  // The plates a terminal window picks its colour from (terminal-node.css).
-  '--cove-kind-shell-plate',
-  '--cove-kind-ai-plate',
-  '--cove-kind-neutral-plate',
-] as const
+  ...ANSI_KEYS.map(ansiToken),
+]
 
-/**
- * A dark theme's palette for dark terminal windows, resolved so it holds under a light shell.
- * The frame keeps following the shell's window glass; a light shell overrides it separately.
- */
+/** A dark theme's palette for dark terminal windows, resolved so it holds under a light shell. */
 export function terminalScopeTokens(darkTheme: GeneratedTheme): ThemeTokens {
   const tokens = themeTokens(darkTheme)
   const resolve = (value: string): string => {
     const reference = /^var\((--cove-[a-z0-9-]+)\)$/.exec(value)
     return reference ? resolve(tokens[reference[1]!]!) : value
   }
-  // The frame follows the shell's glass; the terminal colour is the window kind's plate, picked
-  // on the window from the dark plates below (terminal-node.css), and the shell's where none is.
-  const follows: Partial<Record<(typeof TERMINAL_SCOPE_TOKENS)[number], string>> = {
-    '--cove-terminal-node-surface': 'var(--cove-node-surface)',
-    '--cove-terminal-background': `var(--cove-terminal-kind-plate, ${resolve(tokens['--cove-kind-shell-plate']!)})`,
-  }
-  return Object.fromEntries(
-    TERMINAL_SCOPE_TOKENS.map(name => [name, follows[name] ?? resolve(tokens[name]!)]),
-  )
+  return Object.fromEntries(TERMINAL_SCOPE_TOKENS.map(name => [name, resolve(tokens[name]!)]))
 }
 
 const GENERATED_HEADER =
@@ -264,9 +241,8 @@ const rule = (selector: string, tokens: ThemeTokens): string =>
 const DARK_TERMINAL = ".terminal-node[data-cove-terminal-node-theme='dark']"
 
 /**
- * The blocks one generated theme needs under `root`: a block per appearance, the dark palette for
- * dark terminal windows, and, under a light shell, an opaque dark frame that keeps their light
- * title readable.
+ * The blocks one generated theme needs under `root`: a block per appearance and the dark palette
+ * for dark terminal windows.
  */
 function themeBlocks(
   root: string,
@@ -276,15 +252,7 @@ function themeBlocks(
   const blocks = appearances.map(appearance =>
     rule(`${root}[data-cove-theme='${appearance}']`, themeTokens(generate(appearance))),
   )
-  const dark = generate('dark')
-  blocks.push(rule(`${root} ${DARK_TERMINAL}`, terminalScopeTokens(dark)))
-  if (appearances.includes('light')) {
-    blocks.push(
-      rule(`${root}[data-cove-theme='light'] ${DARK_TERMINAL}`, {
-        '--cove-terminal-node-surface': rgba(dark.neutral[1]!, 0.94),
-      }),
-    )
-  }
+  blocks.push(rule(`${root} ${DARK_TERMINAL}`, terminalScopeTokens(generate('dark'))))
   return blocks
 }
 

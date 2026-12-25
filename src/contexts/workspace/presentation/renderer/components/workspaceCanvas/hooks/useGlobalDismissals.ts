@@ -1,16 +1,17 @@
 import { useEffect, type RefObject } from 'react'
 
+/** A click into what a window holds (a terminal, a text field) ends the selection. */
 export function useWorkspaceCanvasGlobalDismissals({
   canvasRef,
-  selectedNodeCount,
+  hasSelection,
   clearNodeSelection,
 }: {
   canvasRef: RefObject<HTMLDivElement | null>
-  selectedNodeCount: number
+  hasSelection: boolean
   clearNodeSelection: () => void
 }): void {
   useEffect(() => {
-    if (selectedNodeCount === 0) {
+    if (!hasSelection) {
       return
     }
 
@@ -113,5 +114,5 @@ export function useWorkspaceCanvasGlobalDismissals({
     return () => {
       window.removeEventListener('click', handleWindowClick, true)
     }
-  }, [canvasRef, clearNodeSelection, selectedNodeCount])
+  }, [canvasRef, clearNodeSelection, hasSelection])
 }

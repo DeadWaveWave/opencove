@@ -85,28 +85,25 @@ describe('output ripples', () => {
   })
 })
 
-describe('Tide wave shapes', () => {
+describe('wave shapes', () => {
   it.each([
     ['output', 1100, 240, 30, 0.85],
     ['sonar', 1600, 200, 44, 0.45],
-    ['beacon', 1300, 150, 28, 0.9],
+    ['beacon', 1800, 170, 30, 0.7],
     ['complete', 2100, 860, 56, 1],
     ['crest', 2100, 900, 22, 0.95],
     ['fail', 820, 190, 26, 0.95],
-  ] as const)(
-    '%s follows the prototype radius, amplitude and lifetime',
-    (type, duration, reach, width, amp) => {
-      const field = createRippleField()
-      field.emit(`${type}:a`, { x: 100, y: 200 }, red, 1000, { type, initialRadius: 70 })
-      for (const t of [0, 0.25, 0.5, 0.75, 0.99]) {
-        const wave = field.sample(1000 + t * duration)[0]!
-        expect(wave.radius).toBeCloseTo(70 + reach * (1 - (1 - t) ** 2.2), 10)
-        expect(wave.strength).toBeCloseTo(amp * (1 - t) ** 1.5, 10)
-        expect(wave.band).toBe(width)
-      }
-      expect(field.sample(1000 + duration)).toEqual([])
-    },
-  )
+  ] as const)('%s grows, fades and ends as designed', (type, duration, reach, width, amp) => {
+    const field = createRippleField()
+    field.emit(`${type}:a`, { x: 100, y: 200 }, red, 1000, { type, initialRadius: 70 })
+    for (const t of [0, 0.25, 0.5, 0.75, 0.99]) {
+      const wave = field.sample(1000 + t * duration)[0]!
+      expect(wave.radius).toBeCloseTo(70 + reach * (1 - (1 - t) ** 2.2), 10)
+      expect(wave.strength).toBeCloseTo(amp * (1 - t) ** 1.5, 10)
+      expect(wave.band).toBe(width)
+    }
+    expect(field.sample(1000 + duration)).toEqual([])
+  })
 
   it('keeps completion and crest when a full field receives a finished run', () => {
     const field = createRippleField()

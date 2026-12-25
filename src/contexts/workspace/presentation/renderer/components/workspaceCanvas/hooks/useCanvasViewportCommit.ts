@@ -1,7 +1,9 @@
 import { useLayoutEffect } from 'react'
 import { useStoreApi } from '@xyflow/react'
-import { useCanvasDocumentCommands } from '../../../store/canvasStoreContext'
+import { useCanvasDocumentCommands, useReadCanvasDocument } from '../../../store/canvasStoreContext'
 import { CANVAS_PENDING_WRITES_FLUSH_EVENT } from '../../../utils/persistence/pendingWritesFlushEvent'
+import { toCameraView } from '../cameraFraming'
+import { recordSettledCamera } from '../cameraHistory'
 import { VIEWPORT_INTERACTION_SETTLE_MS } from '../constants'
 
 /**
@@ -13,10 +15,19 @@ import { VIEWPORT_INTERACTION_SETTLE_MS } from '../constants'
  * layout effect, so that on a switch A's cleanup runs before B's entry moves the camera: A's camera
  * is written to A, and A's timer dies with A's session. The timer and the last camera are
  * effect-local; nothing here is a ref.
+ *
+ * Being the one place that sees the camera come to rest, it also records it for back and forward.
  */
-export function useCanvasViewportCommit({ suspended }: { suspended: boolean }): void {
+export function useCanvasViewportCommit({
+  workspaceId,
+  suspended,
+}: {
+  workspaceId: string
+  suspended: boolean
+}): void {
   const flowStore = useStoreApi()
   const { commitViewport } = useCanvasDocumentCommands()
+  const readDocument = useReadCanvasDocument()
 
   useLayoutEffect(() => {
     let timer: number | null = null
@@ -27,8 +38,19 @@ export function useCanvasViewportCommit({ suspended }: { suspended: boolean }): 
         window.clearTimeout(timer)
       }
       timer = null
-      const [x, y, zoom] = flowStore.getState().transform
-      commitViewport({ x, y, zoom }, { flush })
+      const { transform, width, height } = flowStore.getState()
+      const [x, y, zoom] = transform
+      const viewport = { x, y, zoom }
+      if (width > 0 && height > 0) {
+        const size = { width, height }
+        recordSettledCamera(
+          workspaceId,
+          toCameraView(viewport, size),
+          toCameraView(readDocument().viewport, size),
+          size,
+        )
+      }
+      commitViewport(viewport, { flush })
     }
 
     // React Flow replaces `transform` on every d3 `zoom` event, an equal camera included (the
@@ -60,5 +82,5 @@ export function useCanvasViewportCommit({ suspended }: { suspended: boolean }): 
         commit(false)
       }
     }
-  }, [flowStore, commitViewport, suspended])
+  }, [flowStore, commitViewport, readDocument, suspended, workspaceId])
 }
