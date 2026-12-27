@@ -20,7 +20,6 @@ import {
 } from '../../../../shared/errors/terminalSpawnError'
 import { toFileUri } from '../../../../contexts/filesystem/domain'
 import type { AgentProviderRegistry } from '../../../../contexts/agent/application/services/AgentProviderRegistry'
-import { captureGeminiSessionDiscoveryCursor } from '../../../../contexts/agent/infrastructure/cli/AgentSessionLocatorProviders'
 import {
   normalizeAgentSettings,
   resolveAgentExecutablePathOverride,
@@ -56,9 +55,10 @@ import {
   describeAgentLaunchError,
   logAgentLaunchError,
   logAgentLaunchInfo,
-} from '../../diagnostics/agentLaunchRuntimeDiagnostics'
+} from '../../../../shared/diagnostics/agentLaunchRuntimeDiagnostics'
 import { registerSessionAgentWatcherHandlers } from './sessionAgentWatcherHandlers'
 import { prepareAgentLaunch } from './prepareAgentLaunch'
+import type { assertAgentExecutablePresent } from './agentLaunchExecutablePreflight'
 import { rollbackAgentLaunchArtifacts } from '../../../../contexts/agent/application/services/AgentLaunchArtifactOwner'
 import {
   admitLaunchProvider,
@@ -76,6 +76,11 @@ export function registerSessionHandlers(
     ptyRuntime: MultiEndpointPtyRuntime
     ptyStreamHub: PtyStreamHub
     topology: WorkerTopologyStore
+    /**
+     * Refuses a launch whose program the PTY cannot start (agentLaunchExecutablePreflight.ts);
+     * the Worker wires it, a runtime double that spawns nothing leaves it out.
+     */
+    assertAgentExecutable?: typeof assertAgentExecutablePresent
     restoreTerminalSession?: (input: {
       nodeId: string
       sessionId: string
@@ -323,11 +328,16 @@ export function registerSessionHandlers(
           env: resolvedSpawn.env,
         }),
       )
+      if (!testStub && deps.assertAgentExecutable) {
+        await deps
+          .assertAgentExecutable({
+            provider,
+            command: executablePathOverride?.trim() || launchCommand.command,
+            spawn: resolvedSpawn,
+          })
+          .catch(error => rollbackAgentLaunchArtifacts(error, managedLaunch.artifacts))
+      }
       const publicCommand = getPublicTerminalSpawnCommand(resolvedSpawn)
-      const geminiDiscoveryCursor =
-        provider === 'gemini' && mode === 'new' && !resumeSessionId
-          ? await captureGeminiSessionDiscoveryCursor(workingDirectory).catch(() => null)
-          : undefined
 
       const spawnCols = payload.cols ?? 80
       const spawnRows = payload.rows ?? 24
@@ -393,7 +403,6 @@ export function registerSessionHandlers(
         launchMode: mode,
         resumeSessionId: managedLaunch.plan.resumeSessionId,
         startedAtMs,
-        ...(geminiDiscoveryCursor !== undefined ? { geminiDiscoveryCursor } : {}),
         opencodeBaseUrl: opencodeServer
           ? `http://${opencodeServer.hostname}:${String(opencodeServer.port)}`
           : null,
@@ -417,7 +426,6 @@ export function registerSessionHandlers(
         startedAtMs,
         ...publicCommand,
         launchMode: mode,
-        ...(geminiDiscoveryCursor !== undefined ? { geminiDiscoveryCursor } : {}),
         route: { kind: 'local' },
       }
 

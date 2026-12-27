@@ -1,6 +1,6 @@
 import type { StandardWindowSizeBucket } from '../../../settings/domain/agentSettings'
 import type { Size } from '../workspaceNodeSizing'
-import { computeSpaceRectFromNodes } from '../workspaceSpaceLayout'
+import { computeSpaceRectFromNodes, SPACE_CAPTION_CLEARANCE_PX } from '../workspaceSpaceLayout'
 import { computeBoundingRect, snapDown, type Rect } from './workspaceArrange.flowPacking'
 import type { PlacementCandidate } from './workspaceArrange.canvasPacking'
 import {
@@ -8,6 +8,7 @@ import {
   resolveAspectPenalty,
   resolveCanvasSectionPlacementCandidates,
   resolveSectionWrapWidthCandidates,
+  resolveViewportFitExtent,
   translatePlacementCandidate,
 } from './workspaceArrange.canvasPacking'
 import {
@@ -37,11 +38,168 @@ import {
   WORKSPACE_CANONICAL_GUTTER_PX,
 } from '../workspaceNodeSizing'
 import { normalizeWorkspaceNodesToCanonicalSizing } from './workspaceArrange.canonicalSizing'
+import { arrangeWithCardBlocks, resolveArrangeSpaceMinSize } from './workspaceArrange.cardBlocks'
 import { MAX_GRID_COLUMNS } from './workspaceArrange.gridPacking'
 
 const SECTION_PACKING_ASPECT_EPSILON = 0.01
+/**
+ * How much smaller a side-by-side composition must make the canvas before it replaces the default
+ * reading order (Spaces above root windows): its fit extent is scored this much larger.
+ */
+const SIDE_BY_SIDE_COMPOSITION_PENALTY = 1.1
 
+type CanvasComposition = 'stacked' | 'sideBySide'
+
+interface ScoredCanvasComposition {
+  spaceCandidate: PlacementCandidate
+  rootCandidate: PlacementCandidate
+  rootOffset: { x: number; y: number }
+  bounding: Rect
+  score: number
+  area: number
+  aspectPenalty: number
+}
+
+/**
+ * Picks how the Space section and the root-window section are packed and composed. A layout is
+ * scored by the zoom that fits it in the viewport (its fit extent), then by the area it spans, so a
+ * frame whose aspect matches the viewport but stands mostly empty no longer wins.
+ */
+function resolveBestCanvasComposition({
+  spaceCandidates,
+  rootCandidates,
+  start,
+  sectionGap,
+  targetAspect,
+}: {
+  spaceCandidates: PlacementCandidate[]
+  rootCandidates: PlacementCandidate[]
+  start: { x: number; y: number }
+  sectionGap: number
+  targetAspect: number
+}): {
+  spacePlacements: Map<string, { x: number; y: number }>
+  rootPlacements: Map<string, { x: number; y: number }>
+} | null {
+  let best: ScoredCanvasComposition | null = null
+
+  for (const spaceCandidate of spaceCandidates) {
+    const spaceSize = spaceCandidate.bounding
+    const hasSpaces = spaceSize.width > 0 && spaceSize.height > 0
+
+    for (const rootCandidate of rootCandidates) {
+      const rootSize = rootCandidate.bounding
+      const hasRoots = rootSize.width > 0 && rootSize.height > 0
+      const compositions: CanvasComposition[] =
+        hasSpaces && hasRoots ? ['stacked', 'sideBySide'] : ['stacked']
+
+      for (const composition of compositions) {
+        const rootOffset =
+          !hasSpaces || !hasRoots
+            ? { x: 0, y: 0 }
+            : composition === 'stacked'
+              ? { x: 0, y: spaceSize.height + sectionGap }
+              : { x: spaceSize.width + sectionGap, y: 0 }
+        const bounding = computeBoundingRect([
+          ...(hasSpaces
+            ? [{ ...spaceSize, x: start.x + spaceSize.x, y: start.y + spaceSize.y }]
+            : []),
+          ...(hasRoots
+            ? [
+                {
+                  ...rootSize,
+                  x: start.x + rootOffset.x + rootSize.x,
+                  y: start.y + rootOffset.y + rootSize.y,
+                },
+              ]
+            : []),
+        ]) ?? { x: start.x, y: start.y, width: 0, height: 0 }
+        const fitExtent = resolveViewportFitExtent(bounding, targetAspect)
+        const scored: ScoredCanvasComposition = {
+          spaceCandidate,
+          rootCandidate,
+          rootOffset,
+          bounding,
+          score:
+            composition === 'sideBySide' ? fitExtent * SIDE_BY_SIDE_COMPOSITION_PENALTY : fitExtent,
+          area: bounding.width * bounding.height,
+          aspectPenalty: resolveAspectPenalty(
+            bounding.height > 0 ? bounding.width / bounding.height : Number.POSITIVE_INFINITY,
+            targetAspect,
+          ),
+        }
+
+        if (!best || compareCanvasCompositions(scored, best) < 0) {
+          best = scored
+        }
+      }
+    }
+  }
+
+  if (!best) {
+    return null
+  }
+
+  return {
+    spacePlacements: translatePlacementCandidate(best.spaceCandidate, start).placements,
+    rootPlacements: translatePlacementCandidate(best.rootCandidate, {
+      x: start.x + best.rootOffset.x,
+      y: start.y + best.rootOffset.y,
+    }).placements,
+  }
+}
+
+function compareCanvasCompositions(
+  left: ScoredCanvasComposition,
+  right: ScoredCanvasComposition,
+): number {
+  if (left.score !== right.score) {
+    return left.score - right.score
+  }
+
+  if (left.area !== right.area) {
+    return left.area - right.area
+  }
+
+  if (Math.abs(left.aspectPenalty - right.aspectPenalty) > SECTION_PACKING_ASPECT_EPSILON) {
+    return left.aspectPenalty - right.aspectPenalty
+  }
+
+  if (left.bounding.height !== right.bounding.height) {
+    return left.bounding.height - right.bounding.height
+  }
+
+  return left.bounding.width - right.bounding.width
+}
+
+/**
+ * Arranges the root canvas: its Spaces as blocks and its own windows. The collapsed windows in
+ * `cardNodeIds` take part as cards: the root's own as one block (workspaceArrange.cardBlocks).
+ */
 export function arrangeWorkspaceCanvas<
+  N extends WorkspaceArrangeNode,
+  S extends WorkspaceArrangeSpace,
+>(
+  input: Parameters<typeof arrangeWorkspaceCanvasLayout<N, S>>[0] & {
+    cardNodeIds?: ReadonlySet<string>
+  },
+): WorkspaceArrangeResult<N, S> {
+  const { cardNodeIds, ...layout } = input
+  return arrangeWithCardBlocks(
+    {
+      nodes: layout.nodes,
+      spaces: layout.spaces,
+      cardNodeIds,
+      scope: { kind: 'root' },
+      alignCanonicalSizes: resolveArrangeStyle(layout.style).alignCanonicalSizes,
+      standardWindowSizeBucket: layout.standardWindowSizeBucket,
+    },
+    (nodes, spaces) => arrangeWorkspaceCanvasLayout({ ...layout, nodes, spaces }),
+  )
+}
+
+/** The arrange of the root canvas, every window at the size its data gives. */
+export function arrangeWorkspaceCanvasLayout<
   N extends WorkspaceArrangeNode,
   S extends WorkspaceArrangeSpace,
 >({
@@ -101,15 +259,18 @@ export function arrangeWorkspaceCanvas<
       return space
     }
 
-    const required = computeSpaceRectFromNodes([
-      ...ownedNodes.map(node => ({
-        x: node.position.x,
-        y: node.position.y,
-        width: node.data.width,
-        height: node.data.height,
-      })),
-      ...childRects,
-    ])
+    const required = computeSpaceRectFromNodes(
+      [
+        ...ownedNodes.map(node => ({
+          x: node.position.x,
+          y: node.position.y,
+          width: node.data.width,
+          height: node.data.height,
+        })),
+        ...childRects,
+      ],
+      resolveArrangeSpaceMinSize(ownedNodes, childRects.length),
+    )
 
     if (!space.rect) {
       didSpaceFitChange = true
@@ -130,11 +291,23 @@ export function arrangeWorkspaceCanvas<
     return { ...space, rect: nextRect }
   })
 
-  const spaceItems = createArrangeItemsForCanvasSpaces({
+  // Empty Spaces go last. A Space's caption straddles its top edge, so a Space keeps a caption's
+  // room below it: the Space under it does not touch it.
+  const isEmptySpace = (id: string): boolean =>
+    (fittedSpaces.find(space => space.id === id)?.nodeIds.length ?? 0) === 0 &&
+    (tree.childrenById.get(id)?.length ?? 0) === 0
+  const orderedSpaceItems = createArrangeItemsForCanvasSpaces({
     nodes: nodesWithStandardSizing,
     spaces: fittedSpaces.filter(isRootSpace),
     order: resolvedStyle.order,
   })
+  const spaceItems = [
+    ...orderedSpaceItems.filter(item => !isEmptySpace(item.id)),
+    ...orderedSpaceItems.filter(item => isEmptySpace(item.id)),
+  ].map(item => ({
+    ...item,
+    rect: { ...item.rect, height: item.rect.height + SPACE_CAPTION_CLEARANCE_PX },
+  }))
   const rootGroups = createWorkspaceArrangeSemanticGroups({
     nodes: nodesWithStandardSizing.filter(node => rootNodeIdSet.has(node.id)),
     order: resolvedStyle.order,
@@ -294,91 +467,13 @@ export function arrangeWorkspaceCanvas<
 
     return dedupePlacementCandidates(candidates)
   })()
-  const bestCanvasLayout = (() => {
-    const candidates: Array<{
-      spaceCandidate: PlacementCandidate
-      rootCandidate: PlacementCandidate
-      spacePlacements: Map<string, { x: number; y: number }>
-      rootPlacements: Map<string, { x: number; y: number }>
-      bounding: Rect
-      area: number
-      aspectPenalty: number
-      composition: 'horizontal' | 'vertical'
-    }> = []
-
-    for (const spaceCandidate of relativeSpaceCandidates) {
-      const hasSpaces = spaceCandidate.bounding.width > 0 && spaceCandidate.bounding.height > 0
-
-      for (const rootCandidate of relativeRootCandidates) {
-        const hasRoots = rootCandidate.bounding.width > 0 && rootCandidate.bounding.height > 0
-        const compositions: Array<{
-          composition: 'horizontal' | 'vertical'
-          rootOffset: { x: number; y: number }
-        }> = [
-          {
-            // Keep spaces above root windows so the canvas reads top-down: spaces then roots.
-            composition: 'vertical',
-            rootOffset: {
-              x: 0,
-              y: hasSpaces && hasRoots ? spaceCandidate.bounding.height + sectionGap : 0,
-            },
-          },
-        ]
-
-        for (const { composition, rootOffset } of compositions) {
-          const absoluteSpaceCandidate = translatePlacementCandidate(spaceCandidate, start)
-          const absoluteRootCandidate = translatePlacementCandidate(rootCandidate, {
-            x: start.x + rootOffset.x,
-            y: start.y + rootOffset.y,
-          })
-          const boundingRects = [
-            ...(hasSpaces ? [absoluteSpaceCandidate.bounding] : []),
-            ...(hasRoots ? [absoluteRootCandidate.bounding] : []),
-          ]
-          const combinedBounding = computeBoundingRect(boundingRects) ?? {
-            x: start.x,
-            y: start.y,
-            width: 0,
-            height: 0,
-          }
-
-          candidates.push({
-            spaceCandidate,
-            rootCandidate,
-            spacePlacements: absoluteSpaceCandidate.placements,
-            rootPlacements: absoluteRootCandidate.placements,
-            bounding: combinedBounding,
-            area: combinedBounding.width * combinedBounding.height,
-            aspectPenalty: resolveAspectPenalty(
-              combinedBounding.height > 0
-                ? combinedBounding.width / combinedBounding.height
-                : Number.POSITIVE_INFINITY,
-              targetAspect,
-            ),
-            composition,
-          })
-        }
-      }
-    }
-
-    return (
-      candidates.sort((left, right) => {
-        if (Math.abs(left.aspectPenalty - right.aspectPenalty) > SECTION_PACKING_ASPECT_EPSILON) {
-          return left.aspectPenalty - right.aspectPenalty
-        }
-
-        if (left.area !== right.area) {
-          return left.area - right.area
-        }
-
-        if (left.bounding.height !== right.bounding.height) {
-          return left.bounding.height - right.bounding.height
-        }
-
-        return left.bounding.width - right.bounding.width
-      })[0] ?? null
-    )
-  })()
+  const bestCanvasLayout = resolveBestCanvasComposition({
+    spaceCandidates: relativeSpaceCandidates,
+    rootCandidates: relativeRootCandidates,
+    start,
+    sectionGap,
+    targetAspect,
+  })
   const spacePlacements =
     bestCanvasLayout?.spacePlacements ?? new Map<string, { x: number; y: number }>()
   const rootPlacements =

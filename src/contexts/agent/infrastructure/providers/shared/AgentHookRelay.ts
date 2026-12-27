@@ -18,12 +18,31 @@ export async function createAgentHookRelay(options: {
   runtimePlatform: NodeJS.Platform
   artifacts: CreateAgentLaunchPlanCommand['artifacts']
 }): Promise<AgentHookRelayInvocation> {
-  const { provider, runtimeExecutable, runtimePlatform, artifacts } = options
+  return await createAgentRelayInvocation({
+    ...options,
+    name: options.provider,
+    script: `const provider = ${JSON.stringify(options.provider)};\n${agentHookReplyScript}\n${relayScript}`,
+  })
+}
+
+/**
+ * Writes a standalone relay script and the platform command that runs it on the app's own
+ * runtime: Electron as Node on POSIX, a PowerShell launcher that forwards stdin on Windows.
+ */
+export async function createAgentRelayInvocation(options: {
+  artifactRoot: AgentLaunchArtifactRoot
+  name: string
+  script: string
+  runtimeExecutable: string
+  runtimePlatform: NodeJS.Platform
+  artifacts: CreateAgentLaunchPlanCommand['artifacts']
+}): Promise<AgentHookRelayInvocation> {
+  const { name: provider, runtimeExecutable, runtimePlatform, artifacts } = options
   const relay = await createAgentLaunchArtifactFile(
     options.artifactRoot,
     `opencove-${provider}-hook-`,
     'relay.mjs',
-    `const provider = ${JSON.stringify(provider)};\n${agentHookReplyScript}\n${relayScript}`,
+    options.script,
   )
   artifacts.track(`${provider}-hook-relay`, relay)
 

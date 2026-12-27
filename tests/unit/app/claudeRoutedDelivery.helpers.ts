@@ -47,6 +47,7 @@ export async function routedClaudeDeliveryFixture(kind: 'desktop' | 'headless') 
   engine.spawn.mockResolvedValue({ sessionId: 's' })
   const options = {
     processEngine: engine,
+    ...(await import('../../../src/app/main/terminal/ptyRuntimePorts')).createPtyRuntimePorts(),
     sessionDiscovery: {
       capture: () => ({
         isCurrent: () => true,

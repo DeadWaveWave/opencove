@@ -15,9 +15,9 @@ import {
   describeAgentLaunchError,
   logAgentLaunchError,
   logAgentLaunchInfo,
-} from '../diagnostics/agentLaunchRuntimeDiagnostics'
+} from '../../../shared/diagnostics/agentLaunchRuntimeDiagnostics'
 import { isTestGateEnabled } from '../../../shared/runtime/testGate'
-import { registerHandledIpc } from './handle'
+import { registerHandledIpc } from '../../../platform/ipc/registerHandledIpc'
 import type { IpcRegistrationDisposable } from './types'
 
 export type RegisterControlSurfaceIpcHandlersOptions = {

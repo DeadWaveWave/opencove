@@ -4,6 +4,7 @@ import { basename, relative, resolve } from 'node:path'
 import type {
   AppUpdateState,
   HomeWorkerConfigDto,
+  PerformanceDiagnosticsSnapshotResult,
   PrepareIssueReportInput,
   PrepareIssueReportResult,
 } from '@shared/contracts/dto'
@@ -35,6 +36,8 @@ export function createIssueReportService(deps: {
   getPersistenceStore: () => Promise<PersistenceStore>
   workerEndpointResolver?: ControlSurfaceRemoteEndpointResolver | null
   readHomeWorkerConfig: (userDataPath: string) => Promise<HomeWorkerConfigDto>
+  getBreadcrumbs: () => unknown[]
+  collectProcessSnapshot: () => Promise<PerformanceDiagnosticsSnapshotResult>
 }): IssueReportService {
   const userDataPath = app.getPath('userData')
   const issueReportsDir = resolve(userDataPath, ISSUE_REPORTS_DIR)
@@ -63,6 +66,8 @@ export function createIssueReportService(deps: {
       getUpdateState: deps.getUpdateState,
       workerEndpointResolver: deps.workerEndpointResolver,
       readHomeWorkerConfig: deps.readHomeWorkerConfig,
+      getBreadcrumbs: deps.getBreadcrumbs,
+      collectProcessSnapshot: deps.collectProcessSnapshot,
     })
     const knownPathsToRedact = includeLocalPaths
       ? []

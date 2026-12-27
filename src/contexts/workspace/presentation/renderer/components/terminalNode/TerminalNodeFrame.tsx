@@ -1,5 +1,5 @@
 import { TerminalLinkHost, type TerminalLinkHostOptions } from './links/TerminalLinkHost'
-import React, { useId, type JSX } from 'react'
+import React, { useId, useState, type JSX } from 'react'
 import { useTranslation } from '@app/renderer/i18n'
 import { classNames } from '@app/renderer/components/ui/classNames'
 import type { AgentProvider } from '@contexts/settings/domain/agentSettings'
@@ -11,6 +11,10 @@ import type {
   TerminalSessionStateSource,
 } from '@shared/contracts/dto'
 import { TerminalNodeHeader } from './TerminalNodeHeader'
+import type { AgentTitlePresentation } from '../../utils/agentTitle'
+import { TerminalNodeAgentEndedBar } from './TerminalNodeAgentLifecycle'
+import { TerminalNodeSessionSwitchToast } from './TerminalNodeSessionSwitchToast'
+import type { AgentSessionSwitchedEvent } from './TerminalNodeAgentSessionActions'
 import { WindowPlate } from '../shared/WindowPlate'
 import { TerminalNodeFindBar } from './TerminalNodeFindBar'
 import { TerminalNodeNotices } from './TerminalNodeNotices'
@@ -32,6 +36,7 @@ interface TerminalNodeFrameProps {
   overlay?: React.ReactNode
   title: string
   fixedTitlePrefix?: string | null
+  titlePresentation?: AgentTitlePresentation | null
   kind: WorkspaceNodeKind
   agentProvider?: AgentProvider | null
   labelColor?: LabelColor | null
@@ -64,6 +69,7 @@ interface TerminalNodeFrameProps {
   onClose: () => void
   onCopyLastMessage?: () => Promise<void>
   onReloadSession?: () => Promise<void>
+  onStartNewSession?: () => Promise<void>
   /** Approves the folder the window starts in (the human-only approval); offered with `approved_path_required`. */
   /** The folder `onApproveFolder` approves; named in the message. */
   approvalFolder?: string | null
@@ -94,6 +100,7 @@ export function TerminalNodeFrame({
   overlay,
   title,
   fixedTitlePrefix,
+  titlePresentation = null,
   kind,
   agentProvider,
   labelColor,
@@ -125,6 +132,7 @@ export function TerminalNodeFrame({
   onClose,
   onCopyLastMessage,
   onReloadSession,
+  onStartNewSession,
   approvalFolder = null,
   onApproveFolder,
   onRetryPreparation,
@@ -151,6 +159,16 @@ export function TerminalNodeFrame({
   const hasSourceHandle = kind === 'task'
   const hasSelectedDragSurface = isSelected || isDragging
   const terminalElementId = useId()
+  const isAgentSessionEnded =
+    isAgentNode && (status === 'exited' || status === 'stopped') && !lastError && !recoveryIssue
+  // Continue resumes the ended session; without a verified session to resume, a reload would
+  // start a new one over this transcript, so only a new session beside it is offered then.
+  const continueEndedSession =
+    isAgentSessionEnded && agentResumeSessionIdVerified ? onReloadSession : undefined
+  const newSessionAfterEnd = isAgentSessionEnded ? onStartNewSession : undefined
+  const [lastSwitch, setLastSwitch] = useState<(AgentSessionSwitchedEvent & { id: number }) | null>(
+    null,
+  )
 
   return (
     <div
@@ -246,6 +264,7 @@ export function TerminalNodeFrame({
       <TerminalNodeHeader
         title={title}
         fixedTitlePrefix={fixedTitlePrefix}
+        titlePresentation={titlePresentation}
         kind={kind}
         agentProvider={agentProvider}
         status={status}
@@ -277,6 +296,9 @@ export function TerminalNodeFrame({
         onReloadSession={onReloadSession}
         onListSessions={onListSessions}
         onSwitchSession={onSwitchSession}
+        onSessionSwitched={event =>
+          setLastSwitch(previous => ({ ...event, id: (previous?.id ?? 0) + 1 }))
+        }
       />
 
       <WindowPlate />
@@ -301,7 +323,24 @@ export function TerminalNodeFrame({
             >
               {overlay}
             </TerminalNodeNotices>
+            {/* In the stack, not over the transcript's end: the shell below stays usable. */}
+            {continueEndedSession || newSessionAfterEnd ? (
+              <TerminalNodeAgentEndedBar
+                onContinue={continueEndedSession}
+                onNewSession={newSessionAfterEnd}
+              />
+            ) : null}
           </div>
+          {lastSwitch && onSwitchSession ? (
+            <TerminalNodeSessionSwitchToast
+              // A new toast for every switch: a retry that works after one that failed must not
+              // inherit the failure the first toast showed.
+              key={lastSwitch.id}
+              event={lastSwitch}
+              onUndo={onSwitchSession}
+              onDismiss={() => setLastSwitch(null)}
+            />
+          ) : null}
           <TerminalNodeFindBar
             isOpen={find.isOpen}
             query={find.query}

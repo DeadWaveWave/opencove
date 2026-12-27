@@ -285,4 +285,86 @@ describe('sqlite persistence read', () => {
       collapsedSpaceIds: [],
     })
   })
+  it('reads a window of the removed Gemini provider back as a plain terminal', () => {
+    const workspaceRow: WorkspaceRow = {
+      id: 'workspace-1',
+      name: 'Workspace 1',
+      path: '/tmp/workspace-1',
+      worktreesRoot: '/tmp/worktrees',
+      pullRequestBaseBranchOptionsJson: '[]',
+      spaceArchiveRecordsJson: '[]',
+      viewportX: 0,
+      viewportY: 0,
+      viewportZoom: 1,
+      isMinimapVisible: true,
+      activeSpaceId: null,
+      sortOrder: 0,
+    }
+    const baseNode: NodeRow = {
+      id: 'agent-gemini',
+      workspaceId: 'workspace-1',
+      sessionId: 'session-1',
+      title: 'gemini · review',
+      titlePinnedByUser: 0,
+      positionX: 40,
+      positionY: 60,
+      width: 640,
+      height: 420,
+      kind: 'agent',
+      profileId: null,
+      runtimeKind: null,
+      terminalGeometryJson: null,
+      terminalProviderHint: null,
+      labelColorOverride: null,
+      sidebarSortOrder: 3,
+      status: 'exited',
+      startedAt: null,
+      endedAt: null,
+      exitCode: null,
+      lastError: null,
+      executionDirectory: '/tmp/workspace-1',
+      expectedDirectory: '/tmp/workspace-1',
+      agentJson: '{"provider":"gemini","prompt":"","model":null,"effectiveModel":null}',
+      taskJson: null,
+    }
+    const db = createReadDb({
+      metaRows: [
+        { key: 'format_version', value: '1' },
+        { key: 'active_workspace_id', value: 'workspace-1' },
+      ],
+      settingsRow: { id: 1, value: '{}' },
+      workspaceRows: [workspaceRow],
+      nodeRows: [
+        baseNode,
+        {
+          ...baseNode,
+          id: 'terminal-hinted',
+          kind: 'terminal',
+          agentJson: null,
+          terminalProviderHint: 'gemini',
+          sidebarSortOrder: null,
+        },
+        { ...baseNode, id: 'agent-codex', agentJson: '{"provider":"codex"}' },
+      ],
+    })
+
+    const [retired, hinted, codex] = readAppStateFromDb(db)?.workspaces[0]?.nodes ?? []
+
+    expect(retired).toMatchObject({
+      id: 'agent-gemini',
+      kind: 'terminal',
+      agent: null,
+      sidebarSortOrder: null,
+      title: 'gemini · review',
+      position: { x: 40, y: 60 },
+      width: 640,
+      height: 420,
+    })
+    expect(hinted).toMatchObject({ kind: 'terminal', terminalProviderHint: null })
+    expect(codex).toMatchObject({
+      kind: 'agent',
+      agent: { provider: 'codex' },
+      sidebarSortOrder: 3,
+    })
+  })
 })

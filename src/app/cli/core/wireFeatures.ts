@@ -51,7 +51,14 @@ export const GATED_INPUT_FIELDS: Partial<Record<OperationId, Record<string, Gate
     labelColorOverride: { feature: V2, option: '--color' },
   },
   'session.kill': { includingSelf: V2 },
-  'session.stopNode': { dryRun: V2, includingSelf: V2 },
+  'session.stopNode': {
+    dryRun: V2,
+    expectedKinds: { feature: V2, option: '--kind' },
+    expectedSpaceIds: { feature: V2, option: '--space', words: 'a filter in one Space' },
+    expectedState: { feature: V2, option: '--state' },
+    expectedTitles: { feature: V2, option: '--title' },
+    includingSelf: V2,
+  },
   'space.create': {
     allowOverlap: V2,
     dryRun: V2,

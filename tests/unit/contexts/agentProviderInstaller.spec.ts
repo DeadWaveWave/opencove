@@ -166,7 +166,7 @@ describe('AgentProviderInstaller', () => {
 
     const { installAgentProvider } = await importInstaller()
 
-    await expect(installAgentProvider('gemini')).rejects.toThrow('This feature is unavailable.')
+    await expect(installAgentProvider('opencode')).rejects.toThrow('This feature is unavailable.')
     expect(spawnMock).not.toHaveBeenCalled()
   })
 
@@ -180,20 +180,20 @@ describe('AgentProviderInstaller', () => {
     })
     resolveAgentCliInvocationMock.mockResolvedValue({
       command: '/usr/local/bin/npm',
-      args: ['install', '--global', '@google/gemini-cli'],
+      args: ['install', '--global', 'opencode-ai'],
     })
     resolveAgentProviderAvailabilityMock.mockResolvedValue({
-      provider: 'gemini',
-      command: 'gemini',
+      provider: 'opencode',
+      command: 'opencode',
       status: 'unavailable',
       executablePath: null,
       source: null,
-      diagnostics: ['Unable to resolve gemini.'],
+      diagnostics: ['Unable to resolve opencode.'],
     })
 
     const { installAgentProvider } = await importInstaller()
 
-    await expect(installAgentProvider('gemini')).rejects.toThrow('This feature is unavailable.')
+    await expect(installAgentProvider('opencode')).rejects.toThrow('This feature is unavailable.')
     expect(disposeAgentExecutableResolverMock).toHaveBeenCalledTimes(1)
   })
 })

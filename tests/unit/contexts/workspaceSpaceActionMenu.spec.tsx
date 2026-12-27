@@ -7,6 +7,7 @@ import {
   useWorkspaceCollapse,
 } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/WorkspaceCollapseContext'
 import type { WorkspacePathOpener } from '../../../src/shared/contracts/dto'
+import '@app/renderer/shell/store/useAppStore'
 
 function CollapseProvider({
   children,

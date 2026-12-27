@@ -8,6 +8,11 @@ export interface WorkspaceSpaceRect {
 }
 
 export const SPACE_NODE_PADDING = 24
+/**
+ * The room an arrange keeps between a Space and the Space under it, for the lower one's caption,
+ * which straddles its frame's top edge: stacked Spaces stay a caption apart instead of touching.
+ */
+export const SPACE_CAPTION_CLEARANCE_PX = 20
 export const SPACE_MIN_SIZE = (() => {
   const terminalSize = resolveCanonicalNodeSize({ kind: 'terminal', bucket: 'regular' })
   return {
@@ -18,6 +23,8 @@ export const SPACE_MIN_SIZE = (() => {
 
 export function computeSpaceRectFromNodes(
   nodes: Array<{ x: number; y: number; width: number; height: number }>,
+  /** The smallest the Space may be: a terminal's room, or nothing for a Space of only cards. */
+  minSize: { width: number; height: number } = SPACE_MIN_SIZE,
 ): WorkspaceSpaceRect {
   if (nodes.length === 0) {
     return { x: 0, y: 0, width: SPACE_MIN_SIZE.width, height: SPACE_MIN_SIZE.height }
@@ -31,7 +38,7 @@ export function computeSpaceRectFromNodes(
   return {
     x: minX - SPACE_NODE_PADDING,
     y: minY - SPACE_NODE_PADDING,
-    width: Math.max(SPACE_MIN_SIZE.width, maxX - minX + SPACE_NODE_PADDING * 2),
-    height: Math.max(SPACE_MIN_SIZE.height, maxY - minY + SPACE_NODE_PADDING * 2),
+    width: Math.max(minSize.width, maxX - minX + SPACE_NODE_PADDING * 2),
+    height: Math.max(minSize.height, maxY - minY + SPACE_NODE_PADDING * 2),
   }
 }

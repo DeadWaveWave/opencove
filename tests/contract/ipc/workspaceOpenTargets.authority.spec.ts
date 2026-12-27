@@ -90,11 +90,15 @@ describe('open targets authority (real handlers, real desktop sender check)', ()
 
     const { registerWorkspaceIpcHandlers } =
       await import('../../../src/contexts/workspace/presentation/main-ipc/register')
+
+    const { createWorkspacePathOpenerPort } =
+      await import('../../../src/contexts/workspace/infrastructure/openers/createWorkspacePathOpenerPort')
     registerWorkspaceIpcHandlers(
       {
         registerRoot: vi.fn(async () => undefined),
         isPathApproved: vi.fn(async (path: string) => (approve ? approve(path) : pathApproved)),
       },
+      createWorkspacePathOpenerPort(),
       undefined,
       isSpaceLocal ? { isSpaceLocal } : undefined,
     )

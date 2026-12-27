@@ -143,27 +143,6 @@ describe('readLastAssistantMessageFromSessionFile', () => {
     )
   })
 
-  it('extracts the last gemini reply from a structured session file', async () => {
-    const tempDir = await fs.mkdtemp(join(tmpdir(), 'cove-session-message-'))
-    tempDirs.push(tempDir)
-    const filePath = join(tempDir, 'gemini-session.json')
-
-    await fs.writeFile(
-      filePath,
-      JSON.stringify({
-        messages: [
-          { type: 'user', content: [{ text: 'Ship it' }] },
-          { type: 'gemini', content: [{ text: 'Ready to merge.' }] },
-        ],
-      }),
-      'utf8',
-    )
-
-    await expect(readLastAssistantMessageFromSessionFile('gemini', filePath)).resolves.toBe(
-      'Ready to merge.',
-    )
-  })
-
   it('extracts the last opencode assistant reply from exported session data', () => {
     expect(
       extractLastAssistantMessageFromSessionData('opencode', {

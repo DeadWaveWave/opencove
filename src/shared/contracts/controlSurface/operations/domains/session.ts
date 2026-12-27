@@ -12,6 +12,7 @@ import {
 import { sessionAddressSchema, normalizeSessionAddress } from '../sessionAddress'
 import { defineLegacyOperation, defineOperation } from '../defineOperation'
 import * as z from 'zod'
+import { nodeTargetExpectationsInput } from './nodeTargetExpectations'
 import { normalizeLaunchAgentPayload } from '../sessionNormalize'
 export const sessionAttachAgentStateWatcherOperation = defineOperation({
   input: z.looseObject({
@@ -324,6 +325,7 @@ export const sessionStopNodeOperation = defineOperation({
         .boolean()
         .optional()
         .describe('Answer as the stop would, refusals included, without stopping anything'),
+      ...nodeTargetExpectationsInput,
     }),
     z.array(z.unknown()),
   ]),
@@ -337,12 +339,13 @@ export const sessionStopNodeOperation = defineOperation({
     'terminal.kill_failed',
     'persistence.unavailable',
     'agent.managed_launch_rejected',
+    'node.unsupported_operation',
   ],
   id: 'session.stopNode',
   kind: 'command',
   scope: 'interact',
   availability: 'always',
-  summary: 'Kill a node process only if its session binding still matches',
+  summary: 'Kill a node process only if its session and your selection still match',
 })
 export const sessionTerminalAgentActivityListOperation = defineOperation({
   // @compat control-surface-legacy-validation

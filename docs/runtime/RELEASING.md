@@ -7,7 +7,9 @@
 - 生成 macOS Intel 安装包：`pnpm build:mac:x64`
 - 生成 Windows 安装包：`pnpm build:win`
 - 生成 Linux 安装包：`pnpm build:linux`
-- 生成“明确不签名”的安装包：`pnpm build:mac:unsigned`
+- 生成“明确不签名”的安装包：`pnpm build:mac:unsigned`（覆盖 `build.mac.identity`，连 ad-hoc 签名也不做；arm64 的这种包下载后会被 Gatekeeper 判为“已损坏”，不要发布）
+
+没有 Developer ID 证书时，macOS 构建按 `package.json` 的 `build.mac.identity: "-"` 做 ad-hoc 签名，封存整个 .app。不能依赖 electron-builder 自己兜底：26.15 起它找不到证书就直接跳过签名，arm64 主程序只剩链接器的签名，应用包没有封签（`codesign` 报 `code has no resources but signature indicates they must be present`），0.6.0 就是这样发出去的。release workflow 在 smoke 之前用 `codesign --verify --deep --strict` 检查 zip 与 DMG 里的 .app。
 
 产物默认在 `dist/`：
 - `OpenCove-<version>-mac-arm64.dmg` / `OpenCove-<version>-mac-arm64.zip`
@@ -287,7 +289,7 @@ git push origin v0.2.0-nightly.20260312.1
 
 ## 未签名/未公证的安装说明（给用户）
 
-当前 Release 构建未做 Apple Developer ID 签名/公证，macOS 可能会拦截首次打开。
+当前 Release 构建只有 ad-hoc 签名，未做 Apple Developer ID 签名/公证，macOS 可能会拦截首次打开。
 
 可选处理方式：
 - Finder：右键 App → 打开 → 再次确认

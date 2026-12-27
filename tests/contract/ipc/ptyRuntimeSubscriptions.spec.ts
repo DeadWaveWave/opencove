@@ -37,7 +37,10 @@ describe('Pty runtime subscriptions', () => {
     )
     const { createPtyRuntime } =
       await import('../../../src/contexts/terminal/presentation/main-ipc/runtime')
-    const runtime = createPtyRuntime({ processEngine })
+    const runtime = createPtyRuntime({
+      processEngine,
+      ...(await import('../../../src/app/main/terminal/ptyRuntimePorts')).createPtyRuntimePorts(),
+    })
     const exits: Array<{ sessionId: string; exitCode: number }> = []
     runtime.onExit(event => exits.push(event))
 
@@ -72,7 +75,10 @@ describe('Pty runtime subscriptions', () => {
     )
     const { createPtyRuntime } =
       await import('../../../src/contexts/terminal/presentation/main-ipc/runtime')
-    const runtime = createPtyRuntime({ processEngine })
+    const runtime = createPtyRuntime({
+      processEngine,
+      ...(await import('../../../src/app/main/terminal/ptyRuntimePorts')).createPtyRuntimePorts(),
+    })
 
     const spawning = runtime.spawnSession({ cwd: '/tmp', cols: 80, rows: 24 })
     runtime.dispose()
@@ -99,7 +105,10 @@ describe('Pty runtime subscriptions', () => {
     const processEngine = new FakeTerminalProcessEngine()
     const { createPtyRuntime } =
       await import('../../../src/contexts/terminal/presentation/main-ipc/runtime')
-    const runtime = createPtyRuntime({ processEngine })
+    const runtime = createPtyRuntime({
+      processEngine,
+      ...(await import('../../../src/app/main/terminal/ptyRuntimePorts')).createPtyRuntimePorts(),
+    })
 
     const foregroundEvent = {
       sessionId: 'session-1',
@@ -156,7 +165,10 @@ describe('Pty runtime subscriptions', () => {
     const processEngine = new FakeTerminalProcessEngine()
     const { createPtyRuntime } =
       await import('../../../src/contexts/terminal/presentation/main-ipc/runtime')
-    const runtime = createPtyRuntime({ processEngine })
+    const runtime = createPtyRuntime({
+      processEngine,
+      ...(await import('../../../src/app/main/terminal/ptyRuntimePorts')).createPtyRuntimePorts(),
+    })
 
     const { sessionId } = await runtime.spawnSession({ cwd: '/tmp', cols: 80, rows: 24 })
     runtime.attach(1, sessionId)

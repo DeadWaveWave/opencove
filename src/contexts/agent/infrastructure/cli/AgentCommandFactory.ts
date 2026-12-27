@@ -2,7 +2,7 @@ import { assertProviderInitialPrompt } from '../../domain/providerInitialPromptP
 import type { AgentLaunchMode, AgentProviderId } from '@shared/contracts/dto'
 import type { CommandFileArgument } from '../../../../shared/types/commandFileArgument'
 
-export type BuiltinAgentCommandProviderId = Exclude<AgentProviderId, 'pi' | 'kimi'>
+export type BuiltinAgentCommandProviderId = Exclude<AgentProviderId, 'pi' | 'kimi' | 'antigravity'>
 
 interface OpenCodeServerBinding {
   hostname: string
@@ -34,9 +34,9 @@ export function resolveAgentCliCommand(provider: AgentProviderId): string {
     'claude-code': 'claude',
     codex: 'codex',
     opencode: 'opencode',
-    gemini: 'gemini',
     pi: 'pi',
     kimi: 'kimi',
+    antigravity: 'agy',
   }
   return commands[provider]
 }
@@ -174,49 +174,6 @@ export function buildAgentLaunchCommand(input: BuildAgentLaunchCommandInput): Ag
 
     return {
       command: 'opencode',
-      args,
-      launchMode: 'new',
-      effectiveModel,
-      resumeSessionId: null,
-    }
-  }
-
-  if (input.provider === 'gemini') {
-    const args: string[] = []
-
-    if (agentFullAccess) {
-      args.push('--yolo')
-    }
-
-    if (effectiveModel) {
-      appendStringOption(args, '--model', effectiveModel)
-    }
-
-    args.push(...(input.injectedArgs ?? []))
-
-    if (input.mode === 'resume') {
-      if (!resumeSessionId) {
-        throw new Error('gemini resume requires explicit session id')
-      }
-
-      args.push('--resume', resumeSessionId)
-
-      return {
-        command: 'gemini',
-        args,
-        launchMode: 'resume',
-        effectiveModel,
-        resumeSessionId,
-      }
-    }
-
-    const prompt = normalizePrompt(input.prompt)
-    if (prompt.length > 0) {
-      appendStringOption(args, '--prompt-interactive', prompt)
-    }
-
-    return {
-      command: 'gemini',
       args,
       launchMode: 'new',
       effectiveModel,

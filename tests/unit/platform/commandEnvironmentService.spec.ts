@@ -192,6 +192,7 @@ describe('CommandEnvironmentService', () => {
         'C:\\Users\\tester\\AppData\\Roaming\\npm',
         'C:\\Users\\tester\\AppData\\Local\\pnpm',
         'C:\\Users\\tester\\AppData\\Local\\Volta\\bin',
+        'C:\\Users\\tester\\AppData\\Local\\agy\\bin',
         'C:\\Users\\tester\\scoop\\shims',
         'C:\\ProgramData\\scoop\\shims',
         'C:\\Program Files\\nodejs',

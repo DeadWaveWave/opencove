@@ -58,6 +58,10 @@
   --cove-shadow-color-panel: rgba(0, 0, 0, 0.58);
   --cove-font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
   --cove-mask-opaque: #000;
+  /* Collapsed cards: 0 in dark appearances, 1 in light ones; card rules mix their two looks by it.
+     The canvas writes the far-zoom card scale over the default. */
+  --cove-card-daylight: 0;
+  --cove-card-zoom: 1;
   /* A pixel control's bevel: lit along its top, shaded along its bottom (ui-pixel.css). */
   --cove-pixel-light: rgb(255 255 255 / 0.2);
   --cove-pixel-shade: rgb(0 0 0 / 0.24);
@@ -285,6 +289,7 @@
 }
 
 :root[data-cove-theme='light'] {
+  --cove-card-daylight: 1;
   --cove-pixel-blue: #2c64a1;
   --cove-pixel-cyan: #247f8f;
   --cove-pixel-mint: #24795f;

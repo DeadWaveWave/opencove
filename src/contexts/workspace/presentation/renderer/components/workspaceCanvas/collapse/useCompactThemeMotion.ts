@@ -100,5 +100,5 @@ export function useCompactThemeMotion(
           '--cove-compact-output-duration': `${duration}ms`,
           '--cove-compact-output-delay': `${(-duration * 32) / 1050}ms`,
         } as CSSProperties)
-  return { allowed, pixel: allowed && !custom, style }
+  return { allowed, pixel: allowed && !custom, style, durationMs: duration || null }
 }

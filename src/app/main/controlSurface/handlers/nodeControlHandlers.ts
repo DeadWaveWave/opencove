@@ -1,3 +1,5 @@
+import type { AgentRunSnapshot } from '../../../../shared/contracts/dto/agentRunState'
+import { observedAgentStatusOf } from './nodeControlAgentStatus'
 import {
   taskClaimOperation,
   taskReleaseOperation,
@@ -180,6 +182,8 @@ export function registerNodeControlHandlers(
     closePluginNode?: (nodeId: string) => Promise<void> | void
     closeWebsiteNode?: (nodeId: string) => Promise<void> | void
     terminalRuns?: TerminalRunRegistry
+    /** The Worker's run decision for a session, so Arrange orders a waiting Agent's card first. */
+    readAgentRun?: (sessionId: string) => AgentRunSnapshot | null
     websiteLiveViewWindows?: { answerMs: number; outcomeMs: number }
     /** The managed Claude owner's cleanup of a runtime no node references any more. */
     cleanupManagedSession?: (sessionId: string) => Promise<unknown>
@@ -400,6 +404,9 @@ export function registerNodeControlHandlers(
             store: toNodeControlStateStore(await deps.getPersistenceStore()),
             input,
             assertActive: ctx.assertActive,
+            observeAgentStatus: deps.readAgentRun
+              ? sessionId => observedAgentStatusOf(deps.readAgentRun?.(sessionId))
+              : undefined,
           }),
       ),
   })

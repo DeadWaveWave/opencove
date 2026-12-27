@@ -46,7 +46,8 @@ interface CredentialRecord<TEnvelope extends AgentHookEnvelope> {
 
 export function createAgentHookChannel<TEnvelope extends AgentHookEnvelope>(options: {
   hookPath: string
-  source: AgentHookStateSource
+  /** `null`: the channel binds conversation identity only and never publishes a run state. */
+  source: AgentHookStateSource | null
   validateEnvelope: (value: unknown) => TEnvelope | null
   buildReservationEnv: (endpoint: string, token: string) => NodeJS.ProcessEnv
   resolveSessionIdentity?: (
@@ -167,7 +168,7 @@ export function createAgentHookChannel<TEnvelope extends AgentHookEnvelope>(opti
       metadataListeners.forEach(listener => listener({ sessionId, ...observation.metadata }))
     }
     const state = observation ? observation.state : envelope.state
-    if (state !== null) {
+    if (state !== null && options.source !== null) {
       const event: TerminalSessionStateEvent = {
         sessionId,
         state: state === 'done' ? 'standby' : state,

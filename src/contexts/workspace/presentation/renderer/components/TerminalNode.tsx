@@ -39,6 +39,7 @@ export function TerminalNode({
   sessionId,
   title,
   fixedTitlePrefix = null,
+  titlePresentation = null,
   kind,
   isAgentPresentation = kind === 'agent',
   labelColor,
@@ -73,6 +74,7 @@ export function TerminalNode({
   onClose,
   onCopyLastMessage,
   onReloadSession,
+  onStartNewSession,
   approvalFolder,
   onApproveFolder,
   onRetryPreparation,
@@ -441,6 +443,7 @@ export function TerminalNode({
       linkOptions={linkOptions}
       title={title}
       fixedTitlePrefix={fixedTitlePrefix}
+      titlePresentation={titlePresentation}
       kind={presentedKind}
       agentProvider={terminalProvider}
       labelColor={labelColor}
@@ -471,6 +474,7 @@ export function TerminalNode({
       onClose={onClose}
       onCopyLastMessage={onCopyLastMessage}
       onReloadSession={onReloadSession}
+      onStartNewSession={onStartNewSession}
       approvalFolder={approvalFolder}
       onApproveFolder={onApproveFolder}
       onRetryPreparation={onRetryPreparation}

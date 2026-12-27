@@ -86,6 +86,53 @@ test('an agent arranges its own project canvas from a terminal inside OpenCove',
   })
 })
 
+test('collapsed windows arrange as one block of cards, and keep their window size', async () => {
+  test.setTimeout(120_000)
+  await withWorker(async worker => {
+    const ids = ['card-a', 'card-b', 'card-c']
+    await worker.seed(
+      projectId,
+      ids.map((id, index) => note(id, 40 + index * 37, 40 + index * 400)),
+      [
+        {
+          id: spaceId,
+          name: 'Main',
+          directoryPath: worker.workspace,
+          nodeIds: ids,
+          rect: { x: 0, y: 0, width: 1600, height: 1400 },
+        },
+      ],
+      {},
+      { collapsedNodeIds: ids },
+    )
+    // The shell is an open terminal window in the same Space.
+    const shell = await createOutputTerminal(worker)
+    const arranged = jsonOutput(
+      await terminalCommand(
+        worker,
+        shell,
+        `opencove canvas arrange --space ${spaceId} --fields changed,warnings`,
+        'ARRANGE_CARDS',
+      ),
+    )
+    expect(arranged).toEqual({ changed: true, warnings: [] })
+
+    const nodes = (await worker.invoke<ListNodesResult>('node.list', { projectId }, 'query')).nodes
+    const frame = (id: string) => nodes.find(node => node.id === id)!.frame
+    const terminal = nodes.find(node => !ids.includes(node.id))!.frame
+    // Beside the open window the cards stand in one column, a canonical gutter apart, no taller
+    // than the window and clear of it; the windows they collapse keep their size.
+    expect(new Set(ids.map(id => frame(id).x)).size).toBe(1)
+    expect(frame('card-b').y - frame('card-a').y).toBe(80 + 12)
+    expect(frame('card-c').y - frame('card-b').y).toBe(80 + 12)
+    expect(frame('card-c').y + 80 - frame('card-a').y).toBeLessThanOrEqual(terminal.height)
+    expect(
+      frame('card-a').x + 252 <= terminal.x || terminal.x + terminal.width <= frame('card-a').x,
+    ).toBe(true)
+    expect(frame('card-a')).toMatchObject({ width: 300, height: 200 })
+  })
+})
+
 test('arranging a Space keeps its child Space and the child note inside it', async () => {
   test.setTimeout(120_000)
   await withAgentRequest({}, async ({ worker, cli }) => {

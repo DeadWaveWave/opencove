@@ -26,10 +26,6 @@ import {
   runCodexHookFallbackScenario,
   runCodexHookLifecycleScenario,
 } from './test-agent-session-stub/codexHook.mjs'
-import {
-  runGeminiStdinSubmitThenReplyScenario,
-  runGeminiUserThenGeminiScenario,
-} from './test-agent-session-stub/gemini.mjs'
 import { runOpenCodeIdleWithMessageScenario } from './test-agent-session-stub/opencode.mjs'
 import {
   runClaudeHookArbitrationScenario,
@@ -61,7 +57,6 @@ function isLikelyScenarioArg(value) {
     value.startsWith('raw-') ||
     value.startsWith('jsonl-stdin-submit-') ||
     value.startsWith('codex-') ||
-    value.startsWith('gemini-') ||
     value.startsWith('opencode-') ||
     value.startsWith('claude-hook-') ||
     value === 'claude-prompt-strict'
@@ -284,16 +279,6 @@ async function main() {
 
   if (scenario === 'raw-click-redraw-after-click') {
     await runRawClickRedrawAfterClickScenario()
-    return
-  }
-
-  if (provider === 'gemini' && scenario === 'gemini-user-then-gemini') {
-    await runGeminiUserThenGeminiScenario(cwd)
-    return
-  }
-
-  if (provider === 'gemini' && scenario === 'gemini-stdin-submit-then-reply') {
-    await runGeminiStdinSubmitThenReplyScenario(cwd)
     return
   }
 

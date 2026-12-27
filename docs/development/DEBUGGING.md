@@ -553,7 +553,7 @@ OPENCOVE_TERMINAL_INPUT_DIAGNOSTICS=1 pnpm dev
 ### 终端“无颜色 / 全白”（必须做视觉调试）
 
 - 这类问题必须做**视觉调试**；`pty:snapshot` 里有 ANSI，不等于屏幕上真的有颜色。
-- 对真实 CLI 的颜色问题，不要只跑 `NODE_ENV=test` 的 E2E；test stub 不能代替真实 `codex/gemini/...` 的视觉结果。
+- 对真实 CLI 的颜色问题，不要只跑 `NODE_ENV=test` 的 E2E；test stub 不能代替真实 `codex/claude/...` 的视觉结果。
 - 先区分两类问题：**ANSI 没产生**，还是 **ANSI 有了但没渲染出来**。
 - 先做最小视觉验证，再做数据验证定位：例如输出一段绿色文本，或直接启动真实 `codex` TUI 截图对照。
 - 排查顺序优先看 spawn env、`TERM`、`NO_COLOR` / `FORCE_COLOR`、attach/hydration 时序，以及 xterm palette/theme / renderer 差异。

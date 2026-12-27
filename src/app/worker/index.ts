@@ -1,6 +1,7 @@
 import { createWorkerParentShutdown } from '../../shared/runtime/workerParentShutdown'
 import { createPiHookChannel } from '../main/controlSurface/agentHook/piHookChannel'
-import { resolve } from 'node:path'
+import { createAntigravityHookChannel } from '../main/controlSurface/agentHook/antigravityHookChannel'
+import { join, resolve } from 'node:path'
 import { homedir } from 'node:os'
 import { registerControlSurfaceHttpServer } from '../main/controlSurface/controlSurfaceHttpServer'
 import {
@@ -10,7 +11,7 @@ import {
 import { resolveControlSurfaceConnectionInfoFromUserData } from '../main/controlSurface/remote/resolveControlSurfaceConnectionInfo'
 import { createApprovedWorkspaceStoreForPath } from '../../contexts/workspace/infrastructure/approval/ApprovedWorkspaceStoreCore'
 import { createHeadlessPtyRuntime } from './headlessPtyRuntime'
-import { CodexSessionFileDiscovery } from '../../contexts/agent/infrastructure/cli/CodexSessionFileDiscovery'
+import { createAgentSessionObservation } from '../../contexts/agent/infrastructure'
 import { createWorkerTerminalProcessEngine } from '../main/controlSurface/terminal/workerTerminalProcessEngineFactory'
 import { resolveWorkerUserDataDir } from './userData'
 import { acquireWorkerSingleInstanceLock } from './singleInstanceLock'
@@ -27,6 +28,7 @@ import { AgentProviderRegistry } from '../../contexts/agent/application/services
 import {
   createAgentLaunchArtifactRoot,
   createBuiltinAgentProviderContributions,
+  createCodexSessionDiscovery,
 } from '../../contexts/agent/infrastructure/providers/catalog/BuiltinAgentProviderCatalog'
 import {
   cleanupLegacyManagedHooksAtStartup,
@@ -188,12 +190,14 @@ async function main(): Promise<void> {
       : {}),
   })
   const piHookChannel = createPiHookChannel()
+  const antigravityHookChannel = createAntigravityHookChannel()
   const agentHookChannels = {
     pi: piHookChannel,
+    antigravity: antigravityHookChannel,
     'claude-code': claudeHookChannel,
     codex: codexHookChannel,
   }
-  const codexSessionDiscovery = new CodexSessionFileDiscovery()
+  const codexSessionDiscovery = createCodexSessionDiscovery()
   const agentProviderRegistry = new AgentProviderRegistry(
     // Share the launch identity owner with the file state watcher.
     createBuiltinAgentProviderContributions({
@@ -203,6 +207,11 @@ async function main(): Promise<void> {
       codexSessionDiscovery,
       runtimeExecutable: process.execPath,
       runtimePlatform: process.platform,
+      antigravityGlobalHookDirectory:
+        // Tests run with the developer's HOME unless they opt in with an isolated one.
+        process.env.NODE_ENV !== 'test' || process.env.OPENCOVE_TEST_ANTIGRAVITY_GLOBAL_HOOK === '1'
+          ? join(userDataPath, 'runtime', 'antigravity-hook')
+          : undefined,
       // Every hook channel receives the same Worker setting resolver from the activity runtime.
       residentPrimer: async residentContext =>
         (await claudeHookChannel.resolveResidentPrimer?.(residentContext)) ?? null,
@@ -223,6 +232,7 @@ async function main(): Promise<void> {
   }
   const ptyRuntime = createHeadlessPtyRuntime({
     sessionDiscovery: codexSessionDiscovery,
+    sessionObservation: createAgentSessionObservation(),
     processEngine,
   })
 
@@ -254,7 +264,7 @@ async function main(): Promise<void> {
       : () => {
           void disposeAndExit(0)
         },
-    agentHookChannels: [claudeHookChannel, codexHookChannel, piHookChannel],
+    agentHookChannels: [claudeHookChannel, codexHookChannel, piHookChannel, antigravityHookChannel],
     agentProviderRegistry,
   }
   const startServer = async () => {

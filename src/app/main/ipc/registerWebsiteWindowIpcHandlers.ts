@@ -14,7 +14,7 @@ import type {
   WebsiteWindowNodeIdInput,
 } from '../../../shared/contracts/dto'
 import type { IpcRegistrationDisposable } from './types'
-import { registerHandledIpc } from './handle'
+import { registerHandledIpc } from '../../../platform/ipc/registerHandledIpc'
 import { WebsiteWindowManager } from '../websiteWindow/WebsiteWindowManager'
 import { registerWebsiteWindowManager } from '../websiteWindow/websiteWindowManagerRegistry'
 import type { BrowserProfileStore } from '../../../contexts/browser/infrastructure/main/BrowserProfileStore'

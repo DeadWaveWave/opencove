@@ -7,7 +7,7 @@ import type {
   WindowFullScreenState,
 } from '../../../shared/contracts/dto'
 import type { IpcRegistrationDisposable } from './types'
-import { registerHandledIpc } from './handle'
+import { registerHandledIpc } from '../../../platform/ipc/registerHandledIpc'
 
 const WINDOW_CHROME_HEIGHT_PX = 36
 

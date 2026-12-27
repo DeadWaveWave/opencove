@@ -7,6 +7,7 @@ import trace from '../../fixtures/claude/clear-state-projection-2.1.322.json'
 import { hookChannelFixture } from './claudeHookTranscript.helpers'
 import { promptDeliveryRuntimeFixture } from '../../support/promptDeliveryRuntimeFixture'
 import { createSessionStateWatcherController } from '../../../src/contexts/terminal/presentation/main-ipc/sessionStateWatcher'
+import { createAgentSessionObservation } from '../../../src/contexts/agent/infrastructure/watchers/createAgentSessionObservation'
 import type { TerminalSessionStateEvent } from '../../../src/shared/contracts/dto'
 import type { ClaudeTranscriptObservation } from '../../../src/shared/runtime/agentHook/claudeTranscript'
 
@@ -33,6 +34,7 @@ export async function clearStateProjectionFixture() {
   hooks.reservation.commit('s')
   let discovered = false
   const controller = createSessionStateWatcherController({
+    sessionObservation: createAgentSessionObservation(),
     sendToAllWindows: vi.fn(),
     reportIssue: vi.fn(),
     onState: event => {

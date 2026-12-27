@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { mkdir, mkdtemp, realpath, rm, stat, utimes, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { promisify } from 'node:util'
@@ -116,6 +116,32 @@ describe('GitWorktreeService', () => {
         branch: 'fix/empty-title',
         head: headCommit,
       })
+    },
+    GIT_WORKTREE_TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'keeps a worktrees root inside the repository out of its git status, once',
+    async () => {
+      repoDir = await createTempRepo()
+      const canonicalRepoDir = await realpath(repoDir)
+      const worktreesRoot = join(repoDir, '.opencove', 'worktrees')
+
+      const { createGitWorktree } =
+        await import('../../../src/contexts/worktree/infrastructure/git/GitWorktreeService')
+
+      for (const name of ['space-a', 'space-b']) {
+        await createGitWorktree({
+          repoPath: canonicalRepoDir,
+          worktreesRoot,
+          branchMode: { kind: 'new', name, startPoint: 'HEAD' },
+        })
+      }
+
+      const status = await runGit(['status', '--porcelain'], canonicalRepoDir)
+      expect(status.stdout).toBe('')
+      const exclude = await readFile(join(canonicalRepoDir, '.git', 'info', 'exclude'), 'utf8')
+      expect(exclude.split('\n').filter(line => line === '/.opencove/worktrees/')).toHaveLength(1)
     },
     GIT_WORKTREE_TEST_TIMEOUT_MS,
   )

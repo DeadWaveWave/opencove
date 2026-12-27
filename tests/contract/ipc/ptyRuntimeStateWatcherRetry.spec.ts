@@ -72,7 +72,10 @@ describe('Pty runtime session state watcher', () => {
     const { createPtyRuntime } =
       await import('../../../src/contexts/terminal/presentation/main-ipc/runtime')
 
-    const runtime = createPtyRuntime({ processEngine })
+    const runtime = createPtyRuntime({
+      processEngine,
+      ...(await import('../../../src/app/main/terminal/ptyRuntimePorts')).createPtyRuntimePorts(),
+    })
     const stateListener = vi.fn()
     const unsubscribe = runtime.onState(stateListener)
 

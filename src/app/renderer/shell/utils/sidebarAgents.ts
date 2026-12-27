@@ -41,6 +41,8 @@ export function resolveNeedsYouSinceMs(
 export interface SidebarAgentItemModel {
   node: Node<TerminalNodeData>
   displayTitle: string
+  /** The title follows a linked task's, never the agent's own session title. */
+  followsLinkedTask?: boolean
   effectiveLabelColor: LabelColor | null
   owningSpace: WorkspaceSpaceState | null
   status: SidebarAgentStatus
@@ -124,6 +126,7 @@ export function buildSidebarAgentItems(
 
     return {
       node,
+      ...(linkedTaskTitle ? { followsLinkedTask: true } : {}),
       displayTitle:
         node.data.kind === 'agent' && node.data.agent
           ? resolveAgentDisplayLabel({

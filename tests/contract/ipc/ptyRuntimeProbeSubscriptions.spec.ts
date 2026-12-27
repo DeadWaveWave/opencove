@@ -23,7 +23,10 @@ describe('Pty runtime probe subscriptions', () => {
     const processEngine = new FakeTerminalProcessEngine()
     const { createPtyRuntime } =
       await import('../../../src/contexts/terminal/presentation/main-ipc/runtime')
-    const runtime = createPtyRuntime({ processEngine })
+    const runtime = createPtyRuntime({
+      processEngine,
+      ...(await import('../../../src/app/main/terminal/ptyRuntimePorts')).createPtyRuntimePorts(),
+    })
 
     const { sessionId } = await runtime.spawnSession({ cwd: '/tmp', cols: 80, rows: 24 })
     runtime.attach(1, sessionId)
@@ -83,7 +86,10 @@ describe('Pty runtime probe subscriptions', () => {
     const processEngine = new FakeTerminalProcessEngine()
     const { createPtyRuntime } =
       await import('../../../src/contexts/terminal/presentation/main-ipc/runtime')
-    const runtime = createPtyRuntime({ processEngine })
+    const runtime = createPtyRuntime({
+      processEngine,
+      ...(await import('../../../src/app/main/terminal/ptyRuntimePorts')).createPtyRuntimePorts(),
+    })
 
     const { sessionId } = await runtime.spawnSession({ cwd: '/tmp', cols: 80, rows: 24 })
     runtime.attach(1, sessionId)

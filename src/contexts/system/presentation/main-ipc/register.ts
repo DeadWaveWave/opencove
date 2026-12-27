@@ -11,7 +11,7 @@ import type {
   ShowSystemNotificationResult,
 } from '../../../../shared/contracts/dto'
 import type { IpcRegistrationDisposable } from '../../../../app/main/ipc/types'
-import { registerHandledIpc } from '../../../../app/main/ipc/handle'
+import { registerHandledIpc } from '../../../../platform/ipc/registerHandledIpc'
 import { createAppError } from '../../../../shared/errors/appError'
 import { showSystemNotification } from './systemNotifications'
 

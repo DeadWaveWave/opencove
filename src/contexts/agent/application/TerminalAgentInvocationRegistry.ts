@@ -127,6 +127,20 @@ export class TerminalAgentInvocationRegistry {
     return () => this.listeners.delete(listener)
   }
 
+  /**
+   * Whether an agent typed into the session is still running: its current invocation, or one it
+   * superseded (an agent started inside another), has not completed. A completed current
+   * invocation stays listed for its overlay but no longer counts as running.
+   */
+  public hasLiveInvocation(sessionId: string): boolean {
+    return [...this.terminals].some(
+      terminal =>
+        !terminal.exited &&
+        terminal.sessionId === sessionId &&
+        (terminal.current?.phase === 'active' || terminal.pendingInvocations.size > 0),
+    )
+  }
+
   public list(): TerminalAgentInvocationBaseline {
     const entries = [...this.terminals]
       .map(terminal => this.baselineEntry(terminal))

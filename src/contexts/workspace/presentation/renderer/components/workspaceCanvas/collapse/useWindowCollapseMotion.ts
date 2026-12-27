@@ -78,15 +78,21 @@ export function useWindowCollapseMotion(
       ? { width: currentRect.width / scale, height: currentRect.height / scale }
       : before.size
     const runtime = shell.querySelector<HTMLElement>('.cove-node-presentation__runtime')
-    const compact = shell.querySelector<HTMLElement>('.cove-collapsed-window')
-    const icon = compact?.querySelector<HTMLElement>('.cove-collapsed-window__icon')
-    const glyph = icon?.querySelector<HTMLElement | SVGElement>(GLYPH)
-    const title = compact?.querySelector<HTMLElement>('.cove-collapsed-window__title')
+    const compact = shell.querySelector<HTMLElement>('.cove-collapsed-card')
+    // The window's frame folds into the card's plate; its glyph and title dock into the card's.
+    const icon = compact?.querySelector<HTMLElement>('.cove-collapsed-card__launch')
+    const glyph = compact?.querySelector<HTMLElement | SVGElement>(
+      `.cove-collapsed-card__slot :is(${GLYPH})`,
+    )
+    const title = compact?.querySelector<HTMLElement>('.cove-collapsed-card__title')
     const surface = shell.querySelector<HTMLElement>('.cove-node-presentation__surface')
     if (!runtime || !compact || !icon || !glyph || !title || !surface) {
       return
     }
-    const details = compact.querySelectorAll('.cove-collapsed-window__pixels')
+    // Everything the window has no counterpart for fades in once the plate has nearly landed.
+    const details = compact.querySelectorAll(
+      '.cove-collapsed-card__pile, .cove-collapsed-card__veil, .cove-collapsed-card__second, .cove-collapsed-card__meta, .cove-collapsed-card__slot-frame',
+    )
     const interrupted = new Map<Element, Record<string, string>>()
     if (active.current) {
       for (const element of [surface, glyph, title, runtime, ...details]) {
@@ -139,12 +145,25 @@ export function useWindowCollapseMotion(
     const iconBox = relative(icon)
     const glyphBox = relative(glyph)
     const titleBox = relative(title)
-    const compactBox = relative(compact)
+    // The moving title is absolutely positioned in its nearest positioned ancestor (the card's
+    // text column), so its keyframes are measured from there.
+    let titleAnchor: Element = compact
+    for (
+      let parent = title.parentElement;
+      parent && parent !== compact;
+      parent = parent.parentElement
+    ) {
+      if (getComputedStyle(parent).position !== 'static') {
+        titleAnchor = parent
+        break
+      }
+    }
+    const anchorBox = relative(titleAnchor)
     const sourceGlyph = headerGlyph ? relative(headerGlyph) : glyphBox
     const sourceTitle = headerTitle ? relative(headerTitle, textRunsRect(headerTitle)) : titleBox
     const titleFrame = (element: Element, box: typeof titleBox): Keyframe => ({
-      left: `${box.x - compactBox.x}px`,
-      top: `${box.y - compactBox.y}px`,
+      left: `${box.x - anchorBox.x}px`,
+      top: `${box.y - anchorBox.y}px`,
       width: `${box.width}px`,
       height: `${box.height}px`,
       ...textAppearance(element),
@@ -155,7 +174,7 @@ export function useWindowCollapseMotion(
     const compactColor = getComputedStyle(glyph).color
     const expandedRadius =
       getComputedStyle(runtime.firstElementChild ?? runtime).borderRadius || '8px'
-    const compactRadius = getComputedStyle(icon).borderRadius || '13px'
+    const compactRadius = getComputedStyle(icon).borderRadius || '10px'
     const transition = readThemeTransition(collapsed ? 'fold' : 'unfold')
     const duration = transition.durationMs
     const startDelay = collapsed ? delayRef.current : 0

@@ -6,7 +6,8 @@ import { quotedText } from './visibleText'
 /** The one floor of every wait budget. A bare number meant as seconds lands under it. */
 export const WAIT_BUDGET_MIN_MS = 250
 const WAIT_BUDGET_MAX_MS = 2147483647
-const DURATION_FORMS = 'a number with ms, s or m, e.g. 30s or 2m; a bare number is milliseconds'
+const DURATION_FORMS =
+  'a number with ms, s, m or h, e.g. 30s, 2m or 1h; a bare number is milliseconds'
 
 const always = () => true
 const waiting = (o: Record<string, unknown>) => Boolean(o.wait)
@@ -33,11 +34,12 @@ export function waitBudgetGiven(path: readonly string[], options: Record<string,
   return options.timeout !== undefined && Boolean(WAIT_BUDGETS[path.join(' ')]?.(options))
 }
 
-/** Milliseconds of a duration as every command reads it: a number with ms, s or m, or bare. */
+/** Milliseconds of a duration as every command reads it: a number with ms, s, m or h, or bare. */
 export function durationMs(text: string): number {
-  const duration = /^(\d+(?:\.\d+)?)(ms|s|m)$/.exec(text)
+  const duration = /^(\d+(?:\.\d+)?)(ms|s|m|h)$/.exec(text)
   return duration
-    ? Number(duration[1]) * { ms: 1, s: 1000, m: 60_000 }[duration[2] as 'ms' | 's' | 'm']
+    ? Number(duration[1]) *
+        { ms: 1, s: 1000, m: 60_000, h: 3_600_000 }[duration[2] as 'ms' | 's' | 'm' | 'h']
     : Number(text)
 }
 
@@ -99,7 +101,7 @@ export function checkWaitBudget(
   }
 }
 
-/** `2min` is `2m`, `90sec` is `90s`, `1h` is `60m`: the canonical form of a spelled unit. */
+/** `2min` is `2m`, `90sec` is `90s`, `1hr` is `60m`: the canonical form of a spelled unit. */
 function canonicalDuration(text: string): string | undefined {
   const spelled = /^(\d+(?:\.\d+)?)\s*(sec|secs|seconds?|min|mins|minutes?|h|hr|hrs|hours?)$/i.exec(
     text.trim(),

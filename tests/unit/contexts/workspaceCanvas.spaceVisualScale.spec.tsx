@@ -177,18 +177,22 @@ describe('Space visual scale', () => {
     // happy-dom mirrors inline style writes through setAttribute('style'); count the overview only.
     const overviewWrites = () =>
       setAttribute.mock.calls.filter(([name]) => name === 'data-cove-space-overview').length
+    // The card bands have their own writes (below); count the stripe only.
+    const stripeWrites = () =>
+      setProperty.mock.calls.filter(([name]) => name === '--cove-node-identity-stripe-height')
+        .length
     const events = vi.fn()
     scope.addEventListener(SPACE_VISUAL_SCALE_EVENT, events)
 
     for (const zoom of [0.9, 0.8, 0.6, 0.5, 0.45]) {
       flow.move(0, zoom)
     }
-    expect(setProperty).not.toHaveBeenCalled()
+    expect(stripeWrites()).toBe(0)
     expect(overviewWrites()).toBe(0)
     expect(events).toHaveBeenCalledTimes(5)
 
     flow.move(0, 0.3)
-    expect(setProperty).toHaveBeenCalledTimes(1)
+    expect(stripeWrites()).toBe(1)
     expect(overviewWrites()).toBe(1)
     expect(scope.style.getPropertyValue('--cove-node-identity-stripe-height')).toBe('3.5px')
   })
@@ -234,6 +238,29 @@ describe('Space visual scale', () => {
     }
     expect(lodWrites()).toEqual(['far', 'near'])
     expect(scope.getAttribute('data-cove-lod')).toBe('near')
+  })
+
+  it('writes the card band when it steps and the card zoom in 2% steps below full', () => {
+    const { scope, scopeRef } = createCanvas()
+    renderHook(() => useSpaceVisualScale(scopeRef))
+    expect(scope.getAttribute('data-cove-card-lod')).toBe('full')
+    const setAttribute = vi.spyOn(scope, 'setAttribute')
+    const setProperty = vi.spyOn(scope.style, 'setProperty')
+    const bandWrites = () =>
+      setAttribute.mock.calls
+        .filter(([name]) => name === 'data-cove-card-lod')
+        .map(([, value]) => value)
+    const zoomWrites = () =>
+      setProperty.mock.calls
+        .filter(([name]) => name === '--cove-card-zoom')
+        .map(([, value]) => value)
+
+    for (const zoom of [0.9, 0.7, 0.59, 0.594, 0.585, 0.61, 0.62, 0.2, 0.12, 1]) {
+      flow.move(0, zoom)
+    }
+    expect(bandWrites()).toEqual(['title', 'full', 'glyph', 'dot', 'full'])
+    // 0.594 stays on the 0.60 step of 0.59, so it writes nothing; 0.61 is still the title band.
+    expect(zoomWrites()).toEqual(['0.60', '0.58', '0.62', '1', '0.20', '0.12', '1'])
   })
 
   it('keeps the canvas near while far view is turned off', () => {

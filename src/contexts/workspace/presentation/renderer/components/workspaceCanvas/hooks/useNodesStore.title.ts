@@ -1,6 +1,6 @@
 import type { Node } from '@xyflow/react'
 import type { TerminalNodeData } from '../../../types'
-import { buildAgentNodeTitle } from '../../../utils/agentTitle'
+import { buildAgentNodeTitle, resolveClearedAgentTitle } from '../../../utils/agentTitle'
 
 export function shouldRenameWorkspaceNode(node: Node<TerminalNodeData>, nodeId: string): boolean {
   return (
@@ -9,20 +9,40 @@ export function shouldRenameWorkspaceNode(node: Node<TerminalNodeData>, nodeId: 
   )
 }
 
+/**
+ * The title and pin a rename leaves. A named window is pinned: the provider session's title no
+ * longer replaces it. Clearing an agent window's name unpins it instead, so its title follows the
+ * session (or its task) again; clearing never freezes it at the bare provider name.
+ */
 export function resolveRenamedWorkspaceNodeTitle(
   node: Node<TerminalNodeData>,
   normalizedTitle: string,
-): string {
+): { title: string; pinned: boolean } {
+  // Only agent windows carry agent data (see shouldRenameWorkspaceNode).
+  const { agent } = node.data
   if (normalizedTitle.length === 0) {
-    return ''
+    if (agent) {
+      return {
+        title:
+          agent.taskId !== null
+            ? node.data.title
+            : (resolveClearedAgentTitle(node.data) ?? node.data.title),
+        pinned: false,
+      }
+    }
+
+    return { title: '', pinned: true }
   }
 
-  if (node.data.titleIsLiteral === true || node.data.kind !== 'agent' || !node.data.agent) {
-    return normalizedTitle
+  if (node.data.titleIsLiteral === true || !agent) {
+    return { title: normalizedTitle, pinned: true }
   }
 
-  const agentTitlePrefix = `${buildAgentNodeTitle(node.data.agent.provider, '')} · `
-  return normalizedTitle.startsWith(agentTitlePrefix)
-    ? normalizedTitle
-    : buildAgentNodeTitle(node.data.agent.provider, normalizedTitle)
+  const agentTitlePrefix = `${buildAgentNodeTitle(agent.provider, '')} · `
+  return {
+    title: normalizedTitle.startsWith(agentTitlePrefix)
+      ? normalizedTitle
+      : buildAgentNodeTitle(agent.provider, normalizedTitle),
+    pinned: true,
+  }
 }

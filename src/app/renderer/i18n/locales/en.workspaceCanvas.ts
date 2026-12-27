@@ -8,7 +8,6 @@ export const enWorkspaceCanvas = {
     runAgent: 'Run Agent',
     chooseAgent: 'Choose Agent',
     runRole: 'Run Role',
-    noProjectRoles: 'No roles in this project',
     createSpace: 'Create Space',
     arrange: 'Arrange',
     arrangeBy: 'Arrange By',

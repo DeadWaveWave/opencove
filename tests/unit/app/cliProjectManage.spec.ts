@@ -223,3 +223,37 @@ it('warns branch_renamed when the Worker created another branch than --name', as
   expect(JSON.parse(g.out())).not.toHaveProperty('warnings')
   expect(g.err()).toBe('')
 })
+
+it('names the running sessions a project removal would stop', async () => {
+  const session = (title: string, live: boolean, kept?: true) => ({
+    nodeId: `node-${title}`,
+    kind: 'terminal',
+    title,
+    sessionId: `s-${title}`,
+    status: null,
+    live,
+    ...(kept ? { kept } : {}),
+  })
+  const f = fixture()
+  f.values['project.remove'] = {
+    changed: true,
+    dryRun: true,
+    name: 'Other',
+    scope: {
+      sessions: [session('Tests', true), session('Old', false), session('Lead', true, true)],
+    },
+  }
+  expect(await run(['project', 'remove', '--project', 'Other', '--dry-run'], f.io)).toBe(0)
+  expect(f.err()).toContain(
+    'Dry run: would remove project "Other" and stop 1 running session ("Tests"). Nothing was changed.',
+  )
+  const idle = fixture()
+  idle.values['project.remove'] = {
+    changed: true,
+    dryRun: true,
+    name: 'Other',
+    scope: { sessions: [] },
+  }
+  expect(await run(['project', 'remove', '--project', 'Other', '--dry-run'], idle.io)).toBe(0)
+  expect(idle.err()).toContain('Dry run: would remove project "Other"; no session is running.')
+})

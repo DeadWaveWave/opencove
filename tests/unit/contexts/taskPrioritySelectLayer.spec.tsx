@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { TaskEditorState } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/types'
 import { TaskEditorWindow } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/windows/TaskEditorWindow'
+import '@app/renderer/shell/store/useAppStore'
 
 function TaskEditorHarness(): React.JSX.Element {
   const [taskEditor, setTaskEditor] = useState<TaskEditorState | null>({

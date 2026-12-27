@@ -5,7 +5,9 @@ import type { TerminalAgentActivityEnvironmentService } from '../../../../contex
 import type { ControlSurfacePtyRuntime } from './sessionPtyRuntime'
 import type { TerminalRuntimeKind } from '../../../../shared/contracts/dto'
 import { publicTerminalSpawnError } from '../../../../shared/errors/terminalSpawnError'
+import { toAppErrorDescriptor } from '../../../../shared/errors/appError'
 import type { ControlSurfaceContext } from '../types'
+import { logTerminalSpawnFailure } from './terminalSpawnFailureLog'
 
 /** Preserve both authorities across activity setup until the physical spawn boundary. */
 export function composeTerminalSpawnGuard(ctx: ControlSurfaceContext): () => void {
@@ -83,7 +85,12 @@ export async function spawnTerminalWithActivity(
   runtime: Pick<ControlSurfacePtyRuntime, 'spawnSession'>,
   options: Parameters<typeof prepareTerminalAgentActivitySpawn>[0],
 ): Promise<{ sessionId: string }> {
-  const prepared = await prepareTerminalAgentActivitySpawn(options)
+  const prepared = await prepareTerminalAgentActivitySpawn(options).catch(error => {
+    if (toAppErrorDescriptor(error, 'terminal.spawn_failed').code === 'terminal.spawn_failed') {
+      logTerminalSpawnFailure('prepare', error)
+    }
+    throw error
+  })
   try {
     options.assertActive?.()
   } catch (error) {
@@ -96,7 +103,11 @@ export async function spawnTerminalWithActivity(
       ...(prepared.launchArtifacts ? { launchArtifacts: prepared.launchArtifacts } : {}),
     })
     .catch(error => {
-      throw publicTerminalSpawnError(error, 'terminal.spawn_failed')
+      const publicError = publicTerminalSpawnError(error, 'terminal.spawn_failed')
+      if (publicError.code === 'terminal.spawn_failed') {
+        logTerminalSpawnFailure('spawn', error)
+      }
+      throw publicError
     })
   options.onSpawned?.(spawned.sessionId)
   prepared.commit(spawned.sessionId)

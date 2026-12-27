@@ -326,6 +326,17 @@ describe('layout refusals name things the way the canvas does', () => {
     expect(moved.warnings).not.toContain('space_covers_node')
   })
 
+  it('a moved Space is named as the one that would overlap, without node wording', async () => {
+    const f = fixture()
+    const error = (await throws(() =>
+      planSpaceMove(f.workspace(), { spaceId: 'other', position: { x: 500, y: 0 } }),
+    ))!
+    expect(error.code).toBe('layout.would_overlap')
+    expect(error.debugMessage).toBe(
+      'These coordinates would make Space "Review" overlap its sibling Space "Main". Nothing was changed.',
+    )
+  })
+
   it('inside_other_space: names only; the destination ID is in details', async () => {
     const f = fixture()
     const error = (await caught(f.update({ nodeId: 'r1', frame: { x: 1500, y: 100 } })))!
@@ -356,7 +367,7 @@ describe('layout refusals name things the way the canvas does', () => {
     const error = (await caught(f.update({ nodeId: 'n1', frame })))!
     expect(error.code).toBe('layout.would_overlap')
     expect(error.debugMessage).toBe(
-      'These coordinates would make Space "Review" overlap its sibling Space "Main". Coordinates never change which Space a node belongs to. Nothing was changed.',
+      'These coordinates would make Space "Main" overlap its sibling Space "Review". Coordinates never change which Space a node belongs to. Nothing was changed.',
     )
     expect(error.details.next).toEqual([
       'opencove node move --node n1 --to other',

@@ -114,6 +114,8 @@ export async function startWorkerFixture(
       nodes: unknown[] = [],
       spaces: unknown[] = [],
       settings: Record<string, unknown> = {},
+      /** More fields of the project's record, such as `collapsedNodeIds`. */
+      workspaceFields: Record<string, unknown> = {},
     ) {
       const result = await invoke<{ ok: boolean }>('sync.writeWorkspaceStateRaw', {
         raw: JSON.stringify({
@@ -128,6 +130,7 @@ export async function startWorkerFixture(
               activeSpaceId: null,
               nodes,
               spaces,
+              ...workspaceFields,
             },
           ],
         }),

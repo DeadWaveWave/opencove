@@ -1,10 +1,9 @@
-import React, { createContext, useContext, useEffect, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { EndpointOverviewProjectionOwner } from '@contexts/topology/presentation/renderer/EndpointOverviewProjectionOwner'
+import { EndpointOverviewContext } from '../hooks/endpointOverviewOwnerContext'
 import { createEndpointOverviewControlSurfaceAdapter } from '../utils/endpointOverviewControlSurfaceAdapter'
 import { toErrorMessage } from '../utils/format'
 import { ENDPOINT_OVERVIEWS_CHANGED_EVENT, TOPOLOGY_CHANGED_EVENT } from '../utils/topologyEvents'
-
-const EndpointOverviewContext = createContext<EndpointOverviewProjectionOwner | null>(null)
 
 export function EndpointOverviewProvider({
   children,
@@ -35,12 +34,4 @@ export function EndpointOverviewProvider({
   return (
     <EndpointOverviewContext.Provider value={owner}>{children}</EndpointOverviewContext.Provider>
   )
-}
-
-export function useEndpointOverviewOwner(): EndpointOverviewProjectionOwner {
-  const owner = useContext(EndpointOverviewContext)
-  if (!owner) {
-    throw new Error('EndpointOverviewProvider is required.')
-  }
-  return owner
 }

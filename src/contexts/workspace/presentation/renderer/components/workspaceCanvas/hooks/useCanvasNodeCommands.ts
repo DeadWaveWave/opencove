@@ -39,6 +39,7 @@ export function useComposedCanvasNodeCommands({
   reloadAgentSession,
   listAgentSessions,
   switchAgentSession,
+  startNewAgentSession,
   retryPreparation,
   approveFolder,
   updateNoteText,
@@ -52,6 +53,7 @@ export function useComposedCanvasNodeCommands({
   updateRoleInput,
   updateRoleProvider,
   runRole,
+  restoreRoleDefinition,
   runTaskAgent,
   resumeTaskAgentSession,
   removeTaskAgentSessionRecord,
@@ -76,6 +78,7 @@ export function useComposedCanvasNodeCommands({
   reloadAgentSession: CanvasTerminalCommands['reloadAgentSession']
   listAgentSessions: CanvasTerminalCommands['listAgentSessions']
   switchAgentSession: CanvasTerminalCommands['switchAgentSession']
+  startNewAgentSession: CanvasTerminalCommands['startNewAgentSession']
   retryPreparation: CanvasTerminalCommands['retryPreparation']
   approveFolder: CanvasTerminalCommands['approveFolder']
   updateNoteText: CanvasNoteCommands['updateText']
@@ -89,6 +92,7 @@ export function useComposedCanvasNodeCommands({
   updateRoleInput: CanvasRoleCommands['updateInput']
   updateRoleProvider: CanvasRoleCommands['updateProvider']
   runRole: CanvasRoleCommands['run']
+  restoreRoleDefinition: CanvasRoleCommands['restoreDefinition']
   runTaskAgent: CanvasTaskCommands['runAgent']
   resumeTaskAgentSession: CanvasTaskCommands['resumeAgentSession']
   removeTaskAgentSessionRecord: CanvasTaskCommands['removeAgentSessionRecord']
@@ -107,6 +111,10 @@ export function useComposedCanvasNodeCommands({
       requestDelete: requestNodeDelete,
       resize: resizeNode,
       focusForInteraction,
+      reveal: nodeId => {
+        selectNode(nodeId)
+        focusForInteraction(nodeId, { force: true })
+      },
       setLabelColorOverride: setNodeLabelColorOverride,
     }),
     [
@@ -129,6 +137,7 @@ export function useComposedCanvasNodeCommands({
       reloadAgentSession,
       listAgentSessions,
       switchAgentSession,
+      startNewAgentSession,
       retryPreparation,
       approveFolder,
     }),
@@ -142,6 +151,7 @@ export function useComposedCanvasNodeCommands({
       retryPreparation,
       renameTerminalTitle,
       switchAgentSession,
+      startNewAgentSession,
       updateScrollback,
     ],
   )
@@ -165,8 +175,13 @@ export function useComposedCanvasNodeCommands({
   )
 
   const role = useMemo<CanvasRoleCommands>(
-    () => ({ updateInput: updateRoleInput, updateProvider: updateRoleProvider, run: runRole }),
-    [runRole, updateRoleInput, updateRoleProvider],
+    () => ({
+      updateInput: updateRoleInput,
+      updateProvider: updateRoleProvider,
+      run: runRole,
+      restoreDefinition: restoreRoleDefinition,
+    }),
+    [restoreRoleDefinition, runRole, updateRoleInput, updateRoleProvider],
   )
 
   const task = useMemo<CanvasTaskCommands>(

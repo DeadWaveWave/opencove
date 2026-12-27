@@ -14,10 +14,9 @@ const requestedProvider = process.env.OPENCOVE_DEFAULT_DEV_AGENT_PROVIDER ?? nul
 const providerMarkers = {
   codex: /OpenAI\s+Codex|Codex/i,
   'claude-code': /Claude\s+Code|Welcome/i,
-  gemini: /Gemini/i,
   opencode: /opencode/i,
 }
-const anyProviderMarker = /OpenAI\s+Codex|Codex|Claude\s+Code|Gemini|opencode|Welcome/i
+const anyProviderMarker = /OpenAI\s+Codex|Codex|Claude\s+Code|opencode|Welcome/i
 const artifactRoot = path.join(repoPath, 'artifacts', 'debug-default-dev-agent-launch')
 
 function delay(ms) {

@@ -3,6 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { useCollapsedCanvasProjection } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/useCollapsedCanvasProjection'
 import { createCollapsedNodesProjector } from '@contexts/workspace/presentation/renderer/utils/canvasCollapse'
 import { pixelNode } from './workspacePixelLayer.fixtures'
+import { getCollapsedNodeSize } from '@contexts/workspace/domain/collapsedNodeGeometry'
+
+const CARD = getCollapsedNodeSize()
 
 describe('live collapsed canvas projection', () => {
   it('invalidates cached presentation when disclosure changes, including legacy Space hiding', () => {
@@ -14,7 +17,7 @@ describe('live collapsed canvas projection', () => {
       collapsedNodeIds: { [node.id]: true },
       collapsedSpaceIds: {},
     })[0]
-    expect(compact).toMatchObject({ width: 112, height: 96, data: { width: 300, height: 200 } })
+    expect(compact).toMatchObject({ ...CARD, data: { width: 300, height: 200 } })
     expect(compact.data).not.toBe(expanded.data)
     const hidden = project([node], spaces, {
       collapsedNodeIds: {},

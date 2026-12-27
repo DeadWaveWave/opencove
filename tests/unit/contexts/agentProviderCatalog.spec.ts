@@ -47,15 +47,16 @@ describe('built-in Agent Provider catalog', () => {
       'claude-code',
       'codex',
       'opencode',
-      'gemini',
       'pi',
       'kimi',
+      'antigravity',
     ])
 
     const registry = new AgentProviderRegistry(contributions)
     expect(registry.require('claude-code')).toBe(contributions[0])
     expect(registry.require('pi').descriptor.launch.executable).toBe('pi')
     expect(registry.require('kimi').descriptor.launch.executable).toBe('kimi')
+    expect(registry.require('antigravity').descriptor.launch.executable).toBe('agy')
     expect(registry.listDescriptors()).toHaveLength(6)
   })
 
@@ -64,8 +65,8 @@ describe('built-in Agent Provider catalog', () => {
     const generic = new Map([['codex' as const, contribution('codex')]])
 
     expect(() =>
-      resolveAgentProviderCatalog(['claude-code', 'codex', 'gemini'], formal, generic),
-    ).toThrow('Missing built-in Agent Provider: gemini')
+      resolveAgentProviderCatalog(['claude-code', 'codex', 'pi'], formal, generic),
+    ).toThrow('Missing built-in Agent Provider: pi')
   })
 
   it('rejects duplicate registry entries', () => {

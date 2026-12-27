@@ -4,6 +4,7 @@ import type {
   AgentProviderDetector,
   CreateAgentLaunchPlanCommand,
 } from '../../../application/ports/AgentProviderContribution'
+import { activityOnlyHookInjection } from '../shared/ActivityOnlyHookInjection'
 import {
   TerminalCliAgentProviderContribution,
   type TerminalCliAgentProviderOptions,
@@ -22,6 +23,9 @@ export class KimiAgentProviderContribution extends TerminalCliAgentProviderContr
     id: 'kimi',
     launch: kimiLaunch,
   } as const
+
+  // A typed `kimi` is adopted by the terminal shim for its activity and runs as typed.
+  readonly hookInjection = activityOnlyHookInjection
 
   constructor(options: { readonly detector?: AgentProviderDetector } = {}) {
     super('kimi', kimiLaunch.executable, options satisfies TerminalCliAgentProviderOptions)

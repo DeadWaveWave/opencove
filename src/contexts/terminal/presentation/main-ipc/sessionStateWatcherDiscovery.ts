@@ -1,29 +1,22 @@
-import { locateAgentResumeSessionId } from '../../../agent/infrastructure/cli/AgentSessionLocator'
-import {
-  type GeminiSessionDiscoveryCursor,
-  locateGeminiResumeSessionId,
-} from '../../../agent/infrastructure/cli/AgentSessionLocatorProviders'
-import { findOpenCodeSessionId } from '../../../agent/infrastructure/watchers/OpenCodeSessionApi'
+import type { AgentSessionObservation } from '../../../agent/application'
 import type { SessionStateWatcherStartInput } from './sessionStateWatcher'
 
 export async function resolveDiscoveredSessionId({
-  sessionId,
   input,
   startedAtHints,
-  geminiDiscoveryCursorBySession,
   locateTimeoutMs,
+  observation,
 }: {
-  sessionId: string
+  observation: AgentSessionObservation
   input: SessionStateWatcherStartInput
   startedAtHints: number[]
-  geminiDiscoveryCursorBySession: Map<string, GeminiSessionDiscoveryCursor>
   locateTimeoutMs: number
 }): Promise<string | null> {
   if (input.provider === 'opencode') {
     for (const startedAtMs of startedAtHints) {
       // Prefer filesystem/DB discovery so we can bind the resume session id even if the
       // embedded OpenCode server is still starting up.
-      const resolvedFromLocator = await locateAgentResumeSessionId({
+      const resolvedFromLocator = await observation.locateResumeSessionId({
         provider: input.provider,
         cwd: input.cwd,
         startedAtMs,
@@ -38,7 +31,7 @@ export async function resolveDiscoveredSessionId({
         continue
       }
 
-      const resolved = await findOpenCodeSessionId({
+      const resolved = await observation.findOpenCodeSessionId({
         baseUrl: input.opencodeBaseUrl,
         cwd: input.cwd,
         startedAtMs,
@@ -52,30 +45,8 @@ export async function resolveDiscoveredSessionId({
     return null
   }
 
-  if (input.provider === 'gemini') {
-    const discoveryCursor =
-      input.launchMode === 'new' && !input.resumeSessionId
-        ? (geminiDiscoveryCursorBySession.get(sessionId) ?? null)
-        : null
-
-    for (const startedAtMs of startedAtHints) {
-      const resolved = await locateGeminiResumeSessionId({
-        cwd: input.cwd,
-        startedAtMs,
-        timeoutMs: locateTimeoutMs,
-        discoveryCursor,
-      })
-
-      if (resolved) {
-        return resolved
-      }
-    }
-
-    return null
-  }
-
   for (const startedAtMs of startedAtHints) {
-    const resolved = await locateAgentResumeSessionId({
+    const resolved = await observation.locateResumeSessionId({
       provider: input.provider,
       cwd: input.cwd,
       startedAtMs,

@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest'
 import { run } from '../../../src/app/cli/core/run'
 import { commands } from '../../../src/app/cli/commands'
-import { durationText, waitBudgetGiven } from '../../../src/app/cli/core/waitBudget'
+import { durationMs, durationText, waitBudgetGiven } from '../../../src/app/cli/core/waitBudget'
 import { identityFixture } from './cliIdentity.helpers'
 import { expectNextParses } from './cliCorrections.helpers'
 
@@ -105,12 +105,12 @@ it.each([
   ['2min', '2m'],
   ['90sec', '90s'],
   ['5 seconds', '5s'],
-  ['1h', '60m'],
+  ['1hr', '60m'],
   ['2hrs', '120m'],
 ])('a duration spelled %s is offered as %s', async (typed, meant) => {
   const error = await refused(['terminal', 'wait', '--node', 'Tests', '--timeout', typed])
   expect(error.message).toContain(
-    'a number with ms, s or m, e.g. 30s or 2m; a bare number is milliseconds',
+    'a number with ms, s, m or h, e.g. 30s, 2m or 1h; a bare number is milliseconds',
   )
   expect(error.next).toEqual([`opencove terminal wait --node Tests --timeout ${meant}`])
   await expectNextParses(error.next)
@@ -118,8 +118,8 @@ it.each([
 
 it('offers a spelled unit only where the accepted range is known and the value is inside it', async () => {
   // agent restart checks its own 1s to 10m after parsing, so no command is offered for it.
-  const restart = await refused(['agent', 'restart', 'Helper', '--timeout', '1h'])
-  expect(restart.message).toContain('--timeout 1h is not a duration')
+  const restart = await refused(['agent', 'restart', 'Helper', '--timeout', '1hr'])
+  expect(restart.message).toContain('--timeout 1hr is not a duration')
   expect(restart.next).toBeUndefined()
   // Without --wait, the --timeout of terminal run is no wait budget.
   const started = await refused(['terminal', 'run', 'ls', '--space', 'Main', '--timeout', '2min'])
@@ -156,6 +156,11 @@ it.each([[[]], [['--wait']]])(
   },
 )
 
+it('reads h as hours, as every other duration unit', () => {
+  expect(durationMs('1h')).toBe(3_600_000)
+  expect(durationMs('1.5h')).toBe(5_400_000)
+})
+
 it('refuses a number that is none as before, and a duration that is none before anything else', async () => {
   expect((await refused(['node', 'list', '--limit', 'abc'])).message).toBe(
     'Invalid number for --limit',
@@ -167,7 +172,7 @@ it('refuses a number that is none as before, and a duration that is none before 
 it('a value that is no duration names the forms that work, offering nothing', async () => {
   const error = await refused(['terminal', 'wait', '--node', 'Tests', '--timeout', 'abc'])
   expect(error.message).toBe(
-    '--timeout abc is not a duration: use a number with ms, s or m, e.g. 30s or 2m; a bare number is milliseconds.',
+    '--timeout abc is not a duration: use a number with ms, s, m or h, e.g. 30s, 2m or 1h; a bare number is milliseconds.',
   )
   expect(error.next).toBeUndefined()
 })

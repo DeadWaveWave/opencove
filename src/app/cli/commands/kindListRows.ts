@@ -109,7 +109,8 @@ export function compactList(kind: ListedKind, listKey: string, result: Envelope,
 }
 
 /** One sentence every kind list help states about its row shape. */
-export const FULL_ROWS_HELP = 'Rows are compact; --full, --fields and -o table read full node rows.'
+export const FULL_ROWS_HELP =
+  'Rows are compact; --full, --fields and -o table read full node rows, with projectId and spaceId on the envelope.'
 
 /** note list's row sentence: where the whole text is, since a preview is only the first line. */
 export const NOTE_ROWS_HELP =

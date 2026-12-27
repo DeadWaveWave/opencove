@@ -203,7 +203,7 @@ describe('TerminalNodeFrame notice stack', () => {
       Array.from(notices!.children).map(
         child => child.getAttribute('data-testid') ?? child.getAttribute('role') ?? child.className,
       ),
-    ).toEqual(['terminal-node__error', 'status', 'alert', 'terminal-geometry-feedback'])
+    ).toEqual(['terminal-node-agent-error', 'status', 'alert', 'terminal-geometry-feedback'])
     expect(Array.from(layer.children).map(child => child.className.split(' ')[0])).toEqual([
       'terminal-node__notices',
       'terminal-node__find',

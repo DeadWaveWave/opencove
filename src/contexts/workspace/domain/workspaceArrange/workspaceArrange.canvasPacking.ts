@@ -6,11 +6,25 @@ import {
 } from './workspaceArrange.flowPacking'
 import type { WorkspaceArrangeItem } from './workspaceArrange.ordering'
 
-const SECTION_PACKING_AREA_TOLERANCE = 1.25
+/** How many evenly spaced row widths a section tries between its widest item and a single row. */
+const SECTION_WRAP_WIDTH_SWEEP_STEPS = 24
 
 export interface PlacementCandidate {
   placements: Map<string, { x: number; y: number }>
   bounding: Rect
+}
+
+/**
+ * The width a layout needs once it is fit to a viewport of `targetAspect`: whichever of its width or
+ * its aspect-scaled height binds. The zoom that shows the whole layout is inversely proportional to
+ * it, so a smaller extent is a layout read larger, whatever its own aspect ratio.
+ */
+export function resolveViewportFitExtent(
+  size: { width: number; height: number },
+  targetAspect: number,
+): number {
+  const safeAspect = Number.isFinite(targetAspect) && targetAspect > 0 ? targetAspect : 16 / 9
+  return Math.max(size.width, size.height * safeAspect)
 }
 
 export function resolveAspectPenalty(aspect: number, targetAspect: number): number {
@@ -64,6 +78,13 @@ export function resolveSectionWrapWidthCandidates({
   addCandidate(estimatedWidth * 0.85)
   addCandidate(estimatedWidth * 1.15)
   addCandidate(totalWidth)
+  // A sweep across every width between one column and one row, so a section is not limited to
+  // the few widths its own aspect suggests: the canvas composes sections and needs the others.
+  for (let step = 1; step < SECTION_WRAP_WIDTH_SWEEP_STEPS; step += 1) {
+    addCandidate(
+      maxItemWidth + ((totalWidth - maxItemWidth) * step) / SECTION_WRAP_WIDTH_SWEEP_STEPS,
+    )
+  }
 
   let runningRowWidth = 0
   for (const [index, item] of items.entries()) {
@@ -178,52 +199,59 @@ export function resolveCanvasSectionPlacementCandidates({
     targetAspect,
   })
 
-  const ranked = candidates
-    .map(candidateWrapWidth => {
-      const placements =
-        packing === 'dense'
-          ? resolveDensePacking({
-              items: placementItems,
-              start,
-              wrapWidth: candidateWrapWidth,
-              gap,
-            })
-          : resolveFlowPacking({
-              items: placementItems,
-              start,
-              wrapWidth: candidateWrapWidth,
-              gap,
-            })
-      const candidate = createPlacementCandidate(items, placements)
+  const packed = candidates.map(candidateWrapWidth => {
+    const placements =
+      packing === 'dense'
+        ? resolveDensePacking({
+            items: placementItems,
+            start,
+            wrapWidth: candidateWrapWidth,
+            gap,
+          })
+        : resolveFlowPacking({
+            items: placementItems,
+            start,
+            wrapWidth: candidateWrapWidth,
+            gap,
+          })
 
-      return {
-        candidate,
-        area: candidate.bounding.width * candidate.bounding.height,
-        aspectPenalty: resolveAspectPenalty(
-          candidate.bounding.height > 0
-            ? candidate.bounding.width / candidate.bounding.height
-            : Number.POSITIVE_INFINITY,
-          targetAspect,
-        ),
-      }
-    })
-    .filter(
-      rankedCandidate =>
-        rankedCandidate.candidate.bounding.width > 0 ||
-        rankedCandidate.candidate.bounding.height > 0,
-    )
+    return createPlacementCandidate(items, placements)
+  })
+  const frontier = resolveSizeParetoFrontier(
+    packed.filter(candidate => candidate.bounding.width > 0 || candidate.bounding.height > 0),
+  )
 
-  if (ranked.length === 0) {
+  if (frontier.length === 0) {
     return [createEmptyPlacementCandidate()]
   }
 
-  const minArea = Math.min(...ranked.map(candidate => candidate.area))
-  const compactCandidates = ranked.filter(
-    candidate => candidate.area <= minArea * SECTION_PACKING_AREA_TOLERANCE,
-  )
-  const preferred = compactCandidates.length > 0 ? compactCandidates : ranked
+  return dedupePlacementCandidates(frontier)
+}
 
-  return dedupePlacementCandidates(preferred.map(candidate => candidate.candidate))
+/**
+ * The candidates no other candidate beats on both width and height. The canvas scores sections
+ * stacked or side by side by a measure that only grows with either side, so a candidate another one
+ * is no wider and no taller than can never win and is dropped.
+ */
+function resolveSizeParetoFrontier(candidates: PlacementCandidate[]): PlacementCandidate[] {
+  const sorted = [...candidates].sort((left, right) => {
+    if (left.bounding.width !== right.bounding.width) {
+      return left.bounding.width - right.bounding.width
+    }
+
+    return left.bounding.height - right.bounding.height
+  })
+  const frontier: PlacementCandidate[] = []
+  let minHeight = Number.POSITIVE_INFINITY
+
+  for (const candidate of sorted) {
+    if (candidate.bounding.height < minHeight) {
+      frontier.push(candidate)
+      minHeight = candidate.bounding.height
+    }
+  }
+
+  return frontier
 }
 
 function computePlacedBoundingRect(

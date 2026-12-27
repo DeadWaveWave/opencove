@@ -55,6 +55,7 @@ describe('the context menu submenus', () => {
       runProjectRoleFromContextMenu: noop,
       openRoleEditor: noop,
       deleteProjectRole: noop,
+      createRoleFromTemplate: noop,
       setSelectedNodeLabelColorOverride: noop,
     }
     return render(<WorkspaceContextSubmenus {...(props as never)} />)

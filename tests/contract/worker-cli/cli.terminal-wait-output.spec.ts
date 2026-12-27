@@ -89,6 +89,13 @@ test('a wait sees output already printed; send --until sees only what follows th
     // The lines printed up to the match come with it: no second read.
     expect((echoed.json.outputTail as string[]).map(line => line.trim()).at(-1)).toBe('RESULT ok')
 
+    // The same command wider than any terminal window: the shell wraps its echo onto further
+    // rows (#967), which hold the regex's text too. The padding is a JavaScript comment.
+    const wide = `node -e "setTimeout(()=>console.log('RESULT wide'),1500)//${'x'.repeat(240)}"`
+    const wrapped = await cli(worker, shell, sendUntil(child, wide, 'output:RESULT'), 'WIDE')
+    expect(wrapped.exit).toBe(0)
+    expect(String(wrapped.json.matched).trim()).toBe('RESULT wide')
+
     // Wait until nothing new was printed for 2 s: the typed command's output, not its echo.
     const quiet = await cli(
       worker,

@@ -6,7 +6,7 @@ import type {
   SetHomeWorkerWebUiSettingsInput,
 } from '../../../shared/contracts/dto'
 import type { IpcRegistrationDisposable } from './types'
-import { registerHandledIpc } from './handle'
+import { registerHandledIpc } from '../../../platform/ipc/registerHandledIpc'
 import { createHomeWorkerConfigurationRouter } from '../worker/homeWorkerConfigurationRouter'
 
 export function registerWorkerClientIpcHandlers(): IpcRegistrationDisposable {

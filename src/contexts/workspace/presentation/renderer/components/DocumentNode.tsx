@@ -21,6 +21,7 @@ import {
 import { useNodeFrameResize } from '../utils/nodeFrameResize'
 import { resolveFilesystemApiForMount } from '../utils/mountAwareFilesystemApi'
 import { resolveCanonicalNodeMinSize } from '../utils/workspaceNodeSizing'
+import { usePublishDocumentDirty } from '../store/useDocumentDirtyStore'
 
 const DOCUMENT_NODE_AUTO_SAVE_DELAY_MS = 650
 // Keep disk refresh ahead of auto-save so dirty drafts can enter conflict state
@@ -28,6 +29,7 @@ const DOCUMENT_NODE_AUTO_SAVE_DELAY_MS = 650
 const DOCUMENT_NODE_EXTERNAL_REFRESH_INTERVAL_MS = 300
 
 export function DocumentNode({
+  nodeId,
   navigation,
   onNavigationApplied,
   title,
@@ -78,6 +80,7 @@ export function DocumentNode({
   const mediaObjectUrlRef = useRef<string | null>(null)
 
   const isDirty = content !== savedContent
+  usePublishDocumentDirty(nodeId, isDirty)
   const displayPath = useMemo(() => decodeUriPathname(uri), [uri])
   const loadMessages = useMemo(
     () => ({

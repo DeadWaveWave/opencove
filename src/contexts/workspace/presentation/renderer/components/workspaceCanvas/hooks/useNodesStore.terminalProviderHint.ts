@@ -23,12 +23,12 @@ export function resolveTerminalProviderHintFromCommand(command: string): AgentPr
     return 'opencode'
   }
 
-  if (executableName === 'gemini') {
-    return 'gemini'
-  }
-
   if (executableName === 'pi' || executableName === 'kimi') {
     return executableName
+  }
+
+  if (executableName === 'agy') {
+    return 'antigravity'
   }
 
   return null

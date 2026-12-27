@@ -173,6 +173,14 @@ describe('PTY host private protocol validation', () => {
         ok: false,
         error: { name: 'Error', message: 'failed' },
       },
+      {
+        type: 'response',
+        requestType: 'spawn',
+        hostInstanceId: HOST_INSTANCE_ID,
+        requestId: 'request-4',
+        ok: false,
+        error: { name: 'Error', message: 'failed', code: 'EAGAIN', errno: -11, syscall: 'fork' },
+      },
       { type: 'data', hostInstanceId: HOST_INSTANCE_ID, sessionId: 'session-1', data: 'OK' },
       { type: 'exit', hostInstanceId: HOST_INSTANCE_ID, sessionId: 'session-1', exitCode: 0 },
       createForegroundMessage(),
@@ -187,6 +195,24 @@ describe('PTY host private protocol validation', () => {
     ]
 
     expect(messages.every(isPtyHostMessage)).toBe(true)
+  })
+
+  it.each([
+    ['a path as code', { code: '/tmp/private' }],
+    ['a fractional errno', { errno: 1.5 }],
+    ['a string errno', { errno: '-11' }],
+    ['an argv as syscall', { syscall: 'spawn /bin/sh -c secret' }],
+  ])('rejects spawn error evidence with %s', (_label, evidence) => {
+    expect(
+      isPtyHostMessage({
+        type: 'response',
+        requestType: 'spawn',
+        hostInstanceId: HOST_INSTANCE_ID,
+        requestId: 'request-1',
+        ok: false,
+        error: { message: 'failed', ...evidence },
+      }),
+    ).toBe(false)
   })
 
   it('extracts only a safe exact session identity from malformed spawn success', () => {

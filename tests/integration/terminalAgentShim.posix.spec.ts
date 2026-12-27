@@ -175,7 +175,7 @@ describe.skipIf(process.platform === 'win32')('terminal Agent POSIX shim', () =>
     },
   )
 
-  it.each(['claude', 'pi'])(
+  it.each(['claude', 'pi', 'agy'])(
     'survives bash rc PATH replacement and preserves %s binary, args, and exit code',
     async command => {
       const root = await mkdtemp(join(tmpdir(), 'opencove-terminal-shim-'))
@@ -241,7 +241,7 @@ describe.skipIf(process.platform === 'win32')('terminal Agent POSIX shim', () =>
       const published = await assets.ensure()
       expect((await stat(published.rootDirectory)).mode & 0o777).toBe(0o700)
       expect(existsSync(join(published.shimDirectory, 'pi'))).toBe(true)
-      expect(existsSync(join(published.shimDirectory, 'kimi'))).toBe(false)
+      expect(existsSync(join(published.shimDirectory, 'kimi'))).toBe(true)
       if (command === 'pi') {
         const revision = registry.list().revision
         const nested = await run('pi', ['nested arg'], {

@@ -8,7 +8,6 @@ export const zhCNWorkspaceCanvas = {
     runAgent: '运行 Agent',
     chooseAgent: '选择 Agent',
     runRole: '运行角色',
-    noProjectRoles: '当前项目还没有角色',
     createSpace: '创建 Space',
     arrange: '整理',
     arrangeBy: '整理方式',

@@ -2,7 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react'
 import { FilePlusIcon, FileTextIcon } from '@app/renderer/components/ui/pixelIcons'
 import { useTranslation } from '@app/renderer/i18n'
 import { ViewportMenuSurface } from '@app/renderer/components/ViewportMenuSurface'
-import { useAppStore } from '@app/renderer/shell/store/useAppStore'
+import { useAppState } from '@app/renderer/appStatePort/appStatePort'
 import type { TaskPromptTemplate } from '@contexts/settings/domain/agentSettings'
 import { Dialog } from '@app/renderer/components/ui/Dialog'
 
@@ -58,11 +58,11 @@ export function TaskPromptTemplatesMenu({
   isWithinDialog?: boolean
 }): React.JSX.Element | null {
   const { t } = useTranslation()
-  const templates = useAppStore(state => state.agentSettings.taskPromptTemplates)
-  const templatesByWorkspaceId = useAppStore(
+  const templates = useAppState(state => state.agentSettings.taskPromptTemplates)
+  const templatesByWorkspaceId = useAppState(
     state => state.agentSettings.taskPromptTemplatesByWorkspaceId,
   )
-  const setAgentSettings = useAppStore(state => state.setAgentSettings)
+  const setAgentSettings = useAppState(state => state.setAgentSettings)
 
   const [createScope, setCreateScope] = useState<TemplateScope | null>(null)
   const [nameDraft, setNameDraft] = useState('')

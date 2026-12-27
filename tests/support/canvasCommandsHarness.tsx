@@ -28,7 +28,15 @@ const MEMBERS = {
     'createNoteNode',
   ],
   agents: ['openLauncher', 'openLauncherForProvider', 'launchAtFlowPosition'],
-  roles: ['openCreator', 'runFromMenu', 'openEditor', 'deleteRole', 'closeCreator', 'create'],
+  roles: [
+    'openCreator',
+    'runFromMenu',
+    'openEditor',
+    'deleteRole',
+    'closeCreator',
+    'create',
+    'createFromTemplate',
+  ],
   arrange: ['all', 'canvas', 'inSpace', 'setPreserveSizes'],
   spaces: [
     'createFromSelection',

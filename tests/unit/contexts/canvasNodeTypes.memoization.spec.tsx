@@ -16,6 +16,7 @@ import {
   readWindowPresentationCommitCounts,
   resetWindowCommitCounts,
 } from '@contexts/workspace/presentation/renderer/components/shared/windowCommitProbe'
+import '@app/renderer/shell/store/useAppStore'
 
 // Keep every production context consumer, collapse shell, WebsiteNode, WindowHeader and
 // viewport subscription. Only unrelated window bodies (PTY/editor/plugin/etc.) are stubbed. The
@@ -116,6 +117,7 @@ const implementations = {
   listAgentSessions: vi.fn(async () => []),
   switchAgentSession: vi.fn(async () => undefined),
   retryPreparation: vi.fn(async () => undefined),
+  startNewAgentSession: vi.fn(async () => undefined),
   approveFolder: vi.fn(async () => undefined),
   updateNoteText: vi.fn(),
   renameNoteTitle: vi.fn(),

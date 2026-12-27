@@ -371,6 +371,10 @@ test.describe('Workspace Canvas - Roles', () => {
       await openProjectRoleMenu(window, pane)
       await window.locator(`[data-testid="workspace-context-run-role-more-${roleId}"]`).click()
       await window.locator(`[data-testid="workspace-context-delete-role-${roleId}"]`).click()
+      // The confirm names the role and the window that uses it.
+      await expect(
+        window.locator(`[data-testid="workspace-context-delete-role-confirm-${roleId}"]`),
+      ).toContainText('Reviewer')
       await window.locator(`[data-testid="workspace-context-delete-role-${roleId}"]`).click()
 
       await expect
@@ -380,13 +384,21 @@ test.describe('Workspace Canvas - Roles', () => {
         })
         .toBeNull()
 
-      await roleNode.locator('[data-testid="role-node-run"]').click()
-
-      await expect(roleNode.locator('.role-node__error')).toHaveText(
-        'This role definition is missing.',
-      )
+      // The window says its role is gone, cannot run, and can save its own copy back.
+      await expect(roleNode.getByTestId('role-node-deleted-badge')).toBeVisible()
+      await expect(roleNode.getByTestId('role-node-run')).toBeDisabled()
       await expect(window.locator('.terminal-node')).toHaveCount(0)
       await expect(window.locator('.workspace-role-agent-edge')).toHaveCount(0)
+
+      await roleNode.getByTestId('role-node-restore').click()
+      await expect
+        .poll(async () => {
+          const persisted = await readRolePersistence(window)
+          return persisted.roleId
+        })
+        .toBe(roleId)
+      await expect(roleNode.getByTestId('role-node-deleted')).toHaveCount(0)
+      await expect(roleNode.getByTestId('role-node-run')).toBeEnabled()
     } finally {
       await electronApp.close()
     }

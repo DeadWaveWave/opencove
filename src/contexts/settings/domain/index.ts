@@ -1,4 +1,5 @@
 export { normalizeAgentSettings } from './agentSettings'
+export type { StandardWindowSizeBucket } from './agentSettings'
 export { mergeAgentSettings } from './terminalDisplayReferenceMerge'
 export {
   agentsMayOpenWebSessions,

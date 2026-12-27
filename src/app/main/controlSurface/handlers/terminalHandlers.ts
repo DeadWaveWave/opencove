@@ -13,7 +13,11 @@ import {
 import { decideTerminalSend, type TerminalSendRefusal } from '../../../../contexts/terminal/domain'
 import type { ControlSurface } from '../controlSurface'
 import type { PtyStreamHub } from '../ptyStream/ptyStreamHub'
-import { observeSessionAgent, sessionAgentHosting } from '../sessionAgentHosting'
+import {
+  observeSessionAgent,
+  sessionAgentHosting,
+  type TerminalAgentLiveness,
+} from '../sessionAgentHosting'
 
 const MAX_REMEMBERED_COMMANDS = 512
 
@@ -61,8 +65,12 @@ export function createTerminalRunRegistry(hub: Pick<TerminalHub, 'observeSession
   } satisfies TerminalRunRegistry
 }
 
-function hostsObservedAgent(hub: TerminalHub, sessionId: string): boolean {
-  return sessionAgentHosting(observeSessionAgent(hub, sessionId)) === 'agent'
+function hostsObservedAgent(
+  hub: TerminalHub,
+  sessionId: string,
+  liveness: TerminalAgentLiveness | undefined,
+): boolean {
+  return sessionAgentHosting(observeSessionAgent(hub, sessionId, liveness)) === 'agent'
 }
 
 const REFUSALS: Record<
@@ -102,7 +110,11 @@ function refuse(reason: TerminalSendRefusal, callerHostsAgent?: boolean): never 
 
 export function registerTerminalHandlers(
   control: ControlSurface,
-  deps: { getPersistenceStore(): Promise<PersistenceStore>; ptyStreamHub: TerminalHub },
+  deps: {
+    getPersistenceStore(): Promise<PersistenceStore>
+    ptyStreamHub: TerminalHub
+    terminalAgentLiveness?: TerminalAgentLiveness
+  },
 ): void {
   const hub = deps.ptyStreamHub
   const boundSession = async (store: PersistenceStore, nodeId: string) => {
@@ -134,7 +146,8 @@ export function registerTerminalHandlers(
       const decision = decideTerminalSend({
         nodeKind: node.kind,
         sessionRunning: sessionId !== '' && hub.isSessionActive(sessionId),
-        hostsAgent: sessionId !== '' && hostsObservedAgent(hub, sessionId),
+        hostsAgent:
+          sessionId !== '' && hostsObservedAgent(hub, sessionId, deps.terminalAgentLiveness),
         caller: grant
           ? { kind: 'session-grant', nodeId: callerNodeId, createdTarget }
           : { kind: 'bearer' },
@@ -155,7 +168,7 @@ export function registerTerminalHandlers(
             debugMessage: 'The terminal session changed before input; read it again.',
           })
         }
-        if (hostsObservedAgent(hub, sessionId)) {
+        if (hostsObservedAgent(hub, sessionId, deps.terminalAgentLiveness)) {
           refuse('hosts_agent')
         }
       }

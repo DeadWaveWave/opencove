@@ -11,19 +11,12 @@ import {
 } from './controlSurfaceTestTerminalAvailability'
 
 const resolveWorkerAgentTestStubMock = vi.hoisted(() => vi.fn())
-const { captureGeminiSessionDiscoveryCursorMock } = vi.hoisted(() => ({
-  captureGeminiSessionDiscoveryCursorMock: vi.fn(),
-}))
 const { invokeControlSurfaceMock } = vi.hoisted(() => ({
   invokeControlSurfaceMock: vi.fn(),
 }))
 
 vi.mock('../../../src/app/main/controlSurface/handlers/sessionAgentTestStub', () => ({
   resolveWorkerAgentTestStub: resolveWorkerAgentTestStubMock,
-}))
-
-vi.mock('../../../src/contexts/agent/infrastructure/cli/AgentSessionLocatorProviders', () => ({
-  captureGeminiSessionDiscoveryCursor: captureGeminiSessionDiscoveryCursorMock,
 }))
 
 vi.mock('../../../src/app/main/controlSurface/remote/controlSurfaceHttpClient', () => ({
@@ -47,7 +40,6 @@ const ctx: ControlSurfaceContext = {
 
 afterEach(() => {
   resolveWorkerAgentTestStubMock.mockReset()
-  captureGeminiSessionDiscoveryCursorMock.mockReset()
   invokeControlSurfaceMock.mockReset()
   vi.clearAllMocks()
 })
@@ -341,100 +333,5 @@ describe('control surface session.launchAgentInMount', () => {
     )
     expect(spawnedInput?.args.join('\n')).toContain('stub-agent')
     expect(spawnedInput?.args.join('\n')).toContain('resume-session-123')
-  })
-
-  it('falls back before starting a new mounted session for a compatibility-only provider', async () => {
-    const previousFlag = process.env.OPENCOVE_TEST_ENABLE_SESSION_STATE_WATCHER
-    process.env.OPENCOVE_TEST_ENABLE_SESSION_STATE_WATCHER = '1'
-
-    try {
-      const rootPath = process.cwd()
-      const rootUri = pathToFileURL(rootPath).href
-      const startSessionStateWatcher = vi.fn()
-
-      captureGeminiSessionDiscoveryCursorMock.mockResolvedValue({
-        entriesByFilePath: {
-          [`${rootPath}/.gemini/chats/session-existing.json`]: {
-            signature: 'existing-signature',
-            hadRelevantTurn: true,
-          },
-        },
-      })
-      resolveWorkerAgentTestStubMock.mockReturnValue({
-        command: 'node',
-        args: ['stub-agent'],
-      })
-
-      const controlSurface = createControlSurface()
-      registerSessionHandlers(controlSurface, {
-        ...createReadyTerminalAdmissionDeps(),
-        agentProviderRegistry: createTestAgentProviderRegistry(),
-        userDataPath: '/tmp/opencove-test-user-data',
-        approvedWorkspaces: {
-          registerRoot: async () => undefined,
-          isPathApproved: async () => true,
-        },
-        getPersistenceStore: async () =>
-          ({
-            readAppState: async () => ({ settings: {} }),
-          }) as never,
-        ptyRuntime: {
-          spawnSession: async () => ({ sessionId: 'pty-mounted-gemini' }),
-          write: () => undefined,
-          resize: () => undefined,
-          kill: () => undefined,
-          onData: () => () => undefined,
-          onExit: () => () => undefined,
-          attach: () => undefined,
-          detach: () => undefined,
-          snapshot: () => '',
-          startSessionStateWatcher,
-          registerRemoteSession: () => 'remote-home-session',
-          dispose: () => undefined,
-        },
-        ptyStreamHub: {
-          registerSessionMetadata: () => undefined,
-          hasSession: () => false,
-        } as unknown as PtyStreamHub,
-        topology: {
-          resolveMountTarget: async () => ({
-            mountId: 'mount-local',
-            projectId: 'project-local',
-            targetId: 'target-local',
-            endpointId: 'local',
-            rootPath,
-            rootUri,
-          }),
-        } as never,
-      })
-
-      const launched = await controlSurface.invoke(ctx, {
-        kind: 'command',
-        id: 'session.launchAgentInMount',
-        payload: {
-          mountId: 'mount-local',
-          cwdUri: rootUri,
-          prompt: '',
-          provider: 'gemini',
-          mode: 'new',
-          model: 'gemini-3-flash-preview',
-        },
-      })
-
-      expect(launched.ok).toBe(true)
-      expect(captureGeminiSessionDiscoveryCursorMock).not.toHaveBeenCalled()
-      expect(startSessionStateWatcher).toHaveBeenCalledWith(
-        expect.objectContaining({
-          sessionId: 'pty-mounted-gemini',
-          provider: 'codex',
-        }),
-      )
-    } finally {
-      if (previousFlag === undefined) {
-        delete process.env.OPENCOVE_TEST_ENABLE_SESSION_STATE_WATCHER
-      } else {
-        process.env.OPENCOVE_TEST_ENABLE_SESSION_STATE_WATCHER = previousFlag
-      }
-    }
   })
 })

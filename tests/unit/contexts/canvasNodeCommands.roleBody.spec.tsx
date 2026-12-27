@@ -12,6 +12,7 @@ import {
   noopNodeCommands,
   withRoleCommands,
 } from '../../support/nodeCommandsFixture'
+import '@app/renderer/shell/store/useAppStore'
 
 // S7 of #647, PR 6: every callback the role body hands RoleNode reaches the command it is named
 // for, with its id and arguments, and no other: the three role commands, and the window commands
@@ -92,6 +93,7 @@ function renderBody(extra: Partial<Parameters<typeof withRoleCommands>[0]> = {})
     requestDelete: vi.fn(),
     resize: vi.fn(),
     focusForInteraction: vi.fn(),
+    reveal: vi.fn(),
     setLabelColorOverride: vi.fn(),
   }
   render(

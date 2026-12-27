@@ -131,7 +131,7 @@ describe('Space resize with compact window geometry', () => {
     expect(projected.nextSpaces[0].rect).toEqual({
       x: edges.left ? 500 : 0,
       y: edges.top ? 400 : 0,
-      width: edges.left ? 400 : edges.right ? 224 : 900,
+      width: edges.left ? 400 : edges.right ? 24 + getCollapsedNodeSize().width : 900,
       height: edges.top ? 300 : edges.bottom ? 24 + getCollapsedNodeSize().height : 700,
     })
     expect(projected.nextNodePositionById.get(terminal.id)).toEqual(terminal.position)
@@ -189,7 +189,7 @@ describe('Space resize with compact window geometry', () => {
     expect(projected.nextSpaces[1].rect).toEqual({
       x: 100,
       y: 80,
-      width: 224,
+      width: 24 + getCollapsedNodeSize().width,
       height: 24 + getCollapsedNodeSize().height,
     })
     expect(nodes[0].data).toMatchObject({ width: 640, height: 480 })

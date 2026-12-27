@@ -299,41 +299,4 @@ describe('buildAgentLaunchCommand', () => {
     expect(command.args).not.toContain('--dangerously-bypass-hook-trust')
     expect(command.launchMode).toBe('new')
   })
-
-  it('builds gemini interactive prompt command', () => {
-    const command = buildAgentLaunchCommand({
-      provider: 'gemini',
-      mode: 'new',
-      prompt: 'Investigate the failing tests',
-      model: 'gemini-3-flash-preview',
-      resumeSessionId: null,
-      agentFullAccess: true,
-    })
-
-    expect(command.command).toBe('gemini')
-    expect(command.args).toEqual([
-      '--yolo',
-      '--model',
-      'gemini-3-flash-preview',
-      '--prompt-interactive',
-      'Investigate the failing tests',
-    ])
-    expect(command.args).not.toContain('--dangerously-bypass-hook-trust')
-    expect(command.launchMode).toBe('new')
-  })
-
-  it('builds gemini resume command with explicit session id', () => {
-    const command = buildAgentLaunchCommand({
-      provider: 'gemini',
-      mode: 'resume',
-      prompt: '',
-      model: null,
-      resumeSessionId: 'd7d89910-fa86-4253-a183-07db548da987',
-      agentFullAccess: false,
-    })
-
-    expect(command.command).toBe('gemini')
-    expect(command.args).toEqual(['--resume', 'd7d89910-fa86-4253-a183-07db548da987'])
-    expect(command.launchMode).toBe('resume')
-  })
 })

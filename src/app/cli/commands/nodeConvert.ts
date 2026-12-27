@@ -1,9 +1,24 @@
 import { defineCommand } from '../core/command'
 import { stringOption } from './nodes'
 import { declaredOutput } from './declaredOutput'
+import { quotedText } from '../core/visibleText'
 
 /** Conversions the GUI offers: a note becomes a task. */
 const SUPPORTED = ['task'] as const
+
+/** `would convert note into task "Docs"`: the result's node is already the converted one. */
+function convertClause(value: unknown): string | undefined {
+  const result = value as {
+    changed?: unknown
+    from?: unknown
+    node?: { kind?: unknown; title?: unknown }
+  }
+  if (result?.changed !== true || typeof result.from !== 'string' || !result.node) {
+    return undefined
+  }
+  const title = typeof result.node.title === 'string' ? ` ${quotedText(result.node.title)}` : ''
+  return `would convert ${result.from} into ${String(result.node.kind)}${title}`
+}
 
 export const nodeConvertCommand = defineCommand({
   path: ['node', 'convert'],
@@ -17,6 +32,7 @@ export const nodeConvertCommand = defineCommand({
   connect: true,
   operation: 'node.convert',
   requireOperationDiscovery: true,
+  dryRunClause: convertClause,
   render: declaredOutput(
     [
       'changed',

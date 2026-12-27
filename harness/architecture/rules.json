@@ -49,7 +49,6 @@
           "claude-code": ["src/contexts/agent/infrastructure/providers/claude-code/**"],
           "codex": ["src/contexts/agent/infrastructure/providers/codex/**"],
           "opencode": ["src/contexts/agent/infrastructure/providers/opencode/**"],
-          "gemini": ["src/contexts/agent/infrastructure/providers/gemini/**"],
           "pi": ["src/contexts/agent/infrastructure/providers/pi/**"],
           "kimi": ["src/contexts/agent/infrastructure/providers/kimi/**"]
         },
@@ -99,6 +98,45 @@
       "patterns": ["src/app/preload/**"]
     },
     {
+      "name": "renderer-ui",
+      "patterns": [
+        "src/app/renderer/components/ui/**",
+        "src/app/renderer/i18n/**",
+        "src/app/renderer/components/CoveSelect.tsx",
+        "src/app/renderer/components/ViewportMenuSurface.tsx",
+        "src/app/renderer/components/AgentProviderIcon.tsx",
+        "src/app/renderer/components/AgentProviderMark.tsx",
+        "src/app/renderer/components/menuHoverHandler.ts",
+        "src/app/renderer/components/AnchoredOperationPopover.tsx",
+        "src/app/renderer/components/useCompactViewport.ts",
+        "src/app/renderer/components/WindowHeading.tsx",
+        "src/app/renderer/components/viewportMenuPlacement.ts",
+        "src/app/renderer/components/useMenuFocus.ts",
+        "src/app/renderer/components/menuKeyboardNavigation.ts",
+        "src/app/renderer/components/TransientLayerOwnerContext.tsx",
+        "src/app/renderer/appStatePort/**",
+        "src/app/renderer/performanceDiagnostics/**",
+        "src/app/renderer/shell/utils/format.ts",
+        "src/app/renderer/shell/utils/ptyEventHub.ts",
+        "src/app/renderer/shell/utils/ptyEventHub.listeners.ts",
+        "src/app/renderer/shell/utils/projectPlaceholderPath.ts",
+        "src/app/renderer/shell/utils/pathHelpers.ts",
+        "src/app/renderer/shell/utils/topologyEvents.ts",
+        "src/app/renderer/shell/utils/notificationSound.ts",
+        "src/app/renderer/shell/utils/sshConfigHostsApi.ts",
+        "src/app/renderer/shell/utils/endpointOverviewUi.ts",
+        "src/app/renderer/shell/utils/latestOnly.ts",
+        "src/app/renderer/shell/showcase/showcaseMode.ts",
+        "src/app/renderer/shell/shellWallLayer.ts",
+        "src/app/renderer/shell/hooks/useTerminalProfiles.ts",
+        "src/app/renderer/shell/hooks/useSystemFonts.ts",
+        "src/app/renderer/shell/hooks/useReducedTransparency.ts",
+        "src/app/renderer/shell/hooks/useEndpointOverviews.ts",
+        "src/app/renderer/shell/hooks/endpointOverviewOwnerContext.ts",
+        "src/app/renderer/shell/components/RemoteEndpointStatusPanel.tsx"
+      ]
+    },
+    {
       "name": "app-renderer",
       "patterns": ["src/app/renderer/**"]
     },
@@ -142,7 +180,7 @@
     },
     {
       "from": "presentation-renderer",
-      "to": ["presentation-renderer", "application", "domain", "shared"]
+      "to": ["presentation-renderer", "renderer-ui", "application", "domain", "shared"]
     },
     {
       "from": "app-main",
@@ -162,7 +200,11 @@
     },
     {
       "from": "app-renderer",
-      "to": ["app-renderer", "presentation-renderer", "domain", "shared"]
+      "to": ["app-renderer", "renderer-ui", "presentation-renderer", "domain", "shared"]
+    },
+    {
+      "from": "renderer-ui",
+      "to": ["renderer-ui", "shared"]
     },
     {
       "from": "app-worker",
@@ -174,7 +216,7 @@
     },
     {
       "from": "app-managed-runtime",
-      "to": ["application", "infrastructure", "shared"]
+      "to": ["app-managed-runtime", "application", "infrastructure", "shared"]
     },
     {
       "from": "platform",
@@ -225,32 +267,31 @@
       "ignoreTypeOnly": true,
       "allowedEdges": [
         {
-          "fromPatterns": [
-            "src/contexts/settings/presentation/renderer/settingsPanel/OpenInSection.tsx"
-          ],
-          "reason": "Settings page built from the shared design-system fields and translations, like the other baselined settings sections; only the fields, icons and the i18n hook it renders are opened, and only to this file.",
-          "toLayers": ["app-renderer"],
+          "fromPatterns": ["src/app/worker/singleInstanceLock.ts"],
+          "reason": "The Worker entry owns the single-instance lock and is the process-level composition root, so it may use the platform process lock primitives (workerProcessIdentity, workerOwnerLock, workerSingleInstanceLockFile) directly.",
+          "toLayers": ["platform"],
           "toPatterns": [
-            "src/app/renderer/components/ui/TextField.tsx",
-            "src/app/renderer/components/ui/pixelIcons.ts",
-            "src/app/renderer/i18n/index.ts"
+            "src/platform/process/workerProcessIdentity.ts",
+            "src/platform/process/workerOwnerLock.ts",
+            "src/platform/process/workerSingleInstanceLockFile.ts"
           ]
         },
         {
+          "fromPatterns": ["src/contexts/*/presentation/main-ipc/**"],
+          "reason": "Every context IPC adapter registers its handlers through one Electron main-process wrapper that returns the shared IpcInvokeResult envelope. It is a platform capability, so it lives in platform rather than shared (which renderer, CLI and worker import); only this file is opened, and other platform imports from main-ipc stay findings.",
+          "toLayers": ["platform"],
+          "toPatterns": ["src/platform/ipc/registerHandledIpc.ts"]
+        },
+        {
           "fromPatterns": [
-            "src/contexts/settings/presentation/renderer/settingsPanel/SettingsEditableList.tsx"
+            "src/app/renderer/i18n/index.ts",
+            "src/app/renderer/i18n/labels.ts",
+            "src/app/renderer/components/AgentProviderIcon.tsx",
+            "src/app/renderer/components/AgentProviderMark.tsx"
           ],
-          "reason": "The editable-list rows and editor window shared by the quick commands and the Open in settings are built from the design-system controls, tooltip and translations (the UI markup ratchet requires them); only those are opened, and only to this file.",
-          "toLayers": ["app-renderer"],
-          "toPatterns": [
-            "src/app/renderer/components/ui/Button.tsx",
-            "src/app/renderer/components/ui/Dialog.tsx",
-            "src/app/renderer/components/ui/IconButton.tsx",
-            "src/app/renderer/components/ui/Toggle.tsx",
-            "src/app/renderer/components/ui/Tooltip.tsx",
-            "src/app/renderer/components/ui/pixelIcons.ts",
-            "src/app/renderer/i18n/index.ts"
-          ]
+          "reason": "The translations follow the UI language setting and label setting values, and the provider icons are keyed by the agent provider type and label; these are pure values and types from the settings domain, opened only to these four renderer-ui files.",
+          "toLayers": ["domain"],
+          "toPatterns": ["src/contexts/settings/domain/agentSettings.ts"]
         },
         {
           "fromPatterns": [
@@ -263,39 +304,12 @@
           "toPatterns": ["src/app/main/ipc/assertDesktopSender.ts"]
         },
         {
-          "fromPatterns": [
-            "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/WorkspaceCanvasMenus.tsx"
-          ],
-          "reason": "The Space menu leaf words a failed custom Open in target in the user's language; only the i18n hook is opened, and only to this file.",
-          "toLayers": ["app-renderer"],
-          "toPatterns": ["src/app/renderer/i18n/index.ts"]
-        },
-        {
           "fromPatterns": ["src/contexts/workspace/presentation/main-ipc/register.ts"],
           "reason": "The workspace IPC handler lists, stores and runs the device-local Open in targets; the store and the runner are the single owners and the handler only validates and dispatches, like the baselined path-opener import.",
           "toLayers": ["infrastructure"],
           "toPatterns": [
             "src/contexts/workspace/infrastructure/openers/OpenTargetStore.ts",
             "src/contexts/workspace/infrastructure/openers/customOpenTargetRunner.ts"
-          ]
-        },
-        {
-          "fromPatterns": [
-            "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/WorkspaceFarSpaceLabels.tsx"
-          ],
-          "reason": "Far-view Space names are clickable controls, and the UI markup ratchet requires the shared design-system Button for them. That Button lives in app/renderer, as do the shared components the baselined canvas views already import; only Button.tsx is opened, and only to this file.",
-          "toLayers": ["app-renderer"],
-          "toPatterns": ["src/app/renderer/components/ui/Button.tsx"]
-        },
-        {
-          "fromPatterns": [
-            "src/contexts/workspace/presentation/renderer/components/DocumentNodeChrome.tsx"
-          ],
-          "reason": "The Preview / Source switch of a markdown document is a header control with a hint, and the UI markup ratchet requires the shared design-system Button and Tooltip for it. Both live in app/renderer, as do the shared components the baselined canvas views already import; only Button.tsx and Tooltip.tsx are opened, and only to this file.",
-          "toLayers": ["app-renderer"],
-          "toPatterns": [
-            "src/app/renderer/components/ui/Button.tsx",
-            "src/app/renderer/components/ui/Tooltip.tsx"
           ]
         },
         {
@@ -351,7 +365,7 @@
         },
         {
           "fromPatterns": ["src/app/worker/index.ts"],
-          "reason": "Worker entry point and composition root: wires settings, workspace approval, agent provider and CLI environment infrastructure at startup.",
+          "reason": "Worker entry point and composition root: wires settings, workspace approval, agent provider, agent session observation and CLI environment infrastructure at startup.",
           "toLayers": ["application", "infrastructure", "platform"],
           "toPatterns": [
             "src/contexts/workspace/infrastructure/approval/ApprovedWorkspaceStoreCore.ts",
@@ -360,7 +374,8 @@
             "src/contexts/settings/infrastructure/homeWorker/homeWorkerConfig.ts",
             "src/contexts/agent/application/services/AgentProviderRegistry.ts",
             "src/contexts/agent/infrastructure/providers/catalog/BuiltinAgentProviderCatalog.ts",
-            "src/contexts/agent/infrastructure/cleanupLegacyManagedHooksAtStartup.ts"
+            "src/contexts/agent/infrastructure/cleanupLegacyManagedHooksAtStartup.ts",
+            "src/contexts/agent/infrastructure/index.ts"
           ]
         }
       ],
@@ -455,10 +470,12 @@
       {
         "id": "architecture.windowOpenCoveApiBoundary",
         "severity": "warn",
-        "pattern": "window\\.opencoveApi",
+        "codeOnly": true,
+        "pattern": "\\.\\s*opencoveApi\\b",
         "allowedPatterns": [
           "src/app/preload/**",
           "src/app/renderer/browser/**",
+          "src/app/renderer/bootstrap/installDesktopOpenCoveApi.ts",
           "src/**/presentation/renderer/*Api.ts",
           "src/**/presentation/renderer/**/*Api.ts",
           "src/**/presentation/renderer/**/testHarness.ts"

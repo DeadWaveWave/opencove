@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { expect, it } from 'vitest'
+import { resolve } from 'node:path'
 import { run } from '../../../src/app/cli/core/run'
 import { identityFixture, project } from './cliIdentity.helpers'
 
@@ -112,4 +113,36 @@ it('prevents a repeated add when an older Worker omits details', async () => {
   expect(f.error().hint).toContain('Do not repeat the add command')
   expect(f.requests.filter(r => r.id === 'project.add')).toHaveLength(1)
   expect(f.out()).toBe('')
+})
+
+it('resolves a relative --path from the working directory, as fs does', async () => {
+  const f = identityFixture(false)
+  f.values['project.add'] = {
+    projectId: project.id,
+    project: { id: project.id, name: 'app', path: '/canonical' },
+    space: null,
+  }
+  expect(await run(['project', 'add', '--path', 'app'], f.io)).toBe(0)
+  expect(f.requests.find(r => r.id === 'project.add')?.payload).toEqual({
+    path: resolve(process.cwd(), 'app'),
+  })
+})
+
+it('says when a reused project keeps its own name instead of --name', async () => {
+  const f = identityFixture(false)
+  f.values['project.add'] = {
+    projectId: project.id,
+    project: { id: project.id, name: 'Existing name', path: '/canonical' },
+    space: null,
+  }
+  expect(await run(['project', 'add', '--path', '/input', '--name', 'New name'], f.io)).toBe(0)
+  expect(f.err()).toBe(
+    `Notice: a project at this path already exists as "Existing name"; --name was not applied. To rename it: opencove project rename --project ${project.id} --name 'New name'\n`,
+  )
+  const same = identityFixture(false)
+  same.values['project.add'] = f.values['project.add']
+  expect(
+    await run(['project', 'add', '--path', '/input', '--name', ' Existing name '], same.io),
+  ).toBe(0)
+  expect(same.err()).toBe('')
 })

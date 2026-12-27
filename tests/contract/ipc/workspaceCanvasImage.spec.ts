@@ -73,11 +73,14 @@ async function setupIpc(): Promise<{
   const { registerWorkspaceIpcHandlers } =
     await import('../../../src/contexts/workspace/presentation/main-ipc/register')
 
+  const { createWorkspacePathOpenerPort } =
+    await import('../../../src/contexts/workspace/infrastructure/openers/createWorkspacePathOpenerPort')
+
   return {
     handlers,
     ipcMain,
     fsMocks: { mkdir, writeFile, rename, rm, readFile },
-    disposable: registerWorkspaceIpcHandlers(approvedStore),
+    disposable: registerWorkspaceIpcHandlers(approvedStore, createWorkspacePathOpenerPort()),
   }
 }
 

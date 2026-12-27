@@ -186,16 +186,16 @@ export async function readIdentityFrame(
 ): Promise<IdentityFrame> {
   return page.locator(`.react-flow__node[data-id="${nodeId}"]`).evaluate((node, mode) => {
     const root = node.querySelector(
-      mode === 'compact' ? '.cove-collapsed-window' : '.cove-node-presentation__runtime',
+      mode === 'compact' ? '.cove-collapsed-card' : '.cove-node-presentation__runtime',
     )!
     const glyph = root.querySelector(
       mode === 'compact'
-        ? '.cove-collapsed-window__icon > svg[data-cove-node-kind-icon]'
+        ? '.cove-collapsed-card__slot > svg[data-cove-node-kind-icon]'
         : 'svg.cove-node-kind-icon[data-cove-node-kind-icon]',
     )
     const title = root.querySelector(
       mode === 'compact'
-        ? '.cove-collapsed-window__title'
+        ? '.cove-collapsed-card__title'
         : '.node-title-editor__display, .document-node__title-text',
     )
     if (!glyph || !title) {

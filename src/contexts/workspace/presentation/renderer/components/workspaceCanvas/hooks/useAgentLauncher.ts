@@ -48,6 +48,13 @@ interface UseAgentLauncherParams {
   ) => string
 }
 
+/** The window a launch starts from: the new session keeps its Space, folder and model. */
+export interface AgentLaunchSource {
+  spaceId: string | null
+  executionDirectory: string
+  model: string | null
+}
+
 export function useWorkspaceCanvasAgentLauncher({
   readAgentSettings,
   workspaceId,
@@ -62,6 +69,7 @@ export function useWorkspaceCanvasAgentLauncher({
   launchAgentAtFlowPosition: (
     cursorAnchor: Point,
     provider?: AgentNodeData['provider'],
+    source?: AgentLaunchSource,
   ) => Promise<void>
 } {
   const ui = useCanvasUiCommands()
@@ -73,7 +81,11 @@ export function useWorkspaceCanvasAgentLauncher({
   const launching = useRef(false)
 
   const launchAgentAtFlowPosition = useCallback(
-    async (cursorAnchor: Point, requestedProvider?: AgentNodeData['provider']): Promise<void> => {
+    async (
+      cursorAnchor: Point,
+      requestedProvider?: AgentNodeData['provider'],
+      source?: AgentLaunchSource,
+    ): Promise<void> => {
       // The keyboard and menu share one launch transaction. Repeated input while
       // resolving a mount or starting its session must not create extra Agents.
       if (launching.current) {
@@ -94,9 +106,15 @@ export function useWorkspaceCanvasAgentLauncher({
           cursorAnchor,
           launchGeometry.frameSize,
         )
-        const model = resolveAgentModel(agentSettings, provider)
+        const model =
+          source && source.model !== null
+            ? source.model
+            : resolveAgentModel(agentSettings, provider)
         const executablePathOverride = resolveAgentExecutableOverride(agentSettings, provider)
-        const anchorSpace = findContainingSpaceByAnchor(readDocument().spaces, cursorAnchor)
+        // A launch from a window stays in that window's Space, wherever the anchor lands.
+        const anchorSpace = source
+          ? (readDocument().spaces.find(space => space.id === source.spaceId) ?? null)
+          : findContainingSpaceByAnchor(readDocument().spaces, cursorAnchor)
         const mergedEnv = buildMergedAgentLaunchEnv(agentSettings, provider, environmentVariables)
         let initialBinding: Awaited<ReturnType<typeof resolveWorkspaceAgentLaunchBinding>>
         try {
@@ -104,7 +122,9 @@ export function useWorkspaceCanvasAgentLauncher({
             workspaceId,
             workspacePath,
             currentMountId: anchorSpace?.targetMountId ?? null,
-            executionDirectory: resolveSpaceWorkingDirectory(anchorSpace, workspacePath),
+            executionDirectory:
+              source?.executionDirectory ??
+              resolveSpaceWorkingDirectory(anchorSpace, workspacePath),
             targetSpace: anchorSpace,
             updateSpaces: documentCommands.updateSpaces,
             mountQueryFailurePolicy: anchorSpace ? 'ignore' : 'throw',

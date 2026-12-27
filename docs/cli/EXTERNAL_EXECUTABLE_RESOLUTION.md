@@ -1,6 +1,6 @@
 # External Executable Resolution
 
-OpenCove 需要启动外部 CLI，例如 `codex`、`claude`、`gemini`、`opencode` 和 `gh`。GUI app 从 Finder、Dock 或系统入口启动时，进程环境经常不同于用户交互 shell，因此外部可执行文件和交互式终端启动必须有明确 owner，不能在各调用点散落 `which` / `where.exe`。
+OpenCove 需要启动外部 CLI，例如 `codex`、`claude`、`opencode` 和 `gh`。GUI app 从 Finder、Dock 或系统入口启动时，进程环境经常不同于用户交互 shell，因此外部可执行文件和交互式终端启动必须有明确 owner，不能在各调用点散落 `which` / `where.exe`。
 
 本问题不是“如何多补几个 PATH 目录”，而是“谁拥有 command runtime environment”。如果 `availability`、`model list`、`launch`、`session locator`、`task/worktree AI helper` 分别各自读取不同的 PATH 或 shell 状态，就会出现：
 
@@ -43,6 +43,7 @@ Agent executable resolver:
 - 对同一 provider + override 在 app session 内缓存解析结果。
 - 输出 availability、resolved executable、spawn invocation 以及 command environment snapshot。
 - availability 是宿主侧诊断，不是交互式 agent launch 的硬闸门。
+- 例外是启动前的存在性检查（`agentLaunchExecutablePreflight.ts`）：本地 POSIX 直接 spawn（spawn 的命令就是 provider 自己的命令，不经 WSL、Windows 或 shell 包装）时，用 PTY 实际拿到的 PATH 和工作目录按 `execvp` 规则查找；找不到就拒绝启动，返回 `agent.launch_failed`（`details.reason: "executable_not_found"`），不创建节点。它和 spawn 用的是同一份 PATH，所以不会拒绝一个本来能启动的 launch；其它 spawn 形态保持原行为。
 
 Agent launch spawn resolver:
 

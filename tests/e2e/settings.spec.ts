@@ -163,12 +163,6 @@ test.describe('Settings', () => {
       await focusToggle.uncheck()
 
       await agentNav.click()
-      await expect(window.locator('[data-testid="settings-agent-order-item-gemini"]')).toHaveCount(
-        0,
-      )
-      await expect(window.locator('[data-testid="settings-default-provider-gemini"]')).toHaveCount(
-        0,
-      )
       const defaultProvider = window.getByTestId('settings-agent-order-item-codex')
       await expect(defaultProvider).toHaveAttribute('data-default', 'true')
       await expect(window.getByTestId('settings-agent-drag-handle-codex')).toBeVisible()

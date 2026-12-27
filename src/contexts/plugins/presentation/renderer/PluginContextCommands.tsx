@@ -1,5 +1,5 @@
 import { MenuItem, MenuSeparator } from '@app/renderer/components/ui/Menu'
-import { useAppStore } from '@app/renderer/shell/store/useAppStore'
+import { useAppState } from '@app/renderer/appStatePort/appStatePort'
 import type { PluginHostContext } from '../../domain/pluginRuntimeTypes'
 import { usePluginCommands } from './usePluginCommands'
 import { PluginIcon } from './PluginIcon'
@@ -10,7 +10,7 @@ export function PluginContextCommands({
   spaceId,
   onClose,
 }: Pick<PluginHostContext, 'surface' | 'nodeIds' | 'spaceId'> & { onClose: () => void }) {
-  const projectId = useAppStore(state => state.activeWorkspaceId)
+  const projectId = useAppState(state => state.activeWorkspaceId)
   const { items, run } = usePluginCommands(
     {
       surface,

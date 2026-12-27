@@ -1,4 +1,29 @@
 export const zhCNRole = {
+  roleTemplates: {
+    intro: '角色是一套写好的指令，每次运行都按它来做事。从模板开始：',
+    blank: '从空白新建',
+    reviewer: {
+      name: '代码审查',
+      description: '审查改动，找出缺陷和风险。',
+      prompt:
+        '你是一名严格的代码审查者。审查当前改动（或下面指定的范围），按严重程度列出缺陷、风险和遗漏的测试，每条写明文件和行号以及修改建议。不要修改代码。',
+      inputHint: '要审查的范围，例如分支、文件或提交',
+    },
+    tester: {
+      name: '补测试',
+      description: '为指定代码补上测试并跑通。',
+      prompt:
+        '你负责补测试。为下面指定的代码写测试，覆盖正常路径和边界情况，沿用项目现有的测试框架和风格。写完运行测试并修到通过，最后列出新增的用例。',
+      inputHint: '要补测试的文件或功能',
+    },
+    explainer: {
+      name: '解释代码',
+      description: '讲清一段代码怎么工作。',
+      prompt:
+        '你负责讲解代码。读懂下面指定的代码，用通俗的话说明它做什么、怎么做、关键的数据流和容易踩的坑。只讲解，不修改代码。',
+      inputHint: '要讲解的文件、函数或问题',
+    },
+  },
   roleCreator: {
     title: '新建角色',
     editTitle: '编辑角色',
@@ -18,7 +43,11 @@ export const zhCNRole = {
   },
   roleActions: {
     more: '角色操作',
-    confirmDelete: '再次删除',
+    confirmDelete: '删除角色',
+    deleteConfirmTitle: '删除「{{name}}」？',
+    deleteConfirmUsage_one: '画布上有 {{count}} 个窗口在用它。窗口会保留设定，之后可以重新创建。',
+    deleteConfirmUsage_other: '画布上有 {{count}} 个窗口在用它。窗口会保留设定，之后可以重新创建。',
+    deleteConfirmUnused: '没有窗口在用它。删除后无法恢复。',
   },
   roleNode: {
     agent: 'Agent',
@@ -30,5 +59,18 @@ export const zhCNRole = {
     noRuns: '尚未运行',
     missingRoleDefinition: '这个角色定义已缺失。',
     edgeLabel: '角色运行：{{role}}',
+    launching: '正在启动 Agent…',
+    runAgain: '再运行一次',
+    runCount_one: '已运行 {{count}} 次 · {{timestamp}}',
+    runCount_other: '已运行 {{count}} 次 · {{timestamp}}',
+    runHistoryTitle: '运行记录',
+    runHistoryOpen: '窗口仍在',
+    runHistoryClosed: '窗口已关闭',
+    runHistoryNoInput: '无输入',
+    locateAgent: '定位到窗口',
+    previousRunOpen: '上一次运行的 Agent 窗口还开着。',
+    deletedBadge: '已删除',
+    deletedMessage: '这个角色已从项目中删除，窗口里还保留着它的设定。',
+    restoreDefinition: '用这些设定重新创建',
   },
 } as const

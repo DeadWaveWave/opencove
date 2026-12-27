@@ -3,6 +3,29 @@ import { agentRunSnapshotSchema } from '../../../shared/contracts/dto/agentRunSt
 import type { CommandContext } from './command'
 import { CliError } from './errors'
 import { durationText } from './waitBudget'
+import { replayScreen } from './screenReplay'
+import type { GetSessionPresentationSnapshotResult } from '../../../shared/contracts/dto/controlSurface'
+
+/** At most this many last screen lines explain an agent that exited before its first turn. */
+const EXIT_SCREEN_LINES = 3
+
+/**
+ * The last non-empty lines the exited session printed, such as a missing executable's
+ * `execvp(3) failed`; empty when the screen cannot be read (the error still stands without it).
+ */
+async function exitedScreenTail(ctx: CommandContext, sessionId: string): Promise<string[]> {
+  try {
+    const snapshot = (await ctx.invoke('session.presentationSnapshot', {
+      sessionId,
+    })) as GetSessionPresentationSnapshotResult
+    return replayScreen(snapshot)
+      .map(line => line.trimEnd())
+      .filter(line => line.length > 0)
+      .slice(-EXIT_SCREEN_LINES)
+  } catch {
+    return []
+  }
+}
 
 /** Providers whose turns OpenCove observes: a wait on any other has no end to wait for. */
 export const TURN_REPORTING_PROVIDERS: readonly string[] = ['claude-code', 'codex']
@@ -68,10 +91,15 @@ export async function identifyInitialTurn(
           return turnId
         }
         if (snapshot.state === 'exited') {
+          const screenTail = await exitedScreenTail(ctx, ids.sessionId)
           throw new CliError(
             'agent.wait_exited',
             11,
-            'The agent exited before starting its first turn.',
+            screenTail.length
+              ? `The agent exited before starting its first turn. Its screen ends with: ${screenTail.join(' / ')}`
+              : 'The agent exited before starting its first turn.',
+            undefined,
+            screenTail.length ? { screenTail } : undefined,
           )
         }
       }

@@ -8,15 +8,12 @@ import type { SessionRecord } from '../../../src/app/main/controlSurface/handler
 import type { ControlSurfaceContext } from '../../../src/app/main/controlSurface/types'
 import type { WorkerTopologyStore } from '../../../src/app/main/controlSurface/topology/topologyStore'
 import { resolveExecutionContextDto } from '../../../src/app/main/controlSurface/handlers/sessionLaunchSupport'
-import {
-  captureGeminiSessionDiscoveryCursor,
-  findGeminiResumeSessionId,
-} from '../../../src/contexts/agent/infrastructure/cli/AgentSessionLocatorProviders'
 import { invokeControlSurface } from '../../../src/app/main/controlSurface/remote/controlSurfaceHttpClient'
 
 const homes = vi.hoisted(() => ({ paths: [] as string[] }))
 vi.mock('../../../src/platform/os/HomeDirectory', () => ({
   resolveHomeDirectoryCandidates: () => homes.paths,
+  resolveCodexHomeDirectoryCandidates: () => homes.paths.map(home => `${home}/.codex`),
 }))
 vi.mock('../../../src/app/main/controlSurface/remote/controlSurfaceHttpClient', () => ({
   invokeControlSurface: vi.fn(),
@@ -28,14 +25,19 @@ let record: SessionRecord
 beforeEach(async () => {
   root = await fs.mkdtemp(join(tmpdir(), 'opencove-transcript-identity-'))
   homes.paths = [root]
-  const project = join(root, '.gemini/tmp/project')
-  chats = join(project, 'chats')
-  await fs.mkdir(chats, { recursive: true })
-  await fs.writeFile(join(project, '.project_root'), root)
   const startedAtMs = Date.now()
+  const date = new Date(startedAtMs)
+  chats = join(
+    root,
+    '.codex/sessions',
+    String(date.getFullYear()),
+    String(date.getMonth() + 1).padStart(2, '0'),
+    String(date.getDate()).padStart(2, '0'),
+  )
+  await fs.mkdir(chats, { recursive: true })
   record = {
     sessionId: 'current',
-    provider: 'gemini',
+    provider: 'codex',
     startedAtMs,
     startedAt: new Date(startedAtMs).toISOString(),
     cwd: root,
@@ -44,7 +46,7 @@ beforeEach(async () => {
     effectiveModel: null,
     executionContext: resolveExecutionContextDto(root),
     resumeSessionId: null,
-    command: 'gemini',
+    command: 'codex',
     args: [],
     route: { kind: 'local' },
     launchMode: 'new',
@@ -56,19 +58,21 @@ afterEach(async () => {
   await fs.rm(root, { recursive: true, force: true })
 })
 async function transcript(id: string, answer: boolean) {
+  const lines = [
+    { type: 'session_meta', payload: { id, cwd: root, timestamp: record.startedAt } },
+    { type: 'event_msg', payload: { type: 'task_started' } },
+    ...(answer
+      ? [
+          {
+            type: 'event_msg',
+            payload: { type: 'task_complete', last_agent_message: `${id} answer` },
+          },
+        ]
+      : []),
+  ]
   await fs.writeFile(
-    join(chats, `session-${id}.json`),
-    JSON.stringify({
-      sessionId: id,
-      startTime: record.startedAt,
-      lastUpdated: record.startedAt,
-      messages: [
-        { type: 'user', timestamp: record.startedAt, content: 'hello' },
-        ...(answer
-          ? [{ type: 'gemini', timestamp: record.startedAt, content: `${id} answer` }]
-          : []),
-      ],
-    }),
+    join(chats, `rollout-${id}.jsonl`),
+    lines.map(line => JSON.stringify(line)).join('\n') + '\n',
   )
 }
 function local(sessions: Map<string, SessionRecord>) {
@@ -88,48 +92,6 @@ const query = (
   payload: unknown,
   id = 'session.finalMessage',
 ) => surface.invoke(ctx, { kind: 'query', id, payload })
-
-it('keeps the current Gemini launch fence when a recent older conversation exists', async () => {
-  await transcript('old', true)
-  expect(await findGeminiResumeSessionId(root, record.startedAtMs)).toBe('old')
-  record.geminiDiscoveryCursor = await captureGeminiSessionDiscoveryCursor(root)
-  const surface = local(new Map([[record.sessionId, record]]))
-  expect(await query(surface, { nodeId: 'node' })).toMatchObject({
-    ok: false,
-    error: { code: 'session.transcript_not_ready' },
-  })
-  await transcript('new', true)
-  expect(await query(surface, { nodeId: 'node' })).toMatchObject({
-    ok: true,
-    value: { resumeSessionId: 'new', message: 'new answer' },
-  })
-}, 10000)
-
-it.each(['absent', 'null-cursor', 'wrong-cwd'] as const)(
-  'fails closed without trustworthy Gemini metadata: %s',
-  async mode => {
-    await transcript('old', true)
-    const sessions = new Map<string, SessionRecord>()
-    if (mode !== 'absent') {
-      sessions.set(record.sessionId, {
-        ...record,
-        cwd: mode === 'wrong-cwd' ? join(root, 'other') : root,
-        geminiDiscoveryCursor: mode === 'null-cursor' ? null : { entriesByFilePath: {} },
-      })
-    }
-    expect(await query(local(sessions), { nodeId: 'node' })).toMatchObject({
-      ok: false,
-      error: { code: 'session.transcript_not_ready' },
-    })
-  },
-)
-
-it('preserves legacy sessionId discovery without a cursor', async () => {
-  await transcript('old', true)
-  expect(
-    await query(local(new Map([[record.sessionId, record]])), { sessionId: record.sessionId }),
-  ).toMatchObject({ ok: true, value: { resumeSessionId: 'old', message: 'old answer' } })
-})
 
 it('preserves legacy null results when no conversation has been written', async () => {
   expect(
@@ -183,14 +145,6 @@ it('preserves legacy remote dispatch, public session identity and discovery cach
     id: 'session.finalMessage',
     payload: { sessionId: 'remote-session' },
   })
-})
-
-it('reuses the current runtime Gemini identity when the node has not persisted it yet', async () => {
-  await transcript('current-conversation', true)
-  record.resumeSessionId = 'current-conversation'
-  expect(
-    await query(local(new Map([[record.sessionId, record]])), { nodeId: 'node' }),
-  ).toMatchObject({ ok: true, value: { resumeSessionId: 'current-conversation' } })
 })
 
 it('distinguishes remote missing transcripts from existing transcripts with no assistant turn', async () => {

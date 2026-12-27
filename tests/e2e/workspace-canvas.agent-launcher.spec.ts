@@ -40,7 +40,9 @@ test.describe('Workspace Canvas - Agent Launcher', () => {
       await expect(launcher).toHaveCount(0)
 
       await expect(window.locator('.terminal-node')).toHaveCount(1)
-      await expect(window.locator('.terminal-node__title').first()).toContainText('gpt-5.2-codex')
+      // Before the session names itself the title says so; the model sits beside the status.
+      await expect(window.locator('.terminal-node__title').first()).toHaveText('New session')
+      await expect(window.locator('.terminal-node__header').first()).toContainText('gpt-5.2-codex')
       await expect(window.locator('.terminal-node').first().locator('.xterm')).toBeVisible()
       await expect(window.locator('.terminal-node').first()).toContainText(
         '[opencove-test-agent] codex new',
@@ -94,7 +96,8 @@ test.describe('Workspace Canvas - Agent Launcher', () => {
       const title = agentNode.locator('[data-testid="terminal-node-title-display"]')
       const terminalInput = agentNode.locator('.xterm-helper-textarea')
       await expect(agentNode).toBeVisible()
-      await expect(title).toContainText('gpt-5.2-codex')
+      await expect(title).toHaveText('New session')
+      await expect(agentNode.locator('.terminal-node__title-model')).toHaveText('gpt-5.2-codex')
 
       await terminalInput.focus()
       await expect(terminalInput).toBeFocused()

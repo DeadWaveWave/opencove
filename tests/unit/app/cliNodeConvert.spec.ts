@@ -72,3 +72,10 @@ it('refuses an invalid priority before connecting', async () => {
   ).toBe(2)
   expect(f.requests).toEqual([])
 })
+
+it('names what the node is before the conversion in the dry-run sentence', async () => {
+  const f = identityFixture()
+  f.values['node.convert'] = converted
+  expect(await run(['node', 'convert', 'node-123456', '--dry-run'], f.io)).toBe(0)
+  expect(f.err()).toContain('Dry run: would convert note into task "Review". Nothing was changed.')
+})

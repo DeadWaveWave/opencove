@@ -9,7 +9,7 @@ import { getTaskPriorityLabel } from '@app/renderer/i18n/labels'
 import { CoveSelect } from '@app/renderer/components/CoveSelect'
 import { FileTextIcon } from '@app/renderer/components/ui/pixelIcons'
 import { TaskPromptTemplatesMenu } from '@contexts/task/presentation/renderer/components/promptTemplates/TaskPromptTemplatesMenu'
-import { useAppStore } from '@app/renderer/shell/store/useAppStore'
+import { useAppState } from '@app/renderer/appStatePort/appStatePort'
 import { Checkbox } from '@app/renderer/components/ui/Checkbox'
 import { Chip } from '@app/renderer/components/ui/Chip'
 import { Dialog } from '@app/renderer/components/ui/Dialog'
@@ -41,7 +41,7 @@ export function TaskEditorWindow({
   const { t } = useTranslation()
   const titleRef = React.useRef<HTMLInputElement | null>(null)
   const tagsLabelId = React.useId()
-  const workspaceId = useAppStore(state => state.activeWorkspaceId)
+  const workspaceId = useAppState(state => state.activeWorkspaceId)
   const isTaskAiNamingEnabled = AI_NAMING_FEATURES.taskTitleGeneration
   const [promptTemplatesMenuAnchor, setPromptTemplatesMenuAnchor] = React.useState<{
     x: number

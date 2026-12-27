@@ -38,14 +38,7 @@ const PROVIDER_MARKS: Record<AgentProvider, ProviderMark> = {
       { d: 'M18 24H6V12H18V24Z', opacity: 0.4 },
     ],
   },
-  gemini: {
-    viewBox: '0 0 50 50',
-    paths: [
-      {
-        d: 'M49.04 24.001L47.958 23.958H47.957C36.134 23.492 26.508 13.866 26.042 2.043L25.999 0.96C25.978 0.424 25.537 0 25 0S24.022 0.424 24.001 0.96L23.958 2.043C23.492 13.866 13.866 23.492 2.042 23.958L0.96 24.001C0.424 24.022 0 24.463 0 25C0 25.537 0.424 25.978 0.961 25.999L2.043 26.041C13.866 26.508 23.492 36.134 23.958 47.957L24.001 49.04C24.022 49.576 24.463 50 25 50S25.978 49.576 25.999 49.04L26.042 47.957C26.508 36.134 36.134 26.508 47.957 26.041L49.039 25.999C49.576 25.978 50 25.537 50 25C50 24.463 49.576 24.022 49.04 24.001Z',
-      },
-    ],
-  },
+
   // Official mark: https://pi.dev/logo-auto.svg. Crop only the surrounding whitespace.
   pi: {
     viewBox: '165.29 165.29 469.43 469.43',
@@ -66,6 +59,16 @@ const PROVIDER_MARKS: Record<AgentProvider, ProviderMark> = {
         d: 'M37 35H47V62.5L75 35H89L63.8 61.2L91 80V91H87L56.4 69.7L47 79V91H37Z',
       },
       { d: 'M108 29.5A6.5 6.5 0 1 1 95 29.5A6.5 6.5 0 1 1 108 29.5Z' },
+    ],
+  },
+  // No one-colour vector mark is published. This is the arch agy itself draws at sign-in, traced
+  // from its half-block terminal art (12 by 10 cells, centred on a 12-cell square).
+  antigravity: {
+    viewBox: '1 1 12 12',
+    paths: [
+      {
+        d: 'M6 2h2v1h-2zM5 3h4v1h-4zM4 4h6v1h-6zM4 5h6v1h-6zM3 6h8v1h-8zM3 7h3v1h-3zM8 7h3v1h-3zM3 8h2v1h-2zM9 8h2v1h-2zM2 9h3v1h-3zM9 9h3v1h-3zM2 10h2v1h-2zM10 10h2v1h-2zM1 11h2v1h-2zM11 11h2v1h-2z',
+      },
     ],
   },
 }

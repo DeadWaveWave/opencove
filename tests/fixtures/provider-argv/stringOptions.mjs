@@ -1,6 +1,5 @@
 // Source-pinned inert branch ports; only option parsing, no CLI imports/IO.
 // OpenCode 1.3.13 bundled yargs-parser:899121 uses /^--([^=]+)=([\s\S]*)$/.
-// Gemini 0.32.1 yargs-parser/build/lib/yargs-parser.js:191 same attached-value branch.
 // Kimi 1.16.0 click/parser.py:368,449 consumes a required value even with a leading dash.
 export function parseStringOptions(provider, args) {
   const values = {}

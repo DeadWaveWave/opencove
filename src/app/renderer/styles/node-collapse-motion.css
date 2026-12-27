@@ -41,23 +41,25 @@
   opacity: 0;
 }
 
-.cove-node-presentation[data-cove-collapse-motion] .cove-collapsed-window__icon {
-  background: transparent;
-  border-color: transparent;
+.cove-node-presentation[data-cove-collapse-motion] .cove-collapsed-card__launch {
+  /* The folding surface stands in for the plate until it lands. */
   box-shadow: none;
 }
 
-.cove-node-presentation[data-cove-collapse-motion] .cove-collapsed-window__icon::before {
+.cove-node-presentation[data-cove-collapse-motion] .cove-collapsed-card__launch::before,
+.cove-node-presentation[data-cove-collapse-motion] .cove-collapsed-card__launch::after,
+.cove-node-presentation[data-cove-collapse-motion] .cove-collapsed-card__hover-action,
+.cove-node-presentation[data-cove-collapse-motion] .cove-collapsed-card__toolbar {
   visibility: hidden;
 }
 
-.cove-node-presentation[data-cove-collapse-motion] .cove-collapsed-window__icon :is(svg, img) {
+.cove-node-presentation[data-cove-collapse-motion] .cove-collapsed-card__slot :is(svg, img) {
   transform-origin: 0 0;
   transform-box: border-box;
   overflow: visible;
 }
 
-.cove-node-presentation[data-cove-collapse-motion] .cove-collapsed-window__title {
+.cove-node-presentation[data-cove-collapse-motion] .cove-collapsed-card__title {
   position: absolute;
   max-width: none;
   margin: 0;

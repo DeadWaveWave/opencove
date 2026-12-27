@@ -21,6 +21,25 @@ export function RoleCreatorWindow({
 }: RoleCreatorWindowProps): React.JSX.Element | null {
   const { t } = useTranslation()
   const nameRef = React.useRef<HTMLInputElement | null>(null)
+  const promptRef = React.useRef<HTMLTextAreaElement | null>(null)
+  const hasNameError = Boolean(roleCreator?.fieldErrors?.name)
+  const hasPromptError = Boolean(roleCreator?.fieldErrors?.promptTemplate)
+  const errorCount = Number(hasNameError) + Number(hasPromptError)
+  const previousErrorCountRef = React.useRef(errorCount)
+  // A failed create moves focus to the first field that needs fixing; fixing one moves nothing.
+  React.useEffect(() => {
+    const previous = previousErrorCountRef.current
+    previousErrorCountRef.current = errorCount
+    if (errorCount <= previous) {
+      return
+    }
+
+    if (hasNameError) {
+      nameRef.current?.focus()
+    } else if (hasPromptError) {
+      promptRef.current?.focus()
+    }
+  }, [errorCount, hasNameError, hasPromptError])
 
   if (!roleCreator) {
     return null
@@ -56,9 +75,15 @@ export function RoleCreatorWindow({
           value={roleCreator.name}
           disabled={isDisabled}
           placeholder={t('roleCreator.namePlaceholder')}
+          error={roleCreator.fieldErrors?.name}
           onChange={event => {
             const name = event.target.value
-            update(current => ({ ...current, name, error: null }))
+            update(current => ({
+              ...current,
+              name,
+              error: null,
+              fieldErrors: { ...current.fieldErrors, name: undefined },
+            }))
           }}
         />
 
@@ -77,14 +102,21 @@ export function RoleCreatorWindow({
 
         <TextAreaField
           label={t('roleCreator.promptTemplate')}
+          ref={promptRef}
           id="workspace-role-prompt"
           data-testid="workspace-role-prompt-input"
           value={roleCreator.promptTemplate}
           disabled={isDisabled}
           placeholder={t('roleCreator.promptTemplatePlaceholder')}
+          error={roleCreator.fieldErrors?.promptTemplate}
           onChange={event => {
             const promptTemplate = event.target.value
-            update(current => ({ ...current, promptTemplate, error: null }))
+            update(current => ({
+              ...current,
+              promptTemplate,
+              error: null,
+              fieldErrors: { ...current.fieldErrors, promptTemplate: undefined },
+            }))
           }}
         />
 
@@ -115,7 +147,11 @@ export function RoleCreatorWindow({
         />
       </div>
 
-      {roleCreator.error ? <p className="cove-window__error">{roleCreator.error}</p> : null}
+      {roleCreator.error ? (
+        <p className="cove-window__error" role="alert">
+          {roleCreator.error}
+        </p>
+      ) : null}
 
       <div className="cove-window__actions">
         <button

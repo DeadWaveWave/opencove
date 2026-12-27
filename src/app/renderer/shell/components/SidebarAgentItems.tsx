@@ -17,7 +17,11 @@ import type { SidebarAgentItemModel } from '../utils/sidebarAgents'
 import type { ProjectContextMenuState } from '../types'
 import { createAgentSortableId, sidebarSortableTransition } from './SidebarDnd'
 import { resolveAgentTreatedProvider } from '@contexts/workspace/presentation/renderer/utils/terminalAgentOverlay'
-import { resolveAgentPresentationProvider } from '@contexts/workspace/presentation/renderer/utils/agentPresentation'
+import {
+  resolveAgentPresentation,
+  resolveAgentPresentationProvider,
+} from '@contexts/workspace/presentation/renderer/utils/agentPresentation'
+import { resolveAgentTitlePresentation } from '@contexts/workspace/presentation/renderer'
 import { NodeKindIcon } from '@contexts/workspace/presentation/renderer/components/shared/NodeKindIcon'
 import { useAppStore } from '../store/useAppStore'
 import {
@@ -25,11 +29,44 @@ import {
   sidebarVisibilityKey,
 } from '@contexts/settings/domain/sidebarViewSettings'
 
+type TranslateFn = ReturnType<typeof useTranslation>['t']
+
+/** The row names a session as its window does: "New session" until it has a real title. */
+function resolveSidebarAgentTitle(item: SidebarAgentItemModel, t: TranslateFn): string {
+  if (item.followsLinkedTask) {
+    return item.displayTitle
+  }
+  const presentation = resolveAgentTitlePresentation(item.node.data, t('common.defaultModel'))
+  return presentation?.kind === 'placeholder'
+    ? t('terminalNode.newSessionTitle')
+    : item.displayTitle
+}
+
+/** An Agent that is not running says what its window says: ended, failed or stopped, not "standby". */
+function resolveSidebarAgentStatusLabel(
+  item: SidebarAgentItemModel,
+  t: TranslateFn,
+): { text: string; tone: string } {
+  if (item.status === 'standby') {
+    const runtime = resolveAgentPresentation(item.node.data).status
+    if (runtime === 'exited' || runtime === 'failed' || runtime === 'stopped') {
+      return {
+        text: t(`agentRuntime.${runtime}`),
+        tone: runtime === 'failed' ? 'failed' : 'ended',
+      }
+    }
+  }
+  return {
+    text: t(
+      item.status === 'waiting' ? agentAttentionLabelKey(item) : `sidebar.status.${item.status}`,
+    ),
+    tone: item.status,
+  }
+}
+
 function SidebarAgentItemContent({ item }: { item: SidebarAgentItemModel }): React.JSX.Element {
   const { t } = useTranslation()
-  const statusText = t(
-    item.status === 'waiting' ? agentAttentionLabelKey(item) : `sidebar.status.${item.status}`,
-  )
+  const { text: statusText, tone } = resolveSidebarAgentStatusLabel(item, t)
   const StatusIcon =
     item.status === 'working' ? null : item.status === 'waiting' ? PauseIcon : CircleIcon
 
@@ -39,9 +76,9 @@ function SidebarAgentItemContent({ item }: { item: SidebarAgentItemModel }): Rea
         <NodeKindIcon kind="agent" provider={resolveAgentPresentationProvider(item.node.data)} />
       </KindTile>
       <span className="workspace-agent-item__copy">
-        <span className="workspace-agent-item__title">{item.displayTitle}</span>
+        <span className="workspace-agent-item__title">{resolveSidebarAgentTitle(item, t)}</span>
         <span
-          className={`workspace-agent-item__status workspace-agent-item__status--agent workspace-agent-item__status--${item.status}`}
+          className={`workspace-agent-item__status workspace-agent-item__status--agent workspace-agent-item__status--${tone}`}
           title={statusText}
         >
           {StatusIcon ? <StatusIcon size={12} /> : null}
@@ -70,7 +107,7 @@ function SidebarAgentItem({
   onRestoreSidebarItem?: (kind: 'space' | 'agent', id: string, name: string) => void
 }): React.JSX.Element {
   const { t } = useTranslation()
-  const { node, displayTitle, effectiveLabelColor, status } = item
+  const { node, displayTitle, effectiveLabelColor } = item
   const provider = resolveAgentTreatedProvider(node)
   const agentVisibilityKey = sidebarVisibilityKey(workspaceId, node.id)
   const isPinned = useAppStore(
@@ -111,8 +148,8 @@ function SidebarAgentItem({
         aria-current={isCurrent ? 'location' : undefined}
         title={[
           provider ? AGENT_PROVIDER_LABEL[provider] : t('sidebar.fallbackAgentLabel'),
-          displayTitle,
-          t(status === 'waiting' ? agentAttentionLabelKey(item) : `sidebar.status.${status}`),
+          resolveSidebarAgentTitle(item, t),
+          resolveSidebarAgentStatusLabel(item, t).text,
           toRelativeTime(node.data.startedAt),
         ].join(' · ')}
         onClick={() => onSelectAgentNode(workspaceId, node.id)}

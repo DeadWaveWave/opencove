@@ -94,6 +94,7 @@ function renderBody() {
     requestDelete: vi.fn(),
     resize: vi.fn(),
     focusForInteraction: vi.fn(),
+    reveal: vi.fn(),
     setLabelColorOverride: vi.fn(),
   }
   render(

@@ -413,7 +413,26 @@ const settings = (patch: Record<string, unknown>) => () =>
 beforeEach(async () => {
   stubOpencoveApi()
   await applyUiLanguage('en')
-  useAppStore.setState({ agentSettings: { ...DEFAULT_AGENT_SETTINGS } })
+  // The role window's role exists, so an edit of it changes nothing the window shows.
+  useAppStore.setState({
+    agentSettings: {
+      ...DEFAULT_AGENT_SETTINGS,
+      projectRolesByWorkspaceId: {
+        [A]: [
+          {
+            id: 'r',
+            name: 'Role',
+            description: '',
+            promptTemplate: 'Role: {{input}}',
+            inputHint: '',
+            outputFormat: '',
+            createdAt: '2026-03-15T00:00:00.000Z',
+            updatedAt: '2026-03-15T00:00:00.000Z',
+          },
+        ],
+      },
+    },
+  })
   seedWorkspaceCanvasStore({ workspaceId: A, nodes: nodesOf('A') })
   useAppStore.setState(state => ({
     workspaces: [

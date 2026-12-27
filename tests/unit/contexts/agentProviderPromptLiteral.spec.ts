@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { AGENT_PROVIDER_IDS } from '../../../src/shared/contracts/dto'
 import { createBuiltinAgentProviderContributions } from '../../../src/contexts/agent/infrastructure/providers/catalog/BuiltinAgentProviderCatalog'
 import { createManagedAgentLaunchPlan } from '../../../src/contexts/agent/application/use-cases/createManagedAgentLaunchPlan'
-import { describeAgentLaunchCommand } from '../../../src/app/main/diagnostics/agentLaunchRuntimeDiagnostics'
+import { describeAgentLaunchCommand } from '../../../src/shared/diagnostics/agentLaunchRuntimeDiagnostics'
 
 const prompts = [
   'logout',
@@ -54,14 +54,11 @@ for (const provider of createBuiltinAgentProviderContributions({
           expect(args.slice(-(prompt.startsWith('-') ? 2 : 3))).toEqual(
             prompt.startsWith('-') ? [`--prompt=${prompt}`, '.'] : ['--prompt', prompt, '.'],
           )
-        } else if (id === 'gemini') {
-          expect(args.slice(-(prompt.startsWith('-') ? 1 : 2))).toEqual(
-            prompt.startsWith('-')
-              ? [`--prompt-interactive=${prompt}`]
-              : ['--prompt-interactive', prompt],
-          )
         } else if (id === 'kimi') {
           expect(args.slice(-2)).toEqual(['--prompt', prompt])
+        } else if (id === 'antigravity') {
+          // Go's flag package takes an attached value verbatim, whatever it starts with.
+          expect(args.at(-1)).toBe(`--prompt-interactive=${prompt}`)
         } else {
           expect(args.at(-1)).toBe(prompt)
           if (id === 'codex' || id === 'claude-code') {
@@ -131,7 +128,7 @@ it('covers every registered built-in provider', () => {
   ).toEqual([...AGENT_PROVIDER_IDS].sort())
 })
 
-for (const id of ['opencode', 'gemini'] as const) {
+for (const id of ['opencode', 'antigravity'] as const) {
   it.each(['--continue', '--approve', '--dangerously-skip-permissions', '-p'])(
     `${id} keeps the sibling model value %j literal`,
     async model => {

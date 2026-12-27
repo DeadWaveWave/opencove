@@ -1,8 +1,9 @@
 import { useCallback, useMemo } from 'react'
 import { resolvePaneNodeCreationAnchor } from './useInteractions.creationAnchor'
+import { resolveRoleTemplateText, type RoleTemplateId } from '../roleTemplates'
 import type { Node } from '@xyflow/react'
 import { useTranslation } from '@app/renderer/i18n'
-import { useAppStore } from '@app/renderer/shell/store/useAppStore'
+import { useAppState } from '@app/renderer/appStatePort/appStatePort'
 import {
   resolveSelectableAgentProvider,
   type AgentProvider,
@@ -79,12 +80,16 @@ export function useWorkspaceCanvasRoleActions({
 }): {
   /** The role family's `run`: starts a role node's agent (S7 of #647). */
   runRole: (nodeId: string, inputOverride?: string) => Promise<void>
+  /** The role family's `restoreDefinition`: saves a deleted role back from its window's copy. */
+  restoreRoleDefinition: (nodeId: string) => void
   openRoleCreator: () => void
   closeRoleCreator: () => void
   createRole: () => void
   runProjectRoleFromContextMenu: (roleId: string) => void
   openRoleEditor: (roleId: string) => void
   deleteProjectRole: (roleId: string) => void
+  /** Saves a starter role (or reuses the project's role of that name) and opens its window. */
+  createRoleFromTemplate: (templateId: RoleTemplateId) => void
 } {
   const ui = useCanvasUiCommands()
   const readUi = useReadCanvasUi()
@@ -92,7 +97,7 @@ export function useWorkspaceCanvasRoleActions({
   const { updateNodes, updateCanvasDocument } = useCanvasNodeWriter()
 
   const { t } = useTranslation()
-  const setAgentSettings = useAppStore(state => state.setAgentSettings)
+  const setAgentSettings = useAppState(state => state.setAgentSettings)
   const projectRoles = useMemo(
     () => agentSettings.projectRolesByWorkspaceId[workspaceId] ?? [],
     [agentSettings.projectRolesByWorkspaceId, workspaceId],
@@ -173,19 +178,13 @@ export function useWorkspaceCanvasRoleActions({
 
     const name = roleCreator.name.trim()
     const promptTemplate = roleCreator.promptTemplate.trim()
-    if (name.length === 0) {
-      ui.updateDialog('roleCreator', current => ({
-        ...current,
-        error: t('roleCreator.nameRequired'),
-      }))
-      return
+    // Every missing field is named at once, on its own field, not one per click.
+    const fieldErrors = {
+      ...(name.length === 0 ? { name: t('roleCreator.nameRequired') } : {}),
+      ...(promptTemplate.length === 0 ? { promptTemplate: t('roleCreator.promptRequired') } : {}),
     }
-
-    if (promptTemplate.length === 0) {
-      ui.updateDialog('roleCreator', current => ({
-        ...current,
-        error: t('roleCreator.promptRequired'),
-      }))
+    if (Object.keys(fieldErrors).length > 0) {
+      ui.updateDialog('roleCreator', current => ({ ...current, error: null, fieldErrors }))
       return
     }
 
@@ -402,8 +401,124 @@ export function useWorkspaceCanvasRoleActions({
     [documentCommands, readUi, setAgentSettings, ui, workspaceId],
   )
 
+  // A role window keeps its own copy of the role. When the role was deleted, the window can save
+  // that copy back under the same id, so the window (and every other window of it) runs again.
+  const restoreRoleDefinition = useCallback(
+    (nodeId: string) => {
+      const node = readDocument().nodes.find(candidate => candidate.id === nodeId)
+      const snapshot = node?.data.role
+      // Read when it runs, so the command keeps its identity across role edits.
+      const currentRoles = readAgentSettings().projectRolesByWorkspaceId[workspaceId] ?? []
+      if (!snapshot || currentRoles.some(role => role.id === snapshot.roleId)) {
+        return
+      }
+
+      if (
+        currentRoles.some(role => toRoleNameKey(role.name) === toRoleNameKey(snapshot.roleName))
+      ) {
+        onShowMessage?.(t('roleCreator.duplicateName'), 'warning')
+        return
+      }
+
+      const now = new Date().toISOString()
+      const role: ProjectRoleDefinition = {
+        id: snapshot.roleId,
+        name: snapshot.roleName,
+        description: snapshot.roleDescription,
+        promptTemplate: snapshot.promptTemplate,
+        inputHint: snapshot.inputHint,
+        outputFormat: snapshot.outputFormat,
+        createdAt: snapshot.createdAt ?? now,
+        updatedAt: now,
+      }
+      setAgentSettings(prev => ({
+        ...prev,
+        projectRolesByWorkspaceId: {
+          ...prev.projectRolesByWorkspaceId,
+          [workspaceId]: [...(prev.projectRolesByWorkspaceId[workspaceId] ?? []), role],
+        },
+      }))
+      // An error from a run against the missing definition no longer applies.
+      if (node?.data.lastError) {
+        updateNodes(
+          prevNodes =>
+            prevNodes.map(candidate =>
+              candidate.id === nodeId
+                ? { ...candidate, data: { ...candidate.data, lastError: null } }
+                : candidate,
+            ),
+          { syncLayout: false },
+        )
+      }
+      documentCommands.requestPersistFlush()
+    },
+    [
+      documentCommands,
+      onShowMessage,
+      readAgentSettings,
+      readDocument,
+      setAgentSettings,
+      t,
+      updateNodes,
+      workspaceId,
+    ],
+  )
+
+  const createRoleFromTemplate = useCallback(
+    (templateId: RoleTemplateId) => {
+      const contextMenu = readUi().contextMenu
+      if (!contextMenu || contextMenu.kind !== 'pane') {
+        return
+      }
+
+      const anchor = resolvePaneNodeCreationAnchor(contextMenu)
+      ui.closeContextMenu()
+      const text = resolveRoleTemplateText(templateId, t)
+      // Read when it runs, so the command keeps its identity across role edits.
+      const currentRoles = readAgentSettings().projectRolesByWorkspaceId[workspaceId] ?? []
+      const existing = currentRoles.find(
+        role => toRoleNameKey(role.name) === toRoleNameKey(text.name),
+      )
+      if (existing) {
+        createRoleNodeAtFlowPoint(anchor, existing)
+        documentCommands.requestPersistFlush()
+        return
+      }
+
+      const now = new Date().toISOString()
+      const role: ProjectRoleDefinition = {
+        id: crypto.randomUUID(),
+        ...text,
+        outputFormat: '',
+        createdAt: now,
+        updatedAt: now,
+      }
+      setAgentSettings(prev => ({
+        ...prev,
+        projectRolesByWorkspaceId: {
+          ...prev.projectRolesByWorkspaceId,
+          [workspaceId]: [...(prev.projectRolesByWorkspaceId[workspaceId] ?? []), role],
+        },
+      }))
+      createRoleNodeAtFlowPoint(anchor, role)
+      documentCommands.requestPersistFlush()
+    },
+    [
+      createRoleNodeAtFlowPoint,
+      documentCommands,
+      readAgentSettings,
+      readUi,
+      setAgentSettings,
+      t,
+      ui,
+      workspaceId,
+    ],
+  )
+
   return {
+    createRoleFromTemplate,
     runRole,
+    restoreRoleDefinition,
     openRoleCreator,
     closeRoleCreator,
     createRole,

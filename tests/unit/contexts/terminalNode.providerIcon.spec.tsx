@@ -28,7 +28,7 @@ describe('terminal frame pixel kind identity', () => {
 
   afterEach(() => vi.restoreAllMocks())
 
-  it.each(['codex', 'claude-code', 'opencode', 'gemini', 'pi', 'kimi'] as const)(
+  it.each(['codex', 'claude-code', 'opencode', 'pi', 'kimi'] as const)(
     'draws the %s brand mark in the AI kind colour on agent headers',
     provider => {
       const { container } = render(

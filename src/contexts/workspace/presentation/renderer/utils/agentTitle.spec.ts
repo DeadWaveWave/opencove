@@ -73,11 +73,11 @@ describe('agentTitle', () => {
   it('falls back to the stored title when no linked task exists', () => {
     expect(
       resolveAgentDisplayTitle({
-        provider: 'gemini',
+        provider: 'opencode',
         linkedTaskTitle: null,
-        fallbackTitle: 'gemini · gemini-2.5-pro',
+        fallbackTitle: 'opencode · gpt-5',
       }),
-    ).toBe('gemini · gemini-2.5-pro')
+    ).toBe('opencode · gpt-5')
   })
 
   it('prefers the stored title when the node title was pinned by the user', () => {
@@ -102,7 +102,6 @@ describe('agentTitle', () => {
     ['claude-code', 'Claude Code · My API review'],
     ['claude-code', 'claude-code · My API review'],
     ['opencode', 'OpenCode · My API review'],
-    ['gemini', 'Gemini CLI · My API review'],
     ['pi', 'Pi · My API review'],
     ['kimi', 'Kimi Code · My API review'],
   ] as const)('removes only the known %s decoration from %s', (provider, title) => {

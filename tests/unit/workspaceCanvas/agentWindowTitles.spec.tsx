@@ -6,9 +6,10 @@ import type { TerminalNodeData } from '@contexts/workspace/presentation/renderer
 import type { TerminalNodeProps } from '@contexts/workspace/presentation/renderer/components/TerminalNode.types'
 import { WorkspaceCanvasTerminalNodeType } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/nodeTypes.terminal'
 import { NodeCommandsProvider, withTerminalCommands } from '../../support/nodeCommandsFixture'
-import { CollapsedWindow } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/CollapsedWindow'
+import { CollapsedCard } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/CollapsedCard'
 import { WorkspaceCollapseContext } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/WorkspaceCollapseContext'
 import { TerminalNodeHeader } from '@contexts/workspace/presentation/renderer/components/terminalNode/TerminalNodeHeader'
+import '@app/renderer/shell/store/useAppStore'
 
 const flow = vi.hoisted(() => ({ nodes: [] as Node<TerminalNodeData>[] }))
 
@@ -121,7 +122,7 @@ function renderTitles(data: TerminalNodeData, linkedTaskTitle?: string) {
     <NodeCommandsProvider commands={withTerminalCommands({ renameTitle: rename })}>
       <WorkspaceCollapseContext.Provider value={collapse}>
         <WorkspaceCanvasTerminalNodeType {...props} />
-        <CollapsedWindow id="agent" data={data} onExpand={vi.fn()} />
+        <CollapsedCard id="agent" data={data} onExpand={vi.fn()} />
       </WorkspaceCollapseContext.Provider>
     </NodeCommandsProvider>,
   )
@@ -161,7 +162,7 @@ describe('Agent window title presentation', () => {
       const data = nodeData({ title, titlePinnedByUser: pinned, titleIsLiteral: literal })
       const { container, rename } = renderTitles(data, linked)
       expect(screen.getByTestId('terminal-node-title-display').textContent).toBe(expected)
-      expect(container.querySelector('.cove-collapsed-window__title')?.textContent).toBe(expected)
+      expect(container.querySelector('.cove-collapsed-card__title')?.textContent).toBe(expected)
       expect(container.querySelector('.terminal-node__title-prefix')).toBeNull()
       expect(data.title).toBe(title)
       const icons = container.querySelectorAll('[data-cove-node-kind-icon="agent"]')
@@ -195,7 +196,7 @@ describe('Agent window title presentation', () => {
       const { container } = renderTitles(data)
       const expected = active ? 'Review API' : 'Claude Code · Review API'
       expect(screen.getByTestId('terminal-node-title-display').textContent).toBe(expected)
-      expect(container.querySelector('.cove-collapsed-window__title')?.textContent).toBe(expected)
+      expect(container.querySelector('.cove-collapsed-card__title')?.textContent).toBe(expected)
       expect(data.title).toBe('Claude Code · Review API')
     },
   )
@@ -213,7 +214,59 @@ it('keeps literal names intact during UI edits and treats marker-only sync as a 
     data: nodeData({ title: 'codex · Reviewer', titlePinnedByUser: true }),
   }
   const literal = { ...legacy, data: { ...legacy.data, titleIsLiteral: true } }
-  expect(resolveRenamedWorkspaceNodeTitle(legacy, 'Lead')).toBe('codex · Lead')
-  expect(resolveRenamedWorkspaceNodeTitle(literal, 'codex · Lead')).toBe('codex · Lead')
+  expect(resolveRenamedWorkspaceNodeTitle(legacy, 'Lead')).toEqual({
+    title: 'codex · Lead',
+    pinned: true,
+  })
+  expect(resolveRenamedWorkspaceNodeTitle(literal, 'codex · Lead')).toEqual({
+    title: 'codex · Lead',
+    pinned: true,
+  })
   expect(isNodeEquivalent(literal, legacy)).toBe(false)
+})
+
+it('clears an agent name back to the launch title, unpinned, so the session title returns', async () => {
+  const { resolveRenamedWorkspaceNodeTitle } =
+    await import('@contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useNodesStore.title')
+  const { resolveAgentTitlePresentation } =
+    await import('@contexts/workspace/presentation/renderer/utils/agentTitle')
+  const base = nodeData({ title: 'Codex · My name', titlePinnedByUser: true })
+  const named = {
+    id: 'agent',
+    type: 'terminalNode',
+    position: { x: 0, y: 0 },
+    data: { ...base, agent: { ...base.agent!, effectiveModel: 'gpt-5.2-codex', taskId: null } },
+  }
+
+  const cleared = resolveRenamedWorkspaceNodeTitle(named, '')
+  expect(cleared).toEqual({ title: 'codex · gpt-5.2-codex', pinned: false })
+  expect(
+    resolveAgentTitlePresentation({
+      ...named.data,
+      title: cleared.title,
+      titlePinnedByUser: cleared.pinned,
+    }),
+  ).toEqual({ kind: 'placeholder', model: 'gpt-5.2-codex' })
+  expect(resolveAgentTitlePresentation(named.data)).toEqual({ kind: 'pinned' })
+  expect(
+    resolveAgentTitlePresentation({ ...named.data, title: 'Review API', titlePinnedByUser: false }),
+  ).toEqual({ kind: 'auto' })
+})
+
+it('reads a launch without a model ("<provider> · default model") as a new session', async () => {
+  const { resolveAgentTitlePresentation } =
+    await import('@contexts/workspace/presentation/renderer/utils/agentTitle')
+  const { buildAgentNodeTitle } =
+    await import('@contexts/workspace/presentation/renderer/utils/agentTitle')
+  const base = nodeData({ title: '', titlePinnedByUser: false })
+  const data = {
+    ...base,
+    agent: { ...base.agent!, model: null, effectiveModel: null, taskId: null },
+  }
+  const title = buildAgentNodeTitle(data.agent.provider, 'default model')
+  expect(resolveAgentTitlePresentation({ ...data, title }, 'default model')).toEqual({
+    kind: 'placeholder',
+    model: null,
+  })
+  expect(resolveAgentTitlePresentation({ ...data, title })).toEqual({ kind: 'auto' })
 })

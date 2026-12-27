@@ -56,7 +56,10 @@ export function useCanvasNodeCommandsFromSources({
   >
   agentSupport: Pick<
     Result<typeof useWorkspaceCanvasAgentSupport>,
-    'reloadAgentNode' | 'listAgentSessionsForNode' | 'switchAgentNodeSession'
+    | 'reloadAgentNode'
+    | 'listAgentSessionsForNode'
+    | 'switchAgentNodeSession'
+    | 'startNewAgentSession'
   >
   taskUi: Pick<
     Result<typeof useWorkspaceCanvasTaskUi>,
@@ -70,7 +73,10 @@ export function useCanvasNodeCommandsFromSources({
     | 'quickUpdateTaskRequirement'
     | 'updateTaskStatus'
   >
-  roleActions: Pick<Result<typeof useWorkspaceCanvasRoleActions>, 'runRole'>
+  roleActions: Pick<
+    Result<typeof useWorkspaceCanvasRoleActions>,
+    'runRole' | 'restoreRoleDefinition'
+  >
   noteToTask: Pick<Result<typeof useWorkspaceCanvasNoteToTaskConversion>, 'convertNoteToTask'>
   terminalPreparation: Pick<WorkspaceCanvasProps, 'retryNodePreparation' | 'approveNodeFolder'>
 }): CanvasNodeCommands {
@@ -112,6 +118,7 @@ export function useCanvasNodeCommandsFromSources({
     reloadAgentSession: agentSupport.reloadAgentNode,
     listAgentSessions: agentSupport.listAgentSessionsForNode,
     switchAgentSession: agentSupport.switchAgentNodeSession,
+    startNewAgentSession: agentSupport.startNewAgentSession,
     retryPreparation,
     approveFolder,
     updateNoteText: nodeStore.updateNoteText,
@@ -125,6 +132,7 @@ export function useCanvasNodeCommandsFromSources({
     updateRoleInput: nodeStore.updateRoleInput,
     updateRoleProvider: nodeStore.updateRoleProvider,
     runRole: roleActions.runRole,
+    restoreRoleDefinition: roleActions.restoreRoleDefinition,
     runTaskAgent: taskUi.runTaskAgent,
     resumeTaskAgentSession: taskUi.resumeTaskAgentSession,
     removeTaskAgentSessionRecord: taskUi.removeTaskAgentSessionRecord,

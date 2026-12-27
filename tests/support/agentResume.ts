@@ -8,6 +8,7 @@ import { expect, vi } from 'vitest'
 import { AgentRunStateRegistry } from '../../src/contexts/agent/application/AgentRunStateRegistry'
 import { AgentRunStateRuntime } from '../../src/contexts/agent/application/AgentRunStateRuntime'
 import { createSessionStateWatcherController } from '../../src/contexts/terminal/presentation/main-ipc/sessionStateWatcher'
+import { createAgentSessionObservation } from '../../src/contexts/agent/infrastructure/watchers/createAgentSessionObservation'
 import { projectAgentRuntimeObservation } from '../../src/contexts/workspace/presentation/renderer/utils/agentRuntimeObservation'
 import { resolveAgentPresentation } from '../../src/contexts/workspace/presentation/renderer/utils/agentPresentation'
 import type { TerminalNodeData } from '../../src/contexts/workspace/presentation/renderer/types'
@@ -98,6 +99,7 @@ export async function resumeFixture(
   const records: ClaudeTranscriptObservation[] = []
   const errors: string[] = []
   const controller = createSessionStateWatcherController({
+    sessionObservation: createAgentSessionObservation(),
     sendToAllWindows: () => {},
     reportIssue: e => errors.push(e),
     onState: e => {

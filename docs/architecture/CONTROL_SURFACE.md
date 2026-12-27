@@ -420,10 +420,10 @@ process error payloads remain private for every caller.
 Provider planners own argv safety for every caller: Codex uses `--`; Claude Code uses `--`
 plus exact root-command/alias refusal and refuses dash-prefixed prompts (raw flag readers bypass parsing).
 Pi refuses its package/config command names and leading `-`/`@`; it creates no prompt files.
-OpenCode/Gemini use typed string options (attached for leading dashes); Kimi retains its required string value and full-access gate.
+OpenCode uses typed string options (attached for leading dashes); Kimi retains its required string value and full-access gate.
 Accepted text is trimmed only at the edges; resume never replays it. UI preflight precedes task status changes and session replacement; Main enforces the same pure policy.
 Grant launches and deliveries reject provider command prefixes, exit aliases, all `@` references and Codex `$name` skill mentions, including inline, quoted, escaped and linked candidates.
-Claude Code prefixes are ! / # &, Codex/OpenCode/Pi/Gemini ! /, and Kimi /; surrounding provider whitespace is inspected without rewriting the message.
+Claude Code prefixes are ! / # &, Codex/OpenCode/Pi ! /, and Kimi /; surrounding provider whitespace is inspected without rewriting the message.
 Refusals occur before spawn/input/delivery records and retain editable text. UI callers keep composer semantics after argv admission.
 These checks are not a live-composer literal guarantee: existing drafts, Claude bash mode and user-installed Pi input handlers are separate delivery-safety work (S1e).
 See [initial prompt behavior](../agent/INITIAL_PROMPTS.md) for compatibility limits and recovery guidance.
@@ -441,12 +441,14 @@ suggests a broader credential. Invalid or revoked credentials return 401. `detai
 | `operationClass` | Its class (on `operation_denied`) |
 | `requires` | Who can do it instead (on `operation_denied`): `operator_level` (a `configure` or `human` operation at `collaborator`), `person` (an `admin` operation of neither class, or an unregistered one), `opencove` (`internal` or unknown) |
 | `field` | The refused field (on `field_denied`) |
-| `message` | `<id> is not available to agent terminals: <reason>. Nothing was changed.` |
+| `message` | `<id> is not available to agent terminals: <reason>. Nothing was changed.` (`OpenCove terminals` when the caller is not positively running an agent, such as a person's plain shell) |
 
 A `configure` or `human` refusal says the operation needs the Operator agent control level and that
 a person can turn it on in Settings → Agent → Permissions → Agent control. When the person already chose
 Operator but the caller is out of scope (plain terminal, delegated or standalone session), it says
-the level applies only to an agent running on a canvas this Worker owns.
+the level applies only to an agent running on a canvas this Worker owns; a plain terminal is told
+that it stays at Collaborator and that a person can do it in OpenCove or with their own CLI outside
+OpenCove terminals.
 
 `system.whoami` returns the actual tier and identity, never credentials. For grant callers it adds
 `controlLevel` (the effective level for this caller and request) and `controlLevelSetting` (the

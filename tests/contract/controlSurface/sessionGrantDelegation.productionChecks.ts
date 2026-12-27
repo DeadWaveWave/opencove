@@ -57,7 +57,8 @@ export async function checkProductionGrantDelegation(options: {
   expect(options.spawned()).toHaveLength(before + 1)
   expect(options.spawned().at(-1)).toMatchObject({
     command: expect.any(String),
-    args: expect.arrayContaining([command]),
+    // A POSIX login shell runs it after a line that puts the CLI shim directory back on PATH.
+    args: expect.arrayContaining([expect.stringContaining(command)]),
     env: { OPENCOVE_NODE_ID: node.id },
   })
   expect(node).toMatchObject({

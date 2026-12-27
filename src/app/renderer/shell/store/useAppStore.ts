@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { DEFAULT_AGENT_SETTINGS, type AgentSettings } from '@contexts/settings/domain/agentSettings'
+import { bindAppStatePort } from '../../appStatePort/appStatePort'
 import type { ProjectIconId } from '@shared/types/projectIcon'
 import type { SettingsPageId } from '@contexts/settings/presentation/renderer/SettingsPanel.shared'
 import { setRootSpacePinned } from '@contexts/workspace/domain/workspaceSpacePinning'
@@ -295,3 +296,4 @@ export const useAppStore = create<AppStoreState>(set => ({
 }))
 
 bindWorkspaceDocumentStore(useAppStore)
+bindAppStatePort(useAppStore)

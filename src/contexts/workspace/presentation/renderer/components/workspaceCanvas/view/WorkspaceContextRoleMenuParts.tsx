@@ -1,6 +1,7 @@
 import React from 'react'
 import { ViewportMenuSurface } from '@app/renderer/components/ViewportMenuSurface'
 import { menuHoverHandler } from '@app/renderer/components/menuHoverHandler'
+import { Button } from '@app/renderer/components/ui/Button'
 import { MenuItem } from '@app/renderer/components/ui/Menu'
 import {
   EditIcon,
@@ -11,6 +12,8 @@ import {
 } from '@app/renderer/components/ui/pixelIcons'
 import { useTranslation } from '@app/renderer/i18n'
 import type { ProjectRoleDefinition } from '@contexts/settings/domain/agentSettings'
+import { useReadCanvasDocument } from '../../../store/canvasStoreContext'
+import { ROLE_TEMPLATE_IDS, type RoleTemplateId } from '../roleTemplates'
 
 export function WorkspaceContextRoleMenuItems({
   roleButtonRef,
@@ -47,6 +50,7 @@ export function WorkspaceContextProjectRolesSubmenu({
   openRoleCreator,
   openRoleEditor,
   deleteProjectRole,
+  createRoleFromTemplate,
   onBack,
   onDismiss,
 }: {
@@ -59,12 +63,14 @@ export function WorkspaceContextProjectRolesSubmenu({
   openRoleCreator: () => void
   openRoleEditor: (roleId: string) => void
   deleteProjectRole: (roleId: string) => void
+  createRoleFromTemplate: (templateId: RoleTemplateId) => void
   onBack: () => void
   onDismiss: () => void
 }): React.JSX.Element {
   const { t } = useTranslation()
   const [activeActionsRoleId, setActiveActionsRoleId] = React.useState<string | null>(null)
   const [pendingDeleteRoleId, setPendingDeleteRoleId] = React.useState<string | null>(null)
+  const readDocument = useReadCanvasDocument()
 
   return (
     <ViewportMenuSurface
@@ -117,7 +123,16 @@ export function WorkspaceContextProjectRolesSubmenu({
                 <MoreIcon className="workspace-context-menu__icon workspace-context-menu__more" />
               </button>
             </div>
-            {activeActionsRoleId === role.id ? (
+            {activeActionsRoleId === role.id && pendingDeleteRoleId === role.id ? (
+              <RoleDeleteConfirm
+                role={role}
+                windowCount={
+                  readDocument().nodes.filter(node => node.data.role?.roleId === role.id).length
+                }
+                onCancel={() => setPendingDeleteRoleId(null)}
+                onConfirm={() => deleteProjectRole(role.id)}
+              />
+            ) : activeActionsRoleId === role.id ? (
               <div className="workspace-context-menu__role-actions">
                 <button
                   type="button"
@@ -136,32 +151,45 @@ export function WorkspaceContextProjectRolesSubmenu({
                   className="workspace-context-menu__item--danger"
                   onClick={event => {
                     event.stopPropagation()
-                    if (pendingDeleteRoleId === role.id) {
-                      deleteProjectRole(role.id)
-                      return
-                    }
-
                     setPendingDeleteRoleId(role.id)
                   }}
                 >
                   <TrashIcon className="workspace-context-menu__icon" />
-                  <span className="workspace-context-menu__label">
-                    {pendingDeleteRoleId === role.id
-                      ? t('roleActions.confirmDelete')
-                      : t('common.delete')}
-                  </span>
+                  <span className="workspace-context-menu__label">{t('common.delete')}</span>
                 </button>
               </div>
             ) : null}
           </React.Fragment>
         ))
       ) : (
-        <button type="button" data-testid="workspace-context-run-role-empty" disabled>
-          <RobotIcon className="workspace-context-menu__icon" />
-          <span className="workspace-context-menu__label">
-            {t('workspaceContextMenu.noProjectRoles')}
-          </span>
-        </button>
+        // No roles yet: say what a role is and start from a template in one click.
+        <div
+          className="workspace-context-menu__role-empty"
+          data-testid="workspace-context-run-role-empty"
+        >
+          <p className="workspace-context-menu__role-empty-intro">{t('roleTemplates.intro')}</p>
+          {ROLE_TEMPLATE_IDS.map(templateId => (
+            <button
+              key={templateId}
+              type="button"
+              className="workspace-context-menu__role-template"
+              data-testid={`workspace-context-role-template-${templateId}`}
+              onClick={() => {
+                createRoleFromTemplate(templateId)
+              }}
+            >
+              <RobotIcon className="workspace-context-menu__icon" />
+              <span className="workspace-context-menu__role-template-copy">
+                <span className="workspace-context-menu__label">
+                  {t(`roleTemplates.${templateId}.name`)}
+                </span>
+                <span className="workspace-context-menu__role-template-description">
+                  {t(`roleTemplates.${templateId}.description`)}
+                </span>
+              </span>
+            </button>
+          ))}
+        </div>
       )}
       <div className="workspace-context-menu__separator" />
       <button
@@ -172,8 +200,60 @@ export function WorkspaceContextProjectRolesSubmenu({
         }}
       >
         <PlusIcon className="workspace-context-menu__icon" />
-        <span className="workspace-context-menu__label">{t('workspaceContextMenu.newRole')}</span>
+        <span className="workspace-context-menu__label">
+          {projectRoles.length > 0 ? t('workspaceContextMenu.newRole') : t('roleTemplates.blank')}
+        </span>
       </button>
     </ViewportMenuSurface>
+  )
+}
+
+/**
+ * Deleting a role says what it deletes and what happens to the windows that use it, in the menu
+ * itself; Cancel comes first and the delete button stands apart, so a double click cannot delete.
+ */
+function RoleDeleteConfirm({
+  role,
+  windowCount,
+  onCancel,
+  onConfirm,
+}: {
+  role: ProjectRoleDefinition
+  windowCount: number
+  onCancel: () => void
+  onConfirm: () => void
+}): React.JSX.Element {
+  const { t } = useTranslation()
+
+  return (
+    <div
+      className="workspace-context-menu__role-confirm"
+      role="alertdialog"
+      aria-label={t('roleActions.deleteConfirmTitle', { name: role.name })}
+      data-testid={`workspace-context-delete-role-confirm-${role.id}`}
+      onClick={event => event.stopPropagation()}
+    >
+      <strong className="workspace-context-menu__role-confirm-title">
+        {t('roleActions.deleteConfirmTitle', { name: role.name })}
+      </strong>
+      <p className="workspace-context-menu__role-confirm-text">
+        {windowCount > 0
+          ? t('roleActions.deleteConfirmUsage', { count: windowCount })
+          : t('roleActions.deleteConfirmUnused')}
+      </p>
+      <div className="workspace-context-menu__role-confirm-actions">
+        <Button variant="secondary" size="sm" autoFocus onClick={onCancel}>
+          {t('common.cancel')}
+        </Button>
+        <Button
+          variant="danger"
+          size="sm"
+          data-testid={`workspace-context-delete-role-${role.id}`}
+          onClick={onConfirm}
+        >
+          {t('roleActions.confirmDelete')}
+        </Button>
+      </div>
+    </div>
   )
 }

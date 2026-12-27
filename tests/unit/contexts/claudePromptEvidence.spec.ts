@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { claudePromptDigest } from '../../../src/shared/runtime/agentHook/claudePromptEvidence'
-import { canonicalizePromptText } from '../../../src/contexts/agent/domain/promptText'
+import { canonicalizePromptText } from '../../../src/shared/utils/promptText'
 
 // Recorded real-PTY UserPromptSubmit prompts from Claude Code 2.1.319.
 const probe = [

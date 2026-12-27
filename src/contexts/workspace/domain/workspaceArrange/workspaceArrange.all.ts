@@ -1,7 +1,8 @@
 import type { StandardWindowSizeBucket } from '../../../settings/domain/agentSettings'
 import type { Size } from '../workspaceNodeSizing'
-import { arrangeWorkspaceCanvas } from './workspaceArrange.canvas'
-import { arrangeWorkspaceInSpace } from './workspaceArrange.inSpace'
+import { arrangeWorkspaceCanvasLayout } from './workspaceArrange.canvas'
+import { arrangeWithCardBlocks } from './workspaceArrange.cardBlocks'
+import { arrangeWorkspaceInSpaceLayout } from './workspaceArrange.inSpace'
 import { createArrangeSpaceTree } from './workspaceArrange.nesting'
 import {
   WORKSPACE_ARRANGE_GAP_PX,
@@ -12,9 +13,36 @@ import {
   type WorkspaceArrangeSpace,
   type WorkspaceArrangeStyle,
   type WorkspaceArrangeWarning,
+  resolveArrangeStyle,
 } from './workspaceArrange.shared'
 
+/**
+ * Arranges every Space, deepest first, then the root canvas. The collapsed windows in `cardNodeIds`
+ * take part as cards: each container's own as one block (workspaceArrange.cardBlocks).
+ */
 export function arrangeWorkspaceAll<
+  N extends WorkspaceArrangeNode,
+  S extends WorkspaceArrangeSpace,
+>(
+  input: Parameters<typeof arrangeWorkspaceAllLayout<N, S>>[0] & {
+    cardNodeIds?: ReadonlySet<string>
+  },
+): WorkspaceArrangeResult<N, S> {
+  const { cardNodeIds, ...layout } = input
+  return arrangeWithCardBlocks(
+    {
+      nodes: layout.nodes,
+      spaces: layout.spaces,
+      cardNodeIds,
+      scope: { kind: 'all' },
+      alignCanonicalSizes: resolveArrangeStyle(layout.style).alignCanonicalSizes,
+      standardWindowSizeBucket: layout.standardWindowSizeBucket,
+    },
+    (nodes, spaces) => arrangeWorkspaceAllLayout({ ...layout, nodes, spaces }),
+  )
+}
+
+function arrangeWorkspaceAllLayout<
   N extends WorkspaceArrangeNode,
   S extends WorkspaceArrangeSpace,
 >({
@@ -51,7 +79,7 @@ export function arrangeWorkspaceAll<
     : spaces
 
   for (const space of innerOrder) {
-    const innerResult = arrangeWorkspaceInSpace({
+    const innerResult = arrangeWorkspaceInSpaceLayout({
       spaceId: space.id,
       nodes: nextNodes,
       spaces: nextSpaces,
@@ -74,7 +102,7 @@ export function arrangeWorkspaceAll<
     }
   }
 
-  const outer = arrangeWorkspaceCanvas({
+  const outer = arrangeWorkspaceCanvasLayout({
     nodes: nextNodes,
     spaces: nextSpaces,
     wrapWidth,

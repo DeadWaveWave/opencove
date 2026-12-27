@@ -42,7 +42,12 @@ export async function degradedReplay() {
   })
   const runtime = new AgentRunStateRuntime(registry, () => now)
   const engine = new FakeTerminalProcessEngine()
-  const pty = createHeadlessPtyRuntime({ processEngine: engine })
+  const pty = createHeadlessPtyRuntime({
+    processEngine: engine,
+    sessionObservation: (
+      await import('../../../src/contexts/agent/infrastructure/watchers/createAgentSessionObservation')
+    ).createAgentSessionObservation(),
+  })
   const records: ClaudeTranscriptObservation[] = []
   const observe = (event: TerminalSessionStateEvent) => {
     event.observedAtMs = ++now

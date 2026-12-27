@@ -88,6 +88,9 @@
 - 生成器在 `src/shared/design/`：明暗、底色色相与彩度、强调色、对比度四个输入生成 12 阶色阶、
   窗口类别色族、标记与状态色、终端 ANSI 调色板和玻璃参数。正文与次要文字不低于 4.5:1、
   图形不低于 3:1（含玻璃叠在像素背景上的最坏情况），由 `tests/unit/shared/design/` 断言。
+- 收起卡片的色阶也由生成器产出（`themeCardTokens.ts`）：每种卡片色调（ai、shell、plan、knowledge、
+  media、neutral、waiting、failed）一组 `--cove-card-<tone>-0..5` 像素阶和一个 `--cove-card-<tone>-plate`
+  底板色，深浅外观各一份；卡片组件只读这些 token，不自己混色。
 - `styles/themes/generated/<family>.css` 由 `pnpm design:tokens` 生成，禁止手改；单测比对生成结果，
   文件过期时 CI 失败。改生成器后重新运行该命令并提交生成文件。
 - 生成的 token 作用在 `:root[data-cove-family='<id>'][data-cove-theme='dark|light']` 上，并完整映射

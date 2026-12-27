@@ -6,6 +6,7 @@ export const SELECTABLE_AGENT_PROVIDERS = [
   'opencode',
   'pi',
   'kimi',
+  'antigravity',
 ] as const satisfies readonly AgentProviderId[]
 export type SelectableAgentProvider = (typeof SELECTABLE_AGENT_PROVIDERS)[number]
 export function isSelectableAgentProvider(value: unknown): value is SelectableAgentProvider {

@@ -72,6 +72,7 @@ export interface CanvasCommandSources {
     | 'deleteProjectRole'
     | 'closeRoleCreator'
     | 'createRole'
+    | 'createRoleFromTemplate'
   >
   arrange: Pick<
     Result<typeof useWorkspaceCanvasArrange>,
@@ -177,6 +178,7 @@ export function useComposedCanvasCommands({
     deleteProjectRole,
     closeRoleCreator,
     createRole,
+    createRoleFromTemplate,
   },
   arrange: { arrangeAll, arrangeCanvas, arrangeInSpace },
   spacesApi: {
@@ -278,10 +280,12 @@ export function useComposedCanvasCommands({
       deleteRole: deleteProjectRole,
       closeCreator: closeRoleCreator,
       create: createRole,
+      createFromTemplate: createRoleFromTemplate,
     }),
     [
       closeRoleCreator,
       createRole,
+      createRoleFromTemplate,
       deleteProjectRole,
       openRoleCreator,
       openRoleEditor,

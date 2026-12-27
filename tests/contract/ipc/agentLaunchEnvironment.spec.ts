@@ -65,10 +65,15 @@ afterEach(() => {
 
 async function launch(provider: AgentProviderId, env?: Record<string, string>) {
   const spawn = vi.fn(async (_input: unknown) => ({ sessionId: 'child' }))
+  const { createAgentMainIpcPorts } =
+    await import('../../../src/contexts/agent/infrastructure/mainIpc/createAgentMainIpcPorts')
   const registration = registerAgentIpcHandlers(
     { spawnSession: spawn } as unknown as PtyRuntime,
     { isPathApproved: async () => true } as never,
-    async () => createInMemoryPersistenceStore(),
+    createAgentMainIpcPorts({
+      getUserDataPath: () => process.cwd(),
+      getPersistenceStore: async () => createInMemoryPersistenceStore(),
+    }),
   )
   try {
     await invokeHandledIpc(fixture.handlers.get(IPC_CHANNELS.agentLaunch), null, {
@@ -104,7 +109,12 @@ it.each(AGENT_PROVIDER_IDS)(
       Object.keys(input.env).filter(key => key.toUpperCase() === 'OPENCOVE_NATIVE_ARGUMENTS'),
     ).toEqual(['OPENCOVE_NATIVE_ARGUMENTS'])
     const argv = receivePowerShellSpawn(input.command, input.args, input.env)
-    expect(argv).toContain('Explain this project')
+    // agy takes the prompt attached to its flag; every other provider takes it as its own argument.
+    expect(argv).toContain(
+      provider === 'antigravity'
+        ? '--prompt-interactive=Explain this project'
+        : 'Explain this project',
+    )
     if (provider === 'opencode') {
       expect(argv.at(-1)).toBe('.')
     }

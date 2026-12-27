@@ -1,0 +1,189 @@
+{
+  "schemaVersion": 1,
+  "version": "0.7.0",
+  "channel": "stable",
+  "publishedAt": "2026-12-19T00:00:00.000Z",
+  "provenance": "curated",
+  "defaultLocale": "en",
+  "compareUrl": "https://github.com/DeadWaveWave/opencove/compare/v0.6.0...v0.7.0",
+  "locales": {
+    "en": {
+      "summary": "OpenCove 0.7.0 turns collapsed windows into cards that show what each window is doing, reworks Agent and role windows so they say where a session stands and what you can do next, adds the Antigravity CLI as an experimental agent, removes Gemini CLI, and fixes the macOS Apple Silicon download.",
+      "items": [
+        {
+          "kind": "added",
+          "summary": "Collapsed windows are cards: every window collapses to the same card with its title, a line of context and its state or a few facts, and only the cards of windows that are working, loading or waiting for you move. Click a card to open its window again.",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/955",
+          "prNumber": 955,
+          "sha": null
+        },
+        {
+          "kind": "changed",
+          "summary": "Arrange lays out the collapsed cards of a Space as one block, with failed ones and tasks ready for review first, and each card keeps its window size for when you open it. opencove canvas arrange does the same.",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/956",
+          "prNumber": 956,
+          "sha": null
+        },
+        {
+          "kind": "changed",
+          "summary": "Before a session has a title, its Agent window says New session instead of using the model name as its title, and clearing a title you set gives the session's automatic title back.",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/964",
+          "prNumber": 964,
+          "sha": null
+        },
+        {
+          "kind": "added",
+          "summary": "An ended session shows Session ended with Continue session when the agent can resume it, and New session opens a new window of the same agent beside it, so the old transcript stays readable.",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/965",
+          "prNumber": 965,
+          "sha": null
+        },
+        {
+          "kind": "changed",
+          "summary": "When an agent cannot start, its window says so above the error and offers Retry and Copy error, and Show all for a long error.",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/964",
+          "prNumber": 964,
+          "sha": null
+        },
+        {
+          "kind": "changed",
+          "summary": "The session list groups sessions into Today, Yesterday and Earlier with the current one first, and switching to a session in the same folder happens at once and can be undone.",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/964",
+          "prNumber": 964,
+          "sha": null
+        },
+        {
+          "kind": "fixed",
+          "summary": "Double-clicking Run in a role window no longer starts two agents, and a double click in the role menu can no longer delete a role.",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/964",
+          "prNumber": 964,
+          "sha": null
+        },
+        {
+          "kind": "added",
+          "summary": "A project without roles offers three starter roles in the Run Role menu: Code reviewer, Test writer and Code explainer.",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/965",
+          "prNumber": 965,
+          "sha": null
+        },
+        {
+          "kind": "added",
+          "summary": "The Antigravity CLI (agy) is a new, experimental agent provider: its window shows when agy is working, waiting for you or idle, and Resume reopens the same conversation.",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/954",
+          "prNumber": 954,
+          "sha": null
+        },
+        {
+          "kind": "changed",
+          "summary": "An opencode or kimi typed into a canvas terminal now runs at your Agent control level, as claude, codex, pi and agy do.",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/961",
+          "prNumber": 961,
+          "sha": null
+        },
+        {
+          "kind": "changed",
+          "summary": "Gemini CLI is no longer an agent provider. A saved Gemini agent window comes back as a plain terminal window in the same place and does not resume the Gemini session.",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/963",
+          "prNumber": 963,
+          "sha": null
+        },
+        {
+          "kind": "fixed",
+          "summary": "The macOS Apple Silicon download is signed as a whole again, so macOS no longer says the app is damaged.",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/953",
+          "prNumber": 953,
+          "sha": null
+        }
+      ]
+    },
+    "zh-CN": {
+      "summary": "OpenCove 0.7.0 把收起的窗口变成能看出窗口在做什么的卡片，改进了 Agent 和角色窗口，让它们说明会话进行到哪一步、接下来可以做什么，新增实验性的 Antigravity CLI Agent，移除了 Gemini CLI，并修复了 macOS Apple Silicon 安装包。",
+      "items": [
+        {
+          "kind": "added",
+          "summary": "收起的窗口变成了卡片：每种窗口收起后都是同样的卡片，显示标题、一行说明，以及状态或几项信息；只有正在工作、加载或等你处理的窗口的卡片会动。点击卡片即可重新打开窗口。",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/955",
+          "prNumber": 955,
+          "sha": null
+        },
+        {
+          "kind": "changed",
+          "summary": "“整理”会把 Space 里收起的卡片排成一整块，出错的卡片和 AI 完成待确认的任务排在最前，每张卡片打开后仍是原来的窗口大小。opencove canvas arrange 也一样。",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/956",
+          "prNumber": 956,
+          "sha": null
+        },
+        {
+          "kind": "changed",
+          "summary": "会话还没有标题时，Agent 窗口显示“新会话”，不再把模型名当作标题；清空你设置的标题后，会恢复会话自动生成的标题。",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/964",
+          "prNumber": 964,
+          "sha": null
+        },
+        {
+          "kind": "added",
+          "summary": "会话结束后会显示“会话已结束”：能恢复时可以“继续会话”，也可以用“新会话”在旁边打开同一个 Agent 的新窗口，原来的记录仍然可以查看。",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/965",
+          "prNumber": 965,
+          "sha": null
+        },
+        {
+          "kind": "changed",
+          "summary": "Agent 没能启动时，窗口会在错误上方说明，并提供“重试”和“复制错误”，错误较长时还可以“展开全部”。",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/964",
+          "prNumber": 964,
+          "sha": null
+        },
+        {
+          "kind": "changed",
+          "summary": "会话列表按“今天”“昨天”“更早”分组，当前会话排在最前；切换到同一文件夹里的会话会立即完成，并且可以撤销。",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/964",
+          "prNumber": 964,
+          "sha": null
+        },
+        {
+          "kind": "fixed",
+          "summary": "在角色窗口里双击“运行”不会再启动两个 Agent，在角色菜单里双击也不会再误删角色。",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/964",
+          "prNumber": 964,
+          "sha": null
+        },
+        {
+          "kind": "added",
+          "summary": "没有角色的项目会在“运行角色”菜单里提供三个入门角色：代码审查、补测试和解释代码。",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/965",
+          "prNumber": 965,
+          "sha": null
+        },
+        {
+          "kind": "added",
+          "summary": "新增实验性的 Antigravity CLI（agy）Agent：窗口会显示 agy 正在工作、在等你还是空闲，恢复时会回到同一个对话。",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/954",
+          "prNumber": 954,
+          "sha": null
+        },
+        {
+          "kind": "changed",
+          "summary": "在画布终端里输入的 opencode 或 kimi 现在和 claude、codex、pi、agy 一样，按你设置的 Agent 控制级别运行。",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/961",
+          "prNumber": 961,
+          "sha": null
+        },
+        {
+          "kind": "changed",
+          "summary": "不再支持 Gemini CLI 作为 Agent。已保存的 Gemini Agent 窗口会在原来的位置变回普通终端窗口，不会恢复原来的 Gemini 会话。",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/963",
+          "prNumber": 963,
+          "sha": null
+        },
+        {
+          "kind": "fixed",
+          "summary": "macOS Apple Silicon 安装包重新完整签名，macOS 不会再提示应用“已损坏”。",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/953",
+          "prNumber": 953,
+          "sha": null
+        }
+      ]
+    }
+  }
+}

@@ -1,74 +1,36 @@
-import type { ClaudeTranscriptObservation } from '../../../../shared/runtime/agentHook/claudeTranscript'
-import type {
-  AgentLaunchMode,
-  AgentProviderId,
-  TerminalSessionState,
-} from '../../../../shared/contracts/dto'
-import { GeminiSessionStateWatcher } from '../../../agent/infrastructure/watchers/GeminiSessionStateWatcher'
-import { KimiWireStateWatcher } from '../../../agent/infrastructure/watchers/KimiWireStateWatcher'
-import type { KimiWireUnobservableReason } from '../../../agent/infrastructure/watchers/KimiWireStateDetector'
-import { PiSessionStateWatcher } from '../../../agent/infrastructure/watchers/PiSessionStateWatcher'
-import type { PiUnobservableReason } from '../../../agent/infrastructure/watchers/PiSessionStateDetector'
-import { SessionTurnStateWatcher } from '../../../agent/infrastructure/watchers/SessionTurnStateWatcher'
-import { isJsonlProvider, logSessionStateWatcherDiagnostics } from './sessionStateWatcherShared'
+import type { AgentProviderId } from '../../../../shared/contracts/dto'
 
-export function createSessionFileStateWatcher(options: {
-  provider: AgentProviderId
-  sessionId: string
-  filePath: string
-  launchMode: AgentLaunchMode
-  initialRead?: 'baseline' | 'live'
-  onState: (
-    sessionId: string,
-    state: TerminalSessionState,
-    options?: { hookEventName?: string; baseline?: boolean },
-  ) => void
-  onClaudeTranscript?: (
-    record: Omit<ClaudeTranscriptObservation, 'sessionId' | 'providerSessionId' | 'generation'>,
-  ) => void
-  onUnavailable: (sessionId: string) => void
-  onError: (error: unknown) => void
-}): { dispose: () => void; start: () => void; noteInteraction?: (data?: string) => void } {
-  if (isJsonlProvider(options.provider)) {
-    return new SessionTurnStateWatcher({
-      provider: options.provider,
-      sessionId: options.sessionId,
-      filePath: options.filePath,
-      initialRead: options.initialRead ?? 'baseline',
-      onState: options.onState,
-      onClaudeTranscript: options.onClaudeTranscript,
-      onError: options.onError,
-    })
-  }
-  if (options.provider === 'kimi') {
-    return new KimiWireStateWatcher({
-      sessionId: options.sessionId,
-      filePath: options.filePath,
-      onState: options.onState,
-      onUnavailable: (sessionId, reason: KimiWireUnobservableReason) => {
-        logSessionStateWatcherDiagnostics('kimi-wire-unavailable', { sessionId, reason })
-        options.onUnavailable(sessionId)
-      },
-      onError: options.onError,
-    })
-  }
-  if (options.provider === 'pi') {
-    return new PiSessionStateWatcher({
-      sessionId: options.sessionId,
-      filePath: options.filePath,
-      onState: options.onState,
-      onUnavailable: (sessionId, reason: PiUnobservableReason) => {
-        logSessionStateWatcherDiagnostics('pi-session-unavailable', { sessionId, reason })
-        options.onUnavailable(sessionId)
-      },
-      onError: options.onError,
-    })
-  }
-  return new GeminiSessionStateWatcher({
-    sessionId: options.sessionId,
-    filePath: options.filePath,
-    launchMode: options.launchMode,
-    onState: options.onState,
-    onError: options.onError,
-  })
+/**
+ * How the session-state controller observes a provider. `session-file` resolves the provider's
+ * session file and watches it with the agent's session-file watcher; `provider-api` is OpenCode's
+ * session status API; `program-status` reads the provider's OSC 7501 reports from its own terminal
+ * output; `none` starts nothing. A provider without an entry is a compile error, never a silent fallback.
+ */
+type SessionStateObservation =
+  | { readonly kind: 'session-file' }
+  | { readonly kind: 'provider-api' }
+  /** The provider reports its own status over OSC 7501 in its PTY output, as `app`. */
+  | { readonly kind: 'program-status'; readonly app: string }
+  | { readonly kind: 'none' }
+
+const SESSION_STATE_OBSERVATION: Readonly<Record<AgentProviderId, SessionStateObservation>> = {
+  'claude-code': { kind: 'session-file' },
+  codex: { kind: 'session-file' },
+  opencode: { kind: 'provider-api' },
+  pi: { kind: 'session-file' },
+  kimi: { kind: 'session-file' },
+  // agy pushes every transition on its own PTY when launched with AGY_CLI_OSC7501=on.
+  antigravity: { kind: 'program-status', app: 'antigravity' },
+}
+
+export function resolveSessionStateObservationKind(
+  provider: AgentProviderId,
+): SessionStateObservation['kind'] {
+  return SESSION_STATE_OBSERVATION[provider].kind
+}
+
+/** The OSC 7501 `app` a provider reports as, or `null` when it is observed another way. */
+export function resolveProgramStatusApp(provider: AgentProviderId): string | null {
+  const observation = SESSION_STATE_OBSERVATION[provider]
+  return observation.kind === 'program-status' ? observation.app : null
 }

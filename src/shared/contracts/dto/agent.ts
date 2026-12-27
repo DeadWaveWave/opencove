@@ -7,9 +7,9 @@ export const AGENT_PROVIDER_IDS = [
   'claude-code',
   'codex',
   'opencode',
-  'gemini',
   'pi',
   'kimi',
+  'antigravity',
 ] as const
 export type AgentProviderId = (typeof AGENT_PROVIDER_IDS)[number]
 
@@ -17,12 +17,7 @@ export function isAgentProviderId(value: unknown): value is AgentProviderId {
   return typeof value === 'string' && (AGENT_PROVIDER_IDS as readonly string[]).includes(value)
 }
 
-export type AgentModelCatalogSource =
-  | 'claude-static'
-  | 'codex-cli'
-  | 'opencode-cli'
-  | 'gemini-cli'
-  | 'none'
+export type AgentModelCatalogSource = 'claude-static' | 'codex-cli' | 'opencode-cli' | 'none'
 export type ExecutableResolutionSource =
   | 'override'
   | 'shell_env_path'
@@ -32,7 +27,6 @@ export type AgentSessionSummarySource =
   | 'claude-index'
   | 'claude-jsonl'
   | 'codex-file'
-  | 'gemini-file'
   | 'opencode-cli'
   | 'opencode-db'
   | 'pi-file'

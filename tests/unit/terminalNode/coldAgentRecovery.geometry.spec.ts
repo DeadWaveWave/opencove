@@ -12,7 +12,7 @@ describe('cold agent recovery across the first canonical resize', () => {
     vi.unstubAllGlobals()
   })
 
-  it.each(['gemini', 'opencode', 'claude-code', 'codex'])(
+  it.each(['opencode', 'claude-code', 'codex'])(
     'renders %s history covered by the attach cursor and releases the recovery overlay',
     async provider => {
       const sessionId = `${provider}-resumed`

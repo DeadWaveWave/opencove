@@ -13,7 +13,7 @@ import { Button } from '@app/renderer/components/ui/Button'
 import { Dialog } from '@app/renderer/components/ui/Dialog'
 import { IconButton } from '@app/renderer/components/ui/IconButton'
 import { useTranslation } from '@app/renderer/i18n'
-import '@app/renderer/styles/settings-panel.endpoint-dialog.css'
+import './EndpointsRegisterDialog.css'
 import type { SshConfigHost } from '@shared/contracts/dto'
 import { SshConfigHostPicker } from './SshConfigHostPicker'
 

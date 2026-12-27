@@ -10,6 +10,7 @@ import {
   terminalAgentZshLoginScript,
   terminalAgentZshProfileScript,
   terminalAgentZshRcScript,
+  TERMINAL_AGENT_SHIM_COMMANDS,
 } from './TerminalAgentTelemetryScripts'
 
 import type { TerminalAgentTelemetryAssets } from './TerminalAgentTelemetryAssetStore'
@@ -57,7 +58,7 @@ export function terminalAgentAssetManifest(
     file(join(zshDotDirectory, '.zprofile'), terminalAgentZshProfileScript),
     file(join(zshDotDirectory, '.zshrc'), terminalAgentZshRcScript),
     file(join(zshDotDirectory, '.zlogin'), terminalAgentZshLoginScript),
-    ...(['claude', 'codex', 'pi'] as const).flatMap(provider => {
+    ...Object.values(TERMINAL_AGENT_SHIM_COMMANDS).flatMap(provider => {
       const powerShellPath = join(shimDirectory, `${provider}.ps1`)
       return [
         file(

@@ -10,7 +10,7 @@ it.each(['target', 'ancestor', 'both'] as const)(
     const targetRect = {
       x: 0,
       y: 0,
-      width: compactTarget ? 224 : 698,
+      width: compactTarget ? 300 : 698,
       height: compactTarget ? 144 : 528,
     }
     const ancestorRect = { x: -12, y: -12, width: 1500, height: 800 }

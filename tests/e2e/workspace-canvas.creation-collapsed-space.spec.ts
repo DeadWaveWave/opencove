@@ -76,7 +76,8 @@ for (const nesting of ['root', 'child'] as const) {
             id: 'expanded',
             title: 'Expanded note',
             kind: 'note',
-            position: { x: 276, y: 124 },
+            // Beside the collapsed card (124 + its width + a gutter).
+            position: { x: 404, y: 124 },
             width: 340,
             height: 260,
             task: { text: 'Keep this window visible.' },
@@ -85,7 +86,7 @@ for (const nesting of ['root', 'child'] as const) {
             id: 'outside',
             title: 'Outside note',
             kind: 'note',
-            position: { x: 720, y: 124 },
+            position: { x: 848, y: 124 },
             width: 340,
             height: 260,
             task: { text: 'Do not overlap me.' },
@@ -105,7 +106,7 @@ for (const nesting of ['root', 'child'] as const) {
                     name: 'Parent',
                     directoryPath: testWorkspacePath,
                     nodeIds: [],
-                    rect: { x: 76, y: 76, width: 588, height: 356 },
+                    rect: { x: 76, y: 76, width: 716, height: 356 },
                   },
                 ]
               : []),
@@ -115,7 +116,7 @@ for (const nesting of ['root', 'child'] as const) {
               parentSpaceId: nesting === 'child' ? 'parent' : null,
               directoryPath: testWorkspacePath,
               nodeIds: ['compact', 'expanded'],
-              rect: { x: 100, y: 100, width: 540, height: 308 },
+              rect: { x: 100, y: 100, width: 668, height: 308 },
             },
           ],
         },
@@ -166,7 +167,7 @@ for (const nesting of ['root', 'child'] as const) {
       const layout = (await readLayout(window))!
       const target = layout.spaces.find(space => space.id === 'target')!
       expect(target.nodeIds).toHaveLength(5)
-      expect(target.rect.width > 540 || target.rect.height > 308).toBe(true)
+      expect(target.rect.width > 668 || target.rect.height > 308).toBe(true)
       expect(layout.nodes.find(node => node.id === 'compact')).toMatchObject({
         width: 1200,
         height: 900,

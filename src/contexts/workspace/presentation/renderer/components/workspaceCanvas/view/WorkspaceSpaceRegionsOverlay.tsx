@@ -1,7 +1,7 @@
 import React from 'react'
 import { ViewportPortal, useReactFlow } from '@xyflow/react'
 import { useTranslation } from '@app/renderer/i18n'
-import { useAppStore } from '@app/renderer/shell/store/useAppStore'
+import { useAppState } from '@app/renderer/appStatePort/appStatePort'
 import { resolveGitWorktreeApiForMount } from '@contexts/worktree/presentation/renderer/windows/mountAwareGitWorktreeApi'
 import type { WorkspaceSpaceRect } from '../../../types'
 import type { SpaceVisual } from '../types'
@@ -111,7 +111,7 @@ export function WorkspaceSpaceRegionsOverlay({
     return [...unique].sort((left, right) => left.localeCompare(right)).join('|')
   }, [spaceVisuals])
 
-  const githubPullRequestsEnabled = useAppStore(
+  const githubPullRequestsEnabled = useAppState(
     state => state.agentSettings.githubPullRequestsEnabled,
   )
 

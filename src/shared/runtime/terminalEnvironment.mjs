@@ -19,6 +19,8 @@ export const terminalEnvironment = Object.freeze({
   piHookEndpoint: 'OPENCOVE_PI_HOOK_ENDPOINT',
   piHookToken: 'OPENCOVE_PI_HOOK_TOKEN',
   piStatusOwnerPid: 'OPENCOVE_PI_STATUS_OWNER_PID',
+  antigravityHookEndpoint: 'OPENCOVE_ANTIGRAVITY_HOOK_ENDPOINT',
+  antigravityHookToken: 'OPENCOVE_ANTIGRAVITY_HOOK_TOKEN',
   terminalAgentEndpoint: 'OPENCOVE_TERMINAL_AGENT_ENDPOINT',
   terminalAgentToken: 'OPENCOVE_TERMINAL_AGENT_TOKEN',
   terminalAgentShimDirectory: 'OPENCOVE_TERMINAL_AGENT_SHIM_DIRECTORY',

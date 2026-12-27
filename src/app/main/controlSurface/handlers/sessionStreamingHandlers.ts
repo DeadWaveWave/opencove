@@ -22,6 +22,7 @@ import type {
   SpawnTerminalSessionResult,
 } from '../../../../shared/contracts/dto'
 import type { ControlSurface } from '../controlSurface'
+import type { NodeControlTerminalRunObserver } from '../../../../contexts/workspace/application'
 import type { TerminalSpawnAdmission } from '../../../../contexts/terminal/application/TerminalRuntimeAvailability'
 import type { ApprovedWorkspaceStore } from '../../../../contexts/workspace/infrastructure/approval/ApprovedWorkspaceStore'
 import type { PersistenceStore } from '../../../../platform/persistence/sqlite/PersistenceStore'
@@ -64,6 +65,7 @@ export function registerSessionStreamingHandlers(
     topology: WorkerTopologyStore
     terminalSpawnAdmission: TerminalSpawnAdmission
     terminalAgentActivity?: TerminalAgentActivityEnvironmentService
+    terminalRuns?: { observe: NodeControlTerminalRunObserver }
   },
 ): void {
   registerSessionInputHandlers(controlSurface, deps)

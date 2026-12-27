@@ -193,6 +193,44 @@ describe('canvas.arrange reports what a grown Space now overlaps', () => {
   })
 })
 
+describe('canvas.arrange measures a collapsed window as its card', () => {
+  /** "Research" grown by arranging, with "Sources" left of it and reaching into its new rows. */
+  async function sourcesBesideGrownSpace(collapsed: boolean) {
+    const spaces = [
+      space('research', 'Research', { x: 0, y: 0, width: 400, height: 300 }, ['a', 'b', 'c']),
+    ]
+    const notes = [
+      note('a', 'Alpha', 24, 24),
+      note('b', 'Beta', 50, 50),
+      note('c', 'Gamma', 76, 76),
+    ]
+    const grown = (
+      await arrange(state(spaces, notes), { spaceId: 'research', dryRun: true })
+    ).spaces.find(row => row.spaceId === 'research')!.rect
+    // Below the Space's old bottom edge, so any overlap is new. The 300px window reaches 20px
+    // into the grown Space; the 252px card stops 28px short of it.
+    expect(grown.y + grown.height).toBeGreaterThan(330)
+    const sources = note('sources', 'Sources', grown.x - 280, 310)
+    const initial = state(spaces, [...notes, sources])
+    if (collapsed) {
+      initial.workspaces[0]!.collapsedNodeIds = ['sources']
+    }
+    return arrange(initial, { spaceId: 'research' })
+  }
+
+  it('warns about an expanded window the grown Space now covers', async () => {
+    const result = await sourcesBesideGrownSpace(false)
+    expect(result.warnings).toContain('space_covers_node')
+  })
+
+  it('does not warn about a card the grown Space only covers at window size', async () => {
+    const result = await sourcesBesideGrownSpace(true)
+    expect(result.changed).toBe(true)
+    expect(result.warnings).toEqual([])
+    expect(result).not.toHaveProperty('overlaps')
+  })
+})
+
 it('a dry run reports the revision of the snapshot it planned on', async () => {
   // Another write lands between the revision read and the state read.
   const older = crowdedRoot()

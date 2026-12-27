@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { IpcMainInvokeEvent } from 'electron'
 import { approvePath } from '@contexts/filesystem/presentation/main-ipc/approvePath'
+import { createLocalFileSystemPort } from '@contexts/filesystem/infrastructure/localFileSystemPort'
 import { DESKTOP_RENDERER_URL } from '../../support/desktopRendererUrl'
 
 const electron = vi.hoisted(() => ({ fromWebContents: vi.fn() }))
@@ -24,7 +25,7 @@ describe('main-owned file path consent', () => {
   const store = { isPathApproved: vi.fn(), registerRoot: vi.fn() }
   const showMessageBox = vi.fn()
   const readLanguage = vi.fn(async () => 'en')
-  const deps = { showMessageBox, readLanguage }
+  const deps = { fileSystem: createLocalFileSystemPort(), showMessageBox, readLanguage }
   const mainFrame = {
     url: DESKTOP_RENDERER_URL,
   }

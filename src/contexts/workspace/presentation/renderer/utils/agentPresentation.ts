@@ -1,6 +1,9 @@
 import type { AgentProvider } from '@contexts/settings/domain/agentSettings'
 import type { AgentRuntimeObservation, AgentRuntimeStatus, TerminalNodeData } from '../types'
-import { canObserveAgentRunState } from './agentRuntimeObservation'
+import {
+  canObserveAgentRunState,
+  resolveLiveRuntimeStatus,
+} from '@contexts/workspace/domain/workspaceNodeRuntimeStatus'
 
 /** One projection for Agent chrome, action availability and sidebar status. */
 export function resolveAgentPresentation(data: TerminalNodeData): {
@@ -26,7 +29,7 @@ export function resolveAgentPresentation(data: TerminalNodeData): {
   const observation = data.agentRuntimeObservation ?? null
   return {
     isAgent,
-    status: observation?.status ?? data.agentOverlay?.status ?? data.status,
+    status: resolveLiveRuntimeStatus<AgentRuntimeStatus>(data),
     observation,
   }
 }

@@ -2,6 +2,7 @@ import type { Node } from '@xyflow/react'
 import type { AgentProvider } from '@contexts/settings/domain/agentSettings'
 import { AGENT_PROVIDER_LABEL } from '@contexts/settings/domain/agentSettings.providerMeta'
 import { buildAgentNodeTitle, providerTitlePrefix } from '../../../domain/agentNodeTitle'
+import { buildControlSurfaceAgentLaunchTitle } from '../../../domain/controlSurfaceAgentLaunchTitle'
 import type { TerminalNodeData } from '../types'
 
 export { buildAgentNodeTitle, providerTitlePrefix }
@@ -109,4 +110,60 @@ export function findLinkedTaskTitleForAgent(
     null
 
   return linkedTaskNode && linkedTaskNode.data.kind === 'task' ? linkedTaskNode.data.title : null
+}
+
+/**
+ * How an agent window's title reads, derived from the node and never stored:
+ * - `placeholder`: no real title yet (the generated "<provider> · <model>" launch title). The
+ *   window says "New session" and names the model beside it, instead of passing the model off
+ *   as the conversation's name.
+ * - `auto`: the provider session's own title, which may still change.
+ * - `pinned`: the user named the window; nothing renames it until the name is cleared.
+ * `null` for windows whose title follows something else (a linked task) or is not an agent's.
+ */
+export type AgentTitlePresentation =
+  | { kind: 'placeholder'; model: string | null }
+  | { kind: 'auto' }
+  | { kind: 'pinned' }
+
+export function resolveAgentTitlePresentation(
+  data: Pick<TerminalNodeData, 'kind' | 'agent' | 'title' | 'titlePinnedByUser'>,
+  /** The label a launch without a model writes in its title ("default model"). */
+  defaultModelLabel: string | null = null,
+): AgentTitlePresentation | null {
+  if (data.kind !== 'agent' || !data.agent || data.agent.taskId !== null) {
+    return null
+  }
+
+  if (data.titlePinnedByUser === true) {
+    return { kind: 'pinned' }
+  }
+
+  const { provider } = data.agent
+  const model = data.agent.effectiveModel ?? data.agent.model ?? null
+  const title = data.title.trim()
+  const placeholders = [
+    '',
+    providerTitlePrefix(provider),
+    buildAgentNodeTitle(provider, model),
+    buildControlSurfaceAgentLaunchTitle(provider, model),
+    ...(model === null && defaultModelLabel
+      ? [buildAgentNodeTitle(provider, defaultModelLabel)]
+      : []),
+  ]
+
+  return placeholders.includes(title) ? { kind: 'placeholder', model } : { kind: 'auto' }
+}
+
+/**
+ * The title a cleared rename leaves: the generated launch title, unpinned, so the provider
+ * session's title takes over again on its next update. Clearing never freezes the window at the
+ * bare provider name.
+ */
+export function resolveClearedAgentTitle(data: Pick<TerminalNodeData, 'agent'>): string | null {
+  if (!data.agent) {
+    return null
+  }
+
+  return buildAgentNodeTitle(data.agent.provider, data.agent.effectiveModel ?? data.agent.model)
 }

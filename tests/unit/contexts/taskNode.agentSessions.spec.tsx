@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { TaskNode } from '../../../src/contexts/workspace/presentation/renderer/components/TaskNode'
 import type { TaskAgentSessionRecord } from '../../../src/contexts/workspace/presentation/renderer/types'
+import '@app/renderer/shell/store/useAppStore'
 
 vi.mock('@xyflow/react', () => {
   return {

@@ -8,6 +8,7 @@ import {
   CanvasCommandsProvider,
   createCanvasCommandsStub,
 } from '../../support/canvasCommandsHarness'
+import '@app/renderer/shell/store/useAppStore'
 
 vi.mock('@xyflow/react', () => {
   return {

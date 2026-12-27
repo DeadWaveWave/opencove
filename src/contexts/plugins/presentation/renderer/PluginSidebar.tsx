@@ -1,4 +1,4 @@
-import { useAppStore } from '@app/renderer/shell/store/useAppStore'
+import { useAppState } from '@app/renderer/appStatePort/appStatePort'
 import { isPluginContributionEnabled } from '@contexts/settings/domain/pluginSettings'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -243,7 +243,7 @@ function SidebarSection({
 
 export function PluginSidebar({ projectId }: { projectId: string }) {
   const { plugins } = usePluginRegistry()
-  const settings = useAppStore(state => state.agentSettings)
+  const settings = useAppState(state => state.agentSettings)
   return (
     <>
       {plugins

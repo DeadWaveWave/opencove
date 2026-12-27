@@ -113,7 +113,8 @@ opencove agent list --limit 100 -o table
 `task list`, `note list`, `website list` and `terminal list` print compact rows (`task`: id,
 title, space, status, priority, tags, agent; `note`: id, title, space, preview, chars;
 `website`: id, title, space, url, pinned; `terminal`: id, title, space, state, exitCode,
-command). `--full`, `--fields` and `-o table` read the full node rows. `node list` rows for
+command). `--full`, `--fields` and `-o table` read the full node rows, and their envelope adds
+`projectId` and `spaceId`. `node list` rows for
 notes carry `data.preview` (the first line, at most 80 characters) and `data.chars`, never the
 text; read the text with `note get`. Lists take no `--all`. `--fields` also keeps envelope keys
 (`changed`, `revision`, `warnings`, `previous`, `notice`, `total`, `narrow`, `truncated`,

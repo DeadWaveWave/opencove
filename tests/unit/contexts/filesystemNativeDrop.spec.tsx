@@ -15,6 +15,9 @@ import {
   renderInCanvasDocument,
 } from '../../support/canvasDocumentHarness'
 import { storeBackedChannelsOf } from '../../support/workspaceCanvasStoreHarness'
+import { getCollapsedNodeSize } from '@contexts/workspace/domain/collapsedNodeGeometry'
+
+const CARD = getCollapsedNodeSize()
 
 vi.mock('@xyflow/react', async importOriginal => ({
   ...(await importOriginal<object>()),
@@ -142,14 +145,14 @@ describe('native filesystem drops', () => {
     })
     expect(event.stopPropagation).toHaveBeenCalledOnce()
     expect(view.createDocumentNode).toHaveBeenCalledWith(
-      { x: 344, y: 252 },
+      { x: 400 - CARD.width / 2, y: 300 - CARD.height / 2 },
       { uri: 'file:///external/actual-name.md' },
       expect.objectContaining({ focusViewportOnCreate: false }),
       { endpointId: 'local', mountId: null },
       { workspaceId: 'one', collapsed: true },
     )
     expect(view.createFolderNode).toHaveBeenCalledWith(
-      { x: 476, y: 252 },
+      { x: 400 + CARD.width + 20 - CARD.width / 2, y: 300 - CARD.height / 2 },
       expect.objectContaining({ uri: 'file:///external/docs', rootUri: 'file:///external/docs' }),
       { endpointId: 'local', mountId: null },
       'one',

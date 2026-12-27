@@ -6,17 +6,15 @@ import type {
   ListAgentSessionsInput,
   ListAgentSessionsResult,
 } from '@shared/contracts/dto'
-import { resolveHomeDirectoryCandidates } from '../../../../platform/os/HomeDirectory'
-import { normalizeAgentProjectRootPath } from '../AgentProjectRootPath'
 import { resolveClaudeProjectDirectoryCandidateGroups } from '../ClaudeProjectPaths'
-import { listDirectories, listFiles, parseTimestampMs } from './AgentSessionLocatorProviders.utils'
+import { listFiles, parseTimestampMs } from './AgentSessionLocatorProviders.utils'
 import { listOpenCodeSessions } from './AgentSessionCatalog.openCode'
 import { listCodexSessions } from './AgentSessionCatalog.codex'
 import { listPiSessions } from './AgentSessionCatalog.pi'
 import { readSessionFileWithCache } from './AgentSessionCatalog.cache'
 import type { AgentSessionTitleCacheStore } from './AgentSessionTitleCacheStore'
 import { readClaudeFirstPrompt, readClaudeSessionTitle } from './AgentSessionCatalog.claudeTitle'
-import { normalizeSessionPreview, parseGeminiFirstUserPreview } from './AgentSessionCatalog.preview'
+import { normalizeSessionPreview } from './AgentSessionCatalog.preview'
 import {
   isNonNull,
   normalizeOptionalString,
@@ -189,97 +187,6 @@ async function listClaudeSessions(
   return sortSessionSummaries(sessions, limit)
 }
 
-function parseGeminiSessionSummary(rawContents: string, cwd: string): AgentSessionSummary | null {
-  try {
-    const parsed = JSON.parse(rawContents) as {
-      sessionId?: unknown
-      startTime?: unknown
-      lastUpdated?: unknown
-    }
-
-    const sessionId = normalizeOptionalString(parsed.sessionId)
-    if (!sessionId) {
-      return null
-    }
-
-    const preview = parseGeminiFirstUserPreview(parsed)
-    const startedAtMs = parseTimestampMs(parsed.startTime)
-    const updatedAtMs = parseTimestampMs(parsed.lastUpdated)
-
-    return {
-      sessionId,
-      provider: 'gemini',
-      cwd,
-      title: preview,
-      preview,
-      startedAt: toIsoString(startedAtMs),
-      updatedAt: toIsoString(updatedAtMs ?? startedAtMs),
-      source: 'gemini-file',
-    }
-  } catch {
-    return null
-  }
-}
-
-async function listGeminiSessions(
-  cwd: string,
-  limit: number,
-  titleCache?: AgentSessionTitleCacheStore,
-): Promise<AgentSessionSummary[]> {
-  const resolvedCwd = resolve(cwd)
-  const projectDirectories = (
-    await Promise.all(
-      resolveHomeDirectoryCandidates().map(async homeDirectory => {
-        const geminiTmpDir = join(homeDirectory, '.gemini', 'tmp')
-        return await listDirectories(geminiTmpDir)
-      }),
-    )
-  ).flat()
-
-  const matchingProjectDirectories = (
-    await Promise.all(
-      projectDirectories.map(async projectDirectory => {
-        const projectRoot = await fs
-          .readFile(join(projectDirectory, '.project_root'), 'utf8')
-          .then(normalizeAgentProjectRootPath)
-          .catch(() => null)
-
-        return projectRoot === resolvedCwd ? projectDirectory : null
-      }),
-    )
-  ).filter((projectDirectory): projectDirectory is string => projectDirectory !== null)
-
-  const sessions = (
-    await Promise.all(
-      matchingProjectDirectories.map(async projectDirectory => {
-        const chatFiles = (await listFiles(join(projectDirectory, 'chats'))).filter(filePath => {
-          return filePath.endsWith('.json') && basename(filePath).startsWith('session-')
-        })
-
-        return await mapWithConcurrency(chatFiles, 8, async chatFile => {
-          const fingerprint = await fs
-            .stat(chatFile)
-            .then(stats => ({ mtimeMs: stats.mtimeMs, size: stats.size }))
-            .catch(() => null)
-          return await readSessionFileWithCache(
-            chatFile,
-            fingerprint,
-            async () => {
-              const contents = await fs.readFile(chatFile, 'utf8').catch(() => null)
-              return contents ? parseGeminiSessionSummary(contents, resolvedCwd) : null
-            },
-            titleCache ? { store: titleCache, provider: 'gemini' } : undefined,
-          )
-        })
-      }),
-    )
-  )
-    .flat(2)
-    .filter((session): session is AgentSessionSummary => session !== null)
-
-  return sortSessionSummaries(sessions, limit)
-}
-
 export async function listAgentSessions(
   input: ListAgentSessionsInput,
   options?: { titleCache?: AgentSessionTitleCacheStore },
@@ -293,13 +200,11 @@ export async function listAgentSessions(
       ? await listClaudeSessions(resolvedCwd, limit, titleCache)
       : input.provider === 'codex'
         ? await listCodexSessions(resolvedCwd, limit, titleCache)
-        : input.provider === 'gemini'
-          ? await listGeminiSessions(resolvedCwd, limit, titleCache)
-          : input.provider === 'opencode'
-            ? await listOpenCodeSessions(resolvedCwd, limit)
-            : input.provider === 'pi'
-              ? await listPiSessions(resolvedCwd, limit, titleCache)
-              : []
+        : input.provider === 'opencode'
+          ? await listOpenCodeSessions(resolvedCwd, limit)
+          : input.provider === 'pi'
+            ? await listPiSessions(resolvedCwd, limit, titleCache)
+            : []
 
   return {
     provider: input.provider,

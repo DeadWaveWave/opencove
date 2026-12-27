@@ -99,7 +99,7 @@ export function createWallWindowTracker(initialNodeIds?: Iterable<string>) {
         }
         next.push({
           id: node.id,
-          rect: { x, y, width, height },
+          rect: { x, y, width, height, card: node.data.collapsePresentation?.collapsed === true },
           family: resolveWindowKindFamily(node.data),
           state,
           sessionId: node.data.sessionId,

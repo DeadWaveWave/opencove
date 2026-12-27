@@ -48,6 +48,28 @@ async function invokeInternal<TResult>(
   return result.value as TResult
 }
 
+/**
+ * The command a login shell runs (`-lc`), with the CLI shim directory put back first on `PATH`.
+ * The Worker puts it there in the environment it hands the PTY, but a login shell reads
+ * `/etc/profile` and the user's profile first, and one that assigns `PATH` outright (Debian's
+ * `/etc/profile`) or rebuilds it (macOS `path_helper`) drops it or moves it behind another
+ * `opencove`. Only sh-family shells and fish, with a POSIX path: a Windows shell such as Git Bash
+ * reads `PATH` in another form, and any other shell runs the command as given.
+ */
+function withCliShimFirst(shell: string, command: string): string {
+  if (/^[A-Za-z]:|\\/.test(shell)) {
+    return command
+  }
+  const name = basename(shell)
+  if (name === 'fish') {
+    return `if set -q OPENCOVE_CLI_SHIM_DIRECTORY; and test -n "$OPENCOVE_CLI_SHIM_DIRECTORY"; set -gx PATH "$OPENCOVE_CLI_SHIM_DIRECTORY" $PATH; end\n${command}`
+  }
+  if (/^(?:sh|bash|zsh|dash|ksh|mksh|ash)$/.test(name)) {
+    return `if [ -n "\${OPENCOVE_CLI_SHIM_DIRECTORY:-}" ]; then PATH="$OPENCOVE_CLI_SHIM_DIRECTORY:$PATH"; export PATH; fi\n${command}`
+  }
+  return command
+}
+
 function resolveTerminalCommand(data: { shell: string | null; command: string | null }): {
   shell: string | null
   command: string | null
@@ -65,11 +87,12 @@ function resolveTerminalCommand(data: { shell: string | null; command: string | 
     if (name.includes('powershell') || name.includes('pwsh')) {
       return { shell: null, command: shell, args: ['-NoLogo', '-Command', data.command] }
     }
-
-    return { shell: null, command: shell, args: ['-lc', data.command] }
   }
-  return { shell: null, command: shell, args: ['-lc', data.command] }
+  return { shell: null, command: shell, args: ['-lc', withCliShimFirst(shell, data.command)] }
 }
+
+/** @internal */
+export const resolveTerminalCommandForTests = resolveTerminalCommand
 
 export function createRuntimeDeps(
   controlSurface: ControlSurface,

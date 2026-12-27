@@ -10,6 +10,8 @@ import { useTranslation } from '@app/renderer/i18n'
 import type { AgentSettings } from '@contexts/settings/domain/agentSettings'
 import type { TerminalNodeData, WorkspaceSpaceState } from '../../../types'
 import { useCanvasDocumentCommands, useReadCanvasDocument } from '../../../store/canvasStoreContext'
+import { useCanvasCollapseStore } from '../../../store/useCanvasCollapseStore'
+import { EMPTY_CANVAS_COLLAPSE, migrateLegacySpaceCollapse } from '../../../utils/canvasCollapse'
 import {
   arrangeWorkspaceAll,
   arrangeWorkspaceCanvas,
@@ -46,6 +48,23 @@ function resolveViewportSize(): { width: number; height: number } {
   return { width: Math.round(width), height: Math.round(height) }
 }
 
+/**
+ * The windows collapsed to cards when the arrange runs, read then and never subscribed to: they
+ * arrange as cards (workspaceArrange.cardBlocks). A hidden window is not drawn, so it is not one.
+ */
+function readCardNodeIds(
+  workspaceId: string,
+  nodes: Node<TerminalNodeData>[],
+  spaces: WorkspaceSpaceState[],
+): Set<string> {
+  const stored = useCanvasCollapseStore.getState().workspaces[workspaceId] ?? EMPTY_CANVAS_COLLAPSE
+  // @compat canvas-space-collapse-legacy
+  const { collapsedNodeIds } = migrateLegacySpaceCollapse(stored, spaces)
+  return new Set(
+    nodes.filter(node => collapsedNodeIds[node.id] === true && !node.hidden).map(node => node.id),
+  )
+}
+
 function summarizeWarnings(warnings: WorkspaceArrangeWarning[]): { skippedSpaceCount: number } {
   const skippedSpaceIdSet = new Set(
     warnings.filter(warning => warning.kind === 'space_no_room').map(warning => warning.spaceId),
@@ -57,10 +76,12 @@ function summarizeWarnings(warnings: WorkspaceArrangeWarning[]): { skippedSpaceC
 }
 
 export function useWorkspaceCanvasArrange({
+  workspaceId,
   reactFlow,
   readAgentSettings,
   onShowMessage,
 }: {
+  workspaceId: string
   reactFlow: ReactFlowInstance<Node<TerminalNodeData>, Edge>
   /** The app's settings as they are when an arrange runs: the actions do not close over them. */
   readAgentSettings: () => AgentSettings
@@ -171,6 +192,7 @@ export function useWorkspaceCanvasArrange({
         arrangeWorkspaceAll({
           nodes,
           spaces,
+          cardNodeIds: readCardNodeIds(workspaceId, nodes, spaces),
           wrapWidth,
           viewport,
           standardWindowSizeBucket,
@@ -186,7 +208,7 @@ export function useWorkspaceCanvasArrange({
         )
       }
     },
-    [commitArrange, onShowMessage, readAgentSettings, t],
+    [commitArrange, onShowMessage, readAgentSettings, t, workspaceId],
   )
 
   const arrangeCanvas = useCallback(
@@ -198,6 +220,7 @@ export function useWorkspaceCanvasArrange({
         arrangeWorkspaceCanvas({
           nodes,
           spaces,
+          cardNodeIds: readCardNodeIds(workspaceId, nodes, spaces),
           wrapWidth,
           viewport,
           standardWindowSizeBucket,
@@ -205,7 +228,7 @@ export function useWorkspaceCanvasArrange({
         }),
       )
     },
-    [commitArrange, readAgentSettings],
+    [commitArrange, readAgentSettings, workspaceId],
   )
 
   const arrangeInSpace = useCallback(
@@ -218,6 +241,7 @@ export function useWorkspaceCanvasArrange({
             spaceId,
             nodes,
             spaces,
+            cardNodeIds: readCardNodeIds(workspaceId, nodes, spaces),
             viewport,
             standardWindowSizeBucket,
             style,
@@ -229,7 +253,7 @@ export function useWorkspaceCanvasArrange({
         onShowMessage?.(t('messages.arrangeSpaceNoRoom'), 'warning')
       }
     },
-    [commitArrange, onShowMessage, readAgentSettings, t],
+    [commitArrange, onShowMessage, readAgentSettings, t, workspaceId],
   )
 
   useLayoutEffect(() => {

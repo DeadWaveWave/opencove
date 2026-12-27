@@ -157,6 +157,10 @@ export class TerminalAgentActivityGateway {
     }
   }
 
+  public hasLiveInvocation(sessionId: string): boolean {
+    return this.options.registry.hasLiveInvocation(sessionId)
+  }
+
   public dispose(): Promise<void> {
     if (this.disposePromise) {
       return this.disposePromise

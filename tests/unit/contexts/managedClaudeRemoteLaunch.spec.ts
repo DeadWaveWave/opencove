@@ -9,6 +9,7 @@ import {
   absent,
   deferred,
 } from './managedClaudeLaunchCompatibility.helpers'
+import '@app/renderer/shell/store/useAppStore'
 vi.mock('../../../src/app/main/controlSurface/remote/controlSurfaceHttpClient', () => ({
   invokeControlSurface: vi.fn(),
 }))

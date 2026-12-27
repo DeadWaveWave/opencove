@@ -10,8 +10,11 @@ import {
   revealCollapsedNode,
   collectSpaceNodeIds,
   serializeCanvasCollapse,
+  getCollapsedNodeSize,
   type CanvasCollapseState,
 } from './canvasCollapse'
+
+const CARD = getCollapsedNodeSize()
 import { planCollapsedArrangement, restoreCollapsedArrangement } from './canvasCollapseArrange'
 
 const node = (id: string, kind: TerminalNodeData['kind'] = 'terminal'): Node<TerminalNodeData> => ({
@@ -101,7 +104,7 @@ describe('canvas collapse presentation boundary', () => {
     })
     expect(result[0].style).toMatchObject({ width: 0, height: 0, visibility: 'hidden' })
     expect(result[1].data.collapsePresentation?.spaceHidden).toBe(true)
-    expect(result[2].style).toMatchObject({ width: 112, height: 96 })
+    expect(result[2].style).toMatchObject(CARD)
     expect(nodes[0].data.collapsePresentation).toBeUndefined()
   })
   it('reveals only the target and its ancestor path, retaining other collapsed windows', () => {
@@ -134,7 +137,11 @@ describe('canvas collapse presentation boundary', () => {
       collapsedSpaceIds: {},
     })
     projected.forEach(item => {
-      expect(item).toMatchObject({ width: 112, height: 96, initialWidth: 112, initialHeight: 96 })
+      expect(item).toMatchObject({
+        ...CARD,
+        initialWidth: CARD.width,
+        initialHeight: CARD.height,
+      })
       expect(item.data).toMatchObject({ width: 640, height: 480, sessionId: `session-${item.id}` })
     })
   })

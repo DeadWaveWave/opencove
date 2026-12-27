@@ -45,6 +45,7 @@ const data = (patch: Partial<TerminalNodeData>): TerminalNodeData => ({
 function renderBody(nodeData: TerminalNodeData) {
   const spies = {
     retryPreparation: vi.fn(async () => undefined),
+    startNewAgentSession: vi.fn(async () => undefined),
     approveFolder: vi.fn(async () => undefined),
   }
   render(

@@ -9,12 +9,14 @@ import type { RemoveProjectResult } from '../../../shared/contracts/dto/projectC
 import { defineCommand } from '../core/command'
 import { CliError, usage } from '../core/errors'
 import { declaredOutput } from './declaredOutput'
+import { isAbsolute, resolve } from 'node:path'
+import { shellWord } from '../core/shellWord'
 
 export const projectAddCommand = defineCommand({
   path: ['project', 'add'],
   summary: 'Add a local directory as a project',
   description:
-    'The path must be an existing absolute directory on the Worker; a project at the same path is reused. Needs the Operator agent control level.',
+    'The path must be an existing directory on the Worker; a relative path is resolved from your working directory. A project at the same path is reused with its own name (a different --name is reported, not applied). Needs the Operator agent control level.',
   connect: true,
   operation: 'project.add',
   quietIdPath: 'id',
@@ -22,7 +24,7 @@ export const projectAddCommand = defineCommand({
     path: {
       type: 'string',
       valueName: 'dir',
-      description: 'Absolute directory to add',
+      description: 'Directory to add (relative to your working directory)',
       required: true,
     },
     name: {
@@ -56,9 +58,10 @@ export const projectAddCommand = defineCommand({
     if (o.name !== undefined && !String(o.name).trim()) {
       usage('--name must not be blank')
     }
-    return { path: o.path, name: o.name }
+    const given = String(o.path)
+    return { path: isAbsolute(given.trim()) ? given : resolve(process.cwd(), given), name: o.name }
   },
-  async execute({ invoke, input }) {
+  async execute({ invoke, input, io, options }) {
     const result = (await invoke('project.add', input)) as AddProjectResult
     if (!result.project) {
       throw new CliError(
@@ -69,6 +72,12 @@ export const projectAddCommand = defineCommand({
         undefined,
         undefined,
         ['opencove project list'],
+      )
+    }
+    const asked = typeof options.name === 'string' ? options.name.trim() : undefined
+    if (asked && result.project.name !== asked) {
+      io.stderr.write(
+        `Notice: a project at this path already exists as ${JSON.stringify(result.project.name)}; --name was not applied. To rename it: opencove project rename --project ${shellWord(result.project.id)} --name ${shellWord(asked)}\n`,
       )
     }
     const space = result.space
@@ -122,6 +131,22 @@ export const projectRenameCommand = defineCommand({
   },
 })
 
+/** `would remove project "App" and stop 2 running sessions ("Tests", "Server")`. */
+function projectRemoveClause(value: unknown): string | undefined {
+  const result = value as Partial<RemoveProjectResult> | null
+  if (!result || typeof result.name !== 'string') {
+    return undefined
+  }
+  const running = (result.scope?.sessions ?? []).filter(session => session.live && !session.kept)
+  const removal = `would remove project ${JSON.stringify(result.name)}`
+  if (!running.length) {
+    return `${removal}; no session is running`
+  }
+  const titles = running.slice(0, 3).map(session => JSON.stringify(session.title))
+  const more = running.length > 3 ? ` and ${running.length - 3} more` : ''
+  return `${removal} and stop ${running.length} running ${running.length === 1 ? 'session' : 'sessions'} (${titles.join(', ')}${more})`
+}
+
 export const projectRemoveCommand = defineCommand({
   path: ['project', 'remove'],
   summary: 'Remove a project from OpenCove and stop its sessions, as Remove project does',
@@ -131,6 +156,7 @@ export const projectRemoveCommand = defineCommand({
   mutation: true,
   operation: 'project.remove',
   requireOperationDiscovery: true,
+  dryRunClause: projectRemoveClause,
   options: {
     project: projectOption('Project to remove; there is no default', false),
     'dry-run': { type: 'boolean', description: 'Report what would change without writing' },

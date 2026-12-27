@@ -61,7 +61,10 @@ describe('workspace path openers IPC on Linux', () => {
     const { registerWorkspaceIpcHandlers } =
       await import('../../../src/contexts/workspace/presentation/main-ipc/register')
 
-    registerWorkspaceIpcHandlers(store)
+    const { createWorkspacePathOpenerPort } =
+      await import('../../../src/contexts/workspace/infrastructure/openers/createWorkspacePathOpenerPort')
+
+    registerWorkspaceIpcHandlers(store, createWorkspacePathOpenerPort())
 
     const listHandler = handlers.get(IPC_CHANNELS.workspaceListPathOpeners)
     const openHandler = handlers.get(IPC_CHANNELS.workspaceOpenPath)
@@ -117,10 +120,16 @@ describe('workspace path openers IPC on Linux', () => {
 
     const { registerWorkspaceIpcHandlers } =
       await import('../../../src/contexts/workspace/presentation/main-ipc/register')
-    registerWorkspaceIpcHandlers({
-      registerRoot: vi.fn(async () => undefined),
-      isPathApproved: vi.fn(async () => true),
-    })
+
+    const { createWorkspacePathOpenerPort } =
+      await import('../../../src/contexts/workspace/infrastructure/openers/createWorkspacePathOpenerPort')
+    registerWorkspaceIpcHandlers(
+      {
+        registerRoot: vi.fn(async () => undefined),
+        isPathApproved: vi.fn(async () => true),
+      },
+      createWorkspacePathOpenerPort(),
+    )
 
     return {
       spawn,

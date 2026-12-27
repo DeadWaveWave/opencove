@@ -28,6 +28,7 @@ export function WorkspaceCanvasDocumentNodeType({
 
   return (
     <DocumentNode
+      nodeId={id}
       title={data.title}
       uri={data.document.uri}
       mountId={mountId}

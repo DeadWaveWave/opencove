@@ -25,7 +25,7 @@ async function dragCompactIcon(page: Page, delta: { x: number; y: number }) {
   await expect(node.locator('.cove-node-presentation')).not.toHaveAttribute(
     'data-cove-collapse-motion',
   )
-  const icon = page.getByTestId(`collapsed-node-${NODE_ID}`).locator('.cove-collapsed-window__icon')
+  const icon = page.getByTestId(`collapsed-node-${NODE_ID}`).locator('.cove-collapsed-card__launch')
   const { start, zoom } = await icon.evaluate(element => {
     const rect = element.getBoundingClientRect()
     const viewport = document.querySelector('.react-flow__viewport')!

@@ -9,10 +9,16 @@ import { CLAUDE_ROOT_COMMANDS } from '../utils/claudeRootCommands.generated'
 export interface AgentProviderCapabilities {
   readonly taskTitle: boolean
   readonly worktreeNameSuggestion: boolean
-  readonly runtimeObservation: 'jsonl' | 'provider-api' | 'none'
+  /** `program-status`: the CLI reports its own run state on its PTY (OSC 7501). */
+  readonly runtimeObservation: 'jsonl' | 'provider-api' | 'program-status' | 'none'
   readonly experimental: boolean
   /** The terminal reports this provider's activity through the launch shim. */
   readonly terminalActivityShim: boolean
+  /**
+   * A launch with an initial prompt starts as `working` before any observation arrives. `false`
+   * starts as `standby` and waits for an authoritative observation instead of claiming work.
+   */
+  readonly promptLaunchAssumesWorking: boolean
 }
 
 export interface AgentProviderStaticDescriptor {
@@ -50,6 +56,7 @@ export const AGENT_PROVIDER_DESCRIPTORS = {
       runtimeObservation: 'jsonl',
       experimental: false,
       terminalActivityShim: true,
+      promptLaunchAssumesWorking: true,
     },
   },
   codex: {
@@ -68,6 +75,7 @@ export const AGENT_PROVIDER_DESCRIPTORS = {
       runtimeObservation: 'jsonl',
       experimental: false,
       terminalActivityShim: true,
+      promptLaunchAssumesWorking: true,
     },
   },
   opencode: {
@@ -85,25 +93,8 @@ export const AGENT_PROVIDER_DESCRIPTORS = {
       worktreeNameSuggestion: false,
       runtimeObservation: 'provider-api',
       experimental: false,
-      terminalActivityShim: false,
-    },
-  },
-  gemini: {
-    label: 'Gemini CLI',
-    titlePrefix: 'gemini',
-    conversationTracking: 'none',
-    initialPrompt: {
-      refusedPrefixes: [],
-      refusedCommands: [],
-      grantCommandPrefixes: ['!', '/'],
-      denyGrantSkillReferences: false,
-    },
-    capabilities: {
-      taskTitle: false,
-      worktreeNameSuggestion: false,
-      runtimeObservation: 'none',
-      experimental: false,
-      terminalActivityShim: false,
+      terminalActivityShim: true,
+      promptLaunchAssumesWorking: true,
     },
   },
   pi: {
@@ -122,6 +113,7 @@ export const AGENT_PROVIDER_DESCRIPTORS = {
       runtimeObservation: 'jsonl',
       experimental: false,
       terminalActivityShim: true,
+      promptLaunchAssumesWorking: false,
     },
   },
   kimi: {
@@ -139,7 +131,27 @@ export const AGENT_PROVIDER_DESCRIPTORS = {
       worktreeNameSuggestion: false,
       runtimeObservation: 'jsonl',
       experimental: false,
-      terminalActivityShim: false,
+      terminalActivityShim: true,
+      promptLaunchAssumesWorking: false,
+    },
+  },
+  antigravity: {
+    label: 'Antigravity CLI',
+    titlePrefix: 'agy',
+    conversationTracking: 'none',
+    initialPrompt: {
+      refusedPrefixes: [],
+      refusedCommands: [],
+      grantCommandPrefixes: ['/', '!'],
+      denyGrantSkillReferences: false,
+    },
+    capabilities: {
+      taskTitle: false,
+      worktreeNameSuggestion: false,
+      runtimeObservation: 'program-status',
+      experimental: true,
+      terminalActivityShim: true,
+      promptLaunchAssumesWorking: false,
     },
   },
 } as const satisfies Readonly<Record<AgentProviderId, AgentProviderStaticDescriptor>>

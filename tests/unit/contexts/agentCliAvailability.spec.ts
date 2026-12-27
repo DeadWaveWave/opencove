@@ -29,8 +29,15 @@ describe('listInstalledAgentProviders', () => {
     // the constant against itself would pass no matter what the list contained.
     expect(
       resolveAgentProviderAvailabilityMock.mock.calls.map(([input]) => input.provider),
-    ).toEqual(['claude-code', 'codex', 'opencode', 'pi', 'kimi'])
-    expect(result.providers).toEqual(['claude-code', 'codex', 'opencode', 'pi', 'kimi'])
+    ).toEqual(['claude-code', 'codex', 'opencode', 'pi', 'kimi', 'antigravity'])
+    expect(result.providers).toEqual([
+      'claude-code',
+      'codex',
+      'opencode',
+      'pi',
+      'kimi',
+      'antigravity',
+    ])
     expect(result.availabilityByProvider.gemini).toBeUndefined()
   })
 })

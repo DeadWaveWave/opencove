@@ -5,6 +5,9 @@ import { useWorkspaceCanvasArrange } from '../../../src/contexts/workspace/prese
 import { resolveArrangeWrapWidth } from '../../../src/contexts/workspace/domain/workspaceArrange/workspaceArrange.viewport'
 import { TERMINAL_LAYOUT_SYNC_EVENT } from '../../../src/contexts/workspace/presentation/renderer/components/terminalNode/constants'
 import { useCanvasSelectionCommands } from '../../../src/contexts/workspace/presentation/renderer/store/canvasStoreContext'
+import { useCanvasCollapseStore } from '../../../src/contexts/workspace/presentation/renderer/store/useCanvasCollapseStore'
+import { getCollapsedNodeSize } from '../../../src/contexts/workspace/domain/collapsedNodeGeometry'
+import { CARD_BLOCK_GAP_PX } from '../../../src/contexts/workspace/domain/workspaceArrange/workspaceArrange.cardBlocks'
 
 import type { TerminalNodeData } from '../../../src/contexts/workspace/presentation/renderer/types'
 import {
@@ -35,6 +38,7 @@ function useArrangeUnderTest() {
   return {
     selection: useCanvasSelectionCommands(),
     arrange: useWorkspaceCanvasArrange({
+      workspaceId: 'workspace-1',
       reactFlow,
       readAgentSettings,
       onShowMessage,
@@ -130,6 +134,43 @@ describe('workspace canvas arrange hook', () => {
       width: 400,
       height: 300,
     })
+  })
+
+  // The collapse state is read when the arrange runs: collapsed windows arrange as one block of
+  // cards, and the Space shrinks to them.
+  it('arranges the windows collapsed at that moment as cards', () => {
+    const nodes = scattered(['a', 'b', 'c'])
+    const harness = createCanvasDocumentHarness({
+      nodes,
+      spaces: [createSpace('room', { x: -24, y: -24, width: 2000, height: 1400 }, ['a', 'b', 'c'])],
+    })
+    const view = renderCanvasNodeStore(harness, { extend: useArrangeUnderTest })
+    act(() =>
+      useCanvasCollapseStore.getState().update('workspace-1', state => ({
+        ...state,
+        collapsedNodeIds: { a: true, b: true, c: true },
+      })),
+    )
+
+    act(() => view.result.current.arrange.arrangeInSpace('room'))
+
+    const card = getCollapsedNodeSize()
+    const { nodes: arranged, spaces } = harness.readStoreDocument()
+    const at = (id: string) => arranged.find(node => node.id === id)!
+    expect(at('b').position).toEqual({
+      x: at('a').position.x + card.width + CARD_BLOCK_GAP_PX,
+      y: at('a').position.y,
+    })
+    expect(at('c').position.x).toBe(at('a').position.x + 2 * (card.width + CARD_BLOCK_GAP_PX))
+    // Windows keep their size; the Space holds the three cards and nothing more.
+    expect(at('a').data.width).toBe(nodes[0]!.data.width)
+    expect(spaces[0]!.rect!.width).toBe(3 * card.width + 2 * CARD_BLOCK_GAP_PX + 48)
+    act(() =>
+      useCanvasCollapseStore.getState().update('workspace-1', state => ({
+        ...state,
+        collapsedNodeIds: {},
+      })),
+    )
   })
 
   // `arrangeInSpace` focuses the Space in the next frame, by a read of the Spaces it just stored.

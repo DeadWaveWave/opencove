@@ -117,9 +117,7 @@ export function createBrowserAgentApi(): AgentApi {
             ? 'codex-cli'
             : payload.provider === 'opencode'
               ? 'opencode-cli'
-              : payload.provider === 'gemini'
-                ? 'gemini-cli'
-                : 'none',
+              : 'none',
       fetchedAt: new Date().toISOString(),
       models: [],
       error: null,

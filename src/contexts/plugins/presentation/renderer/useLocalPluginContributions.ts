@@ -1,4 +1,4 @@
-import { useAppStore } from '@app/renderer/shell/store/useAppStore'
+import { useAppState } from '@app/renderer/appStatePort/appStatePort'
 import {
   isPluginContributionEnabled,
   type PluginContribution,
@@ -7,7 +7,7 @@ import { usePluginRegistry } from './usePluginRegistry'
 
 export function useLocalPluginContributions(contribution: PluginContribution) {
   const { plugins } = usePluginRegistry()
-  const settings = useAppStore(state => state.agentSettings)
+  const settings = useAppState(state => state.agentSettings)
   return plugins.filter(
     plugin =>
       plugin.source === 'local' &&

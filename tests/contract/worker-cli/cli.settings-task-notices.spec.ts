@@ -13,7 +13,7 @@ test('settings set defaultProvider accepts only providers that can be selected',
     const refused = await personCli(worker, ['settings', 'set', 'defaultProvider', 'gemini'])
     expect(refused.status, refused.stdout).toBe(2)
     expect(refused.error().message).toBe(
-      'Invalid value for defaultProvider: "gemini". Allowed: one of claude-code, codex, opencode, pi, kimi. Nothing was changed.',
+      'Invalid value for defaultProvider: "gemini". Allowed: one of claude-code, codex, opencode, pi, kimi, antigravity. Nothing was changed.',
     )
     const unchanged = await personCli(worker, ['settings', 'get', 'defaultProvider'])
     expect(unchanged.json()).toMatchObject({ value: 'claude-code' })

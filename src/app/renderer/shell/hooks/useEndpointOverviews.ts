@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
-import { useEndpointOverviewOwner } from '../components/EndpointOverviewProvider'
+import { useEndpointOverviewOwner } from './endpointOverviewOwnerContext'
 
 /** React binds an active consumer; it never owns command or polling lifetime. */
 export function useEndpointOverviews({ enabled = true }: { enabled?: boolean } = {}) {

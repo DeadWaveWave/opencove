@@ -31,12 +31,19 @@ const terminal = (id: string, state: string) => ({
   },
 })
 /** What a preview sends for a running terminal: the stop itself, as a dry run. */
-const probe = (id: string) => ({
+const probe = (id: string, selected: Record<string, unknown> = {}) => ({
   nodeId: id,
   sessionId: `session-${id}`,
   includingSelf: true,
   dryRun: true,
+  ...selected,
 })
+/** What `terminal stop --state running --all` selected with, sent with every stop. */
+const selectedRunning = {
+  expectedKinds: ['terminal'],
+  expectedState: 'running',
+  expectedSpaceIds: ['space-123456'],
+}
 const nodes = [
   agent('node-aaaaaa1', who.nodeId, 'node-task001'),
   agent('node-bbbbbb2', who.nodeId),
@@ -298,7 +305,7 @@ it('terminal stop with several targets stops the running ones', async () => {
     await run(['terminal', 'stop', '--node', 'node-ddddd04', '--node', 'node-eeeee05'], f.io),
   ).toBe(0)
   expect(f.sent('session.stopNode')).toEqual([
-    { nodeId: 'node-ddddd04', sessionId: 'session-node-ddddd04' },
+    { nodeId: 'node-ddddd04', sessionId: 'session-node-ddddd04', expectedKinds: ['terminal'] },
   ])
   expect(JSON.parse(f.out())).toMatchObject({
     changed: 1,
@@ -335,7 +342,10 @@ it('terminal stop rows say stopped for a terminal an earlier stop ended', async 
 it('terminal stop --dry-run reports the running ones and stops nothing', async () => {
   const f = fixture()
   expect(await run(['terminal', 'stop', '--state', 'running', '--all', '--dry-run'], f.io)).toBe(0)
-  expect(f.sent('session.stopNode')).toEqual([probe('node-ddddd04'), probe(who.nodeId)])
+  expect(f.sent('session.stopNode')).toEqual([
+    probe('node-ddddd04', selectedRunning),
+    probe(who.nodeId, selectedRunning),
+  ])
   expect(JSON.parse(f.out())).toMatchObject({
     dryRun: true,
     changed: 2,

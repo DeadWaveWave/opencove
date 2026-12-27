@@ -8,7 +8,7 @@ import type {
   ReadAgentLastMessageInput,
   ResolveAgentResumeSessionInput,
 } from '../../../../shared/contracts/dto'
-import { normalizeProvider } from '../../../../app/main/ipc/normalize'
+import { normalizeProvider } from '../../../../shared/contracts/normalizeAgentProvider'
 import { isAbsolute, win32 } from 'node:path'
 import { createAppError } from '../../../../shared/errors/appError'
 import {

@@ -11,7 +11,7 @@ import { offersOutputForm, type OutputForm } from './outputForms'
 const crossNoun: Readonly<Record<string, readonly string[]>> = {
   name: ['title'],
   title: ['name'],
-  text: ['prompt', 'message', 'requirement'],
+  text: ['prompt', 'message', 'requirement', 'content'],
   prompt: ['text', 'message', 'requirement'],
   message: ['text', 'prompt'],
   requirement: ['text', 'prompt'],

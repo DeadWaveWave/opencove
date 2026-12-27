@@ -9,6 +9,7 @@ import {
   arrangeWorkspaceCanvas,
 } from '../../../src/contexts/workspace/presentation/renderer/utils/workspaceArrange'
 import { WORKSPACE_ARRANGE_GAP_PX } from '../../../src/contexts/workspace/presentation/renderer/utils/workspaceArrange.shared'
+import { SPACE_CAPTION_CLEARANCE_PX } from '../../../src/contexts/workspace/domain/workspaceSpaceLayout'
 
 function createTerminalNode({
   id,
@@ -107,8 +108,9 @@ describe('workspace arrange canvas utils', () => {
     const dy = spaceAfter!.y - spaceBefore.y
 
     const nodeById = new Map(result.nodes.map(node => [node.id, node]))
-    expect(nodeById.get('r1')?.position).toEqual({ x: 96, y: 408 })
-    expect(nodeById.get('r2')?.position).toEqual({ x: 588, y: 408 })
+    // Below the Space by the packing gap and the caption room a Space keeps under it.
+    expect(nodeById.get('r1')?.position).toEqual({ x: 96, y: 408 + SPACE_CAPTION_CLEARANCE_PX })
+    expect(nodeById.get('r2')?.position).toEqual({ x: 588, y: 408 + SPACE_CAPTION_CLEARANCE_PX })
 
     expect(nodeById.get('a')?.position).toEqual({
       x: ownedA.position.x + dx,
@@ -181,8 +183,10 @@ describe('workspace arrange canvas utils', () => {
 
     expect(spaceA).toEqual({ x: 0, y: 0, width: 480, height: 520 })
     expect(spaceB).toEqual({ x: 492, y: 0, width: 480, height: 320 })
-    expect(spaceC).toEqual({ x: 492, y: 320 + packingGap, width: 480, height: 520 })
-    expect(spaceD).toEqual({ x: 0, y: 520 + packingGap, width: 240, height: 320 })
+    // A Space under another keeps the caption's room above it.
+    const below = packingGap + SPACE_CAPTION_CLEARANCE_PX
+    expect(spaceC).toEqual({ x: 492, y: 320 + below, width: 480, height: 520 })
+    expect(spaceD).toEqual({ x: 0, y: 520 + below, width: 240, height: 320 })
   })
 
   it('chooses a wider canvas packing when it better matches the viewport aspect ratio', () => {
@@ -209,9 +213,9 @@ describe('workspace arrange canvas utils', () => {
       { x: 0, y: 0, width: 480, height: 336 },
       { x: 492, y: 0, width: 480, height: 336 },
       { x: 984, y: 0, width: 480, height: 336 },
-      { x: 0, y: 348, width: 480, height: 336 },
-      { x: 492, y: 348, width: 480, height: 336 },
-      { x: 984, y: 348, width: 480, height: 336 },
+      { x: 0, y: 348 + SPACE_CAPTION_CLEARANCE_PX, width: 480, height: 336 },
+      { x: 492, y: 348 + SPACE_CAPTION_CLEARANCE_PX, width: 480, height: 336 },
+      { x: 984, y: 348 + SPACE_CAPTION_CLEARANCE_PX, width: 480, height: 336 },
     ])
   })
 

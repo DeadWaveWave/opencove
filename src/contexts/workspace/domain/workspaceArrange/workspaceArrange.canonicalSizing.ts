@@ -23,7 +23,8 @@ export function normalizeWorkspaceNodesToCanonicalSizing<N extends WorkspaceArra
 
   let didChange = false
   const nextNodes = nodes.map(node => {
-    if (!nodeIdSet.has(node.id)) {
+    // A card block keeps its size: it is the cards it holds, laid out.
+    if (!nodeIdSet.has(node.id) || node.data.presentation === 'card') {
       return node
     }
 

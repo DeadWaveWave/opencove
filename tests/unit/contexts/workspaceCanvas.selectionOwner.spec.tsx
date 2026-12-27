@@ -32,6 +32,9 @@ import {
 } from '../../support/workspaceCanvasStoreHarness'
 import { useAppStore } from '../../../src/app/renderer/shell/store/useAppStore'
 import { pixelNode } from './workspacePixelLayer.fixtures'
+import { getCollapsedNodeSize } from '@contexts/workspace/domain/collapsedNodeGeometry'
+
+const CARD = getCollapsedNodeSize()
 
 const selectLiveNodes = (interaction: CanvasInteractionState) => interaction.liveNodes
 
@@ -200,8 +203,7 @@ describe('canvas selection owner', () => {
     })
     expect(projected.find(node => node.id === 'compact')).toMatchObject({
       selected: true,
-      width: 112,
-      height: 96,
+      ...CARD,
       position: { x: 160, y: 110 },
       data: { width: 300, height: 200 },
     })

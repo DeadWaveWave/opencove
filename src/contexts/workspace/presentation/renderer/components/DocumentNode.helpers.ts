@@ -14,6 +14,7 @@ export interface DocumentNodeInteractionOptions {
 }
 
 export interface DocumentNodeProps extends DocumentNavigationProps {
+  nodeId: string
   title: string
   uri: string
   mountId: string | null | undefined

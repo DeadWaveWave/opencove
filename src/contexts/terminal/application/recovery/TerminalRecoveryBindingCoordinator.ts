@@ -245,7 +245,7 @@ export class TerminalRecoveryBindingCoordinator {
 
   private async retireActiveBinding(nodeId: string, active: ActiveBinding): Promise<void> {
     const flush = await this.owner.retireSession(active.binding.sessionId)
-    if (flush.status === 'degraded') {
+    if (flush.status === 'degraded' && !onlyNodeGone(flush)) {
       const reasons = flush.failures.map(failure => failure.reason).join(', ') || 'unknown'
       throw new Error(`Terminal recovery retire failed for ${nodeId}: ${reasons}`)
     }
@@ -253,6 +253,16 @@ export class TerminalRecoveryBindingCoordinator {
       this.activeByNodeId.delete(nodeId)
     }
   }
+}
+
+/**
+ * A flush whose every failure is `invalid_node` met a node that no longer exists: the Owner has
+ * already dropped its state, and a deleted node has nothing left to recover (#934).
+ */
+function onlyNodeGone(flush: TerminalRecoveryFlushResult): boolean {
+  return (
+    flush.failures.length > 0 && flush.failures.every(failure => failure.reason === 'invalid_node')
+  )
 }
 
 function snapshotCandidates(

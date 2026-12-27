@@ -12,6 +12,9 @@ import {
   renderCanvasNodeStore,
   type CanvasNodeStoreContext,
 } from '../../support/canvasDocumentHarness'
+import { getCollapsedNodeSize } from '@contexts/workspace/domain/collapsedNodeGeometry'
+
+const CARD = getCollapsedNodeSize()
 
 afterEach(() => {
   vi.useRealTimers()
@@ -98,20 +101,20 @@ describe('nested compact Space resize lifecycle', () => {
     expect(drag('child', { x: 1000, y: 430 }, { x: 180, y: 430 })).toEqual({
       x: 100,
       y: 80,
-      width: 224,
+      width: 24 + CARD.width,
       height: 700,
     })
     expect(drag('child', { x: 296, y: 780 }, { x: 296, y: 90 })).toEqual({
       x: 100,
       y: 80,
-      width: 224,
-      height: 120,
+      width: 24 + CARD.width,
+      height: 24 + CARD.height,
     })
     expect(drag('parent', { x: 1200, y: 900 }, { x: 40, y: 40 })).toEqual({
       x: 0,
       y: 0,
-      width: 324,
-      height: 200,
+      width: 100 + 24 + CARD.width,
+      height: 80 + 24 + CARD.height,
     })
     expect(result.current.nodes[0].data).toMatchObject({ width: 640, height: 480 })
     expect(result.current.nodes[0].position).toEqual({ x: 124, y: 104 })

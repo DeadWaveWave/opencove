@@ -18,9 +18,17 @@ describe('managed Agent kind at the process boundary', () => {
         mode === 'local'
           ? (
               await import('../../../src/contexts/terminal/presentation/main-ipc/runtime')
-            ).createPtyRuntime({ processEngine: engine })
+            ).createPtyRuntime({
+              processEngine: engine,
+              ...(
+                await import('../../../src/app/main/terminal/ptyRuntimePorts')
+              ).createPtyRuntimePorts(),
+            })
           : (await import('../../../src/app/worker/headlessPtyRuntime')).createHeadlessPtyRuntime({
               processEngine: engine,
+              sessionObservation: (
+                await import('../../../src/contexts/agent/infrastructure/watchers/createAgentSessionObservation')
+              ).createAgentSessionObservation(),
             })
       const base = { cwd: '/tmp', command: 'codex', args: [], cols: 80, rows: 24 }
       await runtime.spawnSession({ ...base, agentProvider: 'codex' })

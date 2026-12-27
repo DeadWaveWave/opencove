@@ -6,9 +6,11 @@ import type {
   AgentProviderContribution,
   AgentProviderDescriptor,
 } from '../../../application/ports/AgentProviderContribution'
+import { AntigravityAgentProviderContribution } from '../antigravity/AntigravityAgentProviderContribution'
+import { AntigravityGlobalHookInstaller } from '../antigravity/AntigravityGlobalHookInstaller'
 import { ClaudeCodeAgentProviderContribution } from '../claude-code/ClaudeCodeAgentProviderContribution'
 import { CodexAgentProviderContribution } from '../codex/CodexAgentProviderContribution'
-import type { CodexSessionFileDiscovery } from '../../cli/CodexSessionFileDiscovery'
+import { CodexSessionFileDiscovery } from '../../cli/CodexSessionFileDiscovery'
 import { KimiAgentProviderContribution } from '../kimi/KimiAgentProviderContribution'
 import { PiAgentProviderContribution } from '../pi/PiAgentProviderContribution'
 import { CatalogTerminalCliProvider } from './CatalogTerminalCliProvider'
@@ -30,15 +32,36 @@ export interface BuiltinAgentProviderCatalogOptions {
   readonly runtimeExecutable?: string
   readonly runtimePlatform?: NodeJS.Platform
   readonly codexSessionDiscovery?: CodexSessionFileDiscovery
-  /** Resident primer for providers without a hook channel (OpenCode, Gemini). */
+  /** Resident primer for providers without a hook channel (OpenCode). */
   readonly residentPrimer?: ResidentPrimerSource
+  /**
+   * Where agy's global SessionStart hook script lives. Only the Worker composition root passes it;
+   * without it agy launches get no canvas guidance and `~/.gemini/config/hooks.json` is never touched.
+   */
+  readonly antigravityGlobalHookDirectory?: string
+}
+
+/** Composition roots share one discovery owner between the catalog and the PTY runtime. */
+export function createCodexSessionDiscovery(): CodexSessionFileDiscovery {
+  return new CodexSessionFileDiscovery()
+}
+
+function createAntigravityGlobalHook(
+  options: BuiltinAgentProviderCatalogOptions,
+): AntigravityGlobalHookInstaller | undefined {
+  const scriptDirectory = options.antigravityGlobalHookDirectory
+  if (!scriptDirectory || !options.runtimeExecutable) {
+    return undefined
+  }
+  return new AntigravityGlobalHookInstaller({
+    scriptDirectory,
+    runtimeExecutable: options.runtimeExecutable,
+    platform: options.runtimePlatform ?? process.platform,
+  })
 }
 
 const genericDescriptors = [
   descriptor('opencode', 'opencode', 'https://opencode.ai/docs/'),
-  descriptor('gemini', 'gemini', 'https://github.com/google-gemini/gemini-cli', {
-    arguments: ['--yolo'],
-  }),
 ] as const satisfies readonly AgentProviderDescriptor[]
 
 export function createBuiltinAgentProviderContributions(
@@ -72,6 +95,16 @@ export function createBuiltinAgentProviderContributions(
       }),
     ],
     ['kimi', new KimiAgentProviderContribution()],
+    [
+      'antigravity',
+      new AntigravityAgentProviderContribution({
+        artifactRoot: options.artifactRoot,
+        channel: options.channels?.antigravity,
+        globalHook: createAntigravityGlobalHook(options),
+        runtimeExecutable: options.runtimeExecutable,
+        runtimePlatform: options.runtimePlatform,
+      }),
+    ],
   ])
   const generic = new Map<AgentProviderId, AgentProviderContribution>(
     genericDescriptors.map(entry => [

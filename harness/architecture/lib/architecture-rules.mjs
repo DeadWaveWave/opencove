@@ -291,10 +291,16 @@ function findTextViolations(sourceByFile, relativeByAbsolute, config) {
         })
       if (rule.codeOnly === true) {
         // On code only: comments and strings are blanked, and the pattern may span lines.
+        // One finding per line, like the line-based rules, so the counts stay comparable.
         const code = blankNonCode(source, relativePath)
         const lines = source.split(/\r?\n/)
+        const reportedLines = new Set()
         for (const match of code.matchAll(globalPattern)) {
           const line = code.slice(0, match.index).split(/\r?\n/).length
+          if (reportedLines.has(line)) {
+            continue
+          }
+          reportedLines.add(line)
           violations.push(violation(line, lines[line - 1].trim()))
         }
         continue

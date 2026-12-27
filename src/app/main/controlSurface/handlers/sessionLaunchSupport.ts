@@ -1,4 +1,5 @@
 import { createServer } from 'node:net'
+import { AGENT_PROVIDER_DESCRIPTORS } from '../../../../shared/contracts/agentProviderDescriptors'
 import type { CommandFileArgument } from '../../../../shared/types/commandFileArgument'
 import { resolveAgentLaunchSpawn } from '../../../../contexts/agent/infrastructure/cli/AgentLaunchSpawnResolver'
 export { getPublicTerminalSpawnCommand } from '../../../../platform/terminal/publicTerminalSpawnCommand'
@@ -24,7 +25,8 @@ export function resolveAgentPtySpawnState(
   prompt: string,
   mode: AgentLaunchMode,
 ) {
-  const hasObservablePromptStart = provider !== 'pi' && provider !== 'kimi'
+  const hasObservablePromptStart =
+    AGENT_PROVIDER_DESCRIPTORS[provider].capabilities.promptLaunchAssumesWorking
   return {
     agentProvider: provider,
     initialAgentState:

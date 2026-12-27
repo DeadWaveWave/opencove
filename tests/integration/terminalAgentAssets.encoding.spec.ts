@@ -29,7 +29,7 @@ afterEach(async () => {
 })
 
 describe('terminal Agent script encoding', () => {
-  it.each(['claude', 'codex', 'pi'])(
+  it.each(['claude', 'codex', 'pi', 'agy'])(
     '%s PowerShell source explicitly identifies UTF-8 and quotes Unicode paths',
     async provider => {
       const { assets } = await fixture()
@@ -44,7 +44,7 @@ describe('terminal Agent script encoding', () => {
     },
   )
 
-  it.each(['claude', 'codex', 'pi'])(
+  it.each(['claude', 'codex', 'pi', 'agy'])(
     '%s CMD source stays ASCII and resolves its colocated PowerShell script at runtime',
     async provider => {
       const { assets } = await fixture()
@@ -83,7 +83,7 @@ describe('terminal Agent script encoding', () => {
     const scripts = await Promise.all(
       [
         assets.shellLauncherPath,
-        ...['claude', 'codex', 'pi'].map(provider => join(assets.shimDirectory, provider)),
+        ...['claude', 'codex', 'pi', 'agy'].map(provider => join(assets.shimDirectory, provider)),
       ].map(path => readFile(path)),
     )
     for (const script of scripts) {

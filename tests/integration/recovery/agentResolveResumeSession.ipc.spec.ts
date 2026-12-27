@@ -83,7 +83,18 @@ describe('agent:resolve-resume-session IPC', () => {
       const { registerAgentIpcHandlers } =
         await import('../../../src/contexts/agent/presentation/main-ipc/register')
 
-      registerAgentIpcHandlers(runtime, approvedWorkspaces)
+      const { createAgentMainIpcPorts } =
+        await import('../../../src/contexts/agent/infrastructure/mainIpc/createAgentMainIpcPorts')
+      registerAgentIpcHandlers(
+        runtime,
+        approvedWorkspaces,
+        createAgentMainIpcPorts({
+          getUserDataPath: () => process.cwd(),
+          getPersistenceStore: async () => {
+            throw new Error('This test reads no settings.')
+          },
+        }),
+      )
 
       const handler = handlers.get(IPC_CHANNELS.agentResolveResumeSession)
       expect(handler).toBeTypeOf('function')
