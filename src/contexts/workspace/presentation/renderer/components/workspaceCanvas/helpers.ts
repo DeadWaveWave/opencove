@@ -1,7 +1,10 @@
 import type { Node, ReactFlowInstance } from '@xyflow/react'
 import { translate, type TranslateFn } from '@app/renderer/i18n'
 import { AGENT_PROVIDER_LABEL, type AgentProvider } from '@contexts/settings/domain/agentSettings'
-import { resolveSpaceWorkingDirectory } from '@contexts/space/application/resolveSpaceWorkingDirectory'
+import {
+  resolveSpaceWorkingDirectory,
+  type SpaceDirectoryLike,
+} from '@contexts/space/application/resolveSpaceWorkingDirectory'
 import { useAppState } from '@app/renderer/appStatePort/appStatePort'
 import {
   formatAppErrorMessage,
@@ -298,7 +301,7 @@ export function isAgentActive(status: TerminalNodeData['status']): boolean {
 }
 
 export function resolveSpaceDirectoryPath(
-  space: WorkspaceSpaceState | null,
+  space: SpaceDirectoryLike | null,
   workspacePath: string,
 ): string {
   return resolveSpaceWorkingDirectory(space, workspacePath)
@@ -326,7 +329,7 @@ function resolveNodeExecutionDirectory(
 export function validateSpaceTransfer(
   nodeIds: string[],
   nodes: Array<Node<TerminalNodeData>>,
-  targetSpace: WorkspaceSpaceState | null,
+  targetSpace: SpaceDirectoryLike | null,
   workspacePath: string,
   t: TranslateFn,
   options?: { allowDirectoryMismatch?: boolean },

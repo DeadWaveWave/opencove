@@ -92,10 +92,12 @@ export function useWorkspaceCanvasCreateSpace({
         return
       }
 
+      const directoryPath =
+        payload.directoryPath.trim().length > 0 ? payload.directoryPath.trim() : workspacePath
       const validationError = validateSpaceTransfer(
         normalizedNodeIds,
         document.nodes,
-        null,
+        { directoryPath },
         workspacePath,
         t,
       )
@@ -129,8 +131,6 @@ export function useWorkspaceCanvasCreateSpace({
         )
 
       const nextSpaceId = crypto.randomUUID()
-      const directoryPath =
-        payload.directoryPath.trim().length > 0 ? payload.directoryPath.trim() : workspacePath
       const nextSpace: WorkspaceSpaceState = {
         id: nextSpaceId,
         name: normalizedName,

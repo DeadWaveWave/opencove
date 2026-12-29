@@ -258,3 +258,53 @@ describe('useWorkspaceCanvasSpaces.createSpaceFromNodeDirectory', () => {
     expect(spaces[0].nodeIds).toEqual(['folder-1'])
   })
 })
+
+describe('useWorkspaceCanvasSpaces.createSpaceFromSelectedNodes', () => {
+  const remoteRoot = '/home/remote/project'
+  const remoteMount = {
+    ...mount,
+    endpointId: 'remote-worker',
+    rootPath: remoteRoot,
+    rootUri: 'ssh://remote-worker/home/remote/project',
+  }
+
+  beforeEach(() => {
+    stubMountInvoke(vi.fn().mockResolvedValue({ mounts: [remoteMount] }))
+  })
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('uses the selected mount to validate remote terminals', async () => {
+    const terminal = pixelNode({ executionDirectory: remoteRoot })
+    const harness = createCanvasDocumentHarness({ nodes: [terminal] })
+    const view = renderSpaces(harness)
+
+    await act(async () => {
+      view.result.current.selection.setNodeIds([terminal.id])
+      view.result.current.spacesApi.createSpaceFromSelectedNodes()
+    })
+
+    expect(harness.readStoreDocument().spaces).toMatchObject([
+      {
+        directoryPath: remoteRoot,
+        targetMountId: remoteMount.mountId,
+        nodeIds: [terminal.id],
+      },
+    ])
+    expect(onShowMessage).not.toHaveBeenCalled()
+  })
+
+  it('warns before creating a Space when the terminal directory differs from the mount', async () => {
+    const terminal = pixelNode({ executionDirectory: WORKSPACE_PATH })
+    const harness = createCanvasDocumentHarness({ nodes: [terminal] })
+    const view = renderSpaces(harness)
+
+    await act(async () => {
+      view.result.current.selection.setNodeIds([terminal.id])
+      view.result.current.spacesApi.createSpaceFromSelectedNodes()
+    })
+
+    expect(harness.readStoreDocument().spaces).toEqual([])
+    expect(onShowMessage).toHaveBeenCalledWith('messages.terminalSpaceDirectoryMismatch', 'warning')
+  })
+})
