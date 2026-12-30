@@ -7,6 +7,7 @@ import type { ShowWorkspaceCanvasMessage } from '../types'
 import { applyDirectoryExpectationForDrop, computeBoundingRect } from './useSpaceOwnership.helpers'
 import {
   buildDraggedNodesForTarget,
+  collectNodeIdsChangingSpace,
   reassignNodesAcrossSpaces,
   resolveSpaceAtPoint as resolveSpaceAtPointFromHelpers,
 } from './useSpaceOwnership.drop.helpers'
@@ -156,10 +157,15 @@ export function useWorkspaceCanvasApplyOwnershipForDrop({
         nodeIds,
         targetSpaceId,
       })
+      const nodeIdsChangingSpace = collectNodeIdsChangingSpace({
+        spaces: committedSpaces,
+        nodeIds,
+        targetSpaceId,
+      })
 
-      if (hasOwnershipChange) {
+      if (nodeIdsChangingSpace.length > 0) {
         const validationError = validateSpaceTransfer(
-          nodeIds,
+          nodeIdsChangingSpace,
           reactFlow.getNodes(),
           targetSpace,
           workspacePath,
@@ -308,7 +314,12 @@ export function useWorkspaceCanvasApplyOwnershipForDrop({
         }
       })
 
-      applyDirectoryExpectationForDrop({ nodeIds, targetSpace, workspacePath, updateNodes })
+      applyDirectoryExpectationForDrop({
+        nodeIds: nodeIdsChangingSpace,
+        targetSpace,
+        workspacePath,
+        updateNodes,
+      })
 
       // The drop flushes once, at its end, after the directory write, the last synchronous write
       // of the drop, and whatever that write did: it is not the flush of one write.

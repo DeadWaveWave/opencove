@@ -4,7 +4,10 @@ import type { TranslateFn } from '@app/renderer/i18n'
 import { resolveSpaceWorkingDirectory } from '@contexts/space/application/resolveSpaceWorkingDirectory'
 import type { TerminalNodeData, WorkspaceSpaceRect, WorkspaceSpaceState } from '../../../types'
 import { computeBoundingRect } from './useSpaceOwnership.helpers'
-import { resolveSpaceAtPoint as resolveSpaceAtPointFromHelpers } from './useSpaceOwnership.drop.helpers'
+import {
+  collectNodeIdsChangingSpace,
+  resolveSpaceAtPoint as resolveSpaceAtPointFromHelpers,
+} from './useSpaceOwnership.drop.helpers'
 import {
   useCanvasShown,
   useCanvasUiCommands,
@@ -134,11 +137,15 @@ export function useWorkspaceCanvasSpaceOwnershipWorktreeWarning({
       }
 
       const normalizedTargetDirectory = normalizeComparablePath(targetDirectory)
-      const movedNodeIds: string[] = []
+      const nodeIdsChangingSpace = collectNodeIdsChangingSpace({
+        spaces: readDocument().spaces,
+        nodeIds: draggedNodeIds,
+        targetSpaceId: targetSpace?.id ?? null,
+      })
       let agentCount = 0
       let terminalCount = 0
 
-      for (const nodeId of draggedNodeIds) {
+      for (const nodeId of nodeIdsChangingSpace) {
         const node = reactFlow.getNode(nodeId) ?? fallbackNodeById.get(nodeId)
         if (!node) {
           continue
@@ -151,7 +158,6 @@ export function useWorkspaceCanvasSpaceOwnershipWorktreeWarning({
             normalizeComparablePath(expectedDirectory) !== normalizedTargetDirectory &&
             normalizeComparablePath(executionDirectory) !== normalizedTargetDirectory
           ) {
-            movedNodeIds.push(nodeId)
             agentCount += 1
           }
           continue
@@ -170,13 +176,12 @@ export function useWorkspaceCanvasSpaceOwnershipWorktreeWarning({
             normalizeComparablePath(expectedDirectory) !== normalizedTargetDirectory &&
             normalizeComparablePath(executionDirectory) !== normalizedTargetDirectory
           ) {
-            movedNodeIds.push(nodeId)
             terminalCount += 1
           }
         }
       }
 
-      if (movedNodeIds.length === 0 || agentCount + terminalCount === 0) {
+      if (agentCount + terminalCount === 0) {
         return false
       }
 
