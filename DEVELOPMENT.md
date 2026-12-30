@@ -191,7 +191,7 @@
 - **持久化与迁移、启动/退出恢复、IPC/认证、Worker 所有权与生命周期变更**：新增或加强 contract/integration 覆盖，并运行已有真实边界/恢复旅程，不能仅以普通冒烟通过代替。共享窗口几何或依赖/构建变更也须选择对应回归层。睡眠、窗口焦点和测试夹具导致的失败按环境问题定位，不用重试或放宽断言掩盖。
 - **一次代码版本的一组定向 E2E 只构建一次**；代码改动后重新构建。本地快速通过不代表完整回归通过，汇报必须分别列出通过、跳过与尚未执行的范围。
 - **E2E 用例预算**：新增/重命名须执行 `pnpm e2e:budget:update --reason "Desktop: 所需边界和独有断言"`（也可用 `browser:` / `native:`），删除后执行 `pnpm e2e:budget:update`。稳定 ID 为 spec 文件 + 完整标题路径；平台条件用 `test.skip`，不要按 OS 隐藏声明。
-- **E2E 用例不能假定本机只有自己一个 app**：Ubuntu 分片以两个 worker 运行。不监听固定端口，产物写到 `testInfo.outputPath()` 或 `mkdtemp` 目录，不写固定路径。
+- **E2E 用例不能假定本机只有自己一个 app**：Ubuntu 分片以两个 worker 运行。不监听固定端口，也不先占一个端口、释放后再绑定（Worker 用端口 0 启动，从连接文件读端口；启动前就要地址时用 `createDeferredLoopbackForwarder`），产物写到 `testInfo.outputPath()` 或 `mkdtemp` 目录，不写固定路径。
 - **新增 CI job**：PR job 必须加入 `pr-checks` 的 `needs`；需要浏览器的 Ubuntu job 使用 `.github/actions/install-playwright-browsers`。
 
 CI 的 job 组成、分片规划、容量重跑、`ci-red`、nightly 与发布 smoke 的完整规则见 [CI 运行规则](docs/development/CI_AND_E2E_NOTES.md#ci-运行规则)；只有修改 workflow、`scripts/` 下的 CI 脚本或处理 CI 故障时才需要读。
