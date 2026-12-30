@@ -75,6 +75,30 @@ describe('ratchet guard wiring', () => {
     expect(mentions(REMOVED_FLAG)).toMatchObject({ status: 1, stdout: '', stderr: '' })
   })
 
+  it('skips only the description step, and only for a pull request that Dependabot opened', async () => {
+    const workflow = await readFile(
+      resolve(rootDir, '.github/workflows/pr-template-check.yml'),
+      'utf8',
+    )
+    const conditions = Object.fromEntries(
+      workflow
+        .split(/^ {6}- name: /m)
+        .slice(1)
+        .map(step => [step.split('\n')[0], /^ {8}if: (.+)$/m.exec(step)?.[1] ?? null]),
+    )
+
+    // Dependabot writes its own description. The author, not the actor: a person who re-runs the
+    // check of a Dependabot pull request must not bring the failure back.
+    expect(conditions).toEqual({
+      Checkout: null,
+      'Make sure the base and head commits are available': null,
+      'Setup Node.js': null,
+      'Validate PR description template':
+        "github.event.pull_request.user.login != 'dependabot[bot]'",
+      'Check the co-change index reproduces': '${{ !cancelled() }}',
+    })
+  })
+
   it('runs the description check with full history and hands the rises to the validator', async () => {
     const workflow = await readFile(
       resolve(rootDir, '.github/workflows/pr-template-check.yml'),
