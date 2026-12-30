@@ -18,8 +18,12 @@ image delivery. Windows Alt+V is normalized only for an identified supported
 provider. Unidentified shells retain their Alt+V behavior. An image pasted with
 Cmd+V into an unidentified macOS terminal emits Ctrl+V, which OMP accepts.
 
-Clipboard reads preserve paste order, and late results cannot write after the
-terminal session has been disposed. No image files or new durable state are
+User input reaches the PTY in the order of the gestures. A clipboard read is asynchronous,
+so a paste takes its place in `terminalInputOrder.ts` when the shortcut is pressed, and later
+pastes, keys and mouse input wait behind it. Automatic terminal replies do not wait. A read that
+takes longer than 2 seconds, such as a browser waiting for a permission answer, gives its place
+up; its text is then delivered when it arrives. Closing the terminal session drops an unfinished
+paste together with the input behind it. No image files or new durable state are
 created. Browser clients retain text-only paste: the remote provider cannot read
 the browser machine's native clipboard. Remote desktop sessions likewise cannot
 attach local images through a native provider shortcut; file transfer is separate.

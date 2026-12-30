@@ -247,15 +247,14 @@ export async function pasteTextFromClipboard({
   readClipboardText?: () => Promise<string> | string
 }): Promise<void> {
   const text = await readClipboardText()
-  if (text.length === 0) {
-    return
+  if (text.length > 0) {
+    writePastePayload(formatTerminalPaste(text, isBracketedPasteMode()))
   }
+}
 
+export function formatTerminalPaste(text: string, isBracketedPasteMode: boolean): string {
   const normalizedText = text.replace(/\r?\n/g, '\r')
-  const payload = isBracketedPasteMode()
-    ? `\u001b[200~${normalizedText}\u001b[201~`
-    : normalizedText
-  writePastePayload(payload)
+  return isBracketedPasteMode ? `\u001b[200~${normalizedText}\u001b[201~` : normalizedText
 }
 
 export function handleTerminalCustomKeyEvent({

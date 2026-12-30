@@ -6,6 +6,7 @@ import { isAutomaticTerminalReply } from './inputClassification'
 import { createTerminalInputModeTracker } from './terminalInputModes'
 import { hasRecentTerminalUserInteraction } from './userInteractionWindow'
 import { createTerminalClipboardHandler } from './terminalClipboard'
+import { createTerminalInputOrder } from './terminalInputOrder'
 import { onTerminalLiveInput } from './terminalReplayGate'
 
 export interface RuntimeTerminalInputBridge {
@@ -95,6 +96,16 @@ export function createRuntimeTerminalInputBridge({
       throw error
     }
   })
+
+  const inputOrder = createTerminalInputOrder()
+  const deliverInOrder = (data: string, deliver: () => void): void => {
+    // A program that asked the terminal a question must not wait for the user's clipboard.
+    if (isAutomaticTerminalReply(data)) {
+      deliver()
+      return
+    }
+    inputOrder.push(deliver)
+  }
 
   let isBufferedUserInputGateOpen = !shouldGateInitialUserInput
   let shouldForwardTerminalData = false
@@ -228,13 +239,17 @@ export function createRuntimeTerminalInputBridge({
     write: forwardUtf8UserInput,
     isBracketedPasteMode: inputModeTracker.isBracketedPasteMode,
     isDisposed: () => isDisposed,
+    inputOrder,
   })
   terminal.attachCustomKeyEventHandler(event =>
     handleClipboard(event)
       ? false
       : handleTerminalCustomKeyEvent({
           event,
-          ptyWriteQueue,
+          ptyWriteQueue: {
+            enqueue: data => inputOrder.push(() => ptyWriteQueue.enqueue(data)),
+            flush: () => inputOrder.push(ptyWriteQueue.flush),
+          },
           terminal,
           isBracketedPasteMode: inputModeTracker.isBracketedPasteMode,
           writePastePayload: forwardUtf8UserInput,
@@ -258,7 +273,7 @@ export function createRuntimeTerminalInputBridge({
       })
     }
 
-    forwardUtf8UserInput(data)
+    deliverInOrder(data, () => forwardUtf8UserInput(data))
   }
 
   const handleTerminalBinary = (data: string): void => {
@@ -277,6 +292,10 @@ export function createRuntimeTerminalInputBridge({
       })
     }
 
+    deliverInOrder(data, () => forwardBinaryUserInput(data))
+  }
+
+  const forwardBinaryUserInput = (data: string): void => {
     if (!isBufferedUserInputGateOpen) {
       if (forwardAutomaticTerminalReply(data, 'binary')) {
         return
@@ -355,6 +374,7 @@ export function createRuntimeTerminalInputBridge({
     dispose: () => {
       isDisposed = true
       inputDisposable.dispose()
+      inputOrder.dispose()
       ptyWriteQueue.dispose()
     },
   }
