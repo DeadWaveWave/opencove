@@ -1,0 +1,617 @@
+plugin.command.run
+  {commandId:"select",context:{projectId:"project-1",spaceId:"space-1",surface:"commandCenter"},expectedRevision:"revision-1",expectedRuntimeGeneration:1,nodeId:"node-1",params:{a:[1,null]},pluginId:" sample ",projectId:"project-1",viewId:"view-1"}
+  = {anchor:undefined,commandId:"select",context:{projectId:"project-1",spaceId:"space-1",surface:"commandCenter"},expectedRevision:"revision-1",expectedRuntimeGeneration:1,nodeId:"node-1",params:{a:[1,null]},pluginId:"sample",projectId:"project-1",spaceId:undefined,viewId:"view-1"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: plugin.operation_failed
+    (root) | extra field | own __proto__ -> refused: plugin.operation_failed
+    pluginId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    pluginId | "-flag" -> pluginId: "-flag"
+    pluginId | " hello " -> pluginId: "hello"
+    projectId | missing | undefined -> projectId: undefined
+    projectId | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    projectId | "-flag" -> projectId: "-flag"
+    projectId | " hello " -> projectId: "hello"
+    nodeId | missing | undefined -> nodeId: undefined
+    nodeId | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    nodeId | "-flag" -> nodeId: "-flag"
+    nodeId | " hello " -> nodeId: "hello"
+    commandId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    commandId | "-flag" -> commandId: "-flag"
+    commandId | " hello " -> commandId: "hello"
+    params | missing | undefined | null -> params: null
+    params | false -> params: false
+    params | true -> params: true
+    params | 0 -> params: 0
+    params | -1 -> params: -1
+    params | 1.5 -> params: 1.5
+    params | NaN | 1e400 -> refused: plugin.operation_failed
+    params | "" -> params: ""
+    params | " " -> params: " "
+    params | "\t\n" -> params: "\t\n"
+    params | "-flag" -> params: "-flag"
+    params | " hello " -> params: " hello "
+    params | long -> params: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    params | [] -> params: []
+    params | ["a",1," b ",""] -> params: ["a",1," b ",""]
+    params | deep -> params: [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[… 1001 chars, sha256 bcceb0294795
+    params | {} -> params: {}
+    params | extra field -> params: {a:[1,null],extraField:1}
+    params | own __proto__ -> params: {__proto__:{nodeId:"node-1"},a:[1,null]}
+    params.a | missing -> params: {}
+    params.a | undefined | NaN | 1e400 -> refused: plugin.operation_failed
+    params.a | null -> params: {a:null}
+    params.a | false -> params: {a:false}
+    params.a | true -> params: {a:true}
+    params.a | 0 -> params: {a:0}
+    params.a | -1 -> params: {a:-1}
+    params.a | 1.5 -> params: {a:1.5}
+    params.a | "" -> params: {a:""}
+    params.a | " " -> params: {a:" "}
+    params.a | "\t\n" -> params: {a:"\t\n"}
+    params.a | "-flag" -> params: {a:"-flag"}
+    params.a | " hello " -> params: {a:" hello "}
+    params.a | long -> params: {a:"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100006 chars, sha256 a31ebdfd9aab
+    params.a | [] -> params: {a:[]}
+    params.a | ["a",1," b ",""] -> params: {a:["a",1," b ",""]}
+    params.a | deep -> params: {a:[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[… 1005 chars, sha256 13b44896d6af
+    params.a | {} -> params: {a:{}}
+    params.a.0 | null -> params: {a:[null,null]}
+    params.a.0 | 0 -> params: {a:[0,null]}
+    params.a.0 | "" -> params: {a:["",null]}
+    params.a.0 | " " -> params: {a:[" ",null]}
+    params.a.0 | " hello " -> params: {a:[" hello ",null]}
+    params.a.0 | {} -> params: {a:[{},null]}
+    viewId | missing | undefined -> viewId: undefined
+    viewId | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    viewId | "-flag" -> viewId: "-flag"
+    viewId | " hello " -> viewId: "hello"
+    context | missing | undefined -> context: undefined
+    context | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | extra field | own __proto__ -> refused: plugin.operation_failed
+    context.surface | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    context.projectId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    context.projectId | "-flag" -> context: {projectId:"-flag",spaceId:"space-1",surface:"commandCenter"}
+    context.projectId | " hello " -> context: {projectId:"hello",spaceId:"space-1",surface:"commandCenter"}
+    context.spaceId | missing | undefined -> context: {projectId:"project-1",surface:"commandCenter"}
+    context.spaceId | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    context.spaceId | "-flag" -> context: {projectId:"project-1",spaceId:"-flag",surface:"commandCenter"}
+    context.spaceId | " hello " -> context: {projectId:"project-1",spaceId:"hello",surface:"commandCenter"}
+    expectedRevision | missing | undefined -> expectedRevision: undefined
+    expectedRevision | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    expectedRevision | "-flag" -> expectedRevision: "-flag"
+    expectedRevision | " hello " -> expectedRevision: "hello"
+    expectedRuntimeGeneration | missing | undefined -> expectedRuntimeGeneration: undefined
+    expectedRuntimeGeneration | null -> expectedRuntimeGeneration: null
+    expectedRuntimeGeneration | false -> expectedRuntimeGeneration: false
+    expectedRuntimeGeneration | true -> expectedRuntimeGeneration: true
+    expectedRuntimeGeneration | 0 -> expectedRuntimeGeneration: 0
+    expectedRuntimeGeneration | -1 -> expectedRuntimeGeneration: -1
+    expectedRuntimeGeneration | 1.5 -> expectedRuntimeGeneration: 1.5
+    expectedRuntimeGeneration | NaN -> expectedRuntimeGeneration: NaN
+    expectedRuntimeGeneration | 1e400 -> expectedRuntimeGeneration: Infinity
+    expectedRuntimeGeneration | "" -> expectedRuntimeGeneration: ""
+    expectedRuntimeGeneration | " " -> expectedRuntimeGeneration: " "
+    expectedRuntimeGeneration | "\t\n" -> expectedRuntimeGeneration: "\t\n"
+    expectedRuntimeGeneration | "-flag" -> expectedRuntimeGeneration: "-flag"
+    expectedRuntimeGeneration | " hello " -> expectedRuntimeGeneration: " hello "
+    expectedRuntimeGeneration | long -> expectedRuntimeGeneration: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    expectedRuntimeGeneration | [] -> expectedRuntimeGeneration: []
+    expectedRuntimeGeneration | ["a",1," b ",""] -> expectedRuntimeGeneration: ["a",1," b ",""]
+    expectedRuntimeGeneration | deep -> expectedRuntimeGeneration: [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[… 1001 chars, sha256 bcceb0294795
+    expectedRuntimeGeneration | {} -> expectedRuntimeGeneration: {}
+    (also) | surface as a list | params not JSON -> refused: plugin.operation_failed
+    (also) | node context -> {anchor:undefined,commandId:"select",con… 263 chars, sha256 fc03cb861c94
+
+plugin.details
+  {pluginId:"sample"}
+  = {pluginId:"sample"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: plugin.operation_failed
+    (root) | extra field | own __proto__ -> same
+    pluginId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    pluginId | "-flag" -> pluginId: "-flag"
+    pluginId | " hello " -> pluginId: "hello"
+
+plugin.discover
+  {query:""}
+  = ""
+    (payload) | undefined | null | {} -> ""
+    (payload) | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | own __proto__ only -> refused: plugin.operation_failed
+    (root) | extra field | own __proto__ -> refused: plugin.operation_failed
+    query | missing | undefined | "" -> ""
+    query | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    query | "-flag" -> "-flag"
+    query | " hello " -> "hello"
+  null
+  = ""
+
+plugin.git.apply
+  {candidateId:"candidate"}
+  = "candidate"
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: plugin.operation_failed
+    (root) | extra field | own __proto__ -> refused: plugin.operation_failed
+    candidateId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    candidateId | "-flag" -> "-flag"
+    candidateId | " hello " -> "hello"
+
+plugin.git.check
+  {pluginId:"sample",ref:"main"}
+  = {pluginId:"sample",ref:"main"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: plugin.operation_failed
+    (root) | extra field | own __proto__ -> refused: plugin.operation_failed
+    pluginId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    pluginId | "-flag" -> pluginId: "-flag"
+    pluginId | " hello " -> pluginId: "hello"
+    ref | missing | undefined -> ref: undefined
+    ref | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    ref | " hello " -> ref: "hello"
+
+plugin.git.install
+  {build:{kind:"pnpm",outputDirectory:"dist",script:"build"},directory:".",ref:"main",repository:"https://github.com/example/plugin.git"}
+  = {build:{kind:"pnpm",outputDirectory:"dist",script:"build"},directory:".",ref:"main",repository:"https://github.com/example/plugin.git"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: plugin.operation_failed
+    (root) | extra field | own __proto__ -> refused: plugin.operation_failed
+    repository | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    ref | missing | undefined -> ref: undefined
+    ref | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    ref | " hello " -> ref: "hello"
+    directory | missing | undefined -> same
+    directory | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    directory | "-flag" -> directory: "-flag"
+    directory | " hello " -> directory: "hello"
+    build | missing | undefined -> build: {kind:"none"}
+    build | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | extra field | own __proto__ -> refused: plugin.operation_failed
+    build.kind | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    build.script | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    build.script | " hello " -> build: {kind:"pnpm",outputDirectory:"dist",script:"hello"}
+    build.outputDirectory | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    build.outputDirectory | "-flag" -> build: {kind:"pnpm",outputDirectory:"-flag",script:"build"}
+    build.outputDirectory | " hello " -> build: {kind:"pnpm",outputDirectory:"hello",script:"build"}
+    (also) | local repository -> {build:{kind:"none"},directory:".",ref:undefined,repository:"/repo/local plugin"}
+
+plugin.git.update
+  {pluginId:"sample",ref:"main"}
+  = {pluginId:"sample",ref:"main"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: plugin.operation_failed
+    (root) | extra field | own __proto__ -> refused: plugin.operation_failed
+    pluginId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    pluginId | "-flag" -> pluginId: "-flag"
+    pluginId | " hello " -> pluginId: "hello"
+    ref | missing | undefined -> ref: undefined
+    ref | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    ref | " hello " -> ref: "hello"
+
+plugin.host.request
+  {operation:"canvas.list",payload:{a:[1]},viewId:"view-1"}
+  = {operation:"canvas.list",payload:{a:[1]},viewId:"view-1"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: plugin.operation_failed
+    (root) | extra field | own __proto__ -> refused: plugin.operation_failed
+    viewId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    viewId | "-flag" -> viewId: "-flag"
+    viewId | " hello " -> viewId: "hello"
+    operation | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    operation | "-flag" -> operation: "-flag"
+    operation | " hello " -> operation: "hello"
+    payload | missing | undefined | null -> payload: null
+    payload | false -> payload: false
+    payload | true -> payload: true
+    payload | 0 -> payload: 0
+    payload | -1 -> payload: -1
+    payload | 1.5 -> payload: 1.5
+    payload | NaN | 1e400 -> refused: plugin.operation_failed
+    payload | "" -> payload: ""
+    payload | " " -> payload: " "
+    payload | "\t\n" -> payload: "\t\n"
+    payload | "-flag" -> payload: "-flag"
+    payload | " hello " -> payload: " hello "
+    payload | long -> payload: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    payload | [] -> payload: []
+    payload | ["a",1," b ",""] -> payload: ["a",1," b ",""]
+    payload | deep -> payload: [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[… 1001 chars, sha256 bcceb0294795
+    payload | {} -> payload: {}
+    payload | extra field -> payload: {a:[1],extraField:1}
+    payload | own __proto__ -> payload: {__proto__:{nodeId:"node-1"},a:[1]}
+    payload.a | missing -> payload: {}
+    payload.a | undefined | NaN | 1e400 -> refused: plugin.operation_failed
+    payload.a | null -> payload: {a:null}
+    payload.a | false -> payload: {a:false}
+    payload.a | true -> payload: {a:true}
+    payload.a | 0 -> payload: {a:0}
+    payload.a | -1 -> payload: {a:-1}
+    payload.a | 1.5 -> payload: {a:1.5}
+    payload.a | "" -> payload: {a:""}
+    payload.a | " " -> payload: {a:" "}
+    payload.a | "\t\n" -> payload: {a:"\t\n"}
+    payload.a | "-flag" -> payload: {a:"-flag"}
+    payload.a | " hello " -> payload: {a:" hello "}
+    payload.a | long -> payload: {a:"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100006 chars, sha256 a31ebdfd9aab
+    payload.a | [] -> payload: {a:[]}
+    payload.a | ["a",1," b ",""] -> payload: {a:["a",1," b ",""]}
+    payload.a | deep -> payload: {a:[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[… 1005 chars, sha256 13b44896d6af
+    payload.a | {} -> payload: {a:{}}
+    payload.a.0 | null -> payload: {a:[null]}
+    payload.a.0 | 0 -> payload: {a:[0]}
+    payload.a.0 | "" -> payload: {a:[""]}
+    payload.a.0 | " " -> payload: {a:[" "]}
+    payload.a.0 | " hello " -> payload: {a:[" hello "]}
+    payload.a.0 | {} -> payload: {a:[{}]}
+
+plugin.install
+  {directory:"/repo/plugin"}
+  = {directory:"/repo/plugin"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: plugin.operation_failed
+    (root) | extra field | own __proto__ -> same
+    directory | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    directory | "-flag" -> directory: "-flag"
+    directory | " hello " -> directory: "hello"
+
+plugin.invoke
+  {method:"run",params:{a:[1]},viewId:"view-1"}
+  = {method:"run",params:{a:[1]},viewId:"view-1"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: plugin.operation_failed
+    (root) | extra field | own __proto__ -> same
+    viewId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    viewId | "-flag" -> viewId: "-flag"
+    viewId | " hello " -> viewId: "hello"
+    method | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    method | "-flag" -> method: "-flag"
+    method | " hello " -> method: "hello"
+    params | missing | undefined | null | NaN | 1e400 -> params: null
+    params | false -> params: false
+    params | true -> params: true
+    params | 0 -> params: 0
+    params | -1 -> params: -1
+    params | 1.5 -> params: 1.5
+    params | "" -> params: ""
+    params | " " -> params: " "
+    params | "\t\n" -> params: "\t\n"
+    params | "-flag" -> params: "-flag"
+    params | " hello " -> params: " hello "
+    params | long -> params: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    params | [] -> params: []
+    params | ["a",1," b ",""] -> params: ["a",1," b ",""]
+    params | deep -> params: [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[… 1001 chars, sha256 bcceb0294795
+    params | {} -> params: {}
+    params | extra field -> params: {a:[1],extraField:1}
+    params | own __proto__ -> params: {__proto__:{nodeId:"node-1"},a:[1]}
+    params.a | missing | undefined -> params: {}
+    params.a | null | NaN | 1e400 -> params: {a:null}
+    params.a | false -> params: {a:false}
+    params.a | true -> params: {a:true}
+    params.a | 0 -> params: {a:0}
+    params.a | -1 -> params: {a:-1}
+    params.a | 1.5 -> params: {a:1.5}
+    params.a | "" -> params: {a:""}
+    params.a | " " -> params: {a:" "}
+    params.a | "\t\n" -> params: {a:"\t\n"}
+    params.a | "-flag" -> params: {a:"-flag"}
+    params.a | " hello " -> params: {a:" hello "}
+    params.a | long -> params: {a:"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100006 chars, sha256 a31ebdfd9aab
+    params.a | [] -> params: {a:[]}
+    params.a | ["a",1," b ",""] -> params: {a:["a",1," b ",""]}
+    params.a | deep -> params: {a:[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[… 1005 chars, sha256 13b44896d6af
+    params.a | {} -> params: {a:{}}
+    params.a.0 | null -> params: {a:[null]}
+    params.a.0 | 0 -> params: {a:[0]}
+    params.a.0 | "" -> params: {a:[""]}
+    params.a.0 | " " -> params: {a:[" "]}
+    params.a.0 | " hello " -> params: {a:[" hello "]}
+    params.a.0 | {} -> params: {a:[{}]}
+
+plugin.list
+  null
+  = null
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> null
+
+plugin.preferences.get
+  {pluginId:"sample"}
+  = {id:"sample",key:"",value:undefined}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (root) | extra field | own __proto__ -> refused: common.invalid_input
+    pluginId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    pluginId | "-flag" -> id: "-flag"
+    pluginId | " hello " -> id: "hello"
+
+plugin.preferences.set
+  {key:"theme",pluginId:"sample",value:"dark"}
+  = {id:"sample",key:"theme",value:"dark"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (root) | extra field | own __proto__ -> refused: common.invalid_input
+    pluginId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    pluginId | "-flag" -> id: "-flag"
+    pluginId | " hello " -> id: "hello"
+    key | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    key | "-flag" -> key: "-flag"
+    key | " hello " -> key: "hello"
+    value | missing | undefined -> value: undefined
+    value | null -> value: null
+    value | false -> value: false
+    value | true -> value: true
+    value | 0 -> value: 0
+    value | -1 -> value: -1
+    value | 1.5 -> value: 1.5
+    value | NaN -> value: NaN
+    value | 1e400 -> value: Infinity
+    value | "" -> value: ""
+    value | " " -> value: " "
+    value | "\t\n" -> value: "\t\n"
+    value | "-flag" -> value: "-flag"
+    value | " hello " -> value: " hello "
+    value | long -> value: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    value | [] -> value: []
+    value | ["a",1," b ",""] -> value: ["a",1," b ",""]
+    value | deep -> value: [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[… 1001 chars, sha256 bcceb0294795
+    value | {} -> value: {}
+
+plugin.reload
+  {pluginId:"sample"}
+  = {pluginId:"sample"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: plugin.operation_failed
+    (root) | extra field | own __proto__ -> same
+    pluginId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    pluginId | "-flag" -> pluginId: "-flag"
+    pluginId | " hello " -> pluginId: "hello"
+
+plugin.repository.details
+  {repository:"owner/repo"}
+  = "owner/repo"
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: plugin.operation_failed
+    (root) | extra field | own __proto__ -> refused: plugin.operation_failed
+    repository | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    repository | "-flag" -> "-flag"
+    repository | " hello " -> "hello"
+
+plugin.rollback
+  {pluginId:"sample",revision:"revision-1"}
+  = {pluginId:"sample",revision:"revision-1"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: plugin.operation_failed
+    (root) | extra field | own __proto__ -> refused: plugin.operation_failed
+    pluginId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    pluginId | "-flag" -> pluginId: "-flag"
+    pluginId | " hello " -> pluginId: "hello"
+    revision | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    revision | "-flag" -> revision: "-flag"
+    revision | " hello " -> revision: "hello"
+
+plugin.setEnabled
+  {enabled:false,pluginId:"sample"}
+  = {enabled:false,pluginId:"sample"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: plugin.operation_failed
+    (root) | extra field | own __proto__ -> same
+    pluginId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    pluginId | "-flag" -> pluginId: "-flag"
+    pluginId | " hello " -> pluginId: "hello"
+    enabled | missing | undefined | null | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    enabled | false -> same
+    enabled | true -> enabled: true
+
+plugin.sidebar.items
+  {expectedRevision:"revision-1",expectedRuntimeGeneration:1,pluginId:"sample",projectId:"project-1",sectionId:"section-1"}
+  = {expectedRevision:"revision-1",expectedRuntimeGeneration:1,pluginId:"sample",projectId:"project-1",sectionId:"section-1"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: plugin.operation_failed
+    (root) | extra field | own __proto__ -> refused: plugin.operation_failed
+    pluginId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    pluginId | "-flag" -> pluginId: "-flag"
+    pluginId | " hello " -> pluginId: "hello"
+    sectionId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    sectionId | "-flag" -> sectionId: "-flag"
+    sectionId | " hello " -> sectionId: "hello"
+    projectId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    projectId | "-flag" -> projectId: "-flag"
+    projectId | " hello " -> projectId: "hello"
+    expectedRevision | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    expectedRevision | "-flag" -> expectedRevision: "-flag"
+    expectedRevision | " hello " -> expectedRevision: "hello"
+    expectedRuntimeGeneration | missing | undefined | null | false | true | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    expectedRuntimeGeneration | 0 -> expectedRuntimeGeneration: 0
+    expectedRuntimeGeneration | -1 -> expectedRuntimeGeneration: -1
+
+plugin.skill.get
+  {pluginId:"sample",skillId:"review"}
+  = {pluginId:"sample",skillId:"review"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: plugin.operation_failed
+    (root) | extra field | own __proto__ -> refused: plugin.operation_failed
+    pluginId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    pluginId | "-flag" -> pluginId: "-flag"
+    pluginId | " hello " -> pluginId: "hello"
+    skillId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    skillId | "-flag" -> skillId: "-flag"
+    skillId | " hello " -> skillId: "hello"
+
+plugin.source
+  {pluginId:"sample"}
+  = "sample"
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: plugin.operation_failed
+    (root) | extra field | own __proto__ -> refused: plugin.operation_failed
+    pluginId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    pluginId | "-flag" -> "-flag"
+    pluginId | " hello " -> "hello"
+
+plugin.storage.get
+  {key:"key-1",value:true,viewId:"view-1"}
+  = {key:"key-1",value:true,viewId:"view-1"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: plugin.operation_failed
+    (root) | extra field | own __proto__ -> same
+    viewId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    viewId | "-flag" -> viewId: "-flag"
+    viewId | " hello " -> viewId: "hello"
+    key | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    key | " hello " -> key: "hello"
+    value | missing | undefined -> value: undefined
+    value | null -> value: null
+    value | false -> value: false
+    value | true -> same
+    value | 0 -> value: 0
+    value | -1 -> value: -1
+    value | 1.5 -> value: 1.5
+    value | NaN -> value: NaN
+    value | 1e400 -> value: Infinity
+    value | "" -> value: ""
+    value | " " -> value: " "
+    value | "\t\n" -> value: "\t\n"
+    value | "-flag" -> value: "-flag"
+    value | " hello " -> value: " hello "
+    value | long -> value: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    value | [] -> value: []
+    value | ["a",1," b ",""] -> value: ["a",1," b ",""]
+    value | deep -> value: [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[… 1001 chars, sha256 bcceb0294795
+    value | {} -> value: {}
+
+plugin.storage.set
+  {key:"key-1",value:true,viewId:"view-1"}
+  = {key:"key-1",value:true,viewId:"view-1"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: plugin.operation_failed
+    (root) | extra field | own __proto__ -> same
+    viewId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    viewId | "-flag" -> viewId: "-flag"
+    viewId | " hello " -> viewId: "hello"
+    key | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    key | " hello " -> key: "hello"
+    value | missing | undefined | null | NaN | 1e400 -> value: null
+    value | false -> value: false
+    value | true -> same
+    value | 0 -> value: 0
+    value | -1 -> value: -1
+    value | 1.5 -> value: 1.5
+    value | "" -> value: ""
+    value | " " -> value: " "
+    value | "\t\n" -> value: "\t\n"
+    value | "-flag" -> value: "-flag"
+    value | " hello " -> value: " hello "
+    value | long -> value: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    value | [] -> value: []
+    value | ["a",1," b ",""] -> value: ["a",1," b ",""]
+    value | deep -> value: [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[… 1001 chars, sha256 bcceb0294795
+    value | {} -> value: {}
+
+plugin.uninstall
+  {pluginId:"sample"}
+  = {pluginId:"sample"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: plugin.operation_failed
+    (root) | extra field | own __proto__ -> same
+    pluginId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    pluginId | "-flag" -> pluginId: "-flag"
+    pluginId | " hello " -> pluginId: "hello"
+
+plugin.view.close
+  {viewId:"view-1"}
+  = {viewId:"view-1"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: plugin.operation_failed
+    (root) | extra field | own __proto__ -> same
+    viewId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    viewId | "-flag" -> viewId: "-flag"
+    viewId | " hello " -> viewId: "hello"
+
+plugin.view.open
+  {directoryPath:"/repo",nodeId:"node-1",pluginId:"sample",preview:true,workspaceId:"project-1"}
+  = {directoryPath:"/repo",nodeId:"node-1",pluginId:"sample",preview:true,workspaceId:"project-1"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: plugin.operation_failed
+    (root) | extra field | own __proto__ -> same
+    pluginId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    pluginId | "-flag" -> pluginId: "-flag"
+    pluginId | " hello " -> pluginId: "hello"
+    nodeId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    nodeId | "-flag" -> nodeId: "-flag"
+    nodeId | " hello " -> nodeId: "hello"
+    workspaceId | missing | undefined | null -> workspaceId: null
+    workspaceId | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    workspaceId | "-flag" -> workspaceId: "-flag"
+    workspaceId | " hello " -> workspaceId: "hello"
+    directoryPath | missing | undefined | null -> directoryPath: null
+    directoryPath | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    directoryPath | "-flag" -> directoryPath: "-flag"
+    directoryPath | " hello " -> directoryPath: "hello"
+    preview | missing | undefined | false -> preview: false
+    preview | null | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    preview | true -> same
+
+plugin.view.preferences.get
+  {viewId:"view-1"}
+  = {id:"view-1",key:"",value:undefined}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (root) | extra field | own __proto__ -> refused: common.invalid_input
+    viewId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    viewId | "-flag" -> id: "-flag"
+    viewId | " hello " -> id: "hello"
+
+plugin.view.preferences.set
+  {key:"theme",value:"dark",viewId:"view-1"}
+  = {id:"view-1",key:"theme",value:"dark"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (root) | extra field | own __proto__ -> refused: common.invalid_input
+    viewId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    viewId | "-flag" -> id: "-flag"
+    viewId | " hello " -> id: "hello"
+    key | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    key | "-flag" -> key: "-flag"
+    key | " hello " -> key: "hello"
+    value | missing | undefined -> value: undefined
+    value | null -> value: null
+    value | false -> value: false
+    value | true -> value: true
+    value | 0 -> value: 0
+    value | -1 -> value: -1
+    value | 1.5 -> value: 1.5
+    value | NaN -> value: NaN
+    value | 1e400 -> value: Infinity
+    value | "" -> value: ""
+    value | " " -> value: " "
+    value | "\t\n" -> value: "\t\n"
+    value | "-flag" -> value: "-flag"
+    value | " hello " -> value: " hello "
+    value | long -> value: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    value | [] -> value: []
+    value | ["a",1," b ",""] -> value: ["a",1," b ",""]
+    value | deep -> value: [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[… 1001 chars, sha256 bcceb0294795
+    value | {} -> value: {}
+
+plugin.view.setTitle
+  {title:"Title",viewId:"view-1"}
+  = {title:"Title",viewId:"view-1"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: plugin.operation_failed
+    (root) | extra field | own __proto__ -> same
+    viewId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    viewId | "-flag" -> viewId: "-flag"
+    viewId | " hello " -> viewId: "hello"
+    title | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    title | "-flag" -> title: "-flag"
+    title | " hello " -> title: "hello"
+
+plugin.window.list
+  {pluginId:"sample",projectId:"project-1"}
+  = {anchor:undefined,nodeId:undefined,pluginId:"sample",projectId:"project-1",spaceId:undefined}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: plugin.operation_failed
+    (root) | extra field | own __proto__ -> refused: plugin.operation_failed
+    pluginId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    pluginId | "-flag" -> pluginId: "-flag"
+    pluginId | " hello " -> pluginId: "hello"
+    projectId | missing | undefined -> projectId: undefined
+    projectId | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    projectId | "-flag" -> projectId: "-flag"
+    projectId | " hello " -> projectId: "hello"
+
+plugin.window.open
+  {anchor:{x:1,y:2},pluginId:"sample",projectId:"project-1",spaceId:"space-1"}
+  = {anchor:{x:1,y:2},nodeId:undefined,pluginId:"sample",projectId:"project-1",spaceId:"space-1"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: plugin.operation_failed
+    (root) | extra field | own __proto__ -> refused: plugin.operation_failed
+    pluginId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    pluginId | "-flag" -> pluginId: "-flag"
+    pluginId | " hello " -> pluginId: "hello"
+    projectId | missing | undefined -> projectId: undefined
+    projectId | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    projectId | "-flag" -> projectId: "-flag"
+    projectId | " hello " -> projectId: "hello"
+    spaceId | missing | undefined -> spaceId: undefined
+    spaceId | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    spaceId | "-flag" -> spaceId: "-flag"
+    spaceId | " hello " -> spaceId: "hello"
+    anchor | missing | undefined -> anchor: undefined
+    anchor | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    anchor | extra field | own __proto__ -> same
+    anchor.x | missing | undefined | null | false | true | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    anchor.x | 0 -> anchor: {x:0,y:2}
+    anchor.x | -1 -> anchor: {x:-1,y:2}
+    anchor.x | 1.5 -> anchor: {x:1.5,y:2}
+    anchor.y | missing | undefined | null | false | true | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: plugin.operation_failed
+    anchor.y | 0 -> anchor: {x:1,y:0}
+    anchor.y | -1 -> anchor: {x:1,y:-1}
+    anchor.y | 1.5 -> anchor: {x:1,y:1.5}
+    (also) | existing node -> {anchor:undefined,nodeId:"node-1",pluginId:"sample",projectId:undefined,spaceId:undefined}

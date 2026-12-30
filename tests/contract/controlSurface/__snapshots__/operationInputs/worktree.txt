@@ -1,0 +1,52 @@
+worktree.archive
+  {deleteBranch:false,force:true,spaceId:"space-1"}
+  = {deleteBranch:false,force:true,spaceId:"space-1"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (root) | extra field | own __proto__ -> same
+    spaceId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    spaceId | "-flag" -> spaceId: "-flag"
+    spaceId | " hello " -> spaceId: "hello"
+    spaceId | long -> spaceId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    force | missing | undefined | null -> force: null
+    force | false -> force: false
+    force | true -> same
+    force | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    deleteBranch | missing | undefined | null -> deleteBranch: null
+    deleteBranch | false -> same
+    deleteBranch | true -> deleteBranch: true
+    deleteBranch | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+
+worktree.create
+  {base:"main",keepSpaceName:true,name:"feature/test",spaceId:"space-1"}
+  = {base:"main",keepSpaceName:true,name:"feature/test",spaceId:"space-1"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (root) | extra field | own __proto__ -> same
+    spaceId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    spaceId | "-flag" -> spaceId: "-flag"
+    spaceId | " hello " -> spaceId: "hello"
+    spaceId | long -> spaceId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    name | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> name: null
+    name | "-flag" -> name: "-flag"
+    name | " hello " -> name: "hello"
+    name | long -> name: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    base | missing | undefined | null | "" | " " | "\t\n" -> no base
+    base | false | true | 0 | -1 | 1.5 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    base | "-flag" -> base: "-flag"
+    base | " hello " -> base: "hello"
+    base | long -> base: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    keepSpaceName | missing | undefined | null | false -> no keepSpaceName
+    keepSpaceName | true -> same
+    keepSpaceName | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    (also) | existing branch -> {branch:"feature/test",name:null,spaceId:"space-1"}
+    (also) | branch and name -> refused: common.invalid_input
+
+worktree.list
+  {projectId:"project-1"}
+  = {projectId:"project-1"}
+    (payload) | undefined | null | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> {projectId:null}
+    (payload) | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long -> refused: common.invalid_input
+    (root) | extra field | own __proto__ -> same
+    projectId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> projectId: null
+    projectId | "-flag" -> projectId: "-flag"
+    projectId | " hello " -> projectId: "hello"
+    projectId | long -> projectId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f

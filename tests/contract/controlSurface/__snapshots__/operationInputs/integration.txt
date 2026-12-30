@@ -1,0 +1,26 @@
+integration.github.resolvePullRequests
+  {branches:[" main ","feature",""],repoPath:"/repo"}
+  = {branches:["main","feature"],repoPath:"/repo"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (root) | extra field | own __proto__ -> same
+    repoPath | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    branches | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | deep | {} -> branches: []
+    branches | ["a",1," b ",""] -> branches: ["a","b"]
+    branches.0 | null | 0 | "" | " " | {} -> branches: ["feature"]
+    branches.0 | " hello " -> branches: ["hello","feature"]
+    (also) | 45 branches -> {branches:["b0","b1","b2","b3","b4","b5"… 259 chars, sha256 74a501638add
+
+integration.github.resolvePullRequestsInMount
+  {branches:[" main ","feature/test",""],mountId:"mount-1"}
+  = {branches:["main","feature/test"],mountId:"mount-1"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (root) | extra field | own __proto__ -> same
+    mountId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    mountId | "-flag" -> mountId: "-flag"
+    mountId | " hello " -> mountId: "hello"
+    mountId | long -> mountId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    branches | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    branches | [] -> branches: []
+    branches.0 | null | 0 | {} -> refused: common.invalid_input
+    branches.0 | "" | " " -> branches: ["feature/test"]
+    branches.0 | " hello " -> branches: ["hello","feature/test"]

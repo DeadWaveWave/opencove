@@ -1,0 +1,73 @@
+canvas.focus
+  {target:{kind:"node",nodeId:"node-1"}}
+  = {target:{kind:"node",nodeId:"node-1"}}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (root) | extra field | own __proto__ -> refused: common.invalid_input
+    target | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | extra field | own __proto__ -> refused: common.invalid_input
+    target.kind | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    target.nodeId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    target.nodeId | "-flag" -> target: {kind:"node",nodeId:"-flag"}
+    target.nodeId | " hello " -> target: {kind:"node",nodeId:"hello"}
+    target.nodeId | long -> target: {kind:"node",nodeId:"xxxxxxxxxxxxxxxxxxx… 100023 chars, sha256 b4735e120521
+  {target:{kind:"space",locator:{kind:"spaceId",spaceId:" s "}}}
+  = {target:{kind:"space",locator:{kind:"spaceId",spaceId:"s"}}}
+    (root) | extra field | own __proto__ -> refused: common.invalid_input
+    target | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | extra field | own __proto__ -> refused: common.invalid_input
+    target.kind | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    target.locator | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | extra field | own __proto__ -> refused: common.invalid_input
+    target.locator.kind | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    target.locator.spaceId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    target.locator.spaceId | "-flag" -> target: {kind:"space",locator:{kind:"spaceId",spaceId:"-flag"}}
+    target.locator.spaceId | " hello " -> target: {kind:"space",locator:{kind:"spaceId",spaceId:"hello"}}
+    target.locator.spaceId | long -> target: {kind:"space",locator:{kind:"spaceId",sp… 100050 chars, sha256 c5ed19d6cc2e
+  {target:{kind:"space",locator:{kind:"spaceName",name:" n ",projectId:"project-1"}}}
+  = {target:{kind:"space",locator:{kind:"spaceName",name:"n",projectId:"project-1"}}}
+    (root) | extra field | own __proto__ -> refused: common.invalid_input
+    target | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | extra field | own __proto__ -> refused: common.invalid_input
+    target.kind | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    target.locator | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | extra field | own __proto__ -> refused: common.invalid_input
+    target.locator.kind | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    target.locator.name | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    target.locator.name | "-flag" -> target: {kind:"space",locator:{kind:"spaceName",name:"-flag",projectId:"project-1"}}
+    target.locator.name | " hello " -> target: {kind:"space",locator:{kind:"spaceName",name:"hello",projectId:"project-1"}}
+    target.locator.name | long -> target: {kind:"space",locator:{kind:"spaceName",… 100071 chars, sha256 09621d7037f8
+    target.locator.projectId | missing | undefined | null | "" | " " | "\t\n" -> target: {kind:"space",locator:{kind:"spaceName",name:"n",projectId:null}}
+    target.locator.projectId | false | true | 0 | -1 | 1.5 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    target.locator.projectId | "-flag" -> target: {kind:"space",locator:{kind:"spaceName",name:"n",projectId:"-flag"}}
+    target.locator.projectId | " hello " -> target: {kind:"space",locator:{kind:"spaceName",name:"n",projectId:"hello"}}
+    target.locator.projectId | long -> target: {kind:"space",locator:{kind:"spaceName",… 100063 chars, sha256 2bc3cad98409
+  {target:{kind:"space",locator:{branch:"-branch",kind:"workerBranch",projectId:null,worker:" w "}}}
+  = {target:{kind:"space",locator:{branch:"-branch",kind:"workerBranch",projectId:null,worker:"w"}}}
+    (root) | extra field | own __proto__ -> refused: common.invalid_input
+    target | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | extra field | own __proto__ -> refused: common.invalid_input
+    target.kind | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    target.locator | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | extra field | own __proto__ -> refused: common.invalid_input
+    target.locator.kind | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    target.locator.worker | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    target.locator.worker | "-flag" -> target: {kind:"space",locator:{branch:"-branch",kind:"workerBranch",projectId:null,worker:"-flag"}}
+    target.locator.worker | " hello " -> target: {kind:"space",locator:{branch:"-branch",kind:"workerBranch",projectId:null,worker:"hello"}}
+    target.locator.worker | long -> target: {kind:"space",locator:{branch:"-branch",… 100086 chars, sha256 35be090af6a4
+    target.locator.branch | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    target.locator.branch | "-flag" -> target: {kind:"space",locator:{branch:"-flag",kind:"workerBranch",projectId:null,worker:"w"}}
+    target.locator.branch | " hello " -> target: {kind:"space",locator:{branch:"hello",kind:"workerBranch",projectId:null,worker:"w"}}
+    target.locator.branch | long -> target: {kind:"space",locator:{branch:"xxxxxxxxx… 100080 chars, sha256 c13373c040b6
+    target.locator.projectId | missing | undefined | null | "" | " " | "\t\n" -> same
+    target.locator.projectId | false | true | 0 | -1 | 1.5 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    target.locator.projectId | "-flag" -> target: {kind:"space",locator:{branch:"-branch",kind:"workerBranch",projectId:"-flag",worker:"w"}}
+    target.locator.projectId | " hello " -> target: {kind:"space",locator:{branch:"-branch",kind:"workerBranch",projectId:"hello",worker:"w"}}
+    target.locator.projectId | long -> target: {kind:"space",locator:{branch:"-branch",… 100085 chars, sha256 4abbdc690fb5
+  {target:{kind:"space",locator:{kind:"workerPath",path:"/repo",worker:"w"}}}
+  = {target:{kind:"space",locator:{kind:"workerPath",path:"/repo",projectId:null,worker:"w"}}}
+    (root) | extra field | own __proto__ -> refused: common.invalid_input
+    target | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | extra field | own __proto__ -> refused: common.invalid_input
+    target.kind | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    target.locator | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | extra field | own __proto__ -> refused: common.invalid_input
+    target.locator.kind | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    target.locator.worker | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    target.locator.worker | "-flag" -> target: {kind:"space",locator:{kind:"workerPath",path:"/repo",projectId:null,worker:"-flag"}}
+    target.locator.worker | " hello " -> target: {kind:"space",locator:{kind:"workerPath",path:"/repo",projectId:null,worker:"hello"}}
+    target.locator.worker | long -> target: {kind:"space",locator:{kind:"workerPath"… 100080 chars, sha256 d199e27ead35
+    target.locator.path | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    target.locator.path | "-flag" -> target: {kind:"space",locator:{kind:"workerPath",path:"-flag",projectId:null,worker:"w"}}
+    target.locator.path | " hello " -> target: {kind:"space",locator:{kind:"workerPath",path:"hello",projectId:null,worker:"w"}}
+    target.locator.path | long -> target: {kind:"space",locator:{kind:"workerPath"… 100076 chars, sha256 3ee23e6515f5

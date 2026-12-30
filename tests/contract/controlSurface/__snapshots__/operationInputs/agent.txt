@@ -1,0 +1,14 @@
+agent.listSessions
+  {cwd:"/repo",limit:20,provider:"codex"}
+  = {cwd:"/repo",limit:20,provider:"codex"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (root) | extra field | own __proto__ -> same
+    provider | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "gemini" | " codex " | "unknown" -> refused: common.invalid_input
+    provider | "claude-code" -> provider: "claude-code"
+    provider | "opencode" -> provider: "opencode"
+    provider | "pi" -> provider: "pi"
+    provider | "kimi" -> provider: "kimi"
+    cwd | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    limit | missing | undefined | null -> limit: null
+    limit | false | true | 0 | -1 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    limit | 1.5 -> limit: 1

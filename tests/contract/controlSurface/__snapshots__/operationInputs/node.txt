@@ -1,0 +1,544 @@
+node.create
+  {allowOverlap:true,data:{text:"hello"},frame:{height:300,width:400,x:10,y:20},kind:"note",projectId:"project-1",space:{kind:"spaceId",spaceId:"space-1"},title:" Title "}
+  = {allowOverlap:true,data:{text:"hello"},frame:{height:300,width:400,x:10,y:20},kind:"note",projectId:"project-1",space:{kind:"spaceId",spaceId:"space-1"},title:"Title"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (root) | extra field | own __proto__ -> refused: common.invalid_input
+    space | missing | undefined | null -> space: null
+    space | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | extra field | own __proto__ -> refused: common.invalid_input
+    space.kind | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    space.spaceId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    space.spaceId | "-flag" -> space: {kind:"spaceId",spaceId:"-flag"}
+    space.spaceId | " hello " -> space: {kind:"spaceId",spaceId:"hello"}
+    space.spaceId | long -> space: {kind:"spaceId",spaceId:"xxxxxxxxxxxxxxx… 100027 chars, sha256 94852d636cd9
+    projectId | missing | undefined | null | "" | " " | "\t\n" -> projectId: null
+    projectId | false | true | 0 | -1 | 1.5 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    projectId | "-flag" -> projectId: "-flag"
+    projectId | " hello " -> projectId: "hello"
+    projectId | long -> projectId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    title | missing | undefined | null | "" | " " | "\t\n" -> title: null
+    title | false | true | 0 | -1 | 1.5 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    title | "-flag" -> title: "-flag"
+    title | " hello " -> title: "hello"
+    title | long -> title: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    frame | missing | undefined | null -> frame: null
+    frame | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | extra field | own __proto__ -> refused: common.invalid_input
+    frame | {} -> frame: {}
+    frame.x | missing | undefined | null -> frame: {height:300,width:400,y:20}
+    frame.x | false | true | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    frame.x | 0 -> frame: {height:300,width:400,x:0,y:20}
+    frame.x | -1 -> frame: {height:300,width:400,x:-1,y:20}
+    frame.x | 1.5 -> frame: {height:300,width:400,x:1.5,y:20}
+    frame.y | missing | undefined | null -> frame: {height:300,width:400,x:10}
+    frame.y | false | true | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    frame.y | 0 -> frame: {height:300,width:400,x:10,y:0}
+    frame.y | -1 -> frame: {height:300,width:400,x:10,y:-1}
+    frame.y | 1.5 -> frame: {height:300,width:400,x:10,y:1.5}
+    frame.width | missing | undefined | null -> frame: {height:300,x:10,y:20}
+    frame.width | false | true | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    frame.width | 0 -> frame: {height:300,width:0,x:10,y:20}
+    frame.width | -1 -> frame: {height:300,width:-1,x:10,y:20}
+    frame.width | 1.5 -> frame: {height:300,width:1.5,x:10,y:20}
+    frame.height | missing | undefined | null -> frame: {width:400,x:10,y:20}
+    frame.height | false | true | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    frame.height | 0 -> frame: {height:0,width:400,x:10,y:20}
+    frame.height | -1 -> frame: {height:-1,width:400,x:10,y:20}
+    frame.height | 1.5 -> frame: {height:1.5,width:400,x:10,y:20}
+    allowOverlap | missing | undefined | false -> no allowOverlap
+    allowOverlap | null | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    allowOverlap | true -> same
+    kind | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    data | missing | undefined | null -> data: null
+    data | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | extra field | own __proto__ -> refused: common.invalid_input
+    data | {} -> data: {}
+    data.text | missing -> data: {}
+    data.text | undefined -> data: {text:undefined}
+    data.text | null -> data: {text:null}
+    data.text | false | true | 0 | -1 | 1.5 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    data.text | "" -> data: {text:""}
+    data.text | " " -> data: {text:" "}
+    data.text | "\t\n" -> data: {text:"\t\n"}
+    data.text | "-flag" -> data: {text:"-flag"}
+    data.text | " hello " -> data: {text:" hello "}
+    data.text | long -> data: {text:"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100009 chars, sha256 2d658da3edd8
+  {allowOverlap:true,data:{priority:"high",requirement:"Fix",status:"doing",tags:["a"]},frame:{height:300,width:400,x:10,y:20},kind:"task",projectId:"project-1",space:{kind:"spaceId",spaceId:"space-1"},title:" Title "}
+  = {allowOverlap:true,data:{priority:"high",requirement:"Fix",status:"doing",tags:["a"]},frame:{height:300,width:400,x:10,y:20},kind:"task",projectId:"project-1",space:{kind:"spaceId",spaceId:"space-1"},title:"Title"}
+    (root) | extra field | own __proto__ -> refused: common.invalid_input
+    data | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | extra field | own __proto__ -> refused: common.invalid_input
+    data.requirement | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    data.requirement | "-flag" -> data: {priority:"high",requirement:"-flag",status:"doing",tags:["a"]}
+    data.requirement | " hello " -> data: {priority:"high",requirement:" hello ",status:"doing",tags:["a"]}
+    data.requirement | long -> data: {priority:"high",requirement:"xxxxxxxxxx… 100058 chars, sha256 88c806740bc4
+    data.priority | missing -> data: {requirement:"Fix",status:"doing",tags:["a"]}
+    data.priority | undefined -> data: {priority:undefined,requirement:"Fix",status:"doing",tags:["a"]}
+    data.priority | null -> data: {priority:null,requirement:"Fix",status:"doing",tags:["a"]}
+    data.priority | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    data.status | missing -> data: {priority:"high",requirement:"Fix",tags:["a"]}
+    data.status | undefined -> data: {priority:"high",requirement:"Fix",status:undefined,tags:["a"]}
+    data.status | null -> data: {priority:"high",requirement:"Fix",status:null,tags:["a"]}
+    data.status | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    data.tags | missing -> data: {priority:"high",requirement:"Fix",status:"doing"}
+    data.tags | undefined -> data: {priority:"high",requirement:"Fix",status:"doing",tags:undefined}
+    data.tags | null -> data: {priority:"high",requirement:"Fix",status:"doing",tags:null}
+    data.tags | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    data.tags | [] -> data: {priority:"high",requirement:"Fix",status:"doing",tags:[]}
+    data.tags.0 | null | 0 | {} -> refused: common.invalid_input
+    data.tags.0 | "" -> data: {priority:"high",requirement:"Fix",status:"doing",tags:[""]}
+    data.tags.0 | " " -> data: {priority:"high",requirement:"Fix",status:"doing",tags:[" "]}
+    data.tags.0 | " hello " -> data: {priority:"high",requirement:"Fix",status:"doing",tags:[" hello "]}
+  {allowOverlap:true,data:{pinned:false,profileId:null,sessionMode:"shared",url:"example.com"},frame:{height:300,width:400,x:10,y:20},kind:"website",projectId:"project-1",space:{kind:"spaceId",spaceId:"space-1"},title:" Title "}
+  = {allowOverlap:true,data:{pinned:false,profileId:null,sessionMode:"shared",url:"example.com"},frame:{height:300,width:400,x:10,y:20},kind:"website",projectId:"project-1",space:{kind:"spaceId",spaceId:"space-1"},title:"Title"}
+    (root) | extra field | own __proto__ -> refused: common.invalid_input
+    data | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | extra field | own __proto__ -> refused: common.invalid_input
+    data.url | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    data.url | "-flag" -> data: {pinned:false,profileId:null,sessionMode:"shared",url:"-flag"}
+    data.url | " hello " -> data: {pinned:false,profileId:null,sessionMode:"shared",url:" hello "}
+    data.url | long -> data: {pinned:false,profileId:null,sessionMode… 100057 chars, sha256 3424a2c81def
+    data.pinned | missing -> data: {profileId:null,sessionMode:"shared",url:"example.com"}
+    data.pinned | undefined -> data: {pinned:undefined,profileId:null,sessionMode:"shared",url:"example.com"}
+    data.pinned | null -> data: {pinned:null,profileId:null,sessionMode:"shared",url:"example.com"}
+    data.pinned | false -> same
+    data.pinned | true -> data: {pinned:true,profileId:null,sessionMode:"shared",url:"example.com"}
+    data.pinned | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    data.sessionMode | missing -> data: {pinned:false,profileId:null,url:"example.com"}
+    data.sessionMode | undefined -> data: {pinned:false,profileId:null,sessionMode:undefined,url:"example.com"}
+    data.sessionMode | null -> data: {pinned:false,profileId:null,sessionMode:null,url:"example.com"}
+    data.sessionMode | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    data.profileId | missing -> data: {pinned:false,sessionMode:"shared",url:"example.com"}
+    data.profileId | undefined -> data: {pinned:false,profileId:undefined,sessionMode:"shared",url:"example.com"}
+    data.profileId | null -> same
+    data.profileId | false | true | 0 | -1 | 1.5 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    data.profileId | "" -> data: {pinned:false,profileId:"",sessionMode:"shared",url:"example.com"}
+    data.profileId | " " -> data: {pinned:false,profileId:" ",sessionMode:"shared",url:"example.com"}
+    data.profileId | "\t\n" -> data: {pinned:false,profileId:"\t\n",sessionMode:"shared",url:"example.com"}
+    data.profileId | "-flag" -> data: {pinned:false,profileId:"-flag",sessionMode:"shared",url:"example.com"}
+    data.profileId | " hello " -> data: {pinned:false,profileId:" hello ",sessionMode:"shared",url:"example.com"}
+    data.profileId | long -> data: {pinned:false,profileId:"xxxxxxxxxxxxxxx… 100066 chars, sha256 a732398fcf7b
+  {data:{agentFullAccess:true,model:null,prompt:"hi",provider:"codex",taskNodeId:"task-1"},kind:"agent",near:{nodeId:" node-1 ",target:"reference-container"}}
+  = {data:{agentFullAccess:true,model:null,prompt:"hi",provider:"codex",taskNodeId:"task-1"},frame:null,kind:"agent",near:{nodeId:"node-1",target:"reference-container"},projectId:null,space:null,title:null}
+    (root) | extra field | own __proto__ -> refused: common.invalid_input
+    kind | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    near | missing | undefined -> no near
+    near | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | extra field | own __proto__ -> refused: common.invalid_input
+    near.nodeId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    near.nodeId | "-flag" -> near: {nodeId:"-flag",target:"reference-container"}
+    near.nodeId | " hello " -> near: {nodeId:"hello",target:"reference-container"}
+    near.nodeId | long -> near: {nodeId:"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100040 chars, sha256 b9eaeaf12170
+    near.target | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    data | missing | undefined | null -> data: null
+    data | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | extra field | own __proto__ -> refused: common.invalid_input
+    data | {} -> data: {}
+    data.prompt | missing -> data: {agentFullAccess:true,model:null,provider:"codex",taskNodeId:"task-1"}
+    data.prompt | undefined -> data: {agentFullAccess:true,model:null,prompt:undefined,provider:"codex",taskNodeId:"task-1"}
+    data.prompt | null -> data: {agentFullAccess:true,model:null,prompt:null,provider:"codex",taskNodeId:"task-1"}
+    data.prompt | false | true | 0 | -1 | 1.5 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    data.prompt | "" -> data: {agentFullAccess:true,model:null,prompt:"",provider:"codex",taskNodeId:"task-1"}
+    data.prompt | " " -> data: {agentFullAccess:true,model:null,prompt:" ",provider:"codex",taskNodeId:"task-1"}
+    data.prompt | "\t\n" -> data: {agentFullAccess:true,model:null,prompt:"\t\n",provider:"codex",taskNodeId:"task-1"}
+    data.prompt | "-flag" -> data: {agentFullAccess:true,model:null,prompt:"-flag",provider:"codex",taskNodeId:"task-1"}
+    data.prompt | " hello " -> data: {agentFullAccess:true,model:null,prompt:" hello ",provider:"codex",taskNodeId:"task-1"}
+    data.prompt | long -> data: {agentFullAccess:true,model:null,prompt:… 100080 chars, sha256 adbb1db732f0
+    data.provider | missing -> data: {agentFullAccess:true,model:null,prompt:"hi",taskNodeId:"task-1"}
+    data.provider | undefined -> data: {agentFullAccess:true,model:null,prompt:"hi",provider:undefined,taskNodeId:"task-1"}
+    data.provider | null -> data: {agentFullAccess:true,model:null,prompt:"hi",provider:null,taskNodeId:"task-1"}
+    data.provider | false | true | 0 | -1 | 1.5 | NaN | 1e400 | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "gemini" | " codex " | "unknown" -> refused: common.invalid_input
+    data.provider | "" -> data: {agentFullAccess:true,model:null,prompt:"hi",provider:"",taskNodeId:"task-1"}
+    data.provider | "claude-code" -> data: {agentFullAccess:true,model:null,prompt:"hi",provider:"claude-code",taskNodeId:"task-1"}
+    data.provider | "opencode" -> data: {agentFullAccess:true,model:null,prompt:"hi",provider:"opencode",taskNodeId:"task-1"}
+    data.provider | "pi" -> data: {agentFullAccess:true,model:null,prompt:"hi",provider:"pi",taskNodeId:"task-1"}
+    data.provider | "kimi" -> data: {agentFullAccess:true,model:null,prompt:"hi",provider:"kimi",taskNodeId:"task-1"}
+    data.model | missing -> data: {agentFullAccess:true,prompt:"hi",provider:"codex",taskNodeId:"task-1"}
+    data.model | undefined -> data: {agentFullAccess:true,model:undefined,prompt:"hi",provider:"codex",taskNodeId:"task-1"}
+    data.model | null -> same
+    data.model | false | true | 0 | -1 | 1.5 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    data.model | "" -> data: {agentFullAccess:true,model:"",prompt:"hi",provider:"codex",taskNodeId:"task-1"}
+    data.model | " " -> data: {agentFullAccess:true,model:" ",prompt:"hi",provider:"codex",taskNodeId:"task-1"}
+    data.model | "\t\n" -> data: {agentFullAccess:true,model:"\t\n",prompt:"hi",provider:"codex",taskNodeId:"task-1"}
+    data.model | "-flag" -> data: {agentFullAccess:true,model:"-flag",prompt:"hi",provider:"codex",taskNodeId:"task-1"}
+    data.model | " hello " -> data: {agentFullAccess:true,model:" hello ",prompt:"hi",provider:"codex",taskNodeId:"task-1"}
+    data.model | long -> data: {agentFullAccess:true,model:"xxxxxxxxxxx… 100080 chars, sha256 d5318cdd7086
+    data.taskNodeId | missing -> data: {agentFullAccess:true,model:null,prompt:"hi",provider:"codex"}
+    data.taskNodeId | undefined -> data: {agentFullAccess:true,model:null,prompt:"hi",provider:"codex",taskNodeId:undefined}
+    data.taskNodeId | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    data.taskNodeId | "-flag" -> data: {agentFullAccess:true,model:null,prompt:"hi",provider:"codex",taskNodeId:"-flag"}
+    data.taskNodeId | " hello " -> data: {agentFullAccess:true,model:null,prompt:"hi",provider:"codex",taskNodeId:"hello"}
+    data.taskNodeId | long -> data: {agentFullAccess:true,model:null,prompt:… 100076 chars, sha256 90853da31e9e
+    data.agentFullAccess | missing -> data: {model:null,prompt:"hi",provider:"codex",taskNodeId:"task-1"}
+    data.agentFullAccess | undefined -> data: {agentFullAccess:undefined,model:null,prompt:"hi",provider:"codex",taskNodeId:"task-1"}
+    data.agentFullAccess | null | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    data.agentFullAccess | false -> data: {agentFullAccess:false,model:null,prompt:"hi",provider:"codex",taskNodeId:"task-1"}
+    data.agentFullAccess | true -> same
+  {allowOverlap:true,attemptId:"attempt-1",data:{command:"pwd",profileId:null,shell:null},frame:{height:300,width:400,x:10,y:20},kind:"terminal",projectId:"project-1",replaces:"node-0",space:{kind:"spaceId",spaceId:"space-1"},title:" Title "}
+  = {allowOverlap:true,attemptId:"attempt-1",data:{command:"pwd",profileId:null,shell:null},frame:{height:300,width:400,x:10,y:20},kind:"terminal",projectId:"project-1",replaces:"node-0",space:{kind:"spaceId",spaceId:"space-1"},title:"Title"}
+    (root) | extra field | own __proto__ -> refused: common.invalid_input
+    data | missing | undefined | null -> data: null
+    data | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | extra field | own __proto__ -> refused: common.invalid_input
+    data | {} -> data: {}
+    data.profileId | missing -> data: {command:"pwd",shell:null}
+    data.profileId | undefined -> data: {command:"pwd",profileId:undefined,shell:null}
+    data.profileId | null -> same
+    data.profileId | false | true | 0 | -1 | 1.5 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    data.profileId | "" -> data: {command:"pwd",profileId:"",shell:null}
+    data.profileId | " " -> data: {command:"pwd",profileId:" ",shell:null}
+    data.profileId | "\t\n" -> data: {command:"pwd",profileId:"\t\n",shell:null}
+    data.profileId | "-flag" -> data: {command:"pwd",profileId:"-flag",shell:null}
+    data.profileId | " hello " -> data: {command:"pwd",profileId:" hello ",shell:null}
+    data.profileId | long -> data: {command:"pwd",profileId:"xxxxxxxxxxxxxx… 100039 chars, sha256 e9701bc70a57
+    data.shell | missing -> data: {command:"pwd",profileId:null}
+    data.shell | undefined -> data: {command:"pwd",profileId:null,shell:undefined}
+    data.shell | null -> same
+    data.shell | false | true | 0 | -1 | 1.5 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    data.shell | "" -> data: {command:"pwd",profileId:null,shell:""}
+    data.shell | " " -> data: {command:"pwd",profileId:null,shell:" "}
+    data.shell | "\t\n" -> data: {command:"pwd",profileId:null,shell:"\t\n"}
+    data.shell | "-flag" -> data: {command:"pwd",profileId:null,shell:"-flag"}
+    data.shell | " hello " -> data: {command:"pwd",profileId:null,shell:" hello "}
+    data.shell | long -> data: {command:"pwd",profileId:null,shell:"xxx… 100039 chars, sha256 2befa24e6426
+    data.command | missing -> data: {profileId:null,shell:null}
+    data.command | undefined -> data: {command:undefined,profileId:null,shell:null}
+    data.command | null -> data: {command:null,profileId:null,shell:null}
+    data.command | false | true | 0 | -1 | 1.5 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    data.command | "" -> data: {command:"",profileId:null,shell:null}
+    data.command | " " -> data: {command:" ",profileId:null,shell:null}
+    data.command | "\t\n" -> data: {command:"\t\n",profileId:null,shell:null}
+    data.command | "-flag" -> data: {command:"-flag",profileId:null,shell:null}
+    data.command | " hello " -> data: {command:" hello ",profileId:null,shell:null}
+    data.command | long -> data: {command:"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100038 chars, sha256 362355bbbbe4
+    replaces | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    replaces | "-flag" -> replaces: "-flag"
+    replaces | " hello " -> replaces: "hello"
+    replaces | long -> replaces: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    attemptId | missing | undefined -> no attemptId
+    attemptId | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    attemptId | " " -> attemptId: " "
+    attemptId | "\t\n" -> attemptId: "\t\n"
+    attemptId | "-flag" -> attemptId: "-flag"
+    attemptId | " hello " -> attemptId: " hello "
+  {allowOverlap:true,data:{path:"/repo/a.md"},frame:{height:300,width:400,x:10,y:20},kind:"document",projectId:"project-1",space:{kind:"spaceId",spaceId:"space-1"},title:" Title "}
+  = {allowOverlap:true,data:{path:"/repo/a.md"},frame:{height:300,width:400,x:10,y:20},kind:"document",projectId:"project-1",space:{kind:"spaceId",spaceId:"space-1"},title:"Title"}
+    (root) | extra field | own __proto__ -> refused: common.invalid_input
+    data | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | extra field | own __proto__ -> refused: common.invalid_input
+    data.path | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    data.path | "-flag" -> data: {path:"-flag"}
+    data.path | " hello " -> data: {path:" hello "}
+    data.path | long -> data: {path:"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100009 chars, sha256 aa00ed963502
+  {allowOverlap:true,data:{path:"/repo"},frame:{height:300,width:400,x:10,y:20},kind:"folder",projectId:"project-1",space:{kind:"spaceId",spaceId:"space-1"},title:" Title "}
+  = {allowOverlap:true,data:{path:"/repo"},frame:{height:300,width:400,x:10,y:20},kind:"folder",projectId:"project-1",space:{kind:"spaceId",spaceId:"space-1"},title:"Title"}
+    (root) | extra field | own __proto__ -> refused: common.invalid_input
+    data | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | extra field | own __proto__ -> refused: common.invalid_input
+    data.path | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    data.path | "-flag" -> data: {path:"-flag"}
+    data.path | " hello " -> data: {path:" hello "}
+    data.path | long -> data: {path:"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100009 chars, sha256 aa00ed963502
+  {kind:"note",spaceId:"space-1"}
+  = {data:null,frame:null,kind:"note",projectId:null,space:{kind:"spaceId",spaceId:"space-1"},title:null}
+    (root) | extra field | own __proto__ -> refused: common.invalid_input
+    kind | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    spaceId | missing | undefined | null -> space: null
+    spaceId | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    spaceId | "-flag" -> space: {kind:"spaceId",spaceId:"-flag"}
+    spaceId | " hello " -> space: {kind:"spaceId",spaceId:"hello"}
+    spaceId | long -> space: {kind:"spaceId",spaceId:"xxxxxxxxxxxxxxx… 100027 chars, sha256 94852d636cd9
+    (also) | space spaceId -> {data:null,frame:null,kind:"note",projectId:null,space:{kind:"spaceId",spaceId:"s"},title:null}
+    (also) | space spaceName -> {data:null,frame:null,kind:"note",projectId:null,space:{kind:"spaceName",name:"n",projectId:"project-1"},title:null}
+    (also) | space workerBranch -> {data:null,frame:null,kind:"note",projectId:null,space:{branch:"-branch",kind:"workerBranch",projectId:null,worker:"w"},title:null}
+    (also) | space workerPath -> {data:null,frame:null,kind:"note",projectId:null,space:{kind:"workerPath",path:"/repo",projectId:null,worker:"w"},title:null}
+    (also) | space and spaceId | unknown kind -> refused: common.invalid_input
+
+node.delete
+  {dryRun:true,expectedKinds:["note"],expectedSpaceIds:["space-1",null],expectedState:"todo",expectedTitles:["One"],includingSelf:true,nodeId:"node-1"}
+  = {dryRun:true,expectedKinds:["note"],expectedSpaceIds:["space-1",null],expectedState:"todo",expectedTitles:["One"],includingSelf:true,nodeId:"node-1"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (root) | extra field | own __proto__ -> refused: common.invalid_input
+    nodeId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    nodeId | "-flag" -> nodeId: "-flag"
+    nodeId | " hello " -> nodeId: "hello"
+    nodeId | long -> nodeId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    dryRun | missing | undefined | false -> no dryRun
+    dryRun | null | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    dryRun | true -> same
+    includingSelf | missing | undefined | false -> no includingSelf
+    includingSelf | null | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    includingSelf | true -> same
+    expectedKinds | missing | undefined -> no expectedKinds
+    expectedKinds | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    expectedKinds.0 | null | 0 | "" | " " | " hello " | {} -> refused: common.invalid_input
+    expectedState | missing | undefined -> no expectedState
+    expectedState | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    expectedState | " " -> expectedState: " "
+    expectedState | "\t\n" -> expectedState: "\t\n"
+    expectedState | "-flag" -> expectedState: "-flag"
+    expectedState | " hello " -> expectedState: " hello "
+    expectedTitles | missing | undefined -> no expectedTitles
+    expectedTitles | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    expectedTitles.0 | null | 0 | "" | {} -> refused: common.invalid_input
+    expectedTitles.0 | " " -> expectedTitles: [" "]
+    expectedTitles.0 | " hello " -> expectedTitles: [" hello "]
+    expectedSpaceIds | missing | undefined -> no expectedSpaceIds
+    expectedSpaceIds | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    expectedSpaceIds.0 | null -> expectedSpaceIds: [null]
+    expectedSpaceIds.0 | 0 | "" | " " | {} -> refused: common.invalid_input
+    expectedSpaceIds.0 | " hello " -> expectedSpaceIds: ["hello",null]
+  {nodeIds:[" node-1 ","node-2","node-1"]}
+  = {nodeIds:["node-1","node-2"]}
+    (root) | extra field | own __proto__ -> refused: common.invalid_input
+    nodeIds | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    nodeIds.0 | null | 0 | "" | " " | {} -> refused: common.invalid_input
+    nodeIds.0 | " hello " -> nodeIds: ["hello","node-2","node-1"]
+    (also) | nodeId and nodeIds -> refused: common.invalid_input
+
+node.get
+  {nodeId:"node-1"}
+  = {nodeId:"node-1"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (root) | extra field | own __proto__ -> refused: common.invalid_input
+    nodeId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    nodeId | "-flag" -> nodeId: "-flag"
+    nodeId | " hello " -> nodeId: "hello"
+    nodeId | long -> nodeId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+
+node.list
+  {kind:"note",projectId:"project-1",spawnedByNodeId:" node-0 "}
+  = {kind:"note",projectId:"project-1",space:null,spawnedByNodeId:"node-0"}
+    (payload) | undefined | null -> {}
+    (payload) | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | own __proto__ only -> refused: common.invalid_input
+    (payload) | {} -> {kind:null,projectId:null,space:null}
+    (root) | extra field | own __proto__ -> refused: common.invalid_input
+    projectId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> projectId: null
+    projectId | "-flag" -> projectId: "-flag"
+    projectId | " hello " -> projectId: "hello"
+    projectId | long -> projectId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    kind | missing | undefined | null -> kind: null
+    kind | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    spawnedByNodeId | missing | undefined -> no spawnedByNodeId
+    spawnedByNodeId | null -> spawnedByNodeId: null
+    spawnedByNodeId | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    spawnedByNodeId | "-flag" -> spawnedByNodeId: "-flag"
+    spawnedByNodeId | " hello " -> spawnedByNodeId: "hello"
+    spawnedByNodeId | long -> spawnedByNodeId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+  {space:{kind:"spaceId",spaceId:" s "}}
+  = {kind:null,projectId:null,space:{kind:"spaceId",spaceId:"s"}}
+    (root) | extra field | own __proto__ -> refused: common.invalid_input
+    space | missing | undefined | null -> space: null
+    space | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | extra field | own __proto__ -> refused: common.invalid_input
+    space.kind | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    space.spaceId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    space.spaceId | "-flag" -> space: {kind:"spaceId",spaceId:"-flag"}
+    space.spaceId | " hello " -> space: {kind:"spaceId",spaceId:"hello"}
+    space.spaceId | long -> space: {kind:"spaceId",spaceId:"xxxxxxxxxxxxxxx… 100027 chars, sha256 94852d636cd9
+  {space:{kind:"spaceName",name:" n ",projectId:"project-1"}}
+  = {kind:null,projectId:null,space:{kind:"spaceName",name:"n",projectId:"project-1"}}
+    (root) | extra field | own __proto__ -> refused: common.invalid_input
+    space | missing | undefined | null -> space: null
+    space | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | extra field | own __proto__ -> refused: common.invalid_input
+    space.kind | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    space.name | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    space.name | "-flag" -> space: {kind:"spaceName",name:"-flag",projectId:"project-1"}
+    space.name | " hello " -> space: {kind:"spaceName",name:"hello",projectId:"project-1"}
+    space.name | long -> space: {kind:"spaceName",name:"xxxxxxxxxxxxxxxx… 100048 chars, sha256 d968627d7977
+    space.projectId | missing | undefined | null | "" | " " | "\t\n" -> space: {kind:"spaceName",name:"n",projectId:null}
+    space.projectId | false | true | 0 | -1 | 1.5 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    space.projectId | "-flag" -> space: {kind:"spaceName",name:"n",projectId:"-flag"}
+    space.projectId | " hello " -> space: {kind:"spaceName",name:"n",projectId:"hello"}
+    space.projectId | long -> space: {kind:"spaceName",name:"n",projectId:"xx… 100040 chars, sha256 1d1a1a119ad5
+  {space:{branch:"-branch",kind:"workerBranch",projectId:null,worker:" w "}}
+  = {kind:null,projectId:null,space:{branch:"-branch",kind:"workerBranch",projectId:null,worker:"w"}}
+    (root) | extra field | own __proto__ -> refused: common.invalid_input
+    space | missing | undefined | null -> space: null
+    space | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | extra field | own __proto__ -> refused: common.invalid_input
+    space.kind | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    space.worker | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    space.worker | "-flag" -> space: {branch:"-branch",kind:"workerBranch",projectId:null,worker:"-flag"}
+    space.worker | " hello " -> space: {branch:"-branch",kind:"workerBranch",projectId:null,worker:"hello"}
+    space.worker | long -> space: {branch:"-branch",kind:"workerBranch",pr… 100063 chars, sha256 fa792b5e2537
+    space.branch | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    space.branch | "-flag" -> space: {branch:"-flag",kind:"workerBranch",projectId:null,worker:"w"}
+    space.branch | " hello " -> space: {branch:"hello",kind:"workerBranch",projectId:null,worker:"w"}
+    space.branch | long -> space: {branch:"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100057 chars, sha256 1aa5d7e1bafd
+    space.projectId | missing | undefined | null | "" | " " | "\t\n" -> same
+    space.projectId | false | true | 0 | -1 | 1.5 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    space.projectId | "-flag" -> space: {branch:"-branch",kind:"workerBranch",projectId:"-flag",worker:"w"}
+    space.projectId | " hello " -> space: {branch:"-branch",kind:"workerBranch",projectId:"hello",worker:"w"}
+    space.projectId | long -> space: {branch:"-branch",kind:"workerBranch",pr… 100062 chars, sha256 ba23124814a8
+  {space:{kind:"workerPath",path:"/repo",worker:"w"}}
+  = {kind:null,projectId:null,space:{kind:"workerPath",path:"/repo",projectId:null,worker:"w"}}
+    (root) | extra field | own __proto__ -> refused: common.invalid_input
+    space | missing | undefined | null -> space: null
+    space | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | extra field | own __proto__ -> refused: common.invalid_input
+    space.kind | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    space.worker | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    space.worker | "-flag" -> space: {kind:"workerPath",path:"/repo",projectId:null,worker:"-flag"}
+    space.worker | " hello " -> space: {kind:"workerPath",path:"/repo",projectId:null,worker:"hello"}
+    space.worker | long -> space: {kind:"workerPath",path:"/repo",projectI… 100057 chars, sha256 073c7e8c0a51
+    space.path | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    space.path | "-flag" -> space: {kind:"workerPath",path:"-flag",projectId:null,worker:"w"}
+    space.path | " hello " -> space: {kind:"workerPath",path:"hello",projectId:null,worker:"w"}
+    space.path | long -> space: {kind:"workerPath",path:"xxxxxxxxxxxxxxx… 100053 chars, sha256 c49ec62d1734
+  null
+  = {}
+    (also) | kind task -> {kind:"task",projectId:null,space:null}
+    (also) | kind website -> {kind:"website",projectId:null,space:null}
+    (also) | kind agent -> {kind:"agent",projectId:null,space:null}
+    (also) | kind terminal -> {kind:"terminal",projectId:null,space:null}
+    (also) | kind plugin -> {kind:"plugin",projectId:null,space:null}
+    (also) | kind document -> {kind:"document",projectId:null,space:null}
+    (also) | kind folder -> {kind:"folder",projectId:null,space:null}
+    (also) | kind image -> {kind:"image",projectId:null,space:null}
+    (also) | kind role -> {kind:"role",projectId:null,space:null}
+    (also) | kind ["plugin"] -> {kind:["plugin"],projectId:null,space:null}
+
+node.update
+  {allowOverlap:true,data:{text:"after"},dryRun:true,expectedKinds:["note"],expectedSpaceIds:["space-1",null],expectedState:"todo",expectedTitles:["One"],frame:{height:300,width:400,x:10,y:20},kind:"note",labelColorOverride:"none",nodeId:"node-1",title:" Title "}
+  = {allowOverlap:true,data:{text:"after"},dryRun:true,expectedKinds:["note"],expectedSpaceIds:["space-1",null],expectedState:"todo",expectedTitles:["One"],frame:{height:300,width:400,x:10,y:20},kind:"note",labelColorOverride:"none",nodeId:"node-1",title:"Title"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (root) | extra field | own __proto__ -> refused: common.invalid_input
+    nodeId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    nodeId | "-flag" -> nodeId: "-flag"
+    nodeId | " hello " -> nodeId: "hello"
+    nodeId | long -> nodeId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    title | missing | undefined | null | "" | " " | "\t\n" -> title: null
+    title | false | true | 0 | -1 | 1.5 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    title | "-flag" -> title: "-flag"
+    title | " hello " -> title: "hello"
+    title | long -> title: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    frame | missing | undefined | null -> frame: null
+    frame | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | extra field | own __proto__ -> refused: common.invalid_input
+    frame | {} -> frame: {}
+    frame.x | missing | undefined | null -> frame: {height:300,width:400,y:20}
+    frame.x | false | true | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    frame.x | 0 -> frame: {height:300,width:400,x:0,y:20}
+    frame.x | -1 -> frame: {height:300,width:400,x:-1,y:20}
+    frame.x | 1.5 -> frame: {height:300,width:400,x:1.5,y:20}
+    frame.y | missing | undefined | null -> frame: {height:300,width:400,x:10}
+    frame.y | false | true | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    frame.y | 0 -> frame: {height:300,width:400,x:10,y:0}
+    frame.y | -1 -> frame: {height:300,width:400,x:10,y:-1}
+    frame.y | 1.5 -> frame: {height:300,width:400,x:10,y:1.5}
+    frame.width | missing | undefined | null -> frame: {height:300,x:10,y:20}
+    frame.width | false | true | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    frame.width | 0 -> frame: {height:300,width:0,x:10,y:20}
+    frame.width | -1 -> frame: {height:300,width:-1,x:10,y:20}
+    frame.width | 1.5 -> frame: {height:300,width:1.5,x:10,y:20}
+    frame.height | missing | undefined | null -> frame: {width:400,x:10,y:20}
+    frame.height | false | true | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    frame.height | 0 -> frame: {height:0,width:400,x:10,y:20}
+    frame.height | -1 -> frame: {height:-1,width:400,x:10,y:20}
+    frame.height | 1.5 -> frame: {height:1.5,width:400,x:10,y:20}
+    kind | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    data | missing | undefined | null -> data: null
+    data | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | extra field | own __proto__ -> refused: common.invalid_input
+    data | {} -> data: {}
+    data.text | missing -> data: {}
+    data.text | undefined -> data: {text:undefined}
+    data.text | null -> data: {text:null}
+    data.text | false | true | 0 | -1 | 1.5 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    data.text | "" -> data: {text:""}
+    data.text | " " -> data: {text:" "}
+    data.text | "\t\n" -> data: {text:"\t\n"}
+    data.text | "-flag" -> data: {text:"-flag"}
+    data.text | " hello " -> data: {text:" hello "}
+    data.text | long -> data: {text:"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100009 chars, sha256 2d658da3edd8
+    labelColorOverride | missing | undefined -> no labelColorOverride
+    labelColorOverride | null -> labelColorOverride: null
+    labelColorOverride | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    allowOverlap | missing | undefined | false -> no allowOverlap
+    allowOverlap | null | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    allowOverlap | true -> same
+    dryRun | missing | undefined | false -> no dryRun
+    dryRun | null | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    dryRun | true -> same
+    expectedKinds | missing | undefined -> no expectedKinds
+    expectedKinds | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    expectedKinds.0 | null | 0 | "" | " " | " hello " | {} -> refused: common.invalid_input
+    expectedState | missing | undefined -> no expectedState
+    expectedState | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    expectedState | " " -> expectedState: " "
+    expectedState | "\t\n" -> expectedState: "\t\n"
+    expectedState | "-flag" -> expectedState: "-flag"
+    expectedState | " hello " -> expectedState: " hello "
+    expectedTitles | missing | undefined -> no expectedTitles
+    expectedTitles | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    expectedTitles.0 | null | 0 | "" | {} -> refused: common.invalid_input
+    expectedTitles.0 | " " -> expectedTitles: [" "]
+    expectedTitles.0 | " hello " -> expectedTitles: [" hello "]
+    expectedSpaceIds | missing | undefined -> no expectedSpaceIds
+    expectedSpaceIds | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    expectedSpaceIds.0 | null -> expectedSpaceIds: [null]
+    expectedSpaceIds.0 | 0 | "" | " " | {} -> refused: common.invalid_input
+    expectedSpaceIds.0 | " hello " -> expectedSpaceIds: ["hello",null]
+  {data:{priority:"low",requirement:"Fix",status:"done",tags:[]},frame:{height:300,width:400,x:10,y:20},kind:"task",nodeId:"node-1",title:" Title "}
+  = {data:{priority:"low",requirement:"Fix",status:"done",tags:[]},frame:{height:300,width:400,x:10,y:20},kind:"task",nodeId:"node-1",title:"Title"}
+    (root) | extra field | own __proto__ -> refused: common.invalid_input
+    data | missing | undefined | null -> data: null
+    data | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | extra field | own __proto__ -> refused: common.invalid_input
+    data | {} -> data: {}
+    data.requirement | missing -> data: {priority:"low",status:"done",tags:[]}
+    data.requirement | undefined -> data: {priority:"low",requirement:undefined,status:"done",tags:[]}
+    data.requirement | null -> data: {priority:"low",requirement:null,status:"done",tags:[]}
+    data.requirement | false | true | 0 | -1 | 1.5 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    data.requirement | "" -> data: {priority:"low",requirement:"",status:"done",tags:[]}
+    data.requirement | " " -> data: {priority:"low",requirement:" ",status:"done",tags:[]}
+    data.requirement | "\t\n" -> data: {priority:"low",requirement:"\t\n",status:"done",tags:[]}
+    data.requirement | "-flag" -> data: {priority:"low",requirement:"-flag",status:"done",tags:[]}
+    data.requirement | " hello " -> data: {priority:"low",requirement:" hello ",status:"done",tags:[]}
+    data.requirement | long -> data: {priority:"low",requirement:"xxxxxxxxxxx… 100053 chars, sha256 8eaa7fd19aa2
+    data.priority | missing -> data: {requirement:"Fix",status:"done",tags:[]}
+    data.priority | undefined -> data: {priority:undefined,requirement:"Fix",status:"done",tags:[]}
+    data.priority | null -> data: {priority:null,requirement:"Fix",status:"done",tags:[]}
+    data.priority | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    data.status | missing -> data: {priority:"low",requirement:"Fix",tags:[]}
+    data.status | undefined -> data: {priority:"low",requirement:"Fix",status:undefined,tags:[]}
+    data.status | null -> data: {priority:"low",requirement:"Fix",status:null,tags:[]}
+    data.status | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    data.tags | missing -> data: {priority:"low",requirement:"Fix",status:"done"}
+    data.tags | undefined -> data: {priority:"low",requirement:"Fix",status:"done",tags:undefined}
+    data.tags | null -> data: {priority:"low",requirement:"Fix",status:"done",tags:null}
+    data.tags | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    data.tags | [] -> same
+  {data:{pinned:true},frame:{height:300,width:400,x:10,y:20},kind:"website",nodeId:"node-1",title:" Title "}
+  = {data:{pinned:true},frame:{height:300,width:400,x:10,y:20},kind:"website",nodeId:"node-1",title:"Title"}
+    (root) | extra field | own __proto__ -> refused: common.invalid_input
+    data | missing | undefined | null -> data: null
+    data | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | extra field | own __proto__ -> refused: common.invalid_input
+    data | {} -> data: {}
+    data.pinned | missing -> data: {}
+    data.pinned | undefined -> data: {pinned:undefined}
+    data.pinned | null -> data: {pinned:null}
+    data.pinned | false -> data: {pinned:false}
+    data.pinned | true -> same
+    data.pinned | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+  {frame:{height:300,width:400,x:10,y:20},kind:"agent",nodeId:"node-1",title:" Title "}
+  = {data:null,frame:{height:300,width:400,x:10,y:20},kind:"agent",nodeId:"node-1",title:"Title"}
+    (root) | extra field | own __proto__ -> refused: common.invalid_input
+    title | missing | undefined -> title: null
+    title | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    title | "-flag" -> title: "-flag"
+    title | " hello " -> title: "hello"
+    title | long -> title: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    (also) | data null | data {} | data {"prompt":"x"} -> refused: common.invalid_input
+  {frame:{height:300,width:400,x:10,y:20},kind:"terminal",nodeId:"node-1",title:" Title "}
+  = {data:null,frame:{height:300,width:400,x:10,y:20},kind:"terminal",nodeId:"node-1",title:"Title"}
+    (root) | extra field | own __proto__ -> refused: common.invalid_input
+    title | missing | undefined -> title: null
+    title | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    title | "-flag" -> title: "-flag"
+    title | " hello " -> title: "hello"
+    title | long -> title: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    (also) | data null | data {} | data {"prompt":"x"} -> refused: common.invalid_input
+  {frame:{height:300,width:400,x:10,y:20},kind:"document",nodeId:"node-1",title:" Title "}
+  = {data:null,frame:{height:300,width:400,x:10,y:20},kind:"document",nodeId:"node-1",title:"Title"}
+    (root) | extra field | own __proto__ -> refused: common.invalid_input
+    title | missing | undefined | null | "" | " " | "\t\n" -> title: null
+    title | false | true | 0 | -1 | 1.5 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    title | "-flag" -> title: "-flag"
+    title | " hello " -> title: "hello"
+    title | long -> title: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    (also) | data null | data {} | data {"prompt":"x"} -> refused: common.invalid_input
+  {frame:{height:300,width:400,x:10,y:20},kind:"folder",nodeId:"node-1",title:" Title "}
+  = {data:null,frame:{height:300,width:400,x:10,y:20},kind:"folder",nodeId:"node-1",title:"Title"}
+    (root) | extra field | own __proto__ -> refused: common.invalid_input
+    title | missing | undefined | null | "" | " " | "\t\n" -> title: null
+    title | false | true | 0 | -1 | 1.5 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    title | "-flag" -> title: "-flag"
+    title | " hello " -> title: "hello"
+    title | long -> title: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    (also) | data null | data {} | data {"prompt":"x"} -> refused: common.invalid_input

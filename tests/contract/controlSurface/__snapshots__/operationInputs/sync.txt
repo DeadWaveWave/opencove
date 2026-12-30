@@ -1,0 +1,155 @@
+sync.readAgentNodePlaceholderScrollback
+  {nodeId:" node-1 "}
+  = {nodeId:"node-1"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (root) | extra field | own __proto__ -> same
+    nodeId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    nodeId | "-flag" -> nodeId: "-flag"
+    nodeId | " hello " -> nodeId: "hello"
+    nodeId | long -> nodeId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+
+sync.readNodeScrollback
+  {nodeId:" node-1 "}
+  = {nodeId:"node-1"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (root) | extra field | own __proto__ -> same
+    nodeId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    nodeId | "-flag" -> nodeId: "-flag"
+    nodeId | " hello " -> nodeId: "hello"
+    nodeId | long -> nodeId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+
+sync.readWorkspaceStateRaw
+  null
+  = null
+    (payload) | undefined | null -> null
+    (payload) | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+
+sync.state
+  null
+  = null
+    (payload) | undefined | null -> null
+    (payload) | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+
+sync.writeAgentNodePlaceholderScrollback
+  {nodeId:" node-1 ",scrollback:"terminal output\r\n"}
+  = {nodeId:"node-1",scrollback:"terminal output\r\n"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (root) | extra field | own __proto__ -> same
+    nodeId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    nodeId | "-flag" -> nodeId: "-flag"
+    nodeId | " hello " -> nodeId: "hello"
+    nodeId | long -> nodeId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    scrollback | missing | undefined | null -> scrollback: null
+    scrollback | false | true | 0 | -1 | 1.5 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    scrollback | "" -> scrollback: ""
+    scrollback | " " -> scrollback: " "
+    scrollback | "\t\n" -> scrollback: "\t\n"
+    scrollback | "-flag" -> scrollback: "-flag"
+    scrollback | " hello " -> scrollback: " hello "
+    scrollback | long -> scrollback: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+
+sync.writeNodeScrollback
+  {nodeId:" node-1 ",scrollback:"terminal output\r\n"}
+  = {nodeId:"node-1",scrollback:"terminal output\r\n"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (root) | extra field | own __proto__ -> same
+    nodeId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    nodeId | "-flag" -> nodeId: "-flag"
+    nodeId | " hello " -> nodeId: "hello"
+    nodeId | long -> nodeId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    scrollback | missing | undefined | null -> scrollback: null
+    scrollback | false | true | 0 | -1 | 1.5 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    scrollback | "" -> scrollback: ""
+    scrollback | " " -> scrollback: " "
+    scrollback | "\t\n" -> scrollback: "\t\n"
+    scrollback | "-flag" -> scrollback: "-flag"
+    scrollback | " hello " -> scrollback: " hello "
+    scrollback | long -> scrollback: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+
+sync.writeState
+  {allowEmptyWorkspaceOverwrite:false,baseRevision:0,state:{version:1,workspaces:[]}}
+  = {allowEmptyWorkspaceOverwrite:false,baseRevision:0,state:{version:1,workspaces:[]}}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep -> refused: common.invalid_input
+    (payload) | {} | own __proto__ only -> {allowEmptyWorkspaceOverwrite:null,baseRevision:null,state:undefined}
+    (root) | extra field | own __proto__ -> same
+    state | missing | undefined -> state: undefined
+    state | null -> state: null
+    state | false -> state: false
+    state | true -> state: true
+    state | 0 -> state: 0
+    state | -1 -> state: -1
+    state | 1.5 -> state: 1.5
+    state | NaN -> state: NaN
+    state | 1e400 -> state: Infinity
+    state | "" -> state: ""
+    state | " " -> state: " "
+    state | "\t\n" -> state: "\t\n"
+    state | "-flag" -> state: "-flag"
+    state | " hello " -> state: " hello "
+    state | long -> state: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    state | [] -> state: []
+    state | ["a",1," b ",""] -> state: ["a",1," b ",""]
+    state | deep -> state: [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[… 1001 chars, sha256 bcceb0294795
+    state | {} -> state: {}
+    state | extra field -> state: {extraField:1,version:1,workspaces:[]}
+    state | own __proto__ -> state: {__proto__:{nodeId:"node-1"},version:1,workspaces:[]}
+    state.version | missing -> state: {workspaces:[]}
+    state.version | undefined -> state: {version:undefined,workspaces:[]}
+    state.version | null -> state: {version:null,workspaces:[]}
+    state.version | false -> state: {version:false,workspaces:[]}
+    state.version | true -> state: {version:true,workspaces:[]}
+    state.version | 0 -> state: {version:0,workspaces:[]}
+    state.version | -1 -> state: {version:-1,workspaces:[]}
+    state.version | 1.5 -> state: {version:1.5,workspaces:[]}
+    state.version | NaN -> state: {version:NaN,workspaces:[]}
+    state.version | 1e400 -> state: {version:Infinity,workspaces:[]}
+    state.version | "" -> state: {version:"",workspaces:[]}
+    state.version | " " -> state: {version:" ",workspaces:[]}
+    state.version | "\t\n" -> state: {version:"\t\n",workspaces:[]}
+    state.version | "-flag" -> state: {version:"-flag",workspaces:[]}
+    state.version | " hello " -> state: {version:" hello ",workspaces:[]}
+    state.version | long -> state: {version:"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100026 chars, sha256 6b8ab48ca3be
+    state.version | [] -> state: {version:[],workspaces:[]}
+    state.version | ["a",1," b ",""] -> state: {version:["a",1," b ",""],workspaces:[]}
+    state.version | deep -> state: {version:[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[… 1025 chars, sha256 788e37234378
+    state.version | {} -> state: {version:{},workspaces:[]}
+    state.workspaces | missing -> state: {version:1}
+    state.workspaces | undefined -> state: {version:1,workspaces:undefined}
+    state.workspaces | null -> state: {version:1,workspaces:null}
+    state.workspaces | false -> state: {version:1,workspaces:false}
+    state.workspaces | true -> state: {version:1,workspaces:true}
+    state.workspaces | 0 -> state: {version:1,workspaces:0}
+    state.workspaces | -1 -> state: {version:1,workspaces:-1}
+    state.workspaces | 1.5 -> state: {version:1,workspaces:1.5}
+    state.workspaces | NaN -> state: {version:1,workspaces:NaN}
+    state.workspaces | 1e400 -> state: {version:1,workspaces:Infinity}
+    state.workspaces | "" -> state: {version:1,workspaces:""}
+    state.workspaces | " " -> state: {version:1,workspaces:" "}
+    state.workspaces | "\t\n" -> state: {version:1,workspaces:"\t\n"}
+    state.workspaces | "-flag" -> state: {version:1,workspaces:"-flag"}
+    state.workspaces | " hello " -> state: {version:1,workspaces:" hello "}
+    state.workspaces | long -> state: {version:1,workspaces:"xxxxxxxxxxxxxxxxx… 100025 chars, sha256 08dc69115db6
+    state.workspaces | [] -> same
+    state.workspaces | ["a",1," b ",""] -> state: {version:1,workspaces:["a",1," b ",""]}
+    state.workspaces | deep -> state: {version:1,workspaces:[[[[[[[[[[[[[[[[[[… 1024 chars, sha256 d5b2eb7759ab
+    state.workspaces | {} -> state: {version:1,workspaces:{}}
+    baseRevision | missing | undefined | null | false | true | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> baseRevision: null
+    baseRevision | 0 -> same
+    baseRevision | -1 -> baseRevision: -1
+    baseRevision | 1.5 -> baseRevision: 1.5
+    allowEmptyWorkspaceOverwrite | missing | undefined | null | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> allowEmptyWorkspaceOverwrite: null
+    allowEmptyWorkspaceOverwrite | false -> same
+    allowEmptyWorkspaceOverwrite | true -> allowEmptyWorkspaceOverwrite: true
+
+sync.writeWorkspaceStateRaw
+  {raw:"{\"workspaces\":[]}"}
+  = {raw:"{\"workspaces\":[]}"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (root) | extra field | own __proto__ -> same
+    raw | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    raw | "" -> raw: ""
+    raw | " " -> raw: " "
+    raw | "\t\n" -> raw: "\t\n"
+    raw | "-flag" -> raw: "-flag"
+    raw | " hello " -> raw: " hello "
+    raw | long -> raw: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
