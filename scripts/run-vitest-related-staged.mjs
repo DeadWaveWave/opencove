@@ -32,10 +32,11 @@ const TEST_RELATED_EXTENSIONS = new Set([
   '.css',
 ])
 
+// `--no-renames`: a move is a deletion and an addition, so the area a file left is selected too.
 function resolveFilesFromStaged(diffFilter) {
   const result = spawnSync(
     'git',
-    ['diff', '--cached', '--name-only', `--diff-filter=${diffFilter}`],
+    ['diff', '--cached', '--name-only', '--no-renames', `--diff-filter=${diffFilter}`],
     { encoding: 'utf8' },
   )
 
@@ -77,7 +78,7 @@ function shouldCheck(filePath) {
 }
 
 const hasExplicitTargets = process.argv.length > 2
-const targetFiles = hasExplicitTargets ? process.argv.slice(2) : resolveFilesFromStaged('ACMR')
+const targetFiles = hasExplicitTargets ? process.argv.slice(2) : resolveFilesFromStaged('ACM')
 // `vitest related` cannot take a deleted path, but a guard that lists the tree notices it is gone.
 const deletedFiles = hasExplicitTargets ? [] : resolveFilesFromStaged('D')
 const fileReadDependents = resolveFileReadDependentTests([...targetFiles, ...deletedFiles])

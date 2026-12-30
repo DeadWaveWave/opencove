@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, dirname, join, resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -155,7 +155,7 @@ describe('vitest-related staged gate selection', () => {
     const identity = ['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.com']
     runGit([...identity, 'commit', '-m', 'base'], repository.path)
     change(repository.path)
-    runGit(['add', '-A', 'src'], repository.path)
+    runGit(['add', '-A', ':!bin'], repository.path)
 
     const result = spawnSync(
       process.execPath,
@@ -176,6 +176,14 @@ describe('vitest-related staged gate selection', () => {
 
   it('runs them for a deletion, without handing Vitest the deleted path', () => {
     expect(relatedFilesAfter(path => rmSync(join(path, 'src/shared/removed.ts')))).toEqual([guard])
+  })
+
+  it('counts a move as a deletion of the old path', () => {
+    const move = (path: string): void => {
+      mkdirSync(join(path, 'scripts'))
+      renameSync(join(path, 'src/shared/removed.ts'), join(path, 'scripts/moved.ts'))
+    }
+    expect(relatedFilesAfter(move)).toEqual(['scripts/moved.ts', guard])
   })
 
   it('takes a stylesheet, with the specs that read stylesheets', () => {
