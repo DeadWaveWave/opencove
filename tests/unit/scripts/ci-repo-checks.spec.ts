@@ -62,17 +62,17 @@ describe('ratchet guard wiring', () => {
     expect(pkg.scripts['ratchet:rises']).toBe('node scripts/ratchet-rises.mjs')
   })
 
-  it('leaves no tracked text file that mentions the removed regenerate flag', async () => {
-    const listed = spawnSync('git', ['ls-files', '-z'], { cwd: rootDir, encoding: 'utf8' })
-    const textFile = /\.(?:mjs|cjs|js|ts|tsx|json|md|yml|yaml)$/
-    const mentions: string[] = []
-    for (const path of listed.stdout.split('\0').filter(file => textFile.test(file))) {
-      const text = await readFile(resolve(rootDir, path), 'utf8').catch(() => '')
-      if (text.includes(REMOVED_FLAG)) {
-        mentions.push(path)
-      }
-    }
-    expect(mentions).toEqual([])
+  it('leaves no tracked text file that mentions the removed regenerate flag', () => {
+    const extensions = ['mjs', 'cjs', 'js', 'ts', 'tsx', 'json', 'md', 'yml', 'yaml']
+    const mentions = (text: string) =>
+      spawnSync(
+        'git',
+        ['grep', '-lF', '-e', text, '--', ...extensions.map(extension => `*.${extension}`)],
+        { cwd: rootDir, encoding: 'utf8' },
+      )
+    // The search finds what is there, so an empty answer means that nothing mentions the flag.
+    expect(mentions('"verify:repo"').stdout.split('\n')).toContain('package.json')
+    expect(mentions(REMOVED_FLAG)).toMatchObject({ status: 1, stdout: '', stderr: '' })
   })
 
   it('runs the description check with full history and hands the rises to the validator', async () => {

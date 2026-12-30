@@ -496,12 +496,14 @@ describe('check-test-gates: unconditional-skip ratchet', () => {
 })
 
 describe('check-test-gates: this repository', () => {
+  // It parses every spec of the repository: 2.6 s in a full local run, 6.5 and 9.2 s measured while
+  // seven agents shared the four cores.
   it('has no hard-rule finding and matches its baseline', () => {
     const result = spawnSync(process.execPath, [SCRIPT], { encoding: 'utf8' })
     expect(result.stderr).toBe('')
     expect(result.status).toBe(0)
     expect(result.stdout).toContain('focused tests 0')
-  })
+  }, 30_000)
 })
 
 describe('Playwright configs forbid a focused test at run time', () => {

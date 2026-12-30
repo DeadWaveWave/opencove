@@ -118,7 +118,7 @@ const CAMERA_PATTERN =
  * callback argument), an element access with a literal name, and a destructuring of it.
  */
 function rawCameraUses(file: string, text: string): string[] {
-  if (!CAMERA_PATTERN.test(text) && !/\[\s*['"`]/.test(text)) {
+  if (!CAMERA_PATTERN.test(text)) {
     return []
   }
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)

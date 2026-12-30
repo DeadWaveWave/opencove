@@ -576,6 +576,8 @@ describe('hooks do not take the node writer as a parameter', () => {
     expect(flagged('export function useA(props: P) { return props.other }')).toEqual([])
   })
 
+  // It parses the whole renderer tree: 1.6 s in a full local run, 5.2 s measured while seven agents
+  // shared the four cores.
   it('finds no hook under the renderer tree that declares one', () => {
     expect(canvasFiles.length).toBeGreaterThan(300)
 
@@ -587,7 +589,7 @@ describe('hooks do not take the node writer as a parameter', () => {
     )
 
     expect(declared.sort()).toEqual([...HOOKS_WITH_WRITER_PARAMETERS].sort())
-  })
+  }, 30_000)
 })
 
 // Carried item 9 of S9 (#647), PR 5: a hook takes the functions and values it uses, not another
@@ -764,6 +766,8 @@ describe('hooks do not take another hook’s whole result', () => {
     ).toEqual([])
   })
 
+  // It parses the whole renderer tree: 0.9 s in a full local run, 3.5 s measured while seven agents
+  // shared the four cores.
   it('finds no parameter under the renderer tree that takes one', () => {
     const files = trackedSourceFiles().filter(file => file.startsWith(RENDERER_DIR))
     expect(files.length).toBeGreaterThan(300)
@@ -776,7 +780,7 @@ describe('hooks do not take another hook’s whole result', () => {
     )
 
     expect(taken.sort()).toEqual([...WHOLE_RESULT_PARAMETERS].sort())
-  })
+  }, 30_000)
 })
 
 // Decision 7 of S7 (#647), Invariant 1: the document holds no canvas-only field. `selected`,

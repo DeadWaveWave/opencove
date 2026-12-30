@@ -164,13 +164,15 @@ function offendersOf(kind: Finding['kind']): string[] {
 }
 
 describe('app store subscriptions', () => {
+  // The first two parse every renderer file: 1.9 s in a full local run, 3.4 s measured while seven
+  // agents shared the four cores.
   it('no file under src/app/renderer subscribes to the whole app store, but the listed exceptions', () => {
     expect(offendersOf('whole-store')).toEqual(Object.keys(WHOLE_STORE_SUBSCRIPTIONS).sort())
-  })
+  }, 30_000)
 
   it('no shell file selects the workspaces themselves, but the listed exceptions', () => {
     expect(offendersOf('raw-workspaces')).toEqual(Object.keys(RAW_WORKSPACES_SUBSCRIPTIONS).sort())
-  })
+  }, 30_000)
 
   it('every exception still subscribes too widely and says why', () => {
     const lists = [
