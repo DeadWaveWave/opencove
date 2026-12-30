@@ -82,12 +82,20 @@ if (fs.readFileSync(${JSON.stringify(runs)}, 'utf8').length <= ${failures}) {
 })
 
 describe('the postinstall script', () => {
+  const read = (file: string) =>
+    readFileSync(resolve(import.meta.dirname, '../../..', file), 'utf8')
+
   it('installs Electron through the retrying script', () => {
-    const { scripts } = JSON.parse(
-      readFileSync(resolve(import.meta.dirname, '../../../package.json'), 'utf8'),
-    )
-    expect(scripts.postinstall).toBe(
+    expect(JSON.parse(read('package.json')).scripts.postinstall).toBe(
       'electron-builder install-app-deps && node scripts/install-electron.mjs',
+    )
+  })
+
+  // Without it `pnpm install` would end green and leave no Electron. Running the script to its last
+  // failure takes four seconds of real pauses, so this reads it instead.
+  it('ends with the exit code of the installer', () => {
+    expect(read('scripts/install-electron.mjs')).toMatch(
+      /^process\.exitCode = await installElectron\(\{ script \}\)$/m,
     )
   })
 })
