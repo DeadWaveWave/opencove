@@ -50,7 +50,7 @@ Ubuntu 五个分片、macOS 三个分片，数量只在 `scripts/lib/e2e-shards.
 | 最慢分片的 E2E 步骤 | 13.4、13.5 分钟 | 11.0、8.6、7.9 分钟 |
 | 五个分片 E2E 步骤之和 | 53.6、55.0 分钟 | 42.5、39.3、38.3 分钟 |
 
-吞吐约为 1.4 倍而不是 2 倍：runner 只有 4 个 vCPU，两个 Electron 同时运行时单个用例变慢。同一份代码的 duration 报告里，Ubuntu 串行合计从 54.0 分钟升到 74.3 分钟，而各分片 wall 时间之和从 54.3 降到 37.5 分钟。所以 `e2e-duration-summary` 的 Ubuntu 增长行在耗时基线用 2 worker 的 run 刷新之前约为 +27%，这是 worker 数的偏移，不是用例变慢；分片规划只看各文件耗时的相对大小，不受影响。
+吞吐约为 1.4 倍而不是 2 倍：runner 只有 4 个 vCPU，两个 Electron 同时运行时单个用例变慢。同一份代码的 duration 报告里，Ubuntu 串行合计从 54.0 分钟升到 74.3 分钟，而各分片 wall 时间之和从 54.3 降到 37.5 分钟。这是 worker 数的偏移，不是用例变慢，而且各用例的偏移不同：用 1 worker 的耗时规划时，最长分片的串行耗时可达最短分片的近 2 倍。Ubuntu 耗时基线已于 2026-12-30 用三个 2 worker 的 `main` run 刷新（见 `tests/e2e/budget/README.md`）；改变 worker 数之后要再刷新一次。
 
 只改这一个步骤：Xvfb 每 worker 一个 display 只在 Linux 可用；macOS runner 只有 3 个 vCPU，窗口焦点和 Dock 为整机共享；重复变更 spec 的步骤只跑少数文件，并行几乎省不下时间。用例在同一台机器上与另一个 app 同时运行，所以不能监听固定端口或写固定路径（`plugins.*.spec.ts` 的截图原先写到 `/tmp` 下的固定目录，已改为 `testInfo.outputPath()`）。
 
