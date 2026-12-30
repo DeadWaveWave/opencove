@@ -19,6 +19,28 @@ export type TerminalRasterScaleController = {
 
 const terminalRasterScaleControllers = new WeakMap<Terminal, TerminalRasterScaleController>()
 
+/** All terminals settle at the same moment. One new scale per frame keeps each frame short. */
+const settledControllers = new Set<() => boolean>()
+
+function applyNextSettledScale(): void {
+  for (const applyViewportZoom of settledControllers) {
+    settledControllers.delete(applyViewportZoom)
+    if (applyViewportZoom()) {
+      break
+    }
+  }
+  if (settledControllers.size > 0) {
+    requestAnimationFrame(applyNextSettledScale)
+  }
+}
+
+function applyAfterSettle(applyViewportZoom: () => boolean): void {
+  if (settledControllers.size === 0) {
+    requestAnimationFrame(applyNextSettledScale)
+  }
+  settledControllers.add(applyViewportZoom)
+}
+
 /**
  * Owns the raster scale of one terminal. A new scale draws all its text again, so during a viewport
  * interaction the controller only remembers the zoom, and applies the last one when that ends.
@@ -41,27 +63,29 @@ export function installTerminalRasterScaleController({
   let isViewportInteractionActive = false
   let isDisposed = false
 
-  const applyViewportZoom = (): void => {
+  /** Whether the renderer took a new scale. */
+  const applyViewportZoom = (): boolean => {
     if (isDisposed || isViewportInteractionActive) {
-      return
+      return false
     }
 
     const nextScale = resolveRasterScale({ canvasZoom: viewportZoom, currentScale })
     if (nextScale === currentScale) {
       onScaleChange?.(currentScale)
-      return
+      return false
     }
 
     try {
       if (target.setRasterScale(nextScale) !== true) {
-        return
+        return false
       }
     } catch {
-      return
+      return false
     }
 
     currentScale = nextScale
     onScaleChange?.(currentScale)
+    return true
   }
 
   const controller: TerminalRasterScaleController = {
@@ -80,7 +104,9 @@ export function installTerminalRasterScaleController({
     },
     setViewportInteractionActive: active => {
       isViewportInteractionActive = active
-      applyViewportZoom()
+      if (!active) {
+        applyAfterSettle(applyViewportZoom)
+      }
     },
     setViewportZoom: nextViewportZoom => {
       viewportZoom = nextViewportZoom

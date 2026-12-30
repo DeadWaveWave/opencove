@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Terminal } from '@xterm/xterm'
 import {
   installTerminalRasterScaleController,
@@ -128,6 +128,24 @@ describe('terminal raster scale controller', () => {
 
 // A new scale draws all text of the terminal again (#989), so a gesture may cost one, at its end.
 describe('terminal raster scale during a viewport interaction', () => {
+  let frameCallbacks: FrameRequestCallback[] = []
+  const nextFrame = () => {
+    for (const callback of frameCallbacks.splice(0)) {
+      callback(0)
+    }
+  }
+
+  beforeEach(() => {
+    frameCallbacks = []
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) =>
+      frameCallbacks.push(callback),
+    )
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
   function installDuringGesture(initialViewportZoom = 1) {
     const terminal = {} as Terminal
     const target = { setRasterScale: vi.fn(() => true) }
@@ -143,7 +161,10 @@ describe('terminal raster scale during a viewport interaction', () => {
         setTerminalRasterViewportZoom(terminal, zoom)
       }
     }
-    const settle = () => setTerminalRasterViewportInteractionActive(terminal, false)
+    const settle = () => {
+      setTerminalRasterViewportInteractionActive(terminal, false)
+      nextFrame()
+    }
     return { controller, target, terminal, zoomThrough, settle }
   }
 
@@ -202,7 +223,57 @@ describe('terminal raster scale during a viewport interaction', () => {
     controller.dispose()
     settle()
     controller.setViewportInteractionActive(false)
+    nextFrame()
 
     expect(target.setRasterScale).not.toHaveBeenCalled()
+  })
+
+  it('draws one terminal per frame when several settle together', () => {
+    const terminals = Array.from({ length: 4 }, () => installDuringGesture())
+    const redrawn = () => terminals.map(({ target }) => target.setRasterScale.mock.calls.length)
+    // The second terminal keeps its scale, which must not cost a frame.
+    for (const [index, { zoomThrough }] of terminals.entries()) {
+      zoomThrough(index === 1 ? 1 : 1.6)
+    }
+    for (const { terminal } of terminals) {
+      setTerminalRasterViewportInteractionActive(terminal, false)
+    }
+    expect(redrawn()).toEqual([0, 0, 0, 0])
+
+    nextFrame()
+    expect(redrawn()).toEqual([1, 0, 0, 0])
+    nextFrame()
+    expect(redrawn()).toEqual([1, 0, 1, 0])
+    nextFrame()
+    expect(redrawn()).toEqual([1, 0, 1, 1])
+    expect(frameCallbacks).toEqual([])
+  })
+
+  it('leaves the terminals still waiting alone when the next gesture starts', () => {
+    const terminals = Array.from({ length: 3 }, () => installDuringGesture())
+    for (const { terminal, zoomThrough } of terminals) {
+      zoomThrough(1.6)
+      setTerminalRasterViewportInteractionActive(terminal, false)
+    }
+    nextFrame()
+
+    for (const { terminal, zoomThrough } of terminals) {
+      setTerminalRasterViewportInteractionActive(terminal, true)
+      zoomThrough(1.9)
+    }
+    nextFrame()
+    expect(terminals.map(({ controller }) => controller.currentScale)).toEqual([1.75, 1, 1])
+
+    for (const { terminal } of terminals) {
+      setTerminalRasterViewportInteractionActive(terminal, false)
+    }
+    nextFrame()
+    nextFrame()
+    nextFrame()
+    expect(terminals.map(({ target }) => target.setRasterScale.mock.calls)).toEqual([
+      [[1.75], [2]],
+      [[2]],
+      [[2]],
+    ])
   })
 })
