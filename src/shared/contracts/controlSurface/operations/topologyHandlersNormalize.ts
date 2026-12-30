@@ -152,7 +152,6 @@ function normalizeResolveMountTargetPayload(payload: unknown): ResolveMountTarge
 
   return { mountId: normalizeRequiredString(payload.mountId, 'mountTarget.resolve mountId') }
 }
-export const normalizeEndpointList = (payload: unknown) => payload ?? null
 export const normalizeEndpointRegister = normalizeRegisterEndpointPayload
 export const normalizeEndpointRemove = normalizeRemoveEndpointPayload
 export const normalizeEndpointPing = normalizePingEndpointPayload

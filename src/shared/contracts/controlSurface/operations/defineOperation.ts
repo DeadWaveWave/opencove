@@ -1,6 +1,7 @@
 import type * as z from 'zod'
 import type { AppErrorCode } from '../../dto'
 import type { ControlSurfaceOperationKind } from '../../controlSurface'
+import { toAppErrorDescriptor } from '../../../errors/appError'
 import type { CompatId } from '../../../compat/compatId'
 
 export type OperationScope = 'read' | 'interact' | 'admin'
@@ -98,4 +99,16 @@ export function defineLegacyOperation<
   const { compat, ...operation } = definition
   void compat
   return Object.freeze({ ...operation, contract: 'legacy' as const })
+}
+
+/** For `invalidInputCode`: the code `normalize` gives the request, or `otherwise` for an error without one. */
+export function codeFrom(normalize: (payload: unknown) => unknown, otherwise: AppErrorCode) {
+  return (payload: unknown): AppErrorCode => {
+    try {
+      normalize(payload)
+      return 'common.invalid_input'
+    } catch (error) {
+      return toAppErrorDescriptor(error, otherwise).code
+    }
+  }
 }

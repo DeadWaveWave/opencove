@@ -3,6 +3,7 @@ import {
   filesystemCreateDirectoryOperation,
   filesystemCopyEntryOperation,
   filesystemMoveEntryOperation,
+  filesystemMutationCapabilitiesOperation,
   filesystemRenameEntryOperation,
   filesystemDeleteEntryOperation,
 } from '../../../../shared/contracts/controlSurface/operations/domains/filesystem'
@@ -44,9 +45,7 @@ export function registerFilesystemHandlers(
     deleteEntry?: (uri: string) => Promise<void>
   },
 ): void {
-  controlSurface.register('filesystem.mutationCapabilities', {
-    kind: 'query',
-    validate: () => undefined,
+  registerOperation(controlSurface, filesystemMutationCapabilitiesOperation, {
     handle: async () => FILE_MUTATION_CAPABILITIES,
     defaultErrorCode: 'common.unexpected',
   })

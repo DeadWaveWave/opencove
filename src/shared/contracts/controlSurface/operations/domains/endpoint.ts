@@ -1,5 +1,6 @@
 import * as z from 'zod'
-import { defineLegacyOperation, defineOperation } from '../defineOperation'
+import { defineOperation } from '../defineOperation'
+import { noInput, normalizeNoInput } from '../noInput'
 import {
   normalizePrepareEndpointPayload,
   normalizeRegisterManagedSshEndpointPayload,
@@ -12,7 +13,6 @@ import {
   normalizeSshConfigHostsPayload,
 } from '../topologyBrowseNormalize'
 import {
-  normalizeEndpointList,
   normalizeEndpointPing,
   normalizeEndpointRegister,
   normalizeEndpointRemove,
@@ -22,8 +22,6 @@ export const endpointHomeDirectoryOperation = defineOperation({
     endpointId: z.string().describe('Endpoint identifier; use local for this Worker'),
   }),
   normalize: normalizeEndpointHomeDirectoryPayload,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeEndpointHomeDirectoryPayload,
   errors: ['worker.unavailable'],
   id: 'endpoint.homeDirectory',
   kind: 'query',
@@ -32,13 +30,8 @@ export const endpointHomeDirectoryOperation = defineOperation({
   summary: 'Get the home directory and platform of a Worker endpoint',
 })
 export const endpointListOperation = defineOperation({
-  // @compat control-surface-legacy-validation
-  input: z
-    .unknown()
-    .describe(
-      'Legacy endpoint.list wire payload; normalization preserves the existing accept-domain.',
-    ),
-  normalize: normalizeEndpointList,
+  input: noInput,
+  normalize: normalizeNoInput,
   errors: [],
   id: 'endpoint.list',
   kind: 'query',
@@ -46,8 +39,10 @@ export const endpointListOperation = defineOperation({
   availability: 'always',
   summary: 'List registered Worker endpoints including the local Worker',
 })
-export const endpointOverviewListOperation = defineLegacyOperation({
-  compat: 'control-surface-legacy-validation',
+export const endpointOverviewListOperation = defineOperation({
+  input: noInput,
+  normalize: normalizeNoInput,
+  errors: [],
   id: 'endpoint.overview.list',
   kind: 'query',
   scope: 'read',
@@ -60,8 +55,6 @@ export const endpointPingOperation = defineOperation({
     timeoutMs: z.unknown().optional(),
   }),
   normalize: normalizeEndpointPing,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeEndpointPing,
   errors: ['worker.unavailable'],
   id: 'endpoint.ping',
   kind: 'query',
@@ -84,8 +77,6 @@ export const endpointPrepareOperation = defineOperation({
       .describe('Use connect, browse or reconnect; other values are ignored'),
   }),
   normalize: normalizePrepareEndpointPayload,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizePrepareEndpointPayload,
   errors: ['endpoint.operation_in_progress', 'worker.unavailable'],
   id: 'endpoint.prepare',
   kind: 'command',
@@ -99,8 +90,6 @@ export const endpointReadDirectoryOperation = defineOperation({
     path: z.string().describe('Absolute directory path on the remote Worker'),
   }),
   normalize: normalizeEndpointReadDirectoryPayload,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeEndpointReadDirectoryPayload,
   errors: ['worker.unavailable', 'filesystem.read_directory_failed'],
   id: 'endpoint.readDirectory',
   kind: 'query',
@@ -117,8 +106,6 @@ export const endpointRegisterOperation = defineOperation({
     displayName: z.unknown().optional(),
   }),
   normalize: normalizeEndpointRegister,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeEndpointRegister,
   errors: [],
   id: 'endpoint.register',
   kind: 'command',
@@ -139,8 +126,6 @@ export const endpointRegisterManagedSshOperation = defineOperation({
       .describe('Use posix or windows; any other value selects auto'),
   }),
   normalize: normalizeRegisterManagedSshEndpointPayload,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeRegisterManagedSshEndpointPayload,
   errors: [],
   id: 'endpoint.registerManagedSsh',
   kind: 'command',
@@ -154,8 +139,6 @@ export const endpointRemoveOperation = defineOperation({
     expectedMountCount: z.number().nullish(),
   }),
   normalize: normalizeEndpointRemove,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeEndpointRemove,
   errors: [],
   id: 'endpoint.remove',
   kind: 'command',
@@ -177,8 +160,6 @@ export const endpointRepairOperation = defineOperation({
       .describe('Repair action to perform'),
   }),
   normalize: normalizeRepairEndpointPayload,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeRepairEndpointPayload,
   errors: ['endpoint.operation_in_progress', 'worker.unavailable'],
   id: 'endpoint.repair',
   kind: 'command',
@@ -189,8 +170,6 @@ export const endpointRepairOperation = defineOperation({
 export const endpointSshConfigHostsOperation = defineOperation({
   input: z.null().optional().describe('Send null to list SSH host aliases'),
   normalize: normalizeSshConfigHostsPayload,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeSshConfigHostsPayload,
   errors: [],
   id: 'endpoint.sshConfigHosts',
   kind: 'query',
@@ -212,8 +191,6 @@ export const endpointUpdateManagedSshOperation = defineOperation({
       .describe('Use posix or windows; any other value selects auto'),
   }),
   normalize: normalizeUpdateManagedSshEndpointPayload,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeUpdateManagedSshEndpointPayload,
   errors: ['endpoint.operation_in_progress'],
   id: 'endpoint.updateManagedSsh',
   kind: 'command',

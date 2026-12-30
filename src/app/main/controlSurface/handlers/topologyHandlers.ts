@@ -6,6 +6,7 @@ import { resolveHomeDirectory } from '../../../../platform/os/HomeDirectory'
 import {
   endpointHomeDirectoryOperation,
   endpointListOperation,
+  endpointOverviewListOperation,
   endpointPingOperation,
   endpointPrepareOperation,
   endpointReadDirectoryOperation,
@@ -90,9 +91,7 @@ export function registerTopologyHandlers(
     defaultErrorCode: 'common.unexpected',
   })
 
-  controlSurface.register('endpoint.overview.list', {
-    kind: 'query',
-    validate: payload => payload ?? null,
+  registerOperation(controlSurface, endpointOverviewListOperation, {
     handle: async (): Promise<ListWorkerEndpointOverviewsResult> =>
       await deps.endpointHealth.listOverviews(),
     defaultErrorCode: 'common.unexpected',

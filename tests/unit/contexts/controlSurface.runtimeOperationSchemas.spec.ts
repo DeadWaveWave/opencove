@@ -134,19 +134,7 @@ for (const [id, contract] of Object.entries(expected)) {
     if (operation?.contract !== 'schema') {
       throw new Error('Expected schema operation')
     }
-    const exported = z.toJSONSchema(operation.input, { io: 'input', unrepresentable: 'throw' })
-    const arrayCompatible = [
-      'filesystem.readDirectory',
-      'filesystem.readFileText',
-      'filesystem.stat',
-    ].includes(id)
-    const schema = arrayCompatible ? exported.anyOf?.[0] : exported
-    if (!schema || typeof schema === 'boolean') {
-      throw new Error('Expected object schema')
-    }
-    if (arrayCompatible) {
-      expect(exported.anyOf?.[1]).toMatchObject({ type: 'array' })
-    }
+    const schema = z.toJSONSchema(operation.input, { io: 'input', unrepresentable: 'throw' })
     expect(schema.type).toBe('object')
     expect(Object.keys(schema.properties ?? {}).sort()).toEqual([...contract.fields].sort())
     expect([...(schema.required ?? [])].sort()).toEqual([...contract.required].sort())
