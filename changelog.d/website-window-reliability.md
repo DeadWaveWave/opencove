@@ -1,0 +1,6 @@
+### Fixed
+
+- Website windows: pages stay visible while the sidebar is collapsed.
+- Website windows: `Cmd/Ctrl+W` pressed inside a page now closes that website window instead of the terminal used before it, and the keyboard returns to the canvas.
+- Website windows: a permission prompt disappears once it is answered, times out or its page goes away, and no longer comes back after switching projects.
+- Website windows: a remembered permission answer also settles the same question waiting in other website windows, and is saved even if you answer after the 30-second limit.
