@@ -15,6 +15,8 @@ import {
 import {
   canRestoreCollapsedArrangement,
   createCollapseArrangeSnapshot,
+  isSameLength,
+  type CollapseArrangement,
   type CollapseArrangeSnapshot,
 } from './canvasCollapseArrange.snapshot'
 import { SPACE_FRAME_MIN_WIDTH } from './spaceLayout'
@@ -32,19 +34,19 @@ const PADDING = 24
 const GAP = 16
 const CARD_GAP = CARD_BLOCK_GAP_PX
 
-interface Arrangement {
-  nodes: Node<TerminalNodeData>[]
-  spaces: WorkspaceSpaceState[]
-  state: CanvasCollapseState
-}
-
-/** Arrange display cards while retaining runtime sizes and each node's Space owner. */
+/**
+ * Arrange display cards while retaining runtime sizes and each node's Space owner. `previous` is
+ * the undo entry the Space already has: while it can still be restored, the new entry goes back to
+ * the same layout, the one from before the first press. An entry that cannot be restored any more
+ * is older than a change of the layout, so the new entry starts from the layout as it is.
+ */
 export function planCollapsedArrangement(
   spaceId: string,
   nodes: Node<TerminalNodeData>[],
   spaces: WorkspaceSpaceState[],
   collapse: CanvasCollapseState,
-): (Arrangement & { snapshot: CollapseArrangeSnapshot }) | null {
+  previous?: CollapseArrangeSnapshot,
+): (CollapseArrangement & { snapshot: CollapseArrangeSnapshot }) | null {
   if (!spaces.find(space => space.id === spaceId)?.rect) {
     return null
   }
@@ -107,7 +109,8 @@ export function planCollapsedArrangement(
 
   const nextNodes = nodes.map(node => {
     const position = positions.get(node.id)
-    return position && (node.position.x !== position.x || node.position.y !== position.y)
+    return position &&
+      !(isSameLength(node.position.x, position.x) && isSameLength(node.position.y, position.y))
       ? { ...node, position }
       : node
   })
@@ -132,11 +135,11 @@ export function planCollapsedArrangement(
     state: nextState,
     snapshot: createCollapseArrangeSnapshot({
       spaceId,
-      nodes,
-      spaces,
+      before: previous
+        ? restoreCollapsedArrangement(previous, nodes, spaces, collapse)
+        : { nodes, spaces, state: collapse },
       nextNodes,
       nextSpaces,
-      collapse,
       nextState,
       ids,
       descendants,
@@ -150,7 +153,7 @@ export function restoreCollapsedArrangement(
   nodes: Node<TerminalNodeData>[],
   spaces: WorkspaceSpaceState[],
   state: CanvasCollapseState,
-): Arrangement {
+): CollapseArrangement {
   if (!canRestoreCollapsedArrangement(snapshot, nodes, spaces, state)) {
     return { nodes, spaces, state }
   }
@@ -235,6 +238,15 @@ function deepestFirst(spaces: WorkspaceSpaceState[], ids: Set<string>): Workspac
     )
 }
 
+function isSameRect(left: WorkspaceSpaceRect, right: WorkspaceSpaceRect): boolean {
+  return (
+    isSameLength(left.x, right.x) &&
+    isSameLength(left.y, right.y) &&
+    isSameLength(left.width, right.width) &&
+    isSameLength(left.height, right.height)
+  )
+}
+
 function withFrames(
   spaces: WorkspaceSpaceState[],
   rects: Map<string, WorkspaceSpaceRect>,
@@ -242,13 +254,7 @@ function withFrames(
 ) {
   return spaces.map(space => {
     const rect = ids.has(space.id) ? rects.get(space.id) : undefined
-    return rect &&
-      (rect.x !== space.rect?.x ||
-        rect.y !== space.rect?.y ||
-        rect.width !== space.rect?.width ||
-        rect.height !== space.rect?.height)
-      ? { ...space, rect }
-      : space
+    return rect && space.rect && !isSameRect(rect, space.rect) ? { ...space, rect } : space
   })
 }
 

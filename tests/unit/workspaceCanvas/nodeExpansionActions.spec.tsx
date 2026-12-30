@@ -495,6 +495,73 @@ describe('collapse and arrange, and its undo', () => {
     expect(actions.collapse().canUndoArrange('space-1')).toBe(false)
   })
 
+  // #982: the runs in a Space reorder its cards, so a second press can move them. Its undo entry
+  // used to replace the first one with the arranged layout, and the original was lost.
+  it('undoes to the layout from before the first press after an Agent changed state between two', () => {
+    const actions = arrangedSpace()
+    const original = actions.stored()
+    act(() => actions.collapse().collapseAndArrange('space-1'))
+    const arranged = actions.storedNode('peer').position
+    act(() =>
+      setDocumentNodes(
+        WORKSPACE,
+        actions
+          .stored()
+          .nodes.map(node =>
+            node.id === 'peer' ? { ...node, data: { ...node.data, status: 'failed' } } : node,
+          ),
+      ),
+    )
+    act(() => actions.collapse().collapseAndArrange('space-1'))
+    expect(actions.storedNode('peer').position).not.toEqual(arranged)
+
+    act(() => actions.collapse().undoArrange('space-1'))
+
+    const restored = actions.stored()
+    expect(restored.nodes.map(node => node.position)).toEqual(
+      original.nodes.map(node => node.position),
+    )
+    expect(restored.spaces.map(space => space.rect)).toEqual(
+      original.spaces.map(space => space.rect),
+    )
+    expect(useCanvasCollapseStore.getState().workspaces[WORKSPACE].collapsedNodeIds).toEqual({})
+  })
+
+  it('starts a new entry at a layout the user changed after the last press', () => {
+    const actions = arrangedSpace()
+    act(() => actions.collapse().collapseAndArrange('space-1'))
+    const moved = { x: 700, y: 640 }
+    act(() =>
+      setDocumentNodes(
+        WORKSPACE,
+        actions
+          .stored()
+          .nodes.map(node => (node.id === 'target' ? { ...node, position: moved } : node)),
+      ),
+    )
+    const peer = actions.storedNode('peer').position
+
+    act(() => actions.collapse().collapseAndArrange('space-1'))
+    act(() => actions.collapse().undoArrange('space-1'))
+
+    expect(actions.storedNode('target').position).toEqual(moved)
+    expect(actions.storedNode('peer').position).toEqual(peer)
+  })
+
+  it('writes nothing, flushes nothing and keeps the entry when pressed again with nothing changed', () => {
+    const actions = arrangedSpace()
+    act(() => actions.collapse().collapseAndArrange('space-1'))
+    const entry = mounted.readUi!().collapseUndo.get('space-1')
+    actions.harness.notifications.mockClear()
+    actions.harness.flush.mockClear()
+
+    act(() => actions.collapse().collapseAndArrange('space-1'))
+
+    expect(actions.harness.notifications).not.toHaveBeenCalled()
+    expect(actions.harness.flush).not.toHaveBeenCalled()
+    expect(mounted.readUi!().collapseUndo.get('space-1')).toBe(entry)
+  })
+
   // `canUndoArrange` cannot tell: once the layout has been restored it is false whatever the history
   // holds, so the entry itself is read from the slice.
   it('discards the undo entry of the Space it undid', () => {

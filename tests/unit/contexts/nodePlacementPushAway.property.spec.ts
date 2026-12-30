@@ -17,21 +17,11 @@ import {
   oracleBranch,
   oracleExpectedPushed,
 } from './nodePlacementPushAway.helpers'
-
-/** Small deterministic PRNG (mulberry32) so a failing seed can be replayed. */
-function random(seed: number) {
-  let a = seed
-  return () => {
-    a = (a + 0x6d2b79f5) | 0
-    let t = Math.imul(a ^ (a >>> 15), 1 | a)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
+import { seededRandom } from '../../support/seededRandom'
 
 /** A tidy grid (24 px apart, like canvas arrange) of 2–12 Spaces with random fill. */
 function generate(seed: number, template: NodeControlSpace) {
-  const rand = random(seed)
+  const rand = seededRandom(seed)
   const count = 2 + Math.floor(rand() * 11)
   const cols = Math.ceil(Math.sqrt(count))
   const rows = Math.ceil(count / cols)

@@ -19,6 +19,7 @@ import { nodeNearSpaceRects } from '../../../src/contexts/workspace/application/
 import { isRectInsideRect } from '../../../src/contexts/space/application/spaceContainment'
 import { isPositionAvailable } from '../../../src/contexts/workspace/domain/workspaceNodePlacement'
 import { SPACE_NODE_PADDING } from '../../../src/contexts/workspace/domain/workspaceSpaceLayout'
+import { seededRandom } from '../../support/seededRandom'
 
 type Rect = { x: number; y: number; width: number; height: number }
 
@@ -179,17 +180,6 @@ describe('automatic placement keeps a Space compact (no empty band) and balanced
   )
 })
 
-/** Small deterministic PRNG (mulberry32). */
-function random(seed: number) {
-  let a = seed
-  return () => {
-    a = (a + 0x6d2b79f5) | 0
-    let t = Math.imul(a ^ (a >>> 15), 1 | a)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
-
 /** Whether some free slot touching `box` (distance = the gap) has safe growth. */
 function touchingSafeSlotExists(
   w: NodeControlWorkspace,
@@ -228,7 +218,7 @@ function touchingSafeSlotExists(
 it.each(Array.from({ length: 30 }, (_, seed) => seed + 1))(
   'I2: a node that leaves the Space touches the old box when a touching safe slot existed (seed %i)',
   seed => {
-    const rand = random(seed)
+    const rand = seededRandom(seed)
     const target = {
       x: 0,
       y: 0,
