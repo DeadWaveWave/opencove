@@ -173,7 +173,8 @@ const isSource = path =>
 
 // Prose that no build and no package contains. Markdown under src/ is bundled into the CLI (its
 // skill), and docs/plugins/ ships with the app (`build.files` in package.json): both are runtime.
-const isDocumentation = path => /^(?:[^/]+|docs\/(?!plugins\/).+)\.md$/.test(path)
+const isDocumentation = path =>
+  /^(?:[^/]+|changelog\.d\/[^/]+|docs\/(?!plugins\/).+)\.md$/.test(path)
 
 /** True when nothing staged can change what runs, so there is no behaviour to test. */
 export function isDocumentationOnly(changes) {

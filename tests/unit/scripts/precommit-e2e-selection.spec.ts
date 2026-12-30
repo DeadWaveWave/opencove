@@ -139,6 +139,7 @@ describe('local quick E2E selection', () => {
   it('selects nothing for a change that contains only documentation, deletions included', () => {
     const changes = [
       changed('CHANGELOG.md'),
+      changed('changelog.d/canvas-pan-speed.md', 'A'),
       changed('docs/architecture/new-guide.md', 'A'),
       changed('docs/development/old-guide.md', 'D'),
     ]
