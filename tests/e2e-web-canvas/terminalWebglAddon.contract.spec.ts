@@ -60,5 +60,135 @@ for (const build of webglAddonBuilds) {
         ).length,
       ).toBeGreaterThanOrEqual(6)
     })
+
+    test('a terminal keeps only the textures of its current atlas', async ({ page }) => {
+      const result = await page.evaluate(async () => {
+        const fixture = window.webglFixture
+        fixture.addTerminal(80, 12)
+        fixture.addTerminal(80, 12)
+        const read = () =>
+          [0, 1].map(index => ({
+            pages: fixture.pageSizes(index),
+            pageMegabytes: fixture.pageMegabytes(index),
+            textures: fixture.textures(index),
+          }))
+        // Until four pages became one, which leaves slots without a page.
+        for (let seed = 0; Math.max(...fixture.pageSizes(0)) === 512; seed += 1) {
+          await fixture.writeScreen(0, seed)
+          await fixture.writeScreen(1, seed)
+        }
+        const merged = read()
+        for (const index of [0, 1]) {
+          await fixture.write(index, '\x1b[2J\x1b[Hzoomed')
+        }
+        for (const index of [0, 1]) {
+          fixture.addon(index).setRasterScale(1.25)
+        }
+        // An off-screen terminal draws no frame that could let go of the old pages later.
+        const switched = [0, 1].map(index => fixture.textures(index).sizes)
+        await fixture.frames(3)
+        return { merged, switched, zoomed: read() }
+      })
+
+      expect(result.switched).toEqual([[], []])
+      expect(result.zoomed[0]!.pages).toEqual([512])
+      expect(result.merged[0]!.pages.length).toBeLessThan(5)
+      for (const state of ['zoomed', 'merged'] as const) {
+        for (const { pages, pageMegabytes, textures } of result[state]) {
+          expect(textures, state).toEqual({ sizes: pages, megabytes: pageMegabytes })
+        }
+      }
+    })
+
+    test('a page merge costs each terminal one full rebuild', async ({ page }) => {
+      const result = await page.evaluate(async () => {
+        const fixture = window.webglFixture
+        fixture.addTerminal(80, 12)
+        fixture.addTerminal(80, 12)
+        await fixture.writeScreen(1, 0)
+        const sibling = fixture.recordFullRebuilds(1)
+        for (let seed = 1; Math.max(...fixture.pageSizes(0)) === 512; seed += 1) {
+          await fixture.writeScreen(0, seed)
+        }
+        const own = fixture.recordFullRebuilds(0)
+        for (let frame = 0; frame < 3; frame += 1) {
+          fixture.terminal(0).refresh(5, 5)
+          fixture.terminal(1).refresh(5, 5)
+          await fixture.frames(2)
+        }
+        return { own, sibling }
+      })
+
+      expect(result).toEqual({ own: [false, false, false], sibling: [true, false, false] })
+    })
+
+    test('clearing the shared atlas leaves a sibling terminal as it was', async ({ page }) => {
+      const differences = await page.evaluate(async () => {
+        const fixture = window.webglFixture
+        fixture.addTerminal(80, 12)
+        fixture.addTerminal(80, 12)
+        await fixture.writeScreen(0, 1)
+        await fixture.writeScreen(1, 2)
+        const before = fixture.pixels(1)
+        fixture.addon(0).clearTextureAtlas()
+        await fixture.frames(2)
+        fixture.terminal(1).refresh(5, 5)
+        await fixture.frames(2)
+        return fixture.differences(before, fixture.pixels(1))
+      })
+
+      expect(differences).toBe(0)
+    })
+
+    test('a frame that merges pages draws every glyph in its place', async ({ page }) => {
+      const result = await page.evaluate(async () => {
+        const fixture = window.webglFixture
+        fixture.addTerminal(80, 12)
+        const { frames } = await fixture.playScreens(0, 12)
+        return {
+          largestPage: Math.max(...fixture.pageSizes(0)),
+          differences: await fixture.differencesFromNewAtlas(0, frames),
+        }
+      })
+
+      expect(result.largestPage).toBeGreaterThan(512)
+      expect(result.differences).toEqual(Array.from({ length: 12 }, () => 0))
+    })
+
+    test('an atlas over its budget starts again, at most once per interval', async ({ page }) => {
+      const result = await page.evaluate(async () => {
+        const fixture = window.webglFixture
+        fixture.addTerminal(80, 12)
+        fixture.addTerminal(80, 12)
+        await fixture.writeScreen(1, 100)
+        const sibling = fixture.pixels(1)
+        // The atlas prototype holds the limits; the shipped ones need minutes of coloured output.
+        const limits = Object.getPrototypeOf(fixture.atlas(0)) as ReturnType<typeof fixture.atlas>
+        limits._pagePixelBudget = () => 2 ** 20
+        limits._evictionIntervalMs = () => 0
+        const { frames, pageMegabytes } = await fixture.playScreens(0, 12)
+        fixture.terminal(1).refresh(5, 5)
+        await fixture.frames(2)
+        const siblingDifferences = fixture.differences(sibling, fixture.pixels(1))
+        const differences = await fixture.differencesFromNewAtlas(0, frames)
+        limits._evictionIntervalMs = () => 3_600_000
+        return {
+          pageMegabytes,
+          siblingDifferences,
+          differences,
+          withinInterval: (await fixture.playScreens(0, 16)).pageMegabytes,
+        }
+      })
+
+      // 4 MiB of pages, and the glyphs that one more screen adds before the next frame can evict.
+      const screen = 3
+      expect(Math.max(...result.pageMegabytes)).toBeLessThanOrEqual(4 + screen)
+      expect(result.siblingDifferences).toBe(0)
+      expect(result.differences).toEqual(Array.from({ length: 12 }, () => 0))
+      // The glyphs on screen may need more than the budget: the interval keeps that from thrashing,
+      // up to four times the budget, which no screen needs.
+      expect(Math.max(...result.withinInterval)).toBeGreaterThan(4 + screen)
+      expect(Math.max(...result.withinInterval)).toBeLessThanOrEqual(4 * 4 + screen)
+    })
   })
 }

@@ -72,6 +72,14 @@ Current tactical baseline:
     addon's `handleResize` owns the canvas size at a raster scale other than 1: canvas, GL viewport
     and cells agree to the pixel. The size its `ResizeObserver` reports only corrects rounding at
     scale 1; a canvas smaller than its viewport cuts off the top row and the right columns.
+18. the patched addon bounds glyph memory itself. Terminals with the same appearance share one glyph
+    atlas, and each keeps its own GPU copy of the atlas pages. At the start of a frame, and at most
+    once per ten seconds, an atlas over its budget (32 MB of pages on a 2x display) starts again
+    empty; at four times the budget it does not wait.
+19. a glyph coordinate is valid for one page layout. A merge, a clear and an eviction raise
+    `pageLayoutVersion`, and each terminal rebuilds its model exactly once before it draws with the
+    new pages. A texture belongs to the pages of the current atlas: a slot without a page, and every
+    slot when the atlas changes, gives its texture back at once.
 
 ## Constraints To Preserve
 
@@ -113,6 +121,8 @@ These changes tend to reintroduce Codex/OpenCode TUI regressions:
 13. resizing only local xterm, even temporarily, while the PTY still reports another geometry
 14. calling full-terminal `refresh()` after ordinary progress or TUI output instead of letting xterm
     render its parser-owned dirty rows
+15. upgrading `@xterm/addon-webgl` without deriving its patch again. The ESM and CJS builds use
+    different minified names around one shared block, and the TypeScript copy only documents it
 
 ## Fast Recovery Checklist
 

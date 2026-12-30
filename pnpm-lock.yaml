@@ -193,7 +193,7 @@ overrides:
   node-abi: 4.35.0
 
 patchedDependencies:
-  '@xterm/addon-webgl@0.19.0': 3844440fdcffb74f197fe179718454aa7847b83180286f4286d72f2a6bd62339
+  '@xterm/addon-webgl@0.19.0': 44a0fcfba7f27b5e33369306e9dea12b027e2e1ff2200736e39ba2a18798a52f
   node-pty@1.1.0: e44dad399d6ac836f547e3900bbce21764f55cdeb7bbf31946f3e7a3cc50afb9
 
 importers:
@@ -229,7 +229,7 @@ importers:
         version: 0.9.0
       '@xterm/addon-webgl':
         specifier: 0.19.0
-        version: 0.19.0(patch_hash=3844440fdcffb74f197fe179718454aa7847b83180286f4286d72f2a6bd62339)
+        version: 0.19.0(patch_hash=44a0fcfba7f27b5e33369306e9dea12b027e2e1ff2200736e39ba2a18798a52f)
       '@xterm/xterm':
         specifier: 6.0.0
         version: 6.0.0
@@ -5203,7 +5203,7 @@ snapshots:
 
   '@xterm/addon-unicode11@0.9.0': {}
 
-  '@xterm/addon-webgl@0.19.0(patch_hash=3844440fdcffb74f197fe179718454aa7847b83180286f4286d72f2a6bd62339)': {}
+  '@xterm/addon-webgl@0.19.0(patch_hash=44a0fcfba7f27b5e33369306e9dea12b027e2e1ff2200736e39ba2a18798a52f)': {}
 
   '@xterm/xterm@6.0.0': {}
 
