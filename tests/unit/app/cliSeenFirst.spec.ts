@@ -294,9 +294,11 @@ describe('node move --near is looked up in the destination, not in --space', () 
       }),
     ])
     // "Anchor" is in the destination only, and one list of the destination finds it.
-    expect(writes(f, 'node.list').filter(r => r.payload.space?.spaceId === review.id)).toHaveLength(
-      1,
-    )
+    const destinationLists = writes(f, 'node.list').filter(({ payload }) => {
+      const { space: listed } = payload as { space?: { spaceId?: string } }
+      return listed?.spaceId === review.id
+    })
+    expect(destinationLists).toHaveLength(1)
   })
 })
 
