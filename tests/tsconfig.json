@@ -1,0 +1,12 @@
+{
+  // For the type-aware rules of `pnpm lint` and for editors: without a project of its own a test
+  // file cannot resolve `@shared/...`, and an unresolved type is `any`, about which a rule says
+  // nothing. Not part of `pnpm check`; the files that are, are listed in ../tsconfig.tests.json.
+  "extends": "../tsconfig.web.json",
+  "include": ["../src/app/renderer/env.d.ts", "**/*"],
+  "compilerOptions": {
+    "composite": false,
+    "noEmit": true,
+    "types": ["node"]
+  }
+}

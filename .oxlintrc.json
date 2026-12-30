@@ -18,6 +18,17 @@
       { "ts-expect-error": true, "ts-ignore": true, "ts-nocheck": true, "ts-check": false }
     ],
     "typescript/no-misused-spread": ["error", { "allow": ["string"] }],
+    "typescript/no-floating-promises": [
+      "error",
+      {
+        // React Flow answers its camera calls with a promise that only reports the end of the
+        // animation and never rejects.
+        "allowForKnownSafeCalls": [
+          { "from": "package", "package": "@xyflow/react", "name": "FitView" },
+          { "from": "package", "package": "@xyflow/system", "name": ["SetViewport", "SetCenter"] }
+        ]
+      }
+    ],
     "react/react-in-jsx-scope": "off",
     "no-await-in-loop": "off",
     // `pnpm lint` runs with --type-aware, which also turns on every type-aware rule of the
@@ -26,7 +37,6 @@
     "typescript/consistent-return": "off",
     "typescript/no-base-to-string": "off",
     "typescript/no-duplicate-type-constituents": "off",
-    "typescript/no-floating-promises": "off",
     "typescript/no-meaningless-void-operator": "off",
     "typescript/no-redundant-type-constituents": "off",
     "typescript/no-unnecessary-boolean-literal-compare": "off",
@@ -51,29 +61,9 @@
       }
     },
     {
-      // Production code; the specs are switched off again below.
-      "files": ["src/**"],
-      "rules": {
-        "typescript/no-floating-promises": [
-          "error",
-          {
-            // React Flow answers its camera calls with a promise that only reports the end of the
-            // animation and never rejects.
-            "allowForKnownSafeCalls": [
-              { "from": "package", "package": "@xyflow/react", "name": "FitView" },
-              {
-                "from": "package",
-                "package": "@xyflow/system",
-                "name": ["SetViewport", "SetCenter"]
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
       "files": ["tests/**", "**/*.spec.ts", "**/*.spec.tsx"],
       "rules": {
+        // Tests have findings that nobody has judged yet.
         "typescript/no-floating-promises": "off",
         "typescript/ban-ts-comment": [
           "error",
