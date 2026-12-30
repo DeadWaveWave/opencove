@@ -92,6 +92,46 @@ describe('remote persistence conflict validation', () => {
     await expect(store.readAppState()).resolves.toEqual(legacyState)
   })
 
+  it('reads a document whose archived Space contained a plugin window', async () => {
+    const state = createMergeState(0, 'initial')
+    Object.assign(state.workspaces[0]!, {
+      spaceArchiveRecords: [
+        {
+          id: 'archive-1',
+          archivedAt: '2026-12-01T10:00:00.000Z',
+          git: null,
+          space: { id: 'space-1', name: 'Review' },
+          nodes: [
+            {
+              kind: 'plugin',
+              id: 'plugin-1',
+              title: 'Board',
+              frame: { position: { x: 0, y: 0 }, size: { width: 300, height: 200 } },
+              labelColorOverride: null,
+              pluginId: 'board',
+              schemaVersion: 1,
+              repoPath: '/repo',
+              mountId: null,
+            },
+          ],
+        },
+      ],
+    })
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        response({ __opencoveControlEnvelope: true, ok: true, value: { revision: 4, state } }),
+      )
+    vi.stubGlobal('fetch', withWorkerCompatibility(fetchMock as typeof fetch))
+    const store = createRemotePersistenceStore(async () => ({
+      hostname: '127.0.0.1',
+      port: 4310,
+      token: 'token-1',
+    }))
+
+    await expect(store.readAppStateSnapshot!()).resolves.toEqual({ revision: 4, state })
+  })
+
   it.each([
     {
       label: 'malformed node ownership',

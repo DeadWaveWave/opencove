@@ -654,8 +654,7 @@
     "src/shared/sync/mergePersistedAppStates.ts": 1,
     "src/shared/sync/normalizePersistedAppStateForMerge.ts": 7,
     "src/shared/sync/persistedAppStateStorage.ts": 1,
-    "src/shared/sync/persistedArchiveValidation.ts": 4,
-    "src/shared/sync/persistedNodeValidation.ts": 10
+    "src/shared/sync/persistedNodeValidation.ts": 2
   },
   "architecture.variantSwitchExhaustive.agentProvider": {},
   "architecture.variantSwitchExhaustive.nodeKind": {
@@ -663,9 +662,7 @@
     "src/contexts/workspace/domain/workspaceArrange/workspaceArrange.semantic.ts": 1,
     "src/contexts/workspace/presentation/renderer/utils/spaceArchiveRecords.ts": 1,
     "src/contexts/worktree/presentation/renderer/windows/spaceWorktreeWindowState.ts": 1,
-    "src/shared/sync/normalizePersistedAppStateForMerge.ts": 1,
-    "src/shared/sync/persistedArchiveValidation.ts": 1,
-    "src/shared/sync/persistedNodeValidation.ts": 1
+    "src/shared/sync/normalizePersistedAppStateForMerge.ts": 1
   },
   "architecture.windowOpenCoveApiBoundary": {
     "src/app/renderer/bootstrap/renderApp.tsx": 1,
