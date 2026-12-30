@@ -147,7 +147,10 @@ function shouldDisableElectronSandboxForLinuxCi(): boolean {
   return process.platform === 'linux' && isTruthyEnv(process.env['CI'])
 }
 
-function resolveElectronLaunchArgs(deviceScaleFactor?: number): string[] {
+function resolveElectronLaunchArgs({
+  deviceScaleFactor,
+  softwareWebgl = false,
+}: { deviceScaleFactor?: number; softwareWebgl?: boolean } = {}): string[] {
   const chromiumArgs = [
     ...(shouldDisableElectronSandboxForLinuxCi()
       ? ['--no-sandbox', '--disable-dev-shm-usage']
@@ -157,6 +160,7 @@ function resolveElectronLaunchArgs(deviceScaleFactor?: number): string[] {
     deviceScaleFactor > 0
       ? [`--force-device-scale-factor=${deviceScaleFactor}`]
       : []),
+    ...(softwareWebgl && process.platform === 'linux' ? ['--enable-unsafe-swiftshader'] : []),
   ]
 
   return [...chromiumArgs, electronAppPath]
@@ -365,6 +369,7 @@ async function launchAppInMode(
     userDataDir?: string
     cleanupUserDataDir?: boolean
     deviceScaleFactor?: number
+    softwareWebgl?: boolean
     recordVideo?: E2EVideoOptions
   } = {},
   attempt = 0,
@@ -384,7 +389,7 @@ async function launchAppInMode(
     electronApp = await electron.launch({
       timeout: E2E_APP_LAUNCH_TIMEOUT_MS,
       executablePath: coreLimitLaunch?.executablePath,
-      args: resolveElectronLaunchArgs(options.deviceScaleFactor),
+      args: resolveElectronLaunchArgs(options),
       recordVideo: options.recordVideo,
       env: {
         ...resolveAppLaunchEnvironment({ userDataDir, launchMode, env: envOverrides }),
@@ -458,6 +463,7 @@ async function launchAppWithModes(
     userDataDir?: string
     cleanupUserDataDir?: boolean
     deviceScaleFactor?: number
+    softwareWebgl?: boolean
     recordVideo?: E2EVideoOptions
   } = {},
   index = 0,
@@ -485,6 +491,8 @@ export async function launchApp(options?: {
   userDataDir?: string
   cleanupUserDataDir?: boolean
   deviceScaleFactor?: number
+  /** WebGL2 without a GPU, for terminal rendering: Linux runners otherwise fall back to DOM. */
+  softwareWebgl?: boolean
   recordVideo?: E2EVideoOptions
 }): Promise<LaunchedApp> {
   const launchModes = resolveLaunchModes(options?.windowMode)

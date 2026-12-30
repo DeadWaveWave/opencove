@@ -2,8 +2,10 @@ import { expect, test } from '@playwright/test'
 import {
   buildNodeEvalCommand,
   clearAndSeedWorkspace,
+  dragMouse,
   launchApp,
   readCanvasViewport,
+  readLocatorClientRect,
 } from './workspace-canvas.helpers'
 import { resolveTerminalEffectiveDevicePixelRatio } from '../../src/contexts/workspace/presentation/renderer/components/terminalNode/effectiveDevicePixelRatio'
 import { resolveTerminalRasterScale } from '../../src/contexts/workspace/presentation/renderer/components/terminalNode/terminalZoomRasterPolicy'
@@ -25,6 +27,7 @@ type TerminalRenderMetrics = {
   instanceId: number | null
   rasterScale: number | null
   size: { cols: number; rows: number } | null
+  backing: { canvas: number[]; viewport: number[] } | null
 }
 
 async function readTerminalRenderMetrics(
@@ -44,19 +47,34 @@ async function readTerminalRenderMetrics(
     const rasterScaleAttribute = terminalElement?.getAttribute('data-cove-terminal-raster-scale')
     const rasterScale = Number(rasterScaleAttribute)
     const rendererAttribute = terminalElement?.getAttribute('data-cove-terminal-renderer')
+    // What WebGL draws into, where the metrics are what the renderer computed.
+    const canvas = terminalElement?.querySelector<HTMLCanvasElement>(
+      '.xterm-screen canvas:not(.xterm-link-layer)',
+    )
+    const gl = rendererAttribute === 'webgl' ? canvas?.getContext('webgl2') : null
     return {
       ...metrics,
       rendererKind:
         rendererAttribute === 'webgl' || rendererAttribute === 'dom' ? rendererAttribute : null,
       rasterScale: Number.isFinite(rasterScale) && rasterScale > 0 ? rasterScale : null,
       size: api?.getSize(targetNodeId) ?? null,
+      backing:
+        canvas && gl
+          ? {
+              canvas: [canvas.width, canvas.height],
+              viewport: [...(gl.getParameter(gl.VIEWPORT) as Int32Array)].slice(2),
+            }
+          : null,
     }
   }, nodeId)
 }
 
 test.describe('Workspace Canvas - Terminal effective DPR', () => {
   test('keeps terminal DPR and layout native while changing raster scale on zoom', async () => {
-    const { electronApp, window } = await launchApp({ windowMode: 'offscreen' })
+    const { electronApp, window } = await launchApp({
+      windowMode: 'offscreen',
+      softwareWebgl: true,
+    })
 
     try {
       await clearAndSeedWorkspace(window, [
@@ -180,6 +198,10 @@ test.describe('Workspace Canvas - Terminal effective DPR', () => {
       const baselineDeviceCellHeight = (baselineMetrics.deviceCanvasHeight ?? 0) / baselineSize.rows
       const zoomedDeviceCellWidth = (zoomedMetrics.deviceCanvasWidth ?? 0) / zoomedSize.cols
       const zoomedDeviceCellHeight = (zoomedMetrics.deviceCanvasHeight ?? 0) / zoomedSize.rows
+      if (process.platform === 'linux') {
+        // Software WebGL must not fall back to DOM unnoticed.
+        expect(zoomedMetrics.rendererKind).toBe('webgl')
+      }
       if (zoomedMetrics.rendererKind === 'webgl') {
         expect(zoomedMetrics.rasterScale).toBe(expectedZoomedRasterScale)
         expect(Number.isInteger(zoomedDeviceCellWidth)).toBe(true)
@@ -202,6 +224,26 @@ test.describe('Workspace Canvas - Terminal effective DPR', () => {
         )
         expect(zoomedMetrics.deviceCanvasWidth).toBe(zoomedSize.cols * zoomedDeviceCellWidth)
         expect(zoomedMetrics.deviceCanvasHeight).toBe(zoomedSize.rows * zoomedDeviceCellHeight)
+
+        // A resize makes the browser report the new canvas size to the addon, in layout pixels.
+        const resizer = await readLocatorClientRect(
+          terminal.locator('[data-testid="terminal-resizer-bottom"]'),
+        )
+        const grip = { x: resizer.x + resizer.width / 2, y: resizer.y + resizer.height / 2 }
+        await dragMouse(window, { start: grip, end: { x: grip.x, y: grip.y - 60 } })
+        let resizedMetrics: TerminalRenderMetrics | null = null
+        await expect
+          .poll(async () => {
+            resizedMetrics = await readTerminalRenderMetrics(window, 'node-terminal-dpr')
+            return resizedMetrics?.size?.rows
+          })
+          .toBeLessThan(zoomedSize.rows)
+        // Longer than the observer needs, so that its report cannot come after the check.
+        await window.waitForTimeout(250)
+        resizedMetrics = await readTerminalRenderMetrics(window, 'node-terminal-dpr')
+        const backing = [resizedMetrics?.deviceCanvasWidth, resizedMetrics?.deviceCanvasHeight]
+        expect(resizedMetrics?.rasterScale).toBe(expectedZoomedRasterScale)
+        expect(resizedMetrics?.backing).toEqual({ canvas: backing, viewport: backing })
 
         const changedLayoutDpr = zoomedWindowDpr * expectedZoomedRasterScale
         const rendererDprProjection = await window.evaluate(
