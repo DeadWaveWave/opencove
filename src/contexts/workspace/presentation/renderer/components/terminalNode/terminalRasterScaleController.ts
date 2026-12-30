@@ -13,11 +13,16 @@ export type TerminalRasterScaleTarget = {
 export type TerminalRasterScaleController = {
   readonly currentScale: TerminalRasterScale
   dispose: () => void
+  setViewportInteractionActive: (active: boolean) => void
   setViewportZoom: (viewportZoom: number) => void
 }
 
 const terminalRasterScaleControllers = new WeakMap<Terminal, TerminalRasterScaleController>()
 
+/**
+ * Owns the raster scale of one terminal. A new scale draws all its text again, so during a viewport
+ * interaction the controller only remembers the zoom, and applies the last one when that ends.
+ */
 export function installTerminalRasterScaleController({
   terminal,
   target,
@@ -32,14 +37,16 @@ export function installTerminalRasterScaleController({
   onScaleChange?: (scale: TerminalRasterScale) => void
 }): TerminalRasterScaleController {
   let currentScale: TerminalRasterScale = 1
+  let viewportZoom = initialViewportZoom
+  let isViewportInteractionActive = false
   let isDisposed = false
 
-  const applyViewportZoom = (canvasZoom: number): void => {
-    if (isDisposed) {
+  const applyViewportZoom = (): void => {
+    if (isDisposed || isViewportInteractionActive) {
       return
     }
 
-    const nextScale = resolveRasterScale({ canvasZoom, currentScale })
+    const nextScale = resolveRasterScale({ canvasZoom: viewportZoom, currentScale })
     if (nextScale === currentScale) {
       onScaleChange?.(currentScale)
       return
@@ -71,11 +78,18 @@ export function installTerminalRasterScaleController({
         terminalRasterScaleControllers.delete(terminal)
       }
     },
-    setViewportZoom: applyViewportZoom,
+    setViewportInteractionActive: active => {
+      isViewportInteractionActive = active
+      applyViewportZoom()
+    },
+    setViewportZoom: nextViewportZoom => {
+      viewportZoom = nextViewportZoom
+      applyViewportZoom()
+    },
   }
 
   terminalRasterScaleControllers.set(terminal, controller)
-  applyViewportZoom(initialViewportZoom)
+  applyViewportZoom()
   return controller
 }
 
@@ -88,4 +102,15 @@ export function setTerminalRasterViewportZoom(
   }
 
   terminalRasterScaleControllers.get(terminal)?.setViewportZoom(viewportZoom)
+}
+
+export function setTerminalRasterViewportInteractionActive(
+  terminal: Terminal | null,
+  active: boolean,
+): void {
+  if (!terminal) {
+    return
+  }
+
+  terminalRasterScaleControllers.get(terminal)?.setViewportInteractionActive(active)
 }

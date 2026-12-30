@@ -67,6 +67,8 @@ Current tactical baseline:
     FIFO before its final recovery flush, not only the first in-flight geometry promise.
 16. terminal raster scale is renderer-only state. Canvas zoom selects a bounded discrete WebGL backing
     scale, while window DPR remains the sole layout authority for CSS cells, FitAddon and PTY geometry.
+    A new scale draws all text of the terminal again, so it waits until the viewport interaction has
+    settled (`VIEWPORT_INTERACTION_SETTLE_MS`): one gesture costs a terminal at most one.
 17. WebGL device cells are integer pixels and device canvas dimensions are derived exactly from the
     terminal grid. Raster scale changes must not remount xterm or change its columns and rows. The
     addon's `handleResize` owns the canvas size at a raster scale other than 1: canvas, GL viewport

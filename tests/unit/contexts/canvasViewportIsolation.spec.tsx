@@ -12,7 +12,10 @@ import {
   setTerminalViewportInteractionActive,
   setTerminalViewportZoom,
 } from '@contexts/workspace/presentation/renderer/components/terminalNode/effectiveDevicePixelRatio'
-import { setTerminalRasterViewportZoom } from '@contexts/workspace/presentation/renderer/components/terminalNode/terminalRasterScaleController'
+import {
+  setTerminalRasterViewportInteractionActive,
+  setTerminalRasterViewportZoom,
+} from '@contexts/workspace/presentation/renderer/components/terminalNode/terminalRasterScaleController'
 import { VIEWPORT_INTERACTION_SETTLE_MS } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/constants'
 
 vi.mock(
@@ -24,7 +27,10 @@ vi.mock(
 )
 vi.mock(
   '@contexts/workspace/presentation/renderer/components/terminalNode/terminalRasterScaleController',
-  () => ({ setTerminalRasterViewportZoom: vi.fn() }),
+  () => ({
+    setTerminalRasterViewportInteractionActive: vi.fn(),
+    setTerminalRasterViewportZoom: vi.fn(),
+  }),
 )
 const wrapper = ({ children }: { children: React.ReactNode }) => (
   <CanvasStoreTestProvider>
@@ -101,6 +107,11 @@ describe('viewport projection without window renders', () => {
     const interaction = (active: boolean) =>
       act(() => result.current.store.setState({ coveViewportInteractionActive: active } as never))
     interaction(true)
+    // Before the first zoom: a raster scale that changes now would draw all text mid-gesture.
+    expect(setTerminalRasterViewportInteractionActive).toHaveBeenLastCalledWith(
+      terminalRef.current,
+      true,
+    )
     for (const zoom of [0.8, 0.4, 0.2, 0.7]) {
       act(() => result.current.store.setState({ transform: [0, 0, zoom] }))
     }
@@ -120,6 +131,11 @@ describe('viewport projection without window renders', () => {
       terminalRef.current,
       false,
     )
+    expect(vi.mocked(setTerminalRasterViewportInteractionActive).mock.calls).toEqual([
+      [terminalRef.current, true],
+      [terminalRef.current, true],
+      [terminalRef.current, false],
+    ])
     expect(onViewportInteractionActiveChange).toHaveBeenLastCalledWith(false)
     interaction(true)
     interaction(false)
@@ -156,6 +172,7 @@ describe('viewport projection without window renders', () => {
     })
     expect(setTerminalViewportZoom).toHaveBeenLastCalledWith(terminal, 0.4)
     expect(setTerminalViewportInteractionActive).toHaveBeenLastCalledWith(terminal, true)
+    expect(setTerminalRasterViewportInteractionActive).toHaveBeenLastCalledWith(terminal, true)
     unmount()
   })
 
