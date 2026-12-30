@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPixelEffectPreview } from '@contexts/settings/presentation/renderer/settingsPanel/pixelEffectPreview'
 import { PIXEL_ASSEMBLY_MS } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/view/pixelLayer/assembly'

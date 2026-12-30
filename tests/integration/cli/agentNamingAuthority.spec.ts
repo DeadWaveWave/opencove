@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { randomUUID } from 'node:crypto'
 import { expect, it, vi } from 'vitest'
 import {

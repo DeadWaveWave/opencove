@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { Terminal, type IBufferRange } from '@xterm/xterm'
 import { afterEach, expect, it, vi } from 'vitest'
 import { installTerminalLinks } from '../../src/contexts/workspace/presentation/renderer/components/terminalNode/links/installTerminalLinks'

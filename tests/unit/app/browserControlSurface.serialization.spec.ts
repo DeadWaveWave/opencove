@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import type { ServerResponse } from 'node:http'
 import { afterEach, expect, it, vi } from 'vitest'
 import { sendJson } from '@app/main/controlSurface/http/httpJson'

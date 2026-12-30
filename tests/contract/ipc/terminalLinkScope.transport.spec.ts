@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from 'vitest'
 import { fenceMountUriOrThrow } from '@app/main/controlSurface/handlers/filesystemMountSupport'
 import { createControlSurface } from '@app/main/controlSurface/controlSurface'

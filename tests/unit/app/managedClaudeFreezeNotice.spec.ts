@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from 'vitest'
 import { useAppStore } from '../../../src/app/renderer/shell/store/useAppStore'
 import { negotiateManagedClaudeWorkerSupport } from '../../../src/contexts/workspace/presentation/renderer/utils/managedClaudeWorkerSupport'

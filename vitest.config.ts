@@ -3,16 +3,36 @@ import './scripts/lib/isolateHostEnvironment.mjs'
 import { realpathSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { availableParallelism } from 'node:os'
-import { defineConfig } from 'vitest/config'
+import { defineConfig, type ViteUserConfig } from 'vitest/config'
 
 const maxVitestWorkers = Math.max(1, Math.min(4, availableParallelism()))
 const reactPath = realpathSync.native(resolve(__dirname, 'node_modules/react'))
 const reactDomPath = realpathSync.native(resolve(__dirname, 'node_modules/react-dom'))
 
+function specs(extension: 'ts' | 'tsx'): string[] {
+  return ['src', 'tests/unit', 'tests/contract', 'tests/integration'].map(
+    directory => `${directory}/**/*.{test,spec}.${extension}`,
+  )
+}
+
+// Vitest keeps `--exclude` on the root config, which runs no test once there are projects. The
+// Windows CI step and the staged runner on Windows depend on it.
+const passCliExcludeToProjects: NonNullable<ViteUserConfig['plugins']>[number] = {
+  name: 'opencove:cli-exclude',
+  configureVitest({ vitest, project }) {
+    project.config.exclude.push(...(vitest.config.cliExclude ?? []))
+  },
+}
+
 export default defineConfig({
+  plugins: [passCliExcludeToProjects],
   test: {
-    // React 测试环境
-    environment: 'happy-dom',
+    // Starting a DOM costs more than most `.ts` specs run for, so only `.tsx` specs get one by
+    // default. A `.ts` spec that needs it says so with `// @vitest-environment happy-dom`.
+    projects: [
+      { extends: true, test: { name: 'node', environment: 'node', include: specs('ts') } },
+      { extends: true, test: { name: 'dom', environment: 'happy-dom', include: specs('tsx') } },
+    ],
 
     // 全局 API（describe, it, expect 等无需手动导入）
     globals: true,
@@ -45,14 +65,6 @@ export default defineConfig({
         },
       },
     },
-
-    // 包含的测试文件
-    include: [
-      'src/**/*.{test,spec}.{ts,tsx}',
-      'tests/unit/**/*.{test,spec}.{ts,tsx}',
-      'tests/contract/**/*.{test,spec}.{ts,tsx}',
-      'tests/integration/**/*.{test,spec}.{ts,tsx}',
-    ],
 
     // 排除目录
     exclude: ['node_modules', 'dist', 'tests/e2e', 'tests/contract/worker-cli/**'],

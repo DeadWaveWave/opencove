@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createTerminalParserOptions } from '../../../src/shared/terminal/xtermParser'
 import { Terminal } from '@xterm/xterm'

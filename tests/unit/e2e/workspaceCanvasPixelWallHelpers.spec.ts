@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Page } from '@playwright/test'
 import { expectAnimatedWall } from '../../e2e/workspace-canvas.pixel-wall.helpers'

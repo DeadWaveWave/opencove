@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from 'vitest'
 import { readPersistedStateWithMeta } from '@contexts/workspace/presentation/renderer/utils/persistence/read'
 import { DEFAULT_AGENT_SETTINGS } from '@contexts/settings/domain/agentSettings'

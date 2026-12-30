@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { act } from '@testing-library/react'
 import { translate } from '@app/renderer/i18n'
 import { beforeEach, describe, expect, it, vi } from 'vitest'

@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { createDesktopOpenCoveApi } from '@app/renderer/bootstrap/installDesktopOpenCoveApi'
 import { afterEach, expect, it, vi } from 'vitest'
 import { DEFAULT_AGENT_SETTINGS } from '@contexts/settings/domain/agentSettings'

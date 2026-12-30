@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest'
 import { readReadyPixelNodeIds } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/pixelLayer/readiness'
 

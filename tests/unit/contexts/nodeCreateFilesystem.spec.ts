@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest'
 import type { FileSystemStat } from '../../../src/shared/contracts/dto'
 import { createAppError } from '../../../src/shared/errors/appError'

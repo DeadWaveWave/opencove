@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, describe, it, expect, vi } from 'vitest'
 import { registerSessionLaunchAgentInMountHandler } from '../../../src/app/main/controlSurface/handlers/sessionLaunchAgentInMountHandler'
 import { invokeControlSurface } from '../../../src/app/main/controlSurface/remote/controlSurfaceHttpClient'

@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { resolveWorkspaceAgentLaunchBinding } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useWorkspaceAgentLaunch.shared'
 import { fenceUriWithinRoot } from '../../../src/app/main/controlSurface/topology/fileUriScope'

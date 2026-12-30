@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { applyWebsiteLiveViewIntent } from '../../../src/contexts/workspace/presentation/renderer/websiteWindowApi'
 import { useWebsiteWindowStore } from '../../../src/contexts/workspace/presentation/renderer/store/useWebsiteWindowStore'

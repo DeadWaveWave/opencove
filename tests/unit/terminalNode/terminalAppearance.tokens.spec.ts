@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it } from 'vitest'
 import { resolveDesiredTerminalAppearanceValue } from '@/contexts/workspace/presentation/renderer/components/terminalNode/terminalAppearance'

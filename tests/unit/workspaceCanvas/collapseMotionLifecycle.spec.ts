@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useWindowCollapseMotion } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/useWindowCollapseMotion'

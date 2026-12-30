@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, expect, it } from 'vitest'
 import { acceptManagedClaudeObservation } from '@contexts/workspace/presentation/renderer/utils/managedClaudeProjection'
 import { markPersistedStateAsSynced } from '@contexts/workspace/presentation/renderer/utils/persistence/write'

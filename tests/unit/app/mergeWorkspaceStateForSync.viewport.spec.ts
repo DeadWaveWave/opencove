@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest'
 import { toShellWorkspaceStateForSync } from '../../../src/app/renderer/shell/hooks/workerSync/mergeWorkspaceStateForSync'
 import { resolveWorkspacesForWorkerSync } from '../../../src/app/renderer/shell/hooks/workerSync/refreshState'
