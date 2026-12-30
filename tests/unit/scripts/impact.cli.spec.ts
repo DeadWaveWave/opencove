@@ -14,6 +14,7 @@ const CORE = 'src/shared/lib/core.ts'
 const NOTES = 'docs/NOTES.md'
 const PARTNER = 'src/app/main/partner.ts'
 const SPEC = 'tests/unit/core.spec.ts'
+const COLOCATED_SPEC = 'src/shared/lib/core.spec.ts'
 const INDEX = 'scripts/impact-cochange-index.json'
 
 let repository = ''
@@ -43,6 +44,7 @@ beforeAll(() => {
   writeRepositoryFile(repository, 'src/shared/lib/index.ts', "export * from './core'\n")
   writeRepositoryFile(repository, PARTNER, "import { core } from '@shared/lib'\nexport { core }\n")
   writeRepositoryFile(repository, SPEC, "import { core } from '../../src/shared/lib/core'\n")
+  writeRepositoryFile(repository, COLOCATED_SPEC, "import { core } from './core'\n")
   writeRepositoryFile(repository, NOTES, 'notes 0\n')
   commit(repository, 'feat: initial')
   for (let round = 1; round <= 7; round += 1) {
@@ -67,6 +69,7 @@ describe('pnpm impact', () => {
     expect(Object.keys(report)).toEqual([
       'schemaVersion',
       'input',
+      'readFirst',
       'areas',
       'importers',
       'cochange',
@@ -98,7 +101,7 @@ describe('pnpm impact', () => {
       },
     ])
     expect(report.cochange.noHistory).toEqual(['src/shared/lib/planned.ts'])
-    expect(report.tests).toEqual([SPEC])
+    expect(report.tests).toEqual([COLOCATED_SPEC, SPEC])
     expect(report.e2e.groups.map((group: { id: string }) => group.id)).toContain('core')
     expect(Array.isArray(report.limits)).toBe(true)
 
@@ -116,7 +119,9 @@ describe('pnpm impact', () => {
     expect(result.status).toBe(0)
     expect(result.stdout).toContain('Imported by')
     expect(result.stdout).toContain(`${NOTES}  8/8  100%`)
-    expect(result.stdout).toContain('Related tests      1 (tests/unit/core.spec.ts)')
+    expect(result.stdout).toContain(
+      'Related tests      2 (src/shared/lib/core.spec.ts, tests/unit/core.spec.ts)',
+    )
   })
 
   it('works on the staged change and stops listing a partner once it is staged too', () => {

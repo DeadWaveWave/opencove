@@ -54,10 +54,14 @@ export async function createImportGraph(root) {
     sourceRoot: 'tests',
     exclude: [],
   })
+  // The architecture rules skip specs that sit beside their source; they are related tests here.
+  const colocatedSpecs = (
+    await collectSourceFiles(absoluteRoot, { ...config, exclude: ['**/*.d.ts'] })
+  ).filter(file => SPEC_PATTERN.test(file))
   const extensions = new Set(config.includeExtensions)
   const texts = new Map()
   await Promise.all(
-    [...sourceFiles, ...testFiles].map(async file => {
+    [...sourceFiles, ...colocatedSpecs, ...testFiles].map(async file => {
       texts.set(toRelativeProjectPath(absoluteRoot, file), await readFile(file, 'utf8'))
     }),
   )
@@ -159,7 +163,7 @@ export function groupImportersByArea(importers) {
 export function isRelatedTestPath(file) {
   return (
     SPEC_PATTERN.test(file) &&
-    file.startsWith('tests/') &&
+    (file.startsWith('tests/') || file.startsWith('src/')) &&
     !PLAYWRIGHT_TEST_PREFIXES.some(prefix => file.startsWith(prefix))
   )
 }

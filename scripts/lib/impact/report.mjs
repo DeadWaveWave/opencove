@@ -13,6 +13,7 @@ import {
   groupImportersByArea,
   isRelatedTestPath,
 } from './graph.mjs'
+import { resolveReadFirst } from './read-first.mjs'
 
 export const REPORT_SCHEMA_VERSION = 1
 
@@ -64,7 +65,9 @@ export async function buildReport({ root, input, index, source, now = new Date()
         testSet.add(importer.file)
       }
     }
-    const sourceImporters = found.filter(importer => importer.file.startsWith('src/'))
+    const sourceImporters = found.filter(
+      importer => importer.file.startsWith('src/') && !isRelatedTestPath(importer.file),
+    )
     if (sourceImporters.length > 0) {
       importers[file] = {
         byArea: groupImportersByArea(sourceImporters),
@@ -78,6 +81,7 @@ export async function buildReport({ root, input, index, source, now = new Date()
   return {
     schemaVersion: REPORT_SCHEMA_VERSION,
     input: { mode: input.mode, ...(input.base ? { base: input.base } : {}), files },
+    readFirst: resolveReadFirst(files),
     areas: [...areaMap.values()].sort((a, b) => (a.area < b.area ? -1 : 1)),
     importers,
     cochange: {

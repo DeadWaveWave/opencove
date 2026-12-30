@@ -1,8 +1,8 @@
 # 画布状态规则：历史与切片记录
 
-本文是 `DEVELOPMENT.md`“画布状态规则 (Canvas State Rules)”一节中被移出的原文。`DEVELOPMENT.md` 只保留规则（谁是 owner、什么不允许、哪个检查守护）；每条规则是怎样形成的、由哪些切片与 PR 实现、各步的棘轮数值、被取代的数字与长例子，都在这里。各段原文按原样移入，没有改写；小节标题是移动时加的，用来让 `DEVELOPMENT.md` 里的链接落在对应段落上。
+本文是[画布状态规则](CANVAS_STATE_RULES.md)的历史原文。规则文档只保留规则（谁是 owner、什么不允许、哪个检查守护）；每条规则是怎样形成的、由哪些切片与 PR 实现、各步的棘轮数值、被取代的数字与长例子，都在这里。各段原文按原样移入，没有改写；小节标题是移动时加的，用来让规则文档里的链接落在对应段落上。
 
-当前有效的数字不在这里：棘轮值在对应的 `*ratchet.json` 文件中（见 `DEVELOPMENT.md` 的“棘轮基线守卫”），画布状态棘轮已退役，其终态由 `harness/architecture/rules.json` 与 `DEVELOPMENT.md` 里列出的机械检查守护。下面出现的计数（如 `legacy-channel 19`、`ref-type 186`）是当时的快照。
+当前有效的数字不在这里：棘轮值在对应的 `*ratchet.json` 文件中（见 `DEVELOPMENT.md` 的“棘轮基线守卫”），画布状态棘轮已退役，其终态由 `harness/architecture/rules.json` 与规则文档里列出的机械检查守护。下面出现的计数（如 `legacy-channel 19`、`ref-type 186`）是当时的快照。
 
 ## 画布状态棘轮的退役
 
