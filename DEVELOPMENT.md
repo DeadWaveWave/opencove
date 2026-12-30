@@ -155,7 +155,7 @@
 
 - **Architecture**：禁止 Main / Preload / Renderer 逻辑越界；边界暴露统一走 `preload` 或契约层。
 - **Type Safety**：避免 `any`，IPC payload、跨层 DTO、边界返回值都要保持可校验、可推断。生产代码不得使用 `@ts-expect-error`、`@ts-ignore`、`@ts-nocheck`（`pnpm lint` 会报错）：遇到类型错误就修类型。类型测试写在 spec 里，`@ts-expect-error` 后必须写明预期的错误。
-- **Lint**：`pnpm lint` 遇到任何 warning 都失败（`--max-warnings=0`），本地与 CI 相同。确需保留的个例用 `// oxlint-disable-next-line <rule> -- <原因>` 就地写明原因，不放宽规则级别。`src/app/renderer/shell/components/WorkspaceMain.tsx` 额外启用 `react-perf/jsx-no-new-function-as-prop`：画布 `WorkspaceCanvas` 是 memo 组件，在这里传入的内联函数会让 shell 的每次渲染都重渲染整个画布。渲染进程的性能样本（DOM、帧、内存趋势、状态、事件）不在 React state 里：它们在 `performanceDiagnostics/rendererDiagnosticsStore.ts` 的只读 store 中，只由 `rendererDiagnosticsEngine.ts`（refcount 的定时器与观察者，由 `useRendererDiagnosticsEngine` 在 `App` 启动）写入，显示样本的叶子组件用 `useRendererDiagnostics(selector)` 订阅；`App` 不订阅样本，空闲时不因采样渲染。
+- **Lint**：`pnpm lint` 遇到任何 warning 都失败（`--max-warnings=0`），本地与 CI 相同。确需保留的个例用 `// oxlint-disable-next-line <rule> -- <原因>` 就地写明原因，不放宽规则级别。它带类型信息运行（`--type-aware`，由与 `oxlint` 一样精确固定的 `oxlint-tsgolint` 提供）：全仓禁止会丢数据的展开（`typescript/no-misused-spread`），`src/` 禁止无人等待的 promise（`typescript/no-floating-promises`，有意不等待时写 `void`）；其余类型规则在 `.oxlintrc.json` 中逐条列为 `off`，评估后逐条启用。`pnpm lint:fix` 不带类型信息；VS Code 需在本机设置 `"oxc.typeAware": true`。`src/app/renderer/shell/components/WorkspaceMain.tsx` 额外启用 `react-perf/jsx-no-new-function-as-prop`：画布 `WorkspaceCanvas` 是 memo 组件，在这里传入的内联函数会让 shell 的每次渲染都重渲染整个画布。渲染进程的性能样本（DOM、帧、内存趋势、状态、事件）不在 React state 里：它们在 `performanceDiagnostics/rendererDiagnosticsStore.ts` 的只读 store 中，只由 `rendererDiagnosticsEngine.ts`（refcount 的定时器与观察者，由 `useRendererDiagnosticsEngine` 在 `App` 启动）写入，显示样本的叶子组件用 `useRendererDiagnostics(selector)` 订阅；`App` 不订阅样本，空闲时不因采样渲染。
 - **Security**：保持 Context Isolation；Renderer 禁止 Node Integration；能启用 Sandbox 的路径不要随意放弃。
 
 ### UI 自动化与验证（UI Automation & Verification）
@@ -165,7 +165,7 @@
 - **Web/Renderer 优先用 Playwright**：主路径走 `pnpm test:e2e` 或最低 meaningful layer 的 Playwright 用例。
 - **bug 回归放在能复现不变量破坏的最低层**：新增或加强 unit、component、contract、integration 或 E2E 回归测试；不默认新增 E2E。
 - **用户可感知变化必须运行已有 E2E 旅程**：选择覆盖本次变化的路径。只有不变量依赖真实 Desktop、浏览器或 native 边界，且低层测试与已有旅程都不能覆盖时，才新增 E2E；PR 写明该边界与独有断言。
-- **终端渲染和画布交互保持 E2E-first**：xterm 几何、renderer/WebGL/DOM、raster/calibration、滚动条、透明度、链接、live reattach、缩放下终端几何，以及拖拽、resize、push-away/squash、框选、snapping、arrange、zoom/pan 的回归依赖真实 renderer。不得削弱断言、改变断言时的画布内容或改用共享 app 进程。
+- **终端渲染和画布交互保持 E2E-first**：xterm 几何、renderer/WebGL/DOM、raster/calibration、滚动条、透明度、链接、live reattach、缩放下终端几何，以及拖拽、resize、push-away/squash、框选、snapping、arrange、zoom/pan 的回归依赖真实 renderer。Vitest 没有 WebGL2：修改 `patches/@xterm__addon-webgl@*.patch` 或终端 raster scale 时，另跑 `pnpm test:e2e:web-canvas tests/e2e-web-canvas/terminalWebglAddon.contract.spec.ts --project=chromium`；Electron 用例要在 Linux 上覆盖 WebGL，用 `launchApp({ softwareWebgl: true })`。不得削弱断言、改变断言时的画布内容或改用共享 app 进程。
 - **下沉必须证明等价**：低层测试通过且断言等价性有记录后，才可替换原 E2E 断言；独有边界用例先迁移，无法等价的部分留在 E2E。移动文件时同步 `scripts/precommit-e2e-selection.mjs`。
 - **E2E 提速先削减用例本身，不共享 app 进程**：按文件共享 app 进程收益小（macOS 上最多约 1.5 分钟），还会引入用例间状态泄漏。提速优先把非渲染断言下沉到 unit/contract，或缩短慢用例中的等待与重复路径；用 `node scripts/report-e2e-durations.mjs` 读 CI 耗时 artifact 定位慢用例，再看慢用例的 step 时间线（大块二进制传给 `page.evaluate` 用 base64，不要 `Array.from`）。实测数据见[CI 与 E2E 说明](docs/development/CI_AND_E2E_NOTES.md#e2e-提速为什么不共享-app-进程)。
 - **主题/样式改动必须遵守 UI 规范**：新增颜色走 token，Light/Dark 都要验收可读性；优先在 E2E 中附带截图。详见 `docs/ui/README.md`。
@@ -187,7 +187,7 @@
 | 合并后 | `main` 的 push run 运行完整 macOS E2E，必须为绿。红 run 自动打开带 `ci-red` 标签的 issue（不要手动开关），由合并者负责；issue 未关闭期间，下一次合并必须是修复或回滚 |
 
 - **合并前手动触发完整 run**：改动终端与 PTY 层、窗口生命周期、文件系统路径、原生菜单与快捷键、字体与渲染时，先在 Actions 中对 `CI` 使用 `workflow_dispatch` 并选择该分支。不要选 `main`：它与 push run 共用队列，可能顶替一个正在排队的 push run。
-- **代表组不是完整依赖分析**：E2E 选组规则在 `scripts/precommit-e2e-selection.mjs`，未知范围会扩大代表组并提示。开发者仍须为本次修改的不变量补跑直接相关用例。快速 E2E 首个失败即停止，保留 trace 后先定向修复。没有图形显示的 Linux（云容器）不需要 `xvfb-run`：Electron E2E 自己启动 Xvfb。Web 端用例缺少 Playwright 锁定的 Chromium 时，本地改用 `PLAYWRIGHT_BROWSERS_PATH/chromium` 并打印提示；CI 始终用锁定版本。
+- **代表组不是完整依赖分析**：E2E 选组规则在 `scripts/precommit-e2e-selection.mjs`，未知范围会扩大代表组并提示。开发者仍须为本次修改的不变量补跑直接相关用例。只暂存文档的提交（仓库根目录、`docs/` 与 `changelog.d/` 下的 Markdown，随应用发布的 `docs/plugins/` 除外）跳过 native 契约与 E2E，并打印 `SKIPPED`；CI 与 `verify:full` 不跳过。快速 E2E 首个失败即停止，保留 trace 后先定向修复。没有图形显示的 Linux（云容器）不需要 `xvfb-run`：Electron E2E 自己启动 Xvfb。Web 端用例缺少 Playwright 锁定的 Chromium 时，本地改用 `PLAYWRIGHT_BROWSERS_PATH/chromium` 并打印提示；CI 始终用锁定版本。
 - **持久化与迁移、启动/退出恢复、IPC/认证、Worker 所有权与生命周期变更**：新增或加强 contract/integration 覆盖，并运行已有真实边界/恢复旅程，不能仅以普通冒烟通过代替。共享窗口几何或依赖/构建变更也须选择对应回归层。睡眠、窗口焦点和测试夹具导致的失败按环境问题定位，不用重试或放宽断言掩盖。
 - **一次代码版本的一组定向 E2E 只构建一次**；代码改动后重新构建。本地快速通过不代表完整回归通过，汇报必须分别列出通过、跳过与尚未执行的范围。
 - **E2E 用例预算**：新增/重命名须执行 `pnpm e2e:budget:update --reason "Desktop: 所需边界和独有断言"`（也可用 `browser:` / `native:`），删除后执行 `pnpm e2e:budget:update`。稳定 ID 为 spec 文件 + 完整标题路径；平台条件用 `test.skip`，不要按 OS 隐藏声明。
@@ -201,10 +201,10 @@ CI 的 job 组成、分片规划、容量重跑、`ci-red`、nightly 与发布 s
 改动之间的联系不能只靠 Agent 的记忆：每次会话都从零开始，而一个典型提交约涉及 20 个文件、3 个区域。`pnpm impact` 在动手前和提交前列出一组文件的影响面，不改动工作区和 Git 状态，退出码恒为 0（仅用法或 I/O 错误非 0）。命中有专题规则的路径时，它先打印 `Read first: <文档>`，动手前先读那份文档；映射登记在 `scripts/lib/impact/read-first.mjs`，新增专题规则时在那里加一条，不要把正文写回本文件。
 
 - **输入**：`pnpm impact <文件...>`（计划中尚不存在的文件也可以）、`pnpm impact --staged`、`pnpm impact --base origin/main`（与合并基点的差异，含未提交与新建文件）。输出格式：默认完整、`--brief` 摘要、`--json`（`schemaVersion: 1`）、`--pr-section`（可直接粘贴的 PR 小节）。
-- **输出内容**：涉及的区域与分层（`src/contexts/<x>`、`src/app/<x>`、`src/shared`、`src/platform`，其余取顶层目录；分层来自 `harness/architecture/rules.json`）；直接引用者（按区域分组，标注运行时或仅类型；`export … from` 会穿透，barrel 不会遮住真正的引用者）；相关测试（引用者中的 `tests/**/*.spec.*`，加上 `scripts/lib/file-read-dependents.mjs` 登记的读文件型测试）；快速 E2E 组（直接调用 `selectPrecommitE2E`）；以及历史上常与它们一起改动、但本次缺席的**共变伙伴**。
+- **输出内容**：涉及的区域与分层（`src/contexts/<x>`、`src/app/<x>`、`src/shared`、`src/platform`，其余取顶层目录；分层来自 `harness/architecture/rules.json`）；直接引用者（按区域分组，标注运行时或仅类型；`export … from` 会穿透，barrel 不会遮住真正的引用者）；相关测试（引用者中的 `tests/**/*.spec.*` 与源码旁的 `src/**/*.spec.*`，加上 `scripts/lib/file-read-dependents.mjs` 登记的读文件型测试）；快速 E2E 组（直接调用 `selectPrecommitE2E`）；以及历史上常与它们一起改动、但本次缺席的**共变伙伴**。
 - **共变伙伴**来自提交的索引 `scripts/impact-cochange-index.json`，由 `pnpm impact:index` 从 Git 历史生成（跟随重命名；排除合并提交、超过 40 个文件的提交、spec/CSS/多语言/快照等；取最近 500 个符合条件的提交）。展示条件：共同出现至少 5 次，且共同占该文件改动的至少 50%。支持度 ≥10 且置信度 ≥90% 的一对会标为"always together"，应优先考虑生成或抽取，而不是反复解释。索引是生成物，不要手改（`AGENTS.md` 规则 3）：`pnpm impact:index` 需要完整历史（浅克隆会拒绝并提示 `git fetch --unshallow`），`pnpm impact:index --check` 从记录的 `throughCommit` 重建并逐字节比较，PR 修改索引时 CI 会运行它。维护者约每月运行一次 `pnpm impact:index` 并作为单独提交；超过 45 天输出会给出过期警告。为什么提交索引见[CI 与 E2E 说明](docs/development/CI_AND_E2E_NOTES.md#为什么提交共变索引)。
 
-- **PR 检查**：PR 描述必须有 `## 🔗 Co-change partners left untouched` 小节，对本 PR 差异里每个缺席的伙伴写一行理由（"should be extracted, follow-up #N" 也是有效理由）；伙伴或理由缺失、理由为空或仍是 `<reason>` 都会失败，失败日志会打印应粘贴的完整小节。PR 检查与 `pnpm impact --base` 使用同一个函数 `findMissingPartners` 和同一份索引。
+- **PR 检查**：PR 描述必须有 `## 🔗 Co-change partners left untouched` 小节，对本 PR 差异里每个缺席的强伙伴（共同出现 ≥10 次且置信度 ≥70%，阈值只在 `scripts/lib/impact/cochange.mjs` 的 `partnersNeedingReason`）写一行理由；较弱的伙伴只由 `pnpm impact` 作为建议列出（"should be extracted, follow-up #N" 也是有效理由）；伙伴或理由缺失、理由为空或仍是 `<reason>` 都会失败，失败日志会打印应粘贴的完整小节。PR 检查与 `pnpm impact --base` 使用同一个函数 `findMissingPartners` 和同一份索引。
 - **本地门禁**：`verify:quick` 末尾运行 `pnpm impact --staged --brief`，只做提示，不阻塞提交。
 - **不能告诉你什么**：经由字符串、IPC 通道名、依赖注入注册、CSS 类名、i18n key 或动态 import 产生的耦合；没有历史的新文件；以及伙伴是否真的需要修改（它只说"通常一起改"，不说"必须"）。相关测试只覆盖静态 import（含 re-export）与 `FILE_READ_DEPENDENTS`。
 
@@ -227,11 +227,11 @@ CI 的 job 组成、分片规划、容量重跑、`ci-red`、nightly 与发布 s
     -   **调研/验收报告默认不入库**：调研分析报告，以及某次 PR 的 review / acceptance 记录，都只是**本地分析与决策产物**，不是仓库资产。它们是某一时刻的快照，会很快过期，却没有人维护。除非明确要求，否则不要提交；评审结论写在 PR 描述/评论里。`docs/` 只收**本项目自身的**长期文档：架构、不变量、开发流程、案例。若调研中得出的结论具有长期价值（如一条不变量），把**结论**写进对应的项目文档，而不是提交整份报告。
 -   **示例使用中性数据**：代码、测试、文档、提交信息和 PR / issue 里的示例与复现数据，一律使用中性的占位内容，不要直接照搬其他项目或真实会话中的内容。
 -   **提交前检查（本地快速门禁，合并前 CI 完整回归）**：
-    -   `pnpm verify:repo` 对整个仓库检查行数、命名（`cove:*` 等前缀）、UI 样式、测试闸门（`pnpm test-gates:check`）、架构棘轮（`pnpm arch:check`）、死代码（`pnpm deadcode:check`）与兼容路径到期（`pnpm compat:check`）；结果不依赖 staged 内容，CI（`ci-ubuntu` 的 `Repository checks` 步骤）以同样方式运行。行数上限只约束手写代码（`.ts/.tsx/.mjs/.css/.sh` 等），生成文件与 `.md/.json/.jsonl/.yml/.html` 不受限；超限文件只能登记在 `scripts/check-max-lines.mjs` 的 `LINE_LIMIT_EXEMPTIONS` 中，且记录的行数只降不增。命名检查不处理 `cove:m0:` 前缀（由 `pnpm compat:check` 负责，写 `legacy` 不能绕过）；UI 设计系统前缀仍保留 `cove`（见上文命名约定）。
+    -   `pnpm verify:repo` 对整个仓库检查行数、命名（`cove:*` 等前缀）、UI 样式、测试闸门（`pnpm test-gates:check`）、架构棘轮（`pnpm arch:check`）、死代码（`pnpm deadcode:check`）与兼容路径到期（`pnpm compat:check`）；结果不依赖 staged 内容，CI（`ci-ubuntu` 的 `Repository checks` 步骤）以同样方式运行。这些只读检查由 `scripts/run-checks.mjs` 并行运行（默认最多 3 个，内存紧张时设 `OPENCOVE_CHECKS_CONCURRENCY=1`），一项失败不影响其他项，最后一行列出全部失败项。行数上限只约束手写代码（`.ts/.tsx/.mjs/.css/.sh` 等），生成文件与 `.md/.json/.jsonl/.yml/.html` 不受限；超限文件只能登记在 `scripts/check-max-lines.mjs` 的 `LINE_LIMIT_EXEMPTIONS` 中，且记录的行数只降不增。命名检查不处理 `cove:m0:` 前缀（由 `pnpm compat:check` 负责，写 `legacy` 不能绕过）；UI 设计系统前缀仍保留 `cove`（见上文命名约定）。
     -   其余 staged 检查（格式、密钥、相关测试）只看 staged 文件；CI 会对整个仓库重跑格式、密钥扫描与全部单测。对 0 个文件运行的 staged 检查实际上没有运行，将其报告为“通过”属于错误陈述；需要强制防空时，使用 `OPENCOVE_REQUIRE_STAGED=1 pnpm pre-commit`（运行前先 `git add -A`，并用 `git diff --cached --name-only` 确认文件列表非空）。
     -   若本次改动包含用户可感知变化（新增功能、UX 改动、修复 bug、默认行为变化），在**同一个提交**里新增一个 `changelog.d/<slug>.md`（格式见 `changelog.d/README.md`），不写 PR 编号，也不改 `CHANGELOG.md`；发 `stable` 时脚本把碎片并入新版本段并补上编号。`nightly` tag 不要求更新 changelog。
     -   创建/更新 PR 时：若本次改动包含用户可感知变化，必须跑对应 Playwright E2E，并列明本地验证范围；合并前以最终提交的 PR CI 为准（macOS 的完整 E2E 在合并后的 `main` push run 上运行）。
-    -   创建/更新 PR 时：必须按 `.github/pull_request_template.md` 的结构完整填写；若使用 `gh pr create` / `gh pr edit`，也要显式按模板组织 title/body，不得跳过必填段落。
+    -   创建/更新 PR 时：必须按 `.github/pull_request_template.md` 的结构完整填写（`Large Change` 小节只在勾选 Large Change 时需要）；若使用 `gh pr create` / `gh pr edit`，也要显式按模板组织 title/body，不得跳过必填段落。
     -   **提交 PR 正文前，必须先把正文写入文件并运行 `node scripts/check-pr-template.mjs <file>`，确认输出为通过。** 章节标题必须逐字取自 `.github/pull_request_template.md`（先读模板，不要凭记忆写），因为 `pr-template` CI 按精确标题匹配：少一个字或改写措辞都会判失败。本地校验一次，比推上去等 CI 红再改快得多。
     -   PR 中的截图 / 录屏应通过 GitHub PR 描述或评论框直接上传，不要把这类评审素材作为 repo 资产提交；只有明确作为视觉回归基线的 snapshot / golden 文件，才应进入仓库并纳入测试。
     -   若本次改动涉及 **Renderer 用户可见文案**，必须做好 i18n：禁止新增硬编码用户文案，新增/修改文案时同步更新 `src/app/renderer/i18n/locales/en.ts` 与 `src/app/renderer/i18n/locales/zh-CN.ts`，并在提交前做一次对应语言的最小 smoke/测试验证。
@@ -259,10 +259,11 @@ CI 的 job 组成、分片规划、容量重跑、`ci-red`、nightly 与发布 s
     - 若遇到“恢复/同步/持久化看起来没生效，但代码明明已改”的情况，先 `pnpm build` 再重启 App
     - 旧数据说明（M6 mounts / locations）：若你的 profile 早于 M6，引入 mounts 后首次启动会尝试自动修复旧项目数据（为缺失 mounts 的本地项目创建一个默认本地位置，并修复 Space 的 target mount 绑定）。若项目是 remote-only 且缺失位置数据，无法凭空推断远程路径，需要在项目菜单中手动添加位置后才能正常运行相关能力。
 -   **运行 CLI**：先 `pnpm build`，再 `pnpm opencove --help`；仅 CLI 迭代可用 `pnpm build:cli`，产物为 `out/cli/opencove.mjs`，不随 dev HMR 更新。
--   **类型检查**：`pnpm check`（`tsc -b`）。`typescript` 是 7.x（原生编译器，只提供 `tsc`，主入口没有编译器 API）；需要解析源码或使用 checker 的工具（`harness/architecture/lib/`、`scripts/lib/` 与读源码的 spec）一律 `import ts from 'typescript6'`，它是 `npm:@typescript/typescript6@6.0.2` 的别名，新代码不要再 `import 'typescript'`。`@ts-expect-error` 在 TS 7 报错行可能与 5.x 不同（重载失败落在出错的属性上），移动指令后要用 `pnpm check` 确认；`tsconfig` 不再使用 `baseUrl`，`paths` 目标以 `./` 开头。
+-   **类型检查**：`pnpm check`（`tsc -b`）。`typescript` 是 7.x（原生编译器，只提供 `tsc`，主入口没有编译器 API）；需要解析源码或使用 checker 的工具（`harness/architecture/lib/`、`scripts/lib/` 与读源码的 spec）一律 `import ts from 'typescript6'`，它是 `npm:@typescript/typescript6@6.0.2` 的别名，新代码不要再 `import 'typescript'`。`@ts-expect-error` 在 TS 7 报错行可能与 5.x 不同（重载失败落在出错的属性上），移动指令后要用 `pnpm check` 确认；`tests/` 下写了 `@ts-expect-error` 的 spec 必须列入 `tsconfig.tests.json`，否则指令不受检查（`tests/unit/scripts/type-tests-are-checked.spec.ts` 校验）；`tsconfig` 不再使用 `baseUrl`，`paths` 目标以 `./` 开头。
 -   **运行单元测试**：`pnpm test --run`
     - 覆盖率运行（`pnpm test:coverage`，只在 `main` 的 push run 中执行）把用例默认超时设为 30 秒，其余运行保持 Vitest 默认的 5 秒（插桩使 CPU 密集用例慢约 4 倍）。因此只在覆盖率下超时的用例不要单独加超时参数；本身就需要更久的用例显式写出超时并注明实测值。该参数由 `tests/unit/scripts/coverage-timeout.spec.ts` 校验（实测数据见[CI 与 E2E 说明](docs/development/CI_AND_E2E_NOTES.md#覆盖率超时的实测数据)）。
--   **真实 Worker / CLI 契约**：先 `pnpm build`，再 `pnpm test:contract:worker-cli`；重复验证可加 `--repeat-each=5`。
+-   **真实 Worker / CLI 契约**：先 `pnpm build`，再 `pnpm test:contract:worker-cli`；重复验证可加 `--repeat-each=5`。默认并行（Linux 3 个 worker、macOS 2 个，见 `scripts/lib/e2e-workers.mjs`），不重试；用例不能监听固定端口或写固定路径。
+-   **Native 契约**：`pnpm test:terminal-recovery:native` 按文件名选中全部 `*.native.spec.*`，新增时不用登记；使用 `describeWithElectronNativeModules` 而文件名不符的 spec 会直接报错。
     - 独立 Playwright runner 不启动 Desktop 或浏览器；每例隔离 userData、workspace、真实 PTY 和生产 session grant。Worker 使用 `ELECTRON_RUN_AS_NODE=1`，复用 postinstall 的 Electron ABI 原生模块，不另行构建 Node ABI。
     - 夹具拥有进程清理，退出时检查 Worker 与已观测 PTY 子进程；断言通过 HTTP 控制面和真实内置 CLI 执行。只把不依赖 UI 的断言放到这里。
     - Ubuntu 在 unit job 的 Build 后运行；macOS 在 PR 的 `macos-platform` job 中运行（与 macOS 专属文件和核心 E2E 组同一个 job），push 与手动 run 在一个 `ci-macos` 分片中运行，避免挤占 E2E shard 预算。CLI、Worker、控制面和进程实现的 staged 修改会在快速门禁构建后运行此套件。
