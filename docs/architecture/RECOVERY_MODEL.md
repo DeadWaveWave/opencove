@@ -334,12 +334,12 @@ conversation history.
 - `tests/integration/recovery/useHydrateAppState.workerPrepare.spec.tsx`
 - `tests/contract/controlSurface/controlSurfaceHttpServer.sessionPrepareOrRevive.spec.ts`
 - `tests/contract/controlSurface/controlSurfaceHttpServer.sessionPrepareOrRevive.parallel.spec.ts`
-- `tests/contract/controlSurface/controlSurfaceHttpServer.terminalRecovery.spec.ts`: a `node.create` terminal and a session that exited before any commit get records (invariant 15).
-- `tests/contract/controlSurface/controlSurfaceHttpServer.remoteTerminalRecovery.spec.ts`
-- `tests/contract/controlSurface/controlSurfaceHttpServer.nodeWorkerBindingRecovery.spec.ts`
-- `tests/contract/controlSurface/controlSurfaceHttpServer.transcriptShutdown.spec.ts`: a read-only transcript query that shutdown cancelled settles without publishing anything, and an accepted write still keeps disposal waiting until it is durable.
+- `tests/contract/controlSurface/controlSurfaceHttpServer.terminalRecovery.native.spec.ts`: a `node.create` terminal and a session that exited before any commit get records (invariant 15).
+- `tests/contract/controlSurface/controlSurfaceHttpServer.remoteTerminalRecovery.native.spec.ts`
+- `tests/contract/controlSurface/controlSurfaceHttpServer.nodeWorkerBindingRecovery.native.spec.ts`
+- `tests/contract/controlSurface/controlSurfaceHttpServer.transcriptShutdown.native.spec.ts`: a read-only transcript query that shutdown cancelled settles without publishing anything, and an accepted write still keeps disposal waiting until it is durable.
 - `tests/contract/controlSurface/remotePtyOverflowRecovery.loopback.spec.ts`
-- `tests/contract/platform/terminalRecovery.multiEpoch.spec.ts`
+- `tests/contract/platform/terminalRecovery.multiEpoch.native.spec.ts`
 - `tests/unit/terminalRecovery/`: `terminalRecoveryCommitObserver.spec.ts`, `controlSurfaceTerminalRecoveryRuntime.restoreOwners.spec.ts`
 - `tests/integration/recovery/terminalScrollbackRendererWrites.spec.tsx`, `tests/unit/app/terminalScrollbackRendererWriter.guard.spec.ts`
 - Terminal presentation contract and multi-client control surface tests.
@@ -383,8 +383,8 @@ handle 时不根据 `startedBy=desktop` 宣称生命周期所有权。
 compare-then-delete 不能与旧版写入实现原子互斥。Windows 文件锁行为需要 Windows CI
 验证；网络文件系统不保证本地 SQLite VFS 的锁语义，userData 应放在本地文件系统。
 
-回归：`tests/integration/worker/workerOwnerLock.spec.ts`、
-`tests/unit/app/worker.singleInstanceLock.spec.ts`、
+回归：`tests/integration/worker/workerOwnerLock.native.spec.ts`、
+`tests/unit/app/worker.singleInstanceLock.native.spec.ts`、
 `tests/unit/app/localWorkerManager.connectionFile.spec.ts`。
 
 ## Agent runtime state

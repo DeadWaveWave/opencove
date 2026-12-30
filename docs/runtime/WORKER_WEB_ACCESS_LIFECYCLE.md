@@ -184,7 +184,7 @@ See `WEB_UI_TROUBLESHOOTING.md` for operational checks.
 - `tests/contract/controlSurface/controlSurfaceHttpRuntime.listenerLifecycle.spec.ts`
 - `tests/contract/controlSurface/desktopManagedControlSurface.webAccess.spec.ts`
 - `tests/unit/app/homeWorkerConfig.spec.ts`
-- `tests/integration/worker/workerOwnerLock.spec.ts`
+- `tests/integration/worker/workerOwnerLock.native.spec.ts`
 - `tests/unit/app/profileOwnerGate.spec.ts`
 - `tests/unit/app/workerOwnerLockOrder.spec.ts`
 - `tests/unit/app/controlSurfaceHttpListener.spec.ts`
