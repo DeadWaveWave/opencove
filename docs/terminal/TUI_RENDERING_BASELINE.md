@@ -69,7 +69,9 @@ Current tactical baseline:
     scale, while window DPR remains the sole layout authority for CSS cells, FitAddon and PTY geometry.
     A new scale draws all text of the terminal again, so it waits until the viewport interaction has
     settled (`VIEWPORT_INTERACTION_SETTLE_MS`): one gesture costs a terminal at most one,
-    and the terminals take turns, one per frame.
+    and the terminals take turns, one per frame. A turn is a task between two frames, never an
+    animation frame callback: the new scale empties the canvas, and xterm draws it in the next
+    animation frame, so that a change inside a frame would paint the terminal empty.
 17. WebGL device cells are integer pixels and device canvas dimensions are derived exactly from the
     terminal grid. Raster scale changes must not remount xterm or change its columns and rows. The
     addon's `handleResize` owns the canvas size at a raster scale other than 1: canvas, GL viewport

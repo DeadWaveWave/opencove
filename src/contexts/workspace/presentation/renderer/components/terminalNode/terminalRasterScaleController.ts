@@ -22,6 +22,14 @@ const terminalRasterScaleControllers = new WeakMap<Terminal, TerminalRasterScale
 /** All terminals settle at the same moment. One new scale per frame keeps each frame short. */
 const settledControllers = new Set<() => boolean>()
 
+/**
+ * A new scale empties the canvas, and xterm draws it again in the next animation frame. Applied inside
+ * a frame, it would paint the terminal empty until then. So it takes a task between two frames.
+ */
+function scheduleNextSettledScale(): void {
+  requestAnimationFrame(() => setTimeout(applyNextSettledScale, 0))
+}
+
 function applyNextSettledScale(): void {
   for (const applyViewportZoom of settledControllers) {
     settledControllers.delete(applyViewportZoom)
@@ -30,13 +38,13 @@ function applyNextSettledScale(): void {
     }
   }
   if (settledControllers.size > 0) {
-    requestAnimationFrame(applyNextSettledScale)
+    scheduleNextSettledScale()
   }
 }
 
 function applyAfterSettle(applyViewportZoom: () => boolean): void {
   if (settledControllers.size === 0) {
-    requestAnimationFrame(applyNextSettledScale)
+    scheduleNextSettledScale()
   }
   settledControllers.add(applyViewportZoom)
 }

@@ -129,20 +129,29 @@ describe('terminal raster scale controller', () => {
 // A new scale draws all text of the terminal again (#989), so a gesture may cost one, at its end.
 describe('terminal raster scale during a viewport interaction', () => {
   let frameCallbacks: FrameRequestCallback[] = []
+  let emptyTerminals = 0
+  const paintedEmptyTerminals: number[] = []
+  /** One frame as a browser runs it: the animation callbacks, the paint, then the tasks after it. */
   const nextFrame = () => {
     for (const callback of frameCallbacks.splice(0)) {
       callback(0)
     }
+    paintedEmptyTerminals.push(emptyTerminals)
+    vi.runAllTimers()
   }
 
   beforeEach(() => {
     frameCallbacks = []
+    emptyTerminals = 0
+    paintedEmptyTerminals.length = 0
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) =>
       frameCallbacks.push(callback),
     )
   })
 
   afterEach(() => {
+    vi.useRealTimers()
     vi.unstubAllGlobals()
   })
 
@@ -247,6 +256,29 @@ describe('terminal raster scale during a viewport interaction', () => {
     nextFrame()
     expect(redrawn()).toEqual([1, 0, 1, 1])
     expect(frameCallbacks).toEqual([])
+  })
+
+  // The renderer sizes its canvas at once, which empties it, and draws in the next animation frame.
+  it('never paints a terminal between its new canvas and its text', () => {
+    const terminals = Array.from({ length: 3 }, () => installDuringGesture())
+    for (const { target, terminal, zoomThrough } of terminals) {
+      target.setRasterScale.mockImplementation(() => {
+        emptyTerminals += 1
+        requestAnimationFrame(() => {
+          emptyTerminals -= 1
+        })
+        return true
+      })
+      zoomThrough(1.6)
+      setTerminalRasterViewportInteractionActive(terminal, false)
+    }
+
+    for (let frame = 0; frame < 5; frame += 1) {
+      nextFrame()
+    }
+
+    expect(terminals.map(({ controller }) => controller.currentScale)).toEqual([1.75, 1.75, 1.75])
+    expect(paintedEmptyTerminals).toEqual([0, 0, 0, 0, 0])
   })
 
   it('leaves the terminals still waiting alone when the next gesture starts', () => {
