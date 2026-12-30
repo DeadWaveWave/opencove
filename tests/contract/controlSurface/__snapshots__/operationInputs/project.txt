@@ -7,6 +7,7 @@ project.list
     (payload) | 0 -> 0
     (payload) | -1 -> -1
     (payload) | 1.5 -> 1.5
+    (payload) | 1e300 -> 1e+300
     (payload) | NaN -> NaN
     (payload) | 1e400 -> Infinity
     (payload) | "" -> ""

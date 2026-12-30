@@ -36,7 +36,7 @@ import {
   pluginRollbackInput,
   pluginDiscoverInput,
 } from '../pluginNormalize'
-import { defineOperation } from '../defineOperation'
+import { codeFrom, defineOperation } from '../defineOperation'
 import { noInput } from '../noInput'
 export const pluginCommandRunOperation = defineOperation({
   input: z.strictObject({
@@ -445,7 +445,8 @@ export const pluginWindowOpenOperation = defineOperation({
     anchor: z.looseObject({ x: canvasCoordinate(), y: canvasCoordinate() }).optional(),
   }),
   normalize: pluginWindowOpenInput,
-  invalidInputCode: 'plugin.operation_failed',
+  // An anchor outside the canvas is refused by the schema alone, as `common.invalid_input`.
+  invalidInputCode: codeFrom(pluginWindowOpenInput, 'plugin.operation_failed'),
   errors: ['plugin.operation_failed'],
   id: 'plugin.window.open',
   kind: 'command',

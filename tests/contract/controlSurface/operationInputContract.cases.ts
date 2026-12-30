@@ -693,6 +693,7 @@ const values: readonly (readonly [string, unknown])[] = [
   ['0', 0],
   ['-1', -1],
   ['1.5', 1.5],
+  ['1e300', 1e300],
   ['NaN', NaN],
   ['1e400', Infinity],
   ['""', ''],

@@ -1,66 +1,66 @@
 space.createChild
   {anchor:{x:0,y:0},dryRun:true,initialNodeIds:["n1"," n1 ",""],name:" Child ",parentSpaceId:"space-1",projectId:"project-1",rect:{height:300,width:400,x:0,y:0}}
   = {anchor:{x:0,y:0},dryRun:true,initialNodeIds:["n1"],name:"Child",parentSpaceId:"space-1",projectId:"project-1",rect:{height:300,width:400,x:0,y:0}}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    parentSpaceId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    parentSpaceId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     parentSpaceId | "-flag" -> parentSpaceId: "-flag"
     parentSpaceId | " hello " -> parentSpaceId: "hello"
     parentSpaceId | long -> parentSpaceId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
     projectId | missing | undefined | null | "" | " " | "\t\n" -> projectId: null
-    projectId | false | true | 0 | -1 | 1.5 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    projectId | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     projectId | "-flag" -> projectId: "-flag"
     projectId | " hello " -> projectId: "hello"
     projectId | long -> projectId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
     name | missing | undefined | null -> name: null
-    name | false | true | 0 | -1 | 1.5 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    name | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     name | "" | " " | "\t\n" -> name: ""
     name | "-flag" -> name: "-flag"
     name | " hello " -> name: "hello"
     name | long -> name: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
     initialNodeIds | missing | undefined | null -> initialNodeIds: null
-    initialNodeIds | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    initialNodeIds | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     initialNodeIds | [] -> initialNodeIds: []
     initialNodeIds.0 | null | 0 | {} -> refused: common.invalid_input
     initialNodeIds.0 | "" | " " -> same
     initialNodeIds.0 | " hello " -> initialNodeIds: ["hello","n1"]
     rect | missing | undefined | null -> rect: null
-    rect | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    rect | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     rect | extra field | own __proto__ -> same
-    rect.x | missing | undefined | null | false | true | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    rect.x | missing | undefined | null | false | true | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     rect.x | 0 -> same
     rect.x | -1 -> rect: {height:300,width:400,x:-1,y:0}
     rect.x | 1.5 -> rect: {height:300,width:400,x:1.5,y:0}
-    rect.y | missing | undefined | null | false | true | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    rect.y | missing | undefined | null | false | true | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     rect.y | 0 -> same
     rect.y | -1 -> rect: {height:300,width:400,x:0,y:-1}
     rect.y | 1.5 -> rect: {height:300,width:400,x:0,y:1.5}
-    rect.width | missing | undefined | null | false | true | 0 | -1 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    rect.width | missing | undefined | null | false | true | 0 | -1 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     rect.width | 1.5 -> rect: {height:300,width:1.5,x:0,y:0}
-    rect.height | missing | undefined | null | false | true | 0 | -1 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    rect.height | missing | undefined | null | false | true | 0 | -1 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     rect.height | 1.5 -> rect: {height:1.5,width:400,x:0,y:0}
     anchor | missing | undefined | null -> anchor: null
-    anchor | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    anchor | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     anchor | extra field | own __proto__ -> same
-    anchor.x | missing | undefined | null | false | true | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    anchor.x | missing | undefined | null | false | true | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     anchor.x | 0 -> same
     anchor.x | -1 -> anchor: {x:-1,y:0}
     anchor.x | 1.5 -> anchor: {x:1.5,y:0}
-    anchor.y | missing | undefined | null | false | true | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    anchor.y | missing | undefined | null | false | true | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     anchor.y | 0 -> same
     anchor.y | -1 -> anchor: {x:0,y:-1}
     anchor.y | 1.5 -> anchor: {x:0,y:1.5}
     dryRun | missing | undefined | null | false -> no dryRun
     dryRun | true -> same
-    dryRun | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    dryRun | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     (also) | minimal -> {anchor:null,initialNodeIds:["agent-1","terminal-1"],name:null,parentSpaceId:"space-1",projectId:null,rect:null}
 
 space.get
   {spaceId:"space-1"}
   = {spaceId:"space-1"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    spaceId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    spaceId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     spaceId | "-flag" -> spaceId: "-flag"
     spaceId | " hello " -> spaceId: "hello"
     spaceId | long -> spaceId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
@@ -69,10 +69,10 @@ space.list
   {projectId:"project-1"}
   = {projectId:"project-1"}
     (payload) | undefined | null | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> {projectId:null}
-    (payload) | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long -> refused: common.invalid_input
+    (payload) | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
     projectId | missing | undefined | null | "" | " " | "\t\n" -> projectId: null
-    projectId | false | true | 0 | -1 | 1.5 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    projectId | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     projectId | "-flag" -> projectId: "-flag"
     projectId | " hello " -> projectId: "hello"
     projectId | long -> projectId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f

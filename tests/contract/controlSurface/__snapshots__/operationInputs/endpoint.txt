@@ -1,9 +1,9 @@
 endpoint.homeDirectory
   {endpointId:" remote-1 "}
   = {endpointId:"remote-1"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    endpointId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    endpointId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     endpointId | "-flag" -> endpointId: "-flag"
     endpointId | " hello " -> endpointId: "hello"
     endpointId | long -> endpointId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
@@ -17,6 +17,7 @@ endpoint.list
     (payload) | 0 -> 0
     (payload) | -1 -> -1
     (payload) | 1.5 -> 1.5
+    (payload) | 1e300 -> 1e+300
     (payload) | NaN -> NaN
     (payload) | 1e400 -> Infinity
     (payload) | "" -> ""
@@ -42,6 +43,7 @@ endpoint.overview.list
     (payload) | 0 -> 0
     (payload) | -1 -> -1
     (payload) | 1.5 -> 1.5
+    (payload) | 1e300 -> 1e+300
     (payload) | NaN -> NaN
     (payload) | 1e400 -> Infinity
     (payload) | "" -> ""
@@ -59,64 +61,65 @@ endpoint.overview.list
 endpoint.ping
   {endpointId:" remote-1 ",timeoutMs:2500}
   = {endpointId:"remote-1",timeoutMs:2500}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    endpointId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    endpointId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     endpointId | "-flag" -> endpointId: "-flag"
     endpointId | " hello " -> endpointId: "hello"
     endpointId | long -> endpointId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
     timeoutMs | missing | undefined | null | false | true | 0 | -1 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> no timeoutMs
     timeoutMs | 1.5 -> timeoutMs: 1
+    timeoutMs | 1e300 -> timeoutMs: 1e+300
 
 endpoint.prepare
   {endpointId:"remote-1",reason:"browse",runtimeBuild:{appVersion:"0.4.0",buildId:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",channel:"dev",dataSchemaVersion:1,launchContractVersion:1,protocolVersion:1,ptyProtocolVersion:1,schemaVersion:1}}
   = {endpointId:"remote-1",reason:"browse",runtimeBuild:{appVersion:"0.4.0",buildId:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",channel:"dev",dataSchemaVersion:1,launchContractVersion:1,protocolVersion:1,ptyProtocolVersion:1,schemaVersion:1}}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    endpointId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    endpointId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     endpointId | "-flag" -> endpointId: "-flag"
     endpointId | " hello " -> endpointId: "hello"
     endpointId | long -> endpointId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
     runtimeBuild | missing | undefined | null | false | 0 | NaN | "" -> no runtimeBuild
-    runtimeBuild | true | -1 | 1.5 | 1e400 | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    runtimeBuild | true | -1 | 1.5 | 1e300 | 1e400 | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     runtimeBuild | extra field | own __proto__ -> same
-    runtimeBuild.schemaVersion | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
-    runtimeBuild.buildId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
-    runtimeBuild.appVersion | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
-    runtimeBuild.channel | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
-    runtimeBuild.protocolVersion | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
-    runtimeBuild.ptyProtocolVersion | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
-    runtimeBuild.launchContractVersion | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
-    runtimeBuild.dataSchemaVersion | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
-    reason | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> no reason
+    runtimeBuild.schemaVersion | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    runtimeBuild.buildId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    runtimeBuild.appVersion | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    runtimeBuild.channel | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    runtimeBuild.protocolVersion | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    runtimeBuild.ptyProtocolVersion | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    runtimeBuild.launchContractVersion | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    runtimeBuild.dataSchemaVersion | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    reason | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> no reason
 
 endpoint.readDirectory
   {endpointId:"remote-1",path:"/repo"}
   = {endpointId:"remote-1",path:"/repo"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    endpointId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    endpointId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     endpointId | "-flag" -> endpointId: "-flag"
     endpointId | " hello " -> endpointId: "hello"
     endpointId | long -> endpointId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
-    path | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    path | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
 
 endpoint.register
   {displayName:"Remote",hostname:" 127.0.0.1 ",port:4300,token:" token "}
   = {displayName:"Remote",hostname:"127.0.0.1",port:4300,token:"token"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    hostname | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    hostname | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     hostname | "-flag" -> hostname: "-flag"
     hostname | " hello " -> hostname: "hello"
     hostname | long -> hostname: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
-    port | missing | undefined | null | false | true | 0 | -1 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    port | missing | undefined | null | false | true | 0 | -1 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     port | 1.5 -> port: 1
-    token | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    token | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     token | "-flag" -> token: "-flag"
     token | " hello " -> token: "hello"
     token | long -> token: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
-    displayName | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> displayName: null
+    displayName | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> displayName: null
     displayName | "-flag" -> displayName: "-flag"
     displayName | " hello " -> displayName: "hello"
     displayName | long -> displayName: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
@@ -124,89 +127,89 @@ endpoint.register
 endpoint.registerManagedSsh
   {displayName:"Dev",host:" devbox ",port:22,remotePlatform:"posix",remotePort:4310,username:"user"}
   = {displayName:"Dev",host:"devbox",port:22,remotePlatform:"posix",remotePort:4310,username:"user"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    host | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    host | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     host | "-flag" -> host: "-flag"
     host | " hello " -> host: "hello"
     host | long -> host: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
-    displayName | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> displayName: null
+    displayName | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> displayName: null
     displayName | "-flag" -> displayName: "-flag"
     displayName | " hello " -> displayName: "hello"
     displayName | long -> displayName: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
     port | missing | undefined | null -> port: null
-    port | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
-    username | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> username: null
+    port | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    username | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> username: null
     username | "-flag" -> username: "-flag"
     username | " hello " -> username: "hello"
     username | long -> username: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
     remotePort | missing | undefined | null -> remotePort: null
-    remotePort | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
-    remotePlatform | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> remotePlatform: "auto"
+    remotePort | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    remotePlatform | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> remotePlatform: "auto"
 
 endpoint.remove
   {endpointId:"remote-1",expectedMountCount:0}
   = {endpointId:"remote-1",expectedMountCount:0}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    endpointId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    endpointId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     endpointId | "-flag" -> endpointId: "-flag"
     endpointId | " hello " -> endpointId: "hello"
     endpointId | long -> endpointId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
     expectedMountCount | missing | undefined | null -> no expectedMountCount
-    expectedMountCount | false | true | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    expectedMountCount | false | true | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     expectedMountCount | 0 -> same
 
 endpoint.repair
   {action:"retry",endpointId:"remote-1",runtimeBuild:{appVersion:"0.4.0",buildId:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",channel:"dev",dataSchemaVersion:1,launchContractVersion:1,protocolVersion:1,ptyProtocolVersion:1,schemaVersion:1}}
   = {action:"retry",endpointId:"remote-1",runtimeBuild:{appVersion:"0.4.0",buildId:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",channel:"dev",dataSchemaVersion:1,launchContractVersion:1,protocolVersion:1,ptyProtocolVersion:1,schemaVersion:1}}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    endpointId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    endpointId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     endpointId | "-flag" -> endpointId: "-flag"
     endpointId | " hello " -> endpointId: "hello"
     endpointId | long -> endpointId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
     runtimeBuild | missing | undefined | null | false | 0 | NaN | "" -> no runtimeBuild
-    runtimeBuild | true | -1 | 1.5 | 1e400 | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    runtimeBuild | true | -1 | 1.5 | 1e300 | 1e400 | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     runtimeBuild | extra field | own __proto__ -> same
-    runtimeBuild.schemaVersion | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
-    runtimeBuild.buildId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
-    runtimeBuild.appVersion | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
-    runtimeBuild.channel | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
-    runtimeBuild.protocolVersion | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
-    runtimeBuild.ptyProtocolVersion | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
-    runtimeBuild.launchContractVersion | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
-    runtimeBuild.dataSchemaVersion | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
-    action | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    runtimeBuild.schemaVersion | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    runtimeBuild.buildId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    runtimeBuild.appVersion | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    runtimeBuild.channel | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    runtimeBuild.protocolVersion | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    runtimeBuild.ptyProtocolVersion | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    runtimeBuild.launchContractVersion | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    runtimeBuild.dataSchemaVersion | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    action | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
 
 endpoint.sshConfigHosts
   null
   = null
     (payload) | undefined | null -> null
-    (payload) | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
 
 endpoint.updateManagedSsh
   {displayName:"Dev",endpointId:"remote-1",host:" devbox ",port:22,remotePlatform:"windows",remotePort:4310,username:"user"}
   = {displayName:"Dev",endpointId:"remote-1",host:"devbox",port:22,remotePlatform:"windows",remotePort:4310,username:"user"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    endpointId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    endpointId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     endpointId | "-flag" -> endpointId: "-flag"
     endpointId | " hello " -> endpointId: "hello"
     endpointId | long -> endpointId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
-    host | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    host | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     host | "-flag" -> host: "-flag"
     host | " hello " -> host: "hello"
     host | long -> host: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
-    displayName | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> displayName: null
+    displayName | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> displayName: null
     displayName | "-flag" -> displayName: "-flag"
     displayName | " hello " -> displayName: "hello"
     displayName | long -> displayName: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
     port | missing | undefined | null -> port: null
-    port | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
-    username | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> username: null
+    port | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    username | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> username: null
     username | "-flag" -> username: "-flag"
     username | " hello " -> username: "hello"
     username | long -> username: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
-    remotePort | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
-    remotePlatform | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> remotePlatform: "auto"
+    remotePort | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    remotePlatform | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> remotePlatform: "auto"

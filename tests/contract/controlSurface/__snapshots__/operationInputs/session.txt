@@ -1,25 +1,26 @@
 session.attachAgentStateWatcher
   {cwd:"/repo",launchMode:"new",provider:"claude-code",resumeSessionId:"conversation-1",sessionId:"session-1",startedAtMs:100}
   = {cwd:"/repo",launchMode:"new",provider:"claude-code",resumeSessionId:"conversation-1",sessionId:"session-1",startedAtMs:100}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    sessionId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    sessionId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     sessionId | "-flag" -> sessionId: "-flag"
     sessionId | " hello " -> sessionId: "hello"
     sessionId | long -> sessionId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
-    provider | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "gemini" | " codex " | "unknown" -> refused: common.invalid_input
+    provider | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "gemini" | " codex " | "unknown" -> refused: common.invalid_input
     provider | "claude-code" -> same
     provider | "opencode" -> provider: "opencode"
     provider | "pi" -> provider: "pi"
     provider | "kimi" -> provider: "kimi"
-    cwd | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    cwd | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     cwd | "-flag" -> cwd: "-flag"
     cwd | " hello " -> cwd: "hello"
     cwd | long -> cwd: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
-    launchMode | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    launchMode | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     startedAtMs | missing | undefined | null | false | true | 0 | -1 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     startedAtMs | 1.5 -> startedAtMs: 1.5
-    resumeSessionId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> resumeSessionId: null
+    startedAtMs | 1e300 -> startedAtMs: 1e+300
+    resumeSessionId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> resumeSessionId: null
     resumeSessionId | "-flag" -> resumeSessionId: "-flag"
     resumeSessionId | " hello " -> resumeSessionId: "hello"
     resumeSessionId | long -> resumeSessionId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
@@ -27,9 +28,9 @@ session.attachAgentStateWatcher
 session.detachAgentStateWatcher
   {sessionId:"session-1"}
   = {sessionId:"session-1"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    sessionId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    sessionId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     sessionId | "-flag" -> sessionId: "-flag"
     sessionId | " hello " -> sessionId: "hello"
     sessionId | long -> sessionId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
@@ -37,75 +38,77 @@ session.detachAgentStateWatcher
 session.launchAgent
   {agentFullAccess:true,codexReuseRunningAppServer:false,cols:80,cwd:"/repo",env:{TERM:"xterm"},executablePathOverride:null,mode:"new",model:null,prompt:"hello",provider:"claude-code",resumeSessionId:null,rows:24}
   = {agentFullAccess:true,codexReuseRunningAppServer:false,cols:80,cwd:"/repo",env:{TERM:"xterm"},executablePathOverride:null,mode:"new",model:null,prompt:"hello",provider:"claude-code",resumeSessionId:null,rows:24}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    prompt | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    prompt | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     prompt | "" | " " | "\t\n" -> prompt: ""
     prompt | "-flag" -> prompt: "-flag"
     prompt | " hello " -> same
     prompt | long -> prompt: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
     provider | missing | undefined | null | "" | " " | "\t\n" -> provider: null
-    provider | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "gemini" | "unknown" -> refused: common.invalid_input
+    provider | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "gemini" | "unknown" -> refused: common.invalid_input
     provider | "claude-code" -> same
     provider | "opencode" -> provider: "opencode"
     provider | "pi" -> provider: "pi"
     provider | "kimi" -> provider: "kimi"
     provider | " codex " -> provider: "codex"
     model | missing | undefined | null | "" | " " | "\t\n" -> same
-    model | false | true | 0 | -1 | 1.5 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    model | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     model | "-flag" -> model: "-flag"
     model | " hello " -> model: "hello"
     model | long -> model: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
     mode | missing | undefined | null | "" | " " | "\t\n" | "-flag" | " hello " | long | " resume " | "new" -> same
-    mode | false | true | 0 | -1 | 1.5 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    mode | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     mode | "resume" -> mode: "resume"
     resumeSessionId | missing | undefined | null | "" | " " | "\t\n" -> same
-    resumeSessionId | false | true | 0 | -1 | 1.5 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    resumeSessionId | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     resumeSessionId | "-flag" -> resumeSessionId: "-flag"
     resumeSessionId | " hello " -> resumeSessionId: "hello"
     resumeSessionId | long -> resumeSessionId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
     agentFullAccess | missing | undefined | null -> agentFullAccess: null
     agentFullAccess | false -> agentFullAccess: false
     agentFullAccess | true -> same
-    agentFullAccess | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    agentFullAccess | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     codexReuseRunningAppServer | missing | undefined | null -> codexReuseRunningAppServer: null
     codexReuseRunningAppServer | false -> same
     codexReuseRunningAppServer | true -> codexReuseRunningAppServer: true
-    codexReuseRunningAppServer | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    codexReuseRunningAppServer | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     env | missing | undefined | null | {} -> env: null
-    env | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep -> refused: common.invalid_input
+    env | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep -> refused: common.invalid_input
     env | unusable names and values -> env: {A:" x "}
     env | name of 257 -> env: {KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK:"x"}
     env | value of 32769 -> env: {A:"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 10006 chars, sha256 49e7c9580f99
     env | 201 entries -> env: {K0:"v",K1:"v",K10:"v",K100:"v",K101:"v"… 1691 chars, sha256 c50389acb4da
     env | extra field | own __proto__ -> same
-    env.TERM | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> env: null
+    env.TERM | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> env: null
     env.TERM | "" -> env: {TERM:""}
     env.TERM | " " -> env: {TERM:" "}
     env.TERM | "\t\n" -> env: {TERM:"\t\n"}
     env.TERM | "-flag" -> env: {TERM:"-flag"}
     env.TERM | " hello " -> env: {TERM:" hello "}
     env.TERM | long -> env: {TERM:"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 10009 chars, sha256 d6e0a4f93719
-    executablePathOverride | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> same
+    executablePathOverride | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> same
     executablePathOverride | "-flag" -> executablePathOverride: "-flag"
     executablePathOverride | " hello " -> executablePathOverride: "hello"
     executablePathOverride | long -> executablePathOverride: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
     cols | missing | undefined | null | false | true | 0 | -1 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> cols: null
     cols | 1.5 -> cols: 1
+    cols | 1e300 -> cols: 1e+300
     rows | missing | undefined | null | false | true | 0 | -1 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> rows: null
     rows | 1.5 -> rows: 1
-    cwd | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    rows | 1e300 -> rows: 1e+300
+    cwd | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     cwd | "-flag" -> cwd: "-flag"
     cwd | " hello " -> cwd: "hello"
     cwd | long -> cwd: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
   {prompt:"",spaceId:" space-1 "}
   = {agentFullAccess:null,codexReuseRunningAppServer:null,cols:null,env:null,executablePathOverride:null,mode:"new",model:null,prompt:"",provider:null,resumeSessionId:null,rows:null,spaceId:"space-1"}
     (root) | extra field | own __proto__ -> same
-    spaceId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    spaceId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     spaceId | "-flag" -> spaceId: "-flag"
     spaceId | " hello " -> spaceId: "hello"
     spaceId | long -> spaceId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
-    prompt | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    prompt | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     prompt | "" | " " | "\t\n" -> same
     prompt | "-flag" -> prompt: "-flag"
     prompt | " hello " -> prompt: "hello"
@@ -114,25 +117,25 @@ session.launchAgent
 session.launchAgentInMount
   {agentFullAccess:true,codexReuseRunningAppServer:false,cols:80,cwdUri:"file:///repo",env:{TERM:"xterm"},executablePathOverride:null,mode:"new",model:null,mountId:"mount-1",prompt:"hello",provider:"claude-code",resumeSessionId:null,rows:24}
   = {agentFullAccess:true,codexReuseRunningAppServer:false,cols:80,cwdUri:"file:///repo",env:{TERM:"xterm"},executablePathOverride:null,mode:"new",model:null,mountId:"mount-1",prompt:"hello",provider:"claude-code",resumeSessionId:null,rows:24}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    mountId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    mountId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     mountId | "-flag" -> mountId: "-flag"
     mountId | " hello " -> mountId: "hello"
     mountId | long -> mountId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
     cwdUri | missing | undefined | null -> cwdUri: null
-    cwdUri | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
+    cwdUri | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
     cwdUri | " file:///tmp/a " -> cwdUri: "file:///tmp/a"
     cwdUri | "file:relative" -> cwdUri: "file:relative"
     cwdUri | "FILE:///tmp/a" -> cwdUri: "FILE:///tmp/a"
     cwdUri | "file://host/a" -> cwdUri: "file://host/a"
     cwdUri | "file:///a%ZZ" -> cwdUri: "file:///a%ZZ"
-    prompt | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    prompt | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     prompt | "" | " " | "\t\n" -> prompt: ""
     prompt | "-flag" -> prompt: "-flag"
     prompt | " hello " -> same
     prompt | long -> prompt: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
-    provider | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> provider: null
+    provider | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> provider: null
     provider | "-flag" | " hello " | long | "gemini" | "unknown" -> refused: common.invalid_input
     provider | "claude-code" -> same
     provider | "opencode" -> provider: "opencode"
@@ -140,73 +143,75 @@ session.launchAgentInMount
     provider | "kimi" -> provider: "kimi"
     provider | " codex " -> provider: "codex"
     model | missing | undefined | null | "" | " " | "\t\n" -> same
-    model | false | true | 0 | -1 | 1.5 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    model | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     model | "-flag" -> model: "-flag"
     model | " hello " -> model: "hello"
     model | long -> model: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
     mode | missing | undefined | null | "" | " " | "\t\n" | "-flag" | " hello " | long | " resume " | "new" -> same
-    mode | false | true | 0 | -1 | 1.5 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    mode | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     mode | "resume" -> mode: "resume"
     resumeSessionId | missing | undefined | null | "" | " " | "\t\n" -> same
-    resumeSessionId | false | true | 0 | -1 | 1.5 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    resumeSessionId | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     resumeSessionId | "-flag" -> resumeSessionId: "-flag"
     resumeSessionId | " hello " -> resumeSessionId: "hello"
     resumeSessionId | long -> resumeSessionId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
     agentFullAccess | missing | undefined | null -> agentFullAccess: null
     agentFullAccess | false -> agentFullAccess: false
     agentFullAccess | true -> same
-    agentFullAccess | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    agentFullAccess | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     codexReuseRunningAppServer | missing | undefined | null -> codexReuseRunningAppServer: null
     codexReuseRunningAppServer | false -> same
     codexReuseRunningAppServer | true -> codexReuseRunningAppServer: true
-    codexReuseRunningAppServer | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    codexReuseRunningAppServer | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     env | missing | undefined | null | {} -> env: null
-    env | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep -> refused: common.invalid_input
+    env | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep -> refused: common.invalid_input
     env | unusable names and values -> env: {A:" x "}
     env | name of 257 -> env: {KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK:"x"}
     env | value of 32769 -> env: {A:"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 10006 chars, sha256 49e7c9580f99
     env | 201 entries -> env: {K0:"v",K1:"v",K10:"v",K100:"v",K101:"v"… 1691 chars, sha256 c50389acb4da
     env | extra field | own __proto__ -> same
-    env.TERM | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> env: null
+    env.TERM | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> env: null
     env.TERM | "" -> env: {TERM:""}
     env.TERM | " " -> env: {TERM:" "}
     env.TERM | "\t\n" -> env: {TERM:"\t\n"}
     env.TERM | "-flag" -> env: {TERM:"-flag"}
     env.TERM | " hello " -> env: {TERM:" hello "}
     env.TERM | long -> env: {TERM:"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 10009 chars, sha256 d6e0a4f93719
-    executablePathOverride | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> same
+    executablePathOverride | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> same
     executablePathOverride | "-flag" -> executablePathOverride: "-flag"
     executablePathOverride | " hello " -> executablePathOverride: "hello"
     executablePathOverride | long -> executablePathOverride: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
     cols | missing | undefined | null | false | true | 0 | -1 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> cols: null
     cols | 1.5 -> cols: 1
+    cols | 1e300 -> cols: 1e+300
     rows | missing | undefined | null | false | true | 0 | -1 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> rows: null
     rows | 1.5 -> rows: 1
+    rows | 1e300 -> rows: 1e+300
   {intent:{expected:{activationId:"activation-1",tuple:{resumeSessionId:"conversation-1",resumeSessionIdVerified:true}},kind:"resumeConversation",resumeSessionId:"conversation-1"},mode:"resume",mountId:"mount-1",prompt:""}
   = {agentFullAccess:null,codexReuseRunningAppServer:null,cols:null,cwdUri:null,env:null,executablePathOverride:null,intent:{expected:{activationId:"activation-1",tuple:{resumeSessionId:"conversation-1",resumeSessionIdVerified:true}},kind:"resumeConversation",resumeSessionId:"conversation-1"},mode:"resume",model:null,mountId:"mount-1",prompt:"",provider:null,resumeSessionId:"conversation-1",rows:null}
     (root) | extra field | own __proto__ -> same
     mode | missing | undefined | null | "resume" -> same
-    mode | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | " resume " | "new" -> refused: common.invalid_input
+    mode | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | " resume " | "new" -> refused: common.invalid_input
     intent | missing | undefined -> no intent; resumeSessionId: null
-    intent | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | extra field | own __proto__ -> refused: common.invalid_input
-    intent.kind | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
-    intent.resumeSessionId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    intent | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | extra field | own __proto__ -> refused: common.invalid_input
+    intent.kind | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    intent.resumeSessionId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     intent.resumeSessionId | "-flag" -> resumeSessionId: "-flag"; intent: {expected:{activationId:"activation-1",tuple:{resumeSessionId:"conversation-1",resumeSessionIdVerified:true}},kind:"resumeConversation",resumeSessionId:"-flag"}
     intent.resumeSessionId | " hello " -> resumeSessionId: "hello"; intent: {expected:{activationId:"activation-1",tuple:{resumeSessionId:"conversation-1",resumeSessionIdVerified:true}},kind:"resumeConversation",resumeSessionId:"hello"}
     intent.resumeSessionId | long -> resumeSessionId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f; intent: {expected:{activationId:"activation-1",t… 100155 chars, sha256 037265e9b7c0
-    intent.expected | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | extra field | own __proto__ -> refused: common.invalid_input
-    intent.expected.activationId | missing | undefined | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    intent.expected | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | extra field | own __proto__ -> refused: common.invalid_input
+    intent.expected.activationId | missing | undefined | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     intent.expected.activationId | null -> intent: {expected:{activationId:null,tuple:{resumeSessionId:"conversation-1",resumeSessionIdVerified:true}},kind:"resumeConversation",resumeSessionId:"conversation-1"}
     intent.expected.activationId | "-flag" -> intent: {expected:{activationId:"-flag",tuple:{r… 162 chars, sha256 00bb0dda4bbb
     intent.expected.activationId | " hello " -> intent: {expected:{activationId:"hello",tuple:{r… 162 chars, sha256 f4904296314c
     intent.expected.activationId | long -> intent: {expected:{activationId:"xxxxxxxxxxxxxxx… 100157 chars, sha256 86eb68a98711
-    intent.expected.tuple | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | extra field | own __proto__ -> refused: common.invalid_input
-    intent.expected.tuple.resumeSessionId | missing | undefined | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    intent.expected.tuple | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | extra field | own __proto__ -> refused: common.invalid_input
+    intent.expected.tuple.resumeSessionId | missing | undefined | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     intent.expected.tuple.resumeSessionId | null -> intent: {expected:{activationId:"activation-1",tuple:{resumeSessionId:null,resumeSessionIdVerified:true}},kind:"resumeConversation",resumeSessionId:"conversation-1"}
     intent.expected.tuple.resumeSessionId | "-flag" -> intent: {expected:{activationId:"activation-1",tuple:{resumeSessionId:"-flag",resumeSessionIdVerified:true}},kind:"resumeConversation",resumeSessionId:"conversation-1"}
     intent.expected.tuple.resumeSessionId | " hello " -> intent: {expected:{activationId:"activation-1",tuple:{resumeSessionId:"hello",resumeSessionIdVerified:true}},kind:"resumeConversation",resumeSessionId:"conversation-1"}
     intent.expected.tuple.resumeSessionId | long -> intent: {expected:{activationId:"activation-1",t… 100155 chars, sha256 b93fda6d727d
-    intent.expected.tuple.resumeSessionIdVerified | missing | undefined | null | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    intent.expected.tuple.resumeSessionIdVerified | missing | undefined | null | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     intent.expected.tuple.resumeSessionIdVerified | false -> intent: {expected:{activationId:"activation-1",t… 170 chars, sha256 3136fc140393
     intent.expected.tuple.resumeSessionIdVerified | true -> same
     (also) | resume current -> {agentFullAccess:null,codexReuseRunningA… 238 chars, sha256 e63105e06c4f
@@ -221,6 +226,7 @@ session.list
     (payload) | 0 -> 0
     (payload) | -1 -> -1
     (payload) | 1.5 -> 1.5
+    (payload) | 1e300 -> 1e+300
     (payload) | NaN -> NaN
     (payload) | 1e400 -> Infinity
     (payload) | "" -> ""
@@ -238,14 +244,14 @@ session.list
 session.prepareOrRevive
   {nodeIds:["node-1"],workspaceId:"project-1"}
   = {nodeIds:["node-1"],workspaceId:"project-1"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    workspaceId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    workspaceId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     workspaceId | "-flag" -> workspaceId: "-flag"
     workspaceId | " hello " -> workspaceId: "hello"
     workspaceId | long -> workspaceId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
     nodeIds | missing | undefined | null -> no nodeIds
-    nodeIds | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | {} -> refused: common.invalid_input
+    nodeIds | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | {} -> refused: common.invalid_input
     nodeIds | [] | deep -> nodeIds: []
     nodeIds | ["a",1," b ",""] -> nodeIds: ["a","b"]
     nodeIds.0 | null | 0 | "" | " " | {} -> nodeIds: []
@@ -254,9 +260,9 @@ session.prepareOrRevive
 session.presentationSnapshot
   {sessionId:"session-1"}
   = {sessionId:"session-1"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    sessionId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    sessionId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     sessionId | "-flag" -> sessionId: "-flag"
     sessionId | " hello " -> sessionId: "hello"
     sessionId | long -> sessionId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
@@ -264,9 +270,9 @@ session.presentationSnapshot
 session.snapshot
   {sessionId:"session-1"}
   = {sessionId:"session-1"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    sessionId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    sessionId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     sessionId | "-flag" -> sessionId: "-flag"
     sessionId | " hello " -> sessionId: "hello"
     sessionId | long -> sessionId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
@@ -274,18 +280,18 @@ session.snapshot
 session.spawnTerminal
   {args:["hi"],cols:80,command:"echo",rows:24,runtime:"shell",spaceId:"space-1"}
   = {args:["hi"],cols:80,command:"echo",rows:24,runtime:"shell",spaceId:"space-1"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    spaceId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    spaceId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     spaceId | "-flag" -> spaceId: "-flag"
     spaceId | " hello " -> spaceId: "hello"
     spaceId | long -> spaceId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
-    runtime | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> no runtime
-    command | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> no command
+    runtime | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> no runtime
+    command | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> no command
     command | "-flag" -> command: "-flag"
     command | " hello " -> command: "hello"
     command | long -> command: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
-    args | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | ["a",1," b ",""] | deep | {} -> no args
+    args | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | ["a",1," b ",""] | deep | {} -> no args
     args | [] -> args: []
     args.0 | null | 0 | {} -> no args
     args.0 | "" -> args: [""]
@@ -293,22 +299,24 @@ session.spawnTerminal
     args.0 | " hello " -> args: [" hello "]
     cols | missing | undefined | null | false | true | 0 | -1 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> no cols
     cols | 1.5 -> cols: 1
+    cols | 1e300 -> cols: 1e+300
     rows | missing | undefined | null | false | true | 0 | -1 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> no rows
     rows | 1.5 -> rows: 1
+    rows | 1e300 -> rows: 1e+300
 
 session.stopNode
   {dryRun:true,expectedKinds:["note"],expectedSpaceIds:["space-1",null],expectedState:"todo",expectedTitles:["One"],includingSelf:true,nodeId:"node-1",sessionId:"session-1"}
   = {dryRun:true,expectedKinds:["note"],expectedSpaceIds:["space-1",null],expectedState:"todo",expectedTitles:["One"],includingSelf:true,nodeId:"node-1",sessionId:"session-1"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: terminal.kill_failed
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: terminal.kill_failed
     (root) | extra field | own __proto__ -> same
-    nodeId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: terminal.kill_failed
+    nodeId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: terminal.kill_failed
     nodeId | "" -> nodeId: ""
     nodeId | " " -> nodeId: " "
     nodeId | "\t\n" -> nodeId: "\t\n"
     nodeId | "-flag" -> nodeId: "-flag"
     nodeId | " hello " -> nodeId: " hello "
     nodeId | long -> nodeId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
-    sessionId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: terminal.kill_failed
+    sessionId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: terminal.kill_failed
     sessionId | "" -> sessionId: ""
     sessionId | " " -> sessionId: " "
     sessionId | "\t\n" -> sessionId: "\t\n"
@@ -316,30 +324,30 @@ session.stopNode
     sessionId | " hello " -> sessionId: " hello "
     sessionId | long -> sessionId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
     includingSelf | missing | undefined | false -> no includingSelf
-    includingSelf | null | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    includingSelf | null | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     includingSelf | true -> same
     dryRun | missing | undefined | false -> no dryRun
-    dryRun | null | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    dryRun | null | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     dryRun | true -> same
     expectedKinds | missing | undefined -> no expectedKinds
     expectedKinds | null | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep -> refused: common.invalid_input
-    expectedKinds | false | true | 0 | -1 | 1.5 | NaN | 1e400 | {} -> refused: terminal.kill_failed
+    expectedKinds | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | {} -> refused: terminal.kill_failed
     expectedKinds.0 | null | 0 | "" | " " | " hello " | {} -> refused: common.invalid_input
     expectedState | missing | undefined -> no expectedState
-    expectedState | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    expectedState | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     expectedState | " " -> expectedState: " "
     expectedState | "\t\n" -> expectedState: "\t\n"
     expectedState | "-flag" -> expectedState: "-flag"
     expectedState | " hello " -> expectedState: " hello "
     expectedTitles | missing | undefined -> no expectedTitles
     expectedTitles | null | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep -> refused: common.invalid_input
-    expectedTitles | false | true | 0 | -1 | 1.5 | NaN | 1e400 | {} -> refused: terminal.kill_failed
+    expectedTitles | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | {} -> refused: terminal.kill_failed
     expectedTitles.0 | null | 0 | "" | {} -> refused: common.invalid_input
     expectedTitles.0 | " " -> expectedTitles: [" "]
     expectedTitles.0 | " hello " -> expectedTitles: [" hello "]
     expectedSpaceIds | missing | undefined -> no expectedSpaceIds
     expectedSpaceIds | null | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep -> refused: common.invalid_input
-    expectedSpaceIds | false | true | 0 | -1 | 1.5 | NaN | 1e400 | {} -> refused: terminal.kill_failed
+    expectedSpaceIds | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | {} -> refused: terminal.kill_failed
     expectedSpaceIds.0 | null -> expectedSpaceIds: [null]
     expectedSpaceIds.0 | 0 | "" | " " | {} -> refused: common.invalid_input
     expectedSpaceIds.0 | " hello " -> expectedSpaceIds: [" hello ",null]
@@ -349,22 +357,22 @@ session.terminalAgentActivity.list
   null
   = null
     (payload) | undefined | null -> null
-    (payload) | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
 
 session.writeNode
   {data:"ls\n",nodeId:" node-1 ",sessionId:"session-1"}
   = {data:"ls\n",nodeId:"node-1",sessionId:"session-1"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    nodeId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    nodeId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     nodeId | "-flag" -> nodeId: "-flag"
     nodeId | " hello " -> nodeId: "hello"
     nodeId | long -> nodeId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
-    sessionId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    sessionId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     sessionId | "-flag" -> sessionId: "-flag"
     sessionId | " hello " -> sessionId: "hello"
     sessionId | long -> sessionId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
-    data | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    data | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     data | "" -> data: ""
     data | " " -> data: " "
     data | "\t\n" -> data: "\t\n"

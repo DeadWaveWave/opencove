@@ -1,34 +1,34 @@
 mount.create
   {approve:true,endpointId:"local",name:"Repo",projectId:"project-1",rootPath:"/repo"}
   = {endpointId:"local",name:"Repo",projectId:"project-1",rootPath:"/repo"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    projectId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    projectId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     projectId | "-flag" -> projectId: "-flag"
     projectId | " hello " -> projectId: "hello"
     projectId | long -> projectId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
-    endpointId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    endpointId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     endpointId | "-flag" -> endpointId: "-flag"
     endpointId | " hello " -> endpointId: "hello"
     endpointId | long -> endpointId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
-    rootPath | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    rootPath | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     rootPath | "-flag" -> rootPath: "-flag"
     rootPath | " hello " -> rootPath: "hello"
     rootPath | long -> rootPath: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
-    name | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> name: null
+    name | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> name: null
     name | "-flag" -> name: "-flag"
     name | " hello " -> name: "hello"
     name | long -> name: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
     approve | missing | undefined | true -> same
-    approve | null | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    approve | null | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     approve | false -> approve: false
 
 mount.list
   {projectId:"project-1"}
   = {projectId:"project-1"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    projectId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    projectId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     projectId | "-flag" -> projectId: "-flag"
     projectId | " hello " -> projectId: "hello"
     projectId | long -> projectId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
@@ -36,9 +36,9 @@ mount.list
 mount.promote
   {mountId:" mount-1 "}
   = {mountId:"mount-1"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    mountId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    mountId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     mountId | "-flag" -> mountId: "-flag"
     mountId | " hello " -> mountId: "hello"
     mountId | long -> mountId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
@@ -46,9 +46,9 @@ mount.promote
 mount.remove
   {mountId:"mount-1"}
   = {mountId:"mount-1"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    mountId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    mountId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     mountId | "-flag" -> mountId: "-flag"
     mountId | " hello " -> mountId: "hello"
     mountId | long -> mountId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f

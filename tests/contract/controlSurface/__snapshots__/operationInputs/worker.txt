@@ -1,50 +1,50 @@
 worker.config.get
   null
   = null
-    (payload) | undefined | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: worker.unavailable
+    (payload) | undefined | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: worker.unavailable
     (payload) | null -> null
 
 worker.config.set
   {expectedUpdatedAt:"2026-11-07T00:00:00.000Z",value:{mode:"remote",remote:{hostname:" host ",port:4310,token:" token "}}}
   = {expectedUpdatedAt:"2026-11-07T00:00:00.000Z",value:{mode:"remote",remote:{hostname:"host",port:4310,token:"token"}}}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: worker.unavailable
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: worker.unavailable
     (root) | extra field | own __proto__ -> same
-    expectedUpdatedAt | missing | undefined | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: worker.unavailable
+    expectedUpdatedAt | missing | undefined | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: worker.unavailable
     expectedUpdatedAt | null -> expectedUpdatedAt: null
-    value | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep -> refused: worker.unavailable
+    value | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep -> refused: worker.unavailable
     value | {} -> refused: common.invalid_input
     value | extra field | own __proto__ -> same
-    value.mode | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "resume" | " resume " | "new" -> refused: common.invalid_input
-    value.remote | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    value.mode | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "resume" | " resume " | "new" -> refused: common.invalid_input
+    value.remote | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     value.remote | extra field | own __proto__ -> same
-    value.remote.hostname | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    value.remote.hostname | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     value.remote.hostname | "-flag" -> value: {mode:"remote",remote:{hostname:"-flag",port:4310,token:"token"}}
     value.remote.hostname | " hello " -> value: {mode:"remote",remote:{hostname:"hello",port:4310,token:"token"}}
     value.remote.hostname | long -> value: {mode:"remote",remote:{hostname:"xxxxxxx… 100060 chars, sha256 68b6c650ddb1
-    value.remote.port | missing | undefined | null | false | true | 0 | -1 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    value.remote.port | missing | undefined | null | false | true | 0 | -1 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     value.remote.port | 1.5 -> value: {mode:"remote",remote:{hostname:"host",port:1.5,token:"token"}}
-    value.remote.token | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    value.remote.token | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     value.remote.token | "-flag" -> value: {mode:"remote",remote:{hostname:"host",port:4310,token:"-flag"}}
     value.remote.token | " hello " -> value: {mode:"remote",remote:{hostname:"host",port:4310,token:"hello"}}
     value.remote.token | long -> value: {mode:"remote",remote:{hostname:"host",p… 100059 chars, sha256 f5caa5475f0d
   {expectedUpdatedAt:null,value:{mode:"local",remote:null}}
   = {expectedUpdatedAt:null,value:{mode:"local",remote:null}}
     (root) | extra field | own __proto__ -> same
-    expectedUpdatedAt | missing | undefined | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: worker.unavailable
+    expectedUpdatedAt | missing | undefined | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: worker.unavailable
     expectedUpdatedAt | null -> same
-    value | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep -> refused: worker.unavailable
+    value | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep -> refused: worker.unavailable
     value | {} -> refused: common.invalid_input
     value | extra field | own __proto__ -> same
-    value.mode | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "resume" | " resume " | "new" -> refused: common.invalid_input
-    value.remote | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> same
+    value.mode | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "resume" | " resume " | "new" -> refused: common.invalid_input
+    value.remote | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> same
 
 worker.maintenance.acquire
   {instanceId:"instance-1",lease:"lease-1"}
   = {lease:"lease-1"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.unavailable
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.unavailable
     (root) | extra field | own __proto__ -> same
-    instanceId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.unavailable
-    lease | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.unavailable
+    instanceId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.unavailable
+    lease | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.unavailable
     lease | "-flag" -> lease: "-flag"
     (also) | another instance | lease too long -> refused: common.unavailable
     (also) | longest lease -> {lease:"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
@@ -52,10 +52,10 @@ worker.maintenance.acquire
 worker.maintenance.activate
   {instanceId:"instance-1",lease:"lease-1"}
   = {lease:"lease-1"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.unavailable
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.unavailable
     (root) | extra field | own __proto__ -> same
-    instanceId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.unavailable
-    lease | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.unavailable
+    instanceId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.unavailable
+    lease | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.unavailable
     lease | "-flag" -> lease: "-flag"
     (also) | another instance | lease too long -> refused: common.unavailable
     (also) | longest lease -> {lease:"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
@@ -63,10 +63,10 @@ worker.maintenance.activate
 worker.maintenance.release
   {instanceId:"instance-1",lease:"lease-1"}
   = {lease:"lease-1"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.unavailable
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.unavailable
     (root) | extra field | own __proto__ -> same
-    instanceId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.unavailable
-    lease | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.unavailable
+    instanceId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.unavailable
+    lease | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.unavailable
     lease | "-flag" -> lease: "-flag"
     (also) | another instance | lease too long -> refused: common.unavailable
     (also) | longest lease -> {lease:"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
@@ -74,15 +74,15 @@ worker.maintenance.release
 worker.maintenance.status
   null
   = null
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> null
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> null
 
 worker.maintenance.stop
   {instanceId:"instance-1",lease:"lease-1"}
   = {lease:"lease-1"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.unavailable
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.unavailable
     (root) | extra field | own __proto__ -> same
-    instanceId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.unavailable
-    lease | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.unavailable
+    instanceId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.unavailable
+    lease | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.unavailable
     lease | "-flag" -> lease: "-flag"
     (also) | another instance | lease too long -> refused: common.unavailable
     (also) | longest lease -> {lease:"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
@@ -90,23 +90,23 @@ worker.maintenance.stop
 worker.shutdown
   null
   = null
-    (payload) | undefined | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.unavailable
+    (payload) | undefined | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.unavailable
     (payload) | null -> null
 
 worker.webAccess.setSecurity
   {expectedUpdatedAt:null,value:{exposeOnLan:false,password:null}}
   = {expectedUpdatedAt:null,value:{exposeOnLan:false,password:null}}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: worker.unavailable
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: worker.unavailable
     (root) | extra field | own __proto__ -> same
-    expectedUpdatedAt | missing | undefined | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: worker.unavailable
+    expectedUpdatedAt | missing | undefined | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: worker.unavailable
     expectedUpdatedAt | null -> same
-    value | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep -> refused: worker.unavailable
+    value | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep -> refused: worker.unavailable
     value | {} -> refused: common.invalid_input
     value | extra field | own __proto__ -> same
-    value.exposeOnLan | missing | undefined | null | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    value.exposeOnLan | missing | undefined | null | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     value.exposeOnLan | false -> same
     value.exposeOnLan | true -> value: {exposeOnLan:true,password:null}
-    value.password | missing | undefined | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    value.password | missing | undefined | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     value.password | null -> same
     value.password | "-flag" -> value: {exposeOnLan:false,password:"-flag"}
     value.password | " hello " -> value: {exposeOnLan:false,password:"hello"}
@@ -115,15 +115,15 @@ worker.webAccess.setSecurity
 worker.webAccess.setSettings
   {expectedUpdatedAt:null,value:{enabled:true,port:0}}
   = {expectedUpdatedAt:null,value:{enabled:true,port:null}}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: worker.unavailable
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: worker.unavailable
     (root) | extra field | own __proto__ -> same
-    expectedUpdatedAt | missing | undefined | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: worker.unavailable
+    expectedUpdatedAt | missing | undefined | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: worker.unavailable
     expectedUpdatedAt | null -> same
-    value | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep -> refused: worker.unavailable
+    value | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep -> refused: worker.unavailable
     value | {} -> refused: common.invalid_input
     value | extra field | own __proto__ -> same
-    value.enabled | missing | undefined | null | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    value.enabled | missing | undefined | null | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     value.enabled | false -> value: {enabled:false,port:null}
     value.enabled | true -> same
     value.port | missing | undefined | null | 0 -> same
-    value.port | false | true | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    value.port | false | true | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input

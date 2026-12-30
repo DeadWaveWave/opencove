@@ -11,15 +11,15 @@ filesystem.canonicalPath
 filesystem.copyEntry
   {sourceUri:"file:///tmp/repo/a.txt",targetUri:"file:///tmp/repo/b.txt"}
   = {sourceUri:"file:///tmp/repo/a.txt",targetUri:"file:///tmp/repo/b.txt"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    sourceUri | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
+    sourceUri | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
     sourceUri | " file:///tmp/a " -> sourceUri: "file:///tmp/a"
     sourceUri | "file:relative" -> sourceUri: "file:relative"
     sourceUri | "FILE:///tmp/a" -> sourceUri: "FILE:///tmp/a"
     sourceUri | "file://host/a" -> sourceUri: "file://host/a"
     sourceUri | "file:///a%ZZ" -> sourceUri: "file:///a%ZZ"
-    targetUri | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
+    targetUri | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
     targetUri | " file:///tmp/a " -> targetUri: "file:///tmp/a"
     targetUri | "file:relative" -> targetUri: "file:relative"
     targetUri | "FILE:///tmp/a" -> targetUri: "FILE:///tmp/a"
@@ -29,19 +29,19 @@ filesystem.copyEntry
 filesystem.copyEntryInMount
   {mountId:"mount-1",sourceUri:"file:///tmp/repo/a.txt",targetUri:"file:///tmp/repo/b.txt"}
   = {mountId:"mount-1",sourceUri:"file:///tmp/repo/a.txt",targetUri:"file:///tmp/repo/b.txt"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    mountId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    mountId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     mountId | "-flag" -> mountId: "-flag"
     mountId | " hello " -> mountId: "hello"
     mountId | long -> mountId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
-    sourceUri | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
+    sourceUri | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
     sourceUri | " file:///tmp/a " -> sourceUri: "file:///tmp/a"
     sourceUri | "file:relative" -> sourceUri: "file:relative"
     sourceUri | "FILE:///tmp/a" -> sourceUri: "FILE:///tmp/a"
     sourceUri | "file://host/a" -> sourceUri: "file://host/a"
     sourceUri | "file:///a%ZZ" -> sourceUri: "file:///a%ZZ"
-    targetUri | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
+    targetUri | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
     targetUri | " file:///tmp/a " -> targetUri: "file:///tmp/a"
     targetUri | "file:relative" -> targetUri: "file:relative"
     targetUri | "FILE:///tmp/a" -> targetUri: "FILE:///tmp/a"
@@ -51,9 +51,9 @@ filesystem.copyEntryInMount
 filesystem.createDirectory
   {uri:"file:///tmp/repo/a.txt"}
   = {uri:"file:///tmp/repo/a.txt"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    uri | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
+    uri | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
     uri | " file:///tmp/a " -> uri: "file:///tmp/a"
     uri | "file:relative" -> uri: "file:relative"
     uri | "FILE:///tmp/a" -> uri: "FILE:///tmp/a"
@@ -63,13 +63,13 @@ filesystem.createDirectory
 filesystem.createDirectoryInMount
   {mountId:"mount-1",uri:"file:///tmp/repo/a.txt"}
   = {mountId:"mount-1",uri:"file:///tmp/repo/a.txt"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    mountId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    mountId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     mountId | "-flag" -> mountId: "-flag"
     mountId | " hello " -> mountId: "hello"
     mountId | long -> mountId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
-    uri | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
+    uri | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
     uri | " file:///tmp/a " -> uri: "file:///tmp/a"
     uri | "file:relative" -> uri: "file:relative"
     uri | "FILE:///tmp/a" -> uri: "FILE:///tmp/a"
@@ -79,51 +79,51 @@ filesystem.createDirectoryInMount
 filesystem.deleteEntry
   {recursive:true,uri:"file:///tmp/repo/a.txt"}
   = {recursive:true,uri:"file:///tmp/repo/a.txt"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    uri | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
+    uri | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
     uri | " file:///tmp/a " -> uri: "file:///tmp/a"
     uri | "file:relative" -> uri: "file:relative"
     uri | "FILE:///tmp/a" -> uri: "FILE:///tmp/a"
     uri | "file://host/a" -> uri: "file://host/a"
     uri | "file:///a%ZZ" -> uri: "file:///a%ZZ"
     recursive | missing | undefined -> recursive: undefined
-    recursive | null | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    recursive | null | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     recursive | false -> recursive: false
     recursive | true -> same
 
 filesystem.deleteEntryInMount
   {mountId:"mount-1",recursive:true,uri:"file:///tmp/repo/a.txt"}
   = {mountId:"mount-1",recursive:true,uri:"file:///tmp/repo/a.txt"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    mountId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    mountId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     mountId | "-flag" -> mountId: "-flag"
     mountId | " hello " -> mountId: "hello"
     mountId | long -> mountId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
-    uri | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
+    uri | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
     uri | " file:///tmp/a " -> uri: "file:///tmp/a"
     uri | "file:relative" -> uri: "file:relative"
     uri | "FILE:///tmp/a" -> uri: "FILE:///tmp/a"
     uri | "file://host/a" -> uri: "file://host/a"
     uri | "file:///a%ZZ" -> uri: "file:///a%ZZ"
     recursive | missing | undefined -> recursive: undefined
-    recursive | null | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    recursive | null | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     recursive | false -> recursive: false
     recursive | true -> same
 
 filesystem.moveEntry
   {sourceUri:"file:///tmp/repo/a.txt",targetUri:"file:///tmp/repo/b.txt"}
   = {sourceUri:"file:///tmp/repo/a.txt",targetUri:"file:///tmp/repo/b.txt"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    sourceUri | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
+    sourceUri | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
     sourceUri | " file:///tmp/a " -> sourceUri: "file:///tmp/a"
     sourceUri | "file:relative" -> sourceUri: "file:relative"
     sourceUri | "FILE:///tmp/a" -> sourceUri: "FILE:///tmp/a"
     sourceUri | "file://host/a" -> sourceUri: "file://host/a"
     sourceUri | "file:///a%ZZ" -> sourceUri: "file:///a%ZZ"
-    targetUri | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
+    targetUri | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
     targetUri | " file:///tmp/a " -> targetUri: "file:///tmp/a"
     targetUri | "file:relative" -> targetUri: "file:relative"
     targetUri | "FILE:///tmp/a" -> targetUri: "FILE:///tmp/a"
@@ -133,19 +133,19 @@ filesystem.moveEntry
 filesystem.moveEntryInMount
   {mountId:"mount-1",sourceUri:"file:///tmp/repo/a.txt",targetUri:"file:///tmp/repo/b.txt"}
   = {mountId:"mount-1",sourceUri:"file:///tmp/repo/a.txt",targetUri:"file:///tmp/repo/b.txt"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    mountId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    mountId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     mountId | "-flag" -> mountId: "-flag"
     mountId | " hello " -> mountId: "hello"
     mountId | long -> mountId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
-    sourceUri | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
+    sourceUri | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
     sourceUri | " file:///tmp/a " -> sourceUri: "file:///tmp/a"
     sourceUri | "file:relative" -> sourceUri: "file:relative"
     sourceUri | "FILE:///tmp/a" -> sourceUri: "FILE:///tmp/a"
     sourceUri | "file://host/a" -> sourceUri: "file://host/a"
     sourceUri | "file:///a%ZZ" -> sourceUri: "file:///a%ZZ"
-    targetUri | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
+    targetUri | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
     targetUri | " file:///tmp/a " -> targetUri: "file:///tmp/a"
     targetUri | "file:relative" -> targetUri: "file:relative"
     targetUri | "FILE:///tmp/a" -> targetUri: "FILE:///tmp/a"
@@ -155,46 +155,46 @@ filesystem.moveEntryInMount
 filesystem.mutationCapabilities
   null
   = undefined
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> undefined
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> undefined
 
 filesystem.readDirectory
   {maxEntries:100,uri:"file:///tmp/repo/a.txt"}
   = {maxEntries:100,uri:"file:///tmp/repo/a.txt"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    uri | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
+    uri | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
     uri | " file:///tmp/a " -> uri: "file:///tmp/a"
     uri | "file:relative" -> uri: "file:relative"
     uri | "FILE:///tmp/a" -> uri: "FILE:///tmp/a"
     uri | "file://host/a" -> uri: "file://host/a"
     uri | "file:///a%ZZ" -> uri: "file:///a%ZZ"
     maxEntries | missing | undefined -> maxEntries: undefined
-    maxEntries | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.unexpected
+    maxEntries | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.unexpected
 
 filesystem.readDirectoryInMount
   {maxEntries:100,mountId:"mount-1",uri:"file:///tmp/repo/a.txt"}
   = {maxEntries:100,mountId:"mount-1",uri:"file:///tmp/repo/a.txt"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    mountId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    mountId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     mountId | "-flag" -> mountId: "-flag"
     mountId | " hello " -> mountId: "hello"
     mountId | long -> mountId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
-    uri | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
+    uri | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
     uri | " file:///tmp/a " -> uri: "file:///tmp/a"
     uri | "file:relative" -> uri: "file:relative"
     uri | "FILE:///tmp/a" -> uri: "FILE:///tmp/a"
     uri | "file://host/a" -> uri: "file://host/a"
     uri | "file:///a%ZZ" -> uri: "file:///a%ZZ"
     maxEntries | missing | undefined -> maxEntries: undefined
-    maxEntries | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.unexpected
+    maxEntries | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.unexpected
 
 filesystem.readFileBytes
   {uri:"file:///tmp/repo/a.txt"}
   = {uri:"file:///tmp/repo/a.txt"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    uri | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
+    uri | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
     uri | " file:///tmp/a " -> uri: "file:///tmp/a"
     uri | "file:relative" -> uri: "file:relative"
     uri | "FILE:///tmp/a" -> uri: "FILE:///tmp/a"
@@ -204,13 +204,13 @@ filesystem.readFileBytes
 filesystem.readFileBytesInMount
   {mountId:"mount-1",uri:"file:///tmp/repo/a.txt"}
   = {mountId:"mount-1",uri:"file:///tmp/repo/a.txt"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    mountId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    mountId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     mountId | "-flag" -> mountId: "-flag"
     mountId | " hello " -> mountId: "hello"
     mountId | long -> mountId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
-    uri | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
+    uri | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
     uri | " file:///tmp/a " -> uri: "file:///tmp/a"
     uri | "file:relative" -> uri: "file:relative"
     uri | "FILE:///tmp/a" -> uri: "FILE:///tmp/a"
@@ -220,47 +220,47 @@ filesystem.readFileBytesInMount
 filesystem.readFileText
   {maxBytes:1024,uri:"file:///tmp/repo/a.txt"}
   = {maxBytes:1024,uri:"file:///tmp/repo/a.txt"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    uri | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
+    uri | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
     uri | " file:///tmp/a " -> uri: "file:///tmp/a"
     uri | "file:relative" -> uri: "file:relative"
     uri | "FILE:///tmp/a" -> uri: "FILE:///tmp/a"
     uri | "file://host/a" -> uri: "file://host/a"
     uri | "file:///a%ZZ" -> uri: "file:///a%ZZ"
     maxBytes | missing | undefined -> maxBytes: undefined
-    maxBytes | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.unexpected
+    maxBytes | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.unexpected
 
 filesystem.readFileTextInMount
   {maxBytes:1024,mountId:"mount-1",uri:"file:///tmp/repo/a.txt"}
   = {maxBytes:1024,mountId:"mount-1",uri:"file:///tmp/repo/a.txt"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    mountId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    mountId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     mountId | "-flag" -> mountId: "-flag"
     mountId | " hello " -> mountId: "hello"
     mountId | long -> mountId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
-    uri | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
+    uri | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
     uri | " file:///tmp/a " -> uri: "file:///tmp/a"
     uri | "file:relative" -> uri: "file:relative"
     uri | "FILE:///tmp/a" -> uri: "FILE:///tmp/a"
     uri | "file://host/a" -> uri: "file://host/a"
     uri | "file:///a%ZZ" -> uri: "file:///a%ZZ"
     maxBytes | missing | undefined -> maxBytes: undefined
-    maxBytes | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.unexpected
+    maxBytes | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.unexpected
 
 filesystem.renameEntry
   {sourceUri:"file:///tmp/repo/a.txt",targetUri:"file:///tmp/repo/b.txt"}
   = {sourceUri:"file:///tmp/repo/a.txt",targetUri:"file:///tmp/repo/b.txt"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    sourceUri | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
+    sourceUri | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
     sourceUri | " file:///tmp/a " -> sourceUri: "file:///tmp/a"
     sourceUri | "file:relative" -> sourceUri: "file:relative"
     sourceUri | "FILE:///tmp/a" -> sourceUri: "FILE:///tmp/a"
     sourceUri | "file://host/a" -> sourceUri: "file://host/a"
     sourceUri | "file:///a%ZZ" -> sourceUri: "file:///a%ZZ"
-    targetUri | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
+    targetUri | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
     targetUri | " file:///tmp/a " -> targetUri: "file:///tmp/a"
     targetUri | "file:relative" -> targetUri: "file:relative"
     targetUri | "FILE:///tmp/a" -> targetUri: "FILE:///tmp/a"
@@ -270,19 +270,19 @@ filesystem.renameEntry
 filesystem.renameEntryInMount
   {mountId:"mount-1",sourceUri:"file:///tmp/repo/a.txt",targetUri:"file:///tmp/repo/b.txt"}
   = {mountId:"mount-1",sourceUri:"file:///tmp/repo/a.txt",targetUri:"file:///tmp/repo/b.txt"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    mountId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    mountId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     mountId | "-flag" -> mountId: "-flag"
     mountId | " hello " -> mountId: "hello"
     mountId | long -> mountId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
-    sourceUri | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
+    sourceUri | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
     sourceUri | " file:///tmp/a " -> sourceUri: "file:///tmp/a"
     sourceUri | "file:relative" -> sourceUri: "file:relative"
     sourceUri | "FILE:///tmp/a" -> sourceUri: "FILE:///tmp/a"
     sourceUri | "file://host/a" -> sourceUri: "file://host/a"
     sourceUri | "file:///a%ZZ" -> sourceUri: "file:///a%ZZ"
-    targetUri | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
+    targetUri | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
     targetUri | " file:///tmp/a " -> targetUri: "file:///tmp/a"
     targetUri | "file:relative" -> targetUri: "file:relative"
     targetUri | "FILE:///tmp/a" -> targetUri: "FILE:///tmp/a"
@@ -292,9 +292,9 @@ filesystem.renameEntryInMount
 filesystem.stat
   {uri:"file:///tmp/repo/a.txt"}
   = {uri:"file:///tmp/repo/a.txt"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    uri | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
+    uri | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
     uri | " file:///tmp/a " -> uri: "file:///tmp/a"
     uri | "file:relative" -> uri: "file:relative"
     uri | "FILE:///tmp/a" -> uri: "FILE:///tmp/a"
@@ -304,13 +304,13 @@ filesystem.stat
 filesystem.statInMount
   {mountId:"mount-1",uri:"file:///tmp/repo/a.txt"}
   = {mountId:"mount-1",uri:"file:///tmp/repo/a.txt"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    mountId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    mountId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     mountId | "-flag" -> mountId: "-flag"
     mountId | " hello " -> mountId: "hello"
     mountId | long -> mountId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
-    uri | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
+    uri | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
     uri | " file:///tmp/a " -> uri: "file:///tmp/a"
     uri | "file:relative" -> uri: "file:relative"
     uri | "FILE:///tmp/a" -> uri: "FILE:///tmp/a"
@@ -320,15 +320,15 @@ filesystem.statInMount
 filesystem.writeFileText
   {content:"hello",overwrite:true,uri:"file:///tmp/repo/a.txt"}
   = {content:"hello",overwrite:true,uri:"file:///tmp/repo/a.txt"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    uri | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
+    uri | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
     uri | " file:///tmp/a " -> uri: "file:///tmp/a"
     uri | "file:relative" -> uri: "file:relative"
     uri | "FILE:///tmp/a" -> uri: "FILE:///tmp/a"
     uri | "file://host/a" -> uri: "file://host/a"
     uri | "file:///a%ZZ" -> uri: "file:///a%ZZ"
-    content | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    content | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     content | "" -> content: ""
     content | " " -> content: " "
     content | "\t\n" -> content: "\t\n"
@@ -336,26 +336,26 @@ filesystem.writeFileText
     content | " hello " -> content: " hello "
     content | long -> content: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
     overwrite | missing | undefined -> overwrite: undefined
-    overwrite | null | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    overwrite | null | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     overwrite | false -> overwrite: false
     overwrite | true -> same
 
 filesystem.writeFileTextInMount
   {content:"hello",mountId:"mount-1",overwrite:true,uri:"file:///tmp/repo/a.txt"}
   = {content:"hello",mountId:"mount-1",overwrite:true,uri:"file:///tmp/repo/a.txt"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    mountId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    mountId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     mountId | "-flag" -> mountId: "-flag"
     mountId | " hello " -> mountId: "hello"
     mountId | long -> mountId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
-    uri | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
+    uri | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
     uri | " file:///tmp/a " -> uri: "file:///tmp/a"
     uri | "file:relative" -> uri: "file:relative"
     uri | "FILE:///tmp/a" -> uri: "FILE:///tmp/a"
     uri | "file://host/a" -> uri: "file://host/a"
     uri | "file:///a%ZZ" -> uri: "file:///a%ZZ"
-    content | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    content | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     content | "" -> content: ""
     content | " " -> content: " "
     content | "\t\n" -> content: "\t\n"
@@ -363,6 +363,6 @@ filesystem.writeFileTextInMount
     content | " hello " -> content: " hello "
     content | long -> content: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
     overwrite | missing | undefined -> overwrite: undefined
-    overwrite | null | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    overwrite | null | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     overwrite | false -> overwrite: false
     overwrite | true -> same

@@ -1,17 +1,17 @@
 note.create
   {height:200,spaceId:"space-1",text:" hello ",title:" Note ",width:300,x:0,y:1}
   = {height:200,spaceId:"space-1",text:"hello",title:"Note",width:300,x:0,y:1}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    spaceId | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    spaceId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     spaceId | "-flag" -> spaceId: "-flag"
     spaceId | " hello " -> spaceId: "hello"
     spaceId | long -> spaceId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
-    title | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> title: null
+    title | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> title: null
     title | "-flag" -> title: "-flag"
     title | " hello " -> title: "hello"
     title | long -> title: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
-    text | missing | undefined | null | false | true | 0 | -1 | 1.5 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> text: null
+    text | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> text: null
     text | "-flag" -> text: "-flag"
     text | " hello " -> same
     text | long -> text: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
@@ -19,14 +19,16 @@ note.create
     x | 0 -> same
     x | -1 -> x: -1
     x | 1.5 -> x: 1.5
+    x | 1e300 -> refused: common.invalid_input
     y | missing | undefined | null | false | true | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> y: null
     y | 0 -> y: 0
     y | -1 -> y: -1
     y | 1.5 -> y: 1.5
+    y | 1e300 -> refused: common.invalid_input
     width | missing | undefined | null | false | true | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> width: null
-    width | 0 | -1 -> refused: common.invalid_input
+    width | 0 | -1 | 1e300 -> refused: common.invalid_input
     width | 1.5 -> width: 1.5
     height | missing | undefined | null | false | true | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> height: null
-    height | 0 | -1 -> refused: common.invalid_input
+    height | 0 | -1 | 1e300 -> refused: common.invalid_input
     height | 1.5 -> height: 1.5
     (also) | outside the canvas -> refused: common.invalid_input
