@@ -27,7 +27,9 @@ for (const build of webglAddonBuilds) {
     test('a raster-scaled canvas is as large as its cells and its viewport', async ({ page }) => {
       const states = await page.evaluate(async () => {
         const fixture = window.webglFixture
-        const results = []
+        const results: ({ rasterScale: number; step: string; observed: number[] } & ReturnType<
+          typeof fixture.geometry
+        >)[] = []
         for (const [index, rasterScale] of [1.25, 1.5, 1.75, 2].entries()) {
           // Created zoomed in, zoomed later, and resized: each path sizes the canvas anew. With two
           // letter spacings, whatever the font, half the cells do not scale to whole pixels.
@@ -155,6 +157,29 @@ for (const build of webglAddonBuilds) {
       expect(result.differences).toEqual(Array.from({ length: 12 }, () => 0))
     })
 
+    test('the page of an oversized glyph does not count against the budget', async ({ page }) => {
+      const result = await page.evaluate(async () => {
+        const fixture = window.webglFixture
+        fixture.addTerminal(80, 12)
+        // As a ligature font does with a long row of one character.
+        fixture.terminal(0).registerCharacterJoiner(text => (text.startsWith('=') ? [[0, 60]] : []))
+        await fixture.write(0, '='.repeat(60))
+        const pages = fixture.pageSizes(0)
+        const limits = Object.getPrototypeOf(fixture.atlas(0)) as ReturnType<typeof fixture.atlas>
+        limits._pagePixelBudget = () => 2 ** 20
+        const rebuilds = fixture.recordFullRebuilds(0)
+        for (let frame = 0; frame < 3; frame += 1) {
+          fixture.terminal(0).refresh(5, 5)
+          await fixture.frames(2)
+        }
+        return { pages, rebuilds }
+      })
+
+      // It has four times the pixels of this budget, and another one would be just as large: every
+      // frame would start the atlas again.
+      expect(result).toEqual({ pages: [512, 2048], rebuilds: [false, false, false] })
+    })
+
     test('an atlas over its budget starts again, at most once per interval', async ({ page }) => {
       const result = await page.evaluate(async () => {
         const fixture = window.webglFixture
@@ -164,6 +189,10 @@ for (const build of webglAddonBuilds) {
         const sibling = fixture.pixels(1)
         // The atlas prototype holds the limits; the shipped ones need minutes of coloured output.
         const limits = Object.getPrototypeOf(fixture.atlas(0)) as ReturnType<typeof fixture.atlas>
+        const shipped = {
+          budgetMegabytes: (fixture.atlas(0)._pagePixelBudget() * 4) / 2 ** 20,
+          intervalMs: fixture.atlas(0)._evictionIntervalMs(),
+        }
         limits._pagePixelBudget = () => 2 ** 20
         limits._evictionIntervalMs = () => 0
         const { frames, pageMegabytes } = await fixture.playScreens(0, 12)
@@ -173,6 +202,7 @@ for (const build of webglAddonBuilds) {
         const differences = await fixture.differencesFromNewAtlas(0, frames)
         limits._evictionIntervalMs = () => 3_600_000
         return {
+          shipped,
           pageMegabytes,
           siblingDifferences,
           differences,
@@ -180,6 +210,7 @@ for (const build of webglAddonBuilds) {
         }
       })
 
+      expect(result.shipped).toEqual({ budgetMegabytes: 32, intervalMs: 10_000 })
       // 4 MiB of pages, and the glyphs that one more screen adds before the next frame can evict.
       const screen = 3
       expect(Math.max(...result.pageMegabytes)).toBeLessThanOrEqual(4 + screen)

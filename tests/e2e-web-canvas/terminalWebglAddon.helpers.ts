@@ -36,6 +36,7 @@ type TerminalInternals = {
   loadAddon: (addon: object) => void
   resize: (cols: number, rows: number) => void
   refresh: (start: number, end: number) => void
+  registerCharacterJoiner: (joiner: (text: string) => [number, number][]) => number
   write: (data: string, callback: () => void) => void
   _core: { _renderService: { _renderer: { value: RendererInternals } } }
 }
@@ -266,7 +267,9 @@ export async function openWebglAddonPage(page: Page, build: WebglAddonBuild): Pr
     async ({ xterm, addon }) => {
       const [{ Terminal }, { WebglAddon }] = await Promise.all([
         import(xterm),
-        addon ? import(addon) : (window as unknown as { WebglAddon: object }).WebglAddon,
+        addon
+          ? (import(addon) as Promise<{ WebglAddon: object }>)
+          : (window as unknown as { WebglAddon: { WebglAddon: object } }).WebglAddon,
       ])
       Object.assign(window, { Terminal, WebglAddon })
     },
