@@ -67,7 +67,7 @@ Before submitting a Pull Request, you must ensure your code meets our quality ba
 
 | Command | Description |
 | :--- | :--- |
-| `pnpm verify:quick` / `pnpm pre-commit` | Local commit gate: code checks, related tests, native contracts, and core plus affected E2E groups. Stage the change first. |
+| `pnpm verify:quick` / `pnpm pre-commit` | Local commit gate: code checks, related tests, native contracts, and core plus affected E2E groups. Stage the change first. A change that contains only documentation skips the native contracts and the E2E groups, and says so. |
 | `pnpm verify:full` | Optional full local regression after staging. Full PR CI is required before merge. |
 | `pnpm test --run` | Runs the unit test suite natively. |
 | `pnpm test:e2e` | Builds the app and runs Playwright E2E; pass test paths for focused iteration. |

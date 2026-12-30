@@ -139,7 +139,7 @@
     "verify:checks": "pnpm lint:fix && node scripts/run-checks.mjs check lint verify:repo secret-check:staged e2e:budget:staged format-check:staged",
     "impact": "node scripts/impact.mjs",
     "impact:index": "node scripts/impact-index.mjs",
-    "verify:quick": "pnpm verify:checks && pnpm test:staged && pnpm test:terminal-recovery:native && pnpm test:e2e:pre-commit && pnpm impact --staged --brief",
+    "verify:quick": "pnpm verify:checks && pnpm test:staged && pnpm test:terminal-recovery:native --staged && pnpm test:e2e:pre-commit && pnpm impact --staged --brief",
     "verify:full": "pnpm verify:checks && pnpm test --run && pnpm test:terminal-recovery:native && pnpm test:e2e:pre-commit --full",
     "e2e:budget": "node scripts/check-e2e-budget.mjs",
     "e2e:budget:staged": "node scripts/check-e2e-budget.mjs --staged",

@@ -1,8 +1,9 @@
 // @vitest-environment node
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
+  isDocumentationOnly,
   parseStagedE2EChanges,
   QUICK_E2E_GROUPS,
   selectPrecommitE2E,
@@ -130,9 +131,57 @@ describe('local quick E2E selection', () => {
     const file = 'tests/e2e/future-case.spec.ts'
     expect(select(file).tests).toContain(file)
     expect(selectPrecommitE2E({ changes: [changed(file, 'D')] }).tests).not.toContain(file)
-    const docs = select('docs/new-guide.md')
-    expect(docs.tests).toEqual(QUICK_E2E_GROUPS.core.tests)
-    expect(docs.unmatchedPaths).toEqual(['docs/new-guide.md'])
+    const unmatched = select('assets/new-logo.svg')
+    expect(unmatched.tests).toEqual(QUICK_E2E_GROUPS.core.tests)
+    expect(unmatched.unmatchedPaths).toEqual(['assets/new-logo.svg'])
+  })
+
+  it('selects nothing for a change that contains only documentation, deletions included', () => {
+    const changes = [
+      changed('CHANGELOG.md'),
+      changed('docs/architecture/new-guide.md', 'A'),
+      changed('docs/development/old-guide.md', 'D'),
+    ]
+    expect(isDocumentationOnly(changes)).toBe(true)
+    expect(selectPrecommitE2E({ changes })).toEqual({
+      mode: 'documentation',
+      groups: [],
+      tests: [],
+      unmatchedPaths: changes.map(change => change.path),
+    })
+    expect(isDocumentationOnly([])).toBe(false)
+  })
+
+  it.each([
+    // Bundled into the CLI.
+    'src/app/cli/skill/SKILL.md',
+    // Not Markdown, not under docs/, or not known.
+    'docs/architecture/diagram.svg',
+    '.github/pull_request_template.md',
+    'harness/README.md',
+    'LICENSE',
+    'src/contexts/future/application/newOwner.ts',
+  ])('keeps the core for %s, alone or next to documentation', path => {
+    for (const changes of [[changed(path)], [changed('docs/guide.md'), changed(path)]]) {
+      expect(isDocumentationOnly(changes)).toBe(false)
+      expect(selectPrecommitE2E({ changes }).tests).toEqual(
+        expect.arrayContaining(QUICK_E2E_GROUPS.core.tests),
+      )
+    }
+  })
+
+  it('treats everything that package.json ships as runtime files', () => {
+    const { build } = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')) as {
+      build: { files: string[] }
+    }
+    const shipped = build.files.filter(pattern => !pattern.startsWith('!'))
+    expect(shipped).toContain('docs/plugins{,/**/*}')
+    for (const pattern of shipped) {
+      const directory = pattern.replace(/\{.*$/, '')
+      for (const path of [directory, `${directory}/README.md`, `${directory}/nested/GUIDE.md`]) {
+        expect(isDocumentationOnly([changed(path)]), path).toBe(false)
+      }
+    }
   })
 
   it('rejects empty quick input while explicit full mode runs without any quick filters', () => {
