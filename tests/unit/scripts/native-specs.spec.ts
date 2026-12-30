@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { basename, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
@@ -14,6 +14,17 @@ const rootDir = resolve(import.meta.dirname, '../../..')
 describe('the specs that run under Electron’s Node', () => {
   it('are selected by file name, so a new one needs no entry in a list', () => {
     expect(selectNativeSpecs([])).toEqual(['.native.spec.'])
+  })
+
+  // Plain Vitest skips these specs, so a runner that passes anything else loses them silently.
+  it('are what the native runner hands to Vitest, and nothing else', () => {
+    const runner = readFileSync(
+      resolve(rootDir, 'scripts/run-terminal-recovery-native-tests.mjs'),
+      'utf8',
+    )
+    expect(runner).toMatch(
+      /^ {4}'--run',\n {4}\.\.\.selectNativeSpecs\(process\.argv\.slice\(2\)\),\n {2}\],$/m,
+    )
   })
 
   it('are the two ownership specs for the Windows and macOS jobs, both native specs on disk', () => {
