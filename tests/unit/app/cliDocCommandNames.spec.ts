@@ -6,7 +6,7 @@ import { commands } from '../../../src/app/cli/commands'
 import { redirectFor } from '../../../src/app/cli/core/commandRedirects'
 
 /**
- * A code span in the CLI docs, the bundled skill or the changelog that reads as "<noun> <verb>"
+ * A code span in the CLI docs, the bundled skill, the changelog or its fragments that reads as "<noun> <verb>"
  * names a command, or a guess the CLI answers with the command that does it ("note rm"). Any
  * other such span is a command that does not exist, and a reader would type it.
  */
@@ -17,6 +17,7 @@ const SOURCES = [
   'src/app/cli/skill/SKILL.md',
   ...readdirSync('src/app/cli/skill/topics').map(name => join('src/app/cli/skill/topics', name)),
   'CHANGELOG.md',
+  ...readdirSync('changelog.d').map(name => join('changelog.d', name)),
 ]
 /** Spans that read like a command and are a term of the text instead. */
 const TERMS = ['session locator']

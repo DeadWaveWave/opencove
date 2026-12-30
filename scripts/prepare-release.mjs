@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 
 import { spawnSync } from 'node:child_process'
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile, rm, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
+import { readChangelogFragments } from './lib/changelog-fragments.mjs'
 import { updateChangelog } from './lib/release-changelog.mjs'
 
 const rootDir = resolve(import.meta.dirname, '..')
@@ -120,16 +121,22 @@ if (!rawTarget) {
         version: nextVersion,
       }
       const currentChangelog = await readFile(changelogPath, 'utf8')
+      const fragments = readChangelogFragments(rootDir)
       const nextChangelog = updateChangelog(currentChangelog, {
         version: nextVersion,
         date: releaseDate,
         includeHighlights,
+        fragments,
       })
+      // An unchanged changelog already had this version: the fragments belong to a later one.
+      const released = nextChangelog === currentChangelog ? [] : fragments
 
       if (!dryRun) {
         await writeFile(packageJsonPath, `${JSON.stringify(nextPackageJson, null, 2)}\n`)
         await writeFile(changelogPath, nextChangelog)
+        await Promise.all(released.map(({ file }) => rm(resolve(rootDir, file))))
       }
+      const unnumbered = released.filter(({ number }) => number === null).map(({ file }) => file)
 
       const actionLabel = dryRun ? 'Dry run' : 'Prepared'
       process.stdout.write(
@@ -138,6 +145,10 @@ if (!rawTarget) {
           `- package.json version: ${nextVersion}`,
           `- changelog section: ## [${nextVersion}] - ${releaseDate}`,
           `- highlights template: ${includeHighlights ? 'included' : 'not required'}`,
+          `- changelog fragments: ${released.length} moved into the section`,
+          ...(unnumbered.length > 0
+            ? [`- without a pull request number, add it by hand: ${unnumbered.join(', ')}`]
+            : []),
           '',
           'Next steps:',
           `1. Replace every TBD in the ${nextVersion} changelog section (the Unreleased entries moved there), then add the curated user-facing What's New manifest and the README announcement.`,
