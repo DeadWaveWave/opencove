@@ -46,10 +46,12 @@ export function resolveWebsiteWorkspaceBounds(
   const workspaceMain = document.querySelector('.workspace-main')
   const clipElement =
     workspaceMain instanceof HTMLElement ? workspaceMain : element?.closest('.workspace-main')
-  let clipRect =
+  // The values of a DOMRect are getters on its prototype, so the spreads below would copy none.
+  const { left, top, width, height } =
     clipElement instanceof HTMLElement
       ? clipElement.getBoundingClientRect()
       : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight }
+  let clipRect = { left, top, width, height }
 
   const appHeader = document.querySelector('.app-header')
   if (appHeader instanceof HTMLElement) {
