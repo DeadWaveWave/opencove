@@ -96,6 +96,9 @@ ${coChange}
 `
 }
 
+const withoutLargeChangeSection = (body: string) =>
+  body.replace(/^## 🏗️ Large Change Spec[\s\S]*?(?=^## )/m, '')
+
 describe('PR template validator', () => {
   it('keeps the validator contract aligned with the repository PR template', () => {
     const templateMarkdown = readFileSync(templatePath, 'utf8')
@@ -122,6 +125,31 @@ describe('PR template validator', () => {
 
     expect(validatePullRequestBody(body)).toContain(
       'Change Scope must select exactly one of Small Change or Large Change.',
+    )
+  })
+
+  // 13 pull requests in 2026-12 were red for a section that says "Required if Large Change".
+  it('does not ask a Small Change for the Large Change section', () => {
+    const body = withoutLargeChangeSection(buildSmallPrBody())
+
+    expect(body).not.toContain('Large Change Spec')
+    expect(validatePullRequestBody(body)).toEqual([])
+  })
+
+  it('requires the Large Change section, and each part of it, when Large Change is selected', () => {
+    expect(validatePullRequestBody(withoutLargeChangeSection(buildLargePrBody()))).toEqual([
+      'Pull request description is missing required section: ## 🏗️ Large Change Spec (Required if "Large Change" is checked)',
+      'Large Change Spec requires content for **1. Context & Business Logic**.',
+      'Large Change Spec requires content for **2. State Ownership & Invariants**.',
+      'Large Change Spec requires content for **3. Verification Plan & Regression Layer**.',
+    ])
+  })
+
+  it('still wants the section in the repository template', () => {
+    const template = readFileSync(templatePath, 'utf8')
+
+    expect(validateTemplateStructure(withoutLargeChangeSection(template))).toContain(
+      'Template is missing required heading: ## 🏗️ Large Change Spec (Required if "Large Change" is checked)',
     )
   })
 
