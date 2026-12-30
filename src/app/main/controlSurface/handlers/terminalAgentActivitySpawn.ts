@@ -5,7 +5,7 @@ import type { TerminalAgentActivityEnvironmentService } from '../../../../contex
 import type { ControlSurfacePtyRuntime } from './sessionPtyRuntime'
 import type { TerminalRuntimeKind } from '../../../../shared/contracts/dto'
 import { publicTerminalSpawnError } from '../../../../shared/errors/terminalSpawnError'
-import { toAppErrorDescriptor } from '../../../../shared/errors/appError'
+import { createAppError, toAppErrorDescriptor } from '../../../../shared/errors/appError'
 import type { ControlSurfaceContext } from '../types'
 import { sessionCompletedBeforeRegistration } from '../../../../shared/runtime/sessionRegistrationOwner'
 import { logTerminalSpawnFailure } from './terminalSpawnFailureLog'
@@ -90,10 +90,11 @@ export async function spawnTerminalWithActivity(
   },
 ): Promise<{ sessionId: string }> {
   const prepared = await prepareTerminalAgentActivitySpawn(options).catch(error => {
-    if (toAppErrorDescriptor(error, 'terminal.spawn_failed').code === 'terminal.spawn_failed') {
+    const descriptor = toAppErrorDescriptor(error, 'terminal.spawn_failed')
+    if (descriptor.code === 'terminal.spawn_failed') {
       logTerminalSpawnFailure('prepare', error)
     }
-    throw error
+    throw createAppError(descriptor)
   })
   try {
     options.assertActive?.()

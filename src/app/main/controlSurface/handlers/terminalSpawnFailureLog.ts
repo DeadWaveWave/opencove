@@ -1,4 +1,5 @@
-import { systemErrorFields } from '../../../../shared/errors/systemErrorFields'
+import { errorEvidence } from '../../../../shared/errors/systemErrorFields'
+import { writeDiagnosticLine } from '../diagnosticLine'
 
 export type TerminalSpawnFailureStage = 'prepare' | 'spawn'
 
@@ -25,22 +26,12 @@ export function terminalSpawnFailureEvidence(
   const host = ptyHostReason(error)
   return {
     stage,
-    name: error instanceof Error ? error.name : typeof error,
-    ...systemErrorFields(error),
+    ...errorEvidence(error),
     ...(host ? { ptyHost: host } : {}),
   }
 }
 
-/**
- * Where a spawn error becomes `terminal.spawn_failed`, write why to stderr, which the main
- * process (and the Worker, whose stderr main forwards) keeps in its log (#947).
- */
+/** Where a spawn error becomes `terminal.spawn_failed`, write why (#947). */
 export function logTerminalSpawnFailure(stage: TerminalSpawnFailureStage, error: unknown): void {
-  try {
-    process.stderr.write(
-      `[opencove] terminal.spawn_failed ${JSON.stringify(terminalSpawnFailureEvidence(stage, error))}\n`,
-    )
-  } catch {
-    // A closed stderr must not replace the spawn error.
-  }
+  writeDiagnosticLine('terminal.spawn_failed', terminalSpawnFailureEvidence(stage, error))
 }

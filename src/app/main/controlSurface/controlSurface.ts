@@ -6,7 +6,13 @@ import {
   sessionGrantAllowsOperation,
   sessionGrantDeniedError,
 } from './http/sessionGrantAuthorization'
-import { toAppErrorDescriptor } from '../../../shared/errors/appError'
+import {
+  isAppErrorDescriptor,
+  OpenCoveAppError,
+  toAppErrorDescriptor,
+} from '../../../shared/errors/appError'
+import { errorEvidence } from '../../../shared/errors/systemErrorFields'
+import { writeDiagnosticLine } from './diagnosticLine'
 import type {
   ControlSurfaceInvokeRequest,
   ControlSurfaceInvokeResult,
@@ -112,6 +118,15 @@ export function createControlSurface(
           value,
         }
       } catch (error) {
+        // An application error is an answer. Anything else is about to lose its identity to the
+        // default code, so its type and system call are recorded here, for every handler (#947).
+        if (!(error instanceof OpenCoveAppError) && !isAppErrorDescriptor(error)) {
+          writeDiagnosticLine('unexpected operation error', {
+            operation: request.id,
+            code: handler.defaultErrorCode,
+            error: errorEvidence(error),
+          })
+        }
         return {
           __opencoveControlEnvelope: true,
           ok: false,

@@ -12,6 +12,15 @@ import {
 import { pluginCli, pluginCliFailure, savedCommandNodes } from './plugins.commands.helpers'
 import { clickPluginControl } from './plugins.local.helpers'
 
+/** `error` and `errorCode` are named so that a failed job prints why it failed (#947). */
+const completedJob = {
+  status: 'completed',
+  exitCode: 0,
+  output: expect.stringContaining('target-workflow-complete'),
+  error: null,
+  errorCode: null,
+}
+
 test('uses explicit project host capabilities from a real CLI plugin backend and window SDK', async () => {
   test.setTimeout(90_000)
   const source = await mkdtemp(join(tmpdir(), 'opencove-target-plugin-'))
@@ -97,11 +106,7 @@ test('uses explicit project host capabilities from a real CLI plugin backend and
       },
       packageName: 'opencove',
       target: { projectId: seededWorkspaceId, endpointId: 'local' },
-      job: {
-        status: 'completed',
-        exitCode: 0,
-        output: expect.stringContaining('target-workflow-complete'),
-      },
+      job: completedJob,
     })
     expect(await savedCommandNodes(page, id)).toEqual([])
     await page.getByTestId(`workspace-canvas-action-bar-new-plugin:${id}`).click()
@@ -111,9 +116,11 @@ test('uses explicit project host capabilities from a real CLI plugin backend and
       .frameLocator('iframe')
     await expect(view.locator('#run')).toBeEnabled()
     await clickPluginControl(view.locator('#run'))
-    await expect(view.locator('#result')).toContainText('target-workflow-complete')
-    const result = JSON.parse((await view.locator('#result').textContent()) ?? '{}')
-    expect(result.job).toMatchObject({ status: 'completed', exitCode: 0 })
+    await expect(view.locator('#result')).not.toBeEmpty()
+    const outcome = (await view.locator('#result').textContent()) ?? ''
+    // The whole answer in the message: a failed job or a rejected request names its own reason.
+    expect(outcome, outcome).toContain('target-workflow-complete')
+    expect(JSON.parse(outcome).job).toMatchObject(completedJob)
     await page.getByTestId('app-header-settings').click()
     await page.getByTestId('settings-section-nav-plugins').click()
     await page.getByTestId(`settings-plugin-details-${id}`).click()

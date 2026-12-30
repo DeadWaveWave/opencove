@@ -1,3 +1,5 @@
+import type { AppErrorCode } from '../../../shared/contracts/dto'
+
 export interface PluginTargetInput {
   projectId: string
   spaceId?: string
@@ -21,6 +23,8 @@ export interface PluginOperationSnapshot {
   truncated: boolean
   exitCode: number | null
   error: string | null
+  /** The code of an application error in `error`; null for any other reason. */
+  errorCode: AppErrorCode | null
 }
 
 /** Authority is supplied by the host; it is never read from plugin payloads. */

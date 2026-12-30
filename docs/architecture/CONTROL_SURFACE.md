@@ -55,6 +55,11 @@ leaves the right one missing. The CLI checks payloads with the same function
 `invalidInputCode`: older callers branch on `plugin.operation_failed`, `common.unavailable` or
 `worker.unavailable` for some operations, so a new operation should not declare one.
 
+A handler answers a known failure with an application error. For any other exception the caller gets
+the handler's default code, and `invoke` writes one `[opencove] unexpected operation error` line to
+stderr with the operation id, that code and the error's name, `code`, `errno` and `syscall`. The line
+never holds the message or the payload: either can carry paths, prompts or credentials.
+
 ### Runtime And Listener Lifecycle
 
 Desktop 管理的本机 Worker 把长期运行的 `ControlSurfaceRuntime` 与 HTTP listen socket 分开：

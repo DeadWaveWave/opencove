@@ -88,7 +88,9 @@ semantics. Available executables are those on the target machine.
 
 Start returns promptly with an operation handle. Poll while its owner remains
 alive and stop at a terminal status. Results include `operationId`, `target`,
-`status`, `output`, `truncated`, `exitCode` and `error`. Status is `starting`,
+`status`, `output`, `truncated`, `exitCode`, `error` and `errorCode`. `error` is a
+message for people; `errorCode` is the host's stable code for it, such as
+`terminal.spawn_failed`, or `null` when the reason has none. Status is `starting`,
 `running`, `cancelling`, `completed`, `cancelled` or `failed`. Cancellation remains
 `cancelling` until termination is observed; it must not be presented as completed
 merely because a stop request was sent. Inspect the exit code before reporting
