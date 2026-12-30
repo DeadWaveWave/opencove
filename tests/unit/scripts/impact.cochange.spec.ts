@@ -6,6 +6,7 @@ import {
   indexAgeDays,
   isEligiblePath,
   parseGitLog,
+  partnersNeedingReason,
   serializeIndex,
 } from '../../../scripts/lib/impact/cochange.mjs'
 import {
@@ -229,23 +230,60 @@ describe('missing partners', () => {
   })
 })
 
+describe('which partners need a written reason', () => {
+  const needed = (together: number, fileChanges: number) =>
+    partnersNeedingReason(
+      findMissingPartners(indexOf([[B, A, together]], { [A]: fileChanges, [B]: together }), [A])
+        .missing,
+    ).length === 1
+
+  it('asks only for pairs with support 10 and confidence 70 %', () => {
+    expect(needed(10, 14)).toBe(true)
+    expect(needed(9, 9)).toBe(false)
+    expect(needed(10, 15)).toBe(false)
+    // 69.96 %, shown as 70 %.
+    expect(needed(1628, 2327)).toBe(false)
+  })
+
+  it('keeps a strong pair when a weaker one with a higher confidence names the same partner', () => {
+    const { missing } = findMissingPartners(
+      indexOf(
+        [
+          [B, A, 10],
+          [B, C, 5],
+        ],
+        { [A]: 14, [B]: 40, [C]: 5 },
+      ),
+      [A, C],
+    )
+    expect(formatPrSection(missing)).toContain(`- \`${B}\` (with \`${A}\`, 10/14): <reason>`)
+  })
+})
+
 describe('pull request section', () => {
   const { missing } = findMissingPartners(
     indexOf(
       [
-        [B, A, 8],
-        [A, C, 5],
+        [B, A, 18],
+        [A, C, 15],
       ],
-      { [A]: 9, [B]: 8, [C]: 20 },
+      { [A]: 19, [B]: 18, [C]: 40 },
     ),
     [A],
   )
 
+  it('leaves a weak pair to the advice of `pnpm impact`', () => {
+    const weak = findMissingPartners(indexOf([[B, A, 8]], { [A]: 9, [B]: 8 }), [A]).missing
+    expect(weak).toHaveLength(1)
+    expect(formatPrSection(weak)).toBe(formatPrSection([]))
+    expect(validatePartnerSection(formatPrSection(weak), weak)).toEqual([])
+  })
+
   it('prints one line per partner and validates once the reasons are filled in', () => {
     const section = formatPrSection(missing)
     expect(section.split('\n').filter(line => line.startsWith('- '))).toEqual([
-      `- \`${B}\` (with \`${A}\`, 8/9): <reason>`,
-      `- \`${C}\` (with \`${A}\`, 5/9): <reason>`,
+      `- \`${B}\` (with \`${A}\`, 18/19): <reason>`,
+      `- \`${C}\` (with \`${A}\`, 15/19): <reason>`,
     ])
     expect(validatePartnerSection(section, missing)).toHaveLength(2)
     const filled = section.replaceAll('<reason>', 'unchanged here because it is generated')
@@ -253,7 +291,7 @@ describe('pull request section', () => {
   })
 
   it('fails on an unnamed partner and on an empty reason', () => {
-    const body = `- \`${B}\` (with \`${A}\`, 8/9):\n- \`${C}\`: fine`
+    const body = `- \`${B}\` (with \`${A}\`, 18/19):\n- \`${C}\`: fine`
     const errors = validatePartnerSection(body, missing)
     expect(errors).toEqual([`Co-change partner \`${B}\` has no reason.`])
     expect(validatePartnerSection(`- \`${C}\`: fine`, missing)[0]).toContain(`\`${B}\``)

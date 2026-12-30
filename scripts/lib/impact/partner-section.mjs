@@ -1,14 +1,19 @@
-// The pull request section that explains each co-change partner a change left untouched. Pure
-// text handling; the partner list itself comes from `findMissingPartners`.
+// The pull request section that explains each strong co-change partner a change left untouched.
+// Pure text handling; the partner list comes from `findMissingPartners`, and
+// `partnersNeedingReason` owns which of them the section is about.
+import { partnersNeedingReason } from './cochange.mjs'
 
 export const CO_CHANGE_HEADING = '## 🔗 Co-change partners left untouched'
 export const REASON_PLACEHOLDER = '<reason>'
-export const NO_PARTNERS_LINE = 'None: this change leaves no co-change partner untouched.'
+export const NO_PARTNERS_LINE = 'None: this change leaves no strong co-change partner untouched.'
 
-/** One entry per partner: the strongest link wins when several changed files share a partner. */
-export function uniquePartners(missing) {
+/**
+ * The entries of the section, one per partner: the strongest link wins when several changed files
+ * share a partner.
+ */
+export function sectionPartners(missing) {
   const best = new Map()
-  for (const item of missing) {
+  for (const item of partnersNeedingReason(missing)) {
     const current = best.get(item.partner)
     if (
       !current ||
@@ -26,7 +31,7 @@ export function formatPartnerLine(item, reason = REASON_PLACEHOLDER) {
 }
 
 export function formatPrSection(missing) {
-  const partners = uniquePartners(missing)
+  const partners = sectionPartners(missing)
   const body = partners.length === 0 ? [NO_PARTNERS_LINE] : partners.map(p => formatPartnerLine(p))
   return `${CO_CHANGE_HEADING}\n\n${body.join('\n')}\n`
 }
@@ -62,7 +67,7 @@ export function hasRealReason(reason) {
 
 /** Errors for a section body against the partners the diff leaves untouched. */
 export function validatePartnerSection(sectionBody, missing) {
-  const partners = uniquePartners(missing)
+  const partners = sectionPartners(missing)
   const content = stripHtmlComments(sectionBody)
     .split('\n')
     .map(line => line.trim())

@@ -14,7 +14,7 @@ const templatePath = resolve(
   '.github/pull_request_template.md',
 )
 
-const NO_PARTNERS = 'None: this change leaves no co-change partner untouched.'
+const NO_PARTNERS = 'None: this change leaves no strong co-change partner untouched.'
 
 function buildSmallPrBody(
   summary = 'Fixes the CI gap for PR template validation.',
@@ -179,11 +179,11 @@ describe('PR template validator', () => {
 
   describe('co-change partners', () => {
     const missingPartners = [
-      { file: 'src/a.ts', partner: 'src/b.ts', together: 8, fileChanges: 9, confidence: 0.889 },
-      { file: 'src/a.ts', partner: 'docs/c.md', together: 5, fileChanges: 9, confidence: 0.556 },
+      { file: 'src/a.ts', partner: 'src/b.ts', together: 18, fileChanges: 19, confidence: 0.947 },
+      { file: 'src/a.ts', partner: 'docs/c.md', together: 15, fileChanges: 19, confidence: 0.789 },
     ]
     const section = (reasonB: string, reasonC: string) =>
-      `- \`src/b.ts\` (with \`src/a.ts\`, 8/9): ${reasonB}\n- \`docs/c.md\` (with \`src/a.ts\`, 5/9): ${reasonC}`
+      `- \`src/b.ts\` (with \`src/a.ts\`, 18/19): ${reasonB}\n- \`docs/c.md\` (with \`src/a.ts\`, 15/19): ${reasonC}`
 
     it('passes when every partner is named with a reason', () => {
       const body = buildSmallPrBody('Summary.', section('generated from a.ts', 'not affected'))
@@ -203,6 +203,11 @@ describe('PR template validator', () => {
         'Co-change partner `docs/c.md` has no reason.',
         'Co-change partner `src/b.ts` has no reason.',
       ])
+    })
+
+    it('asks for no reason for a weak pair, which `pnpm impact` still lists', () => {
+      const weak = [{ ...missingPartners[0], together: 9, fileChanges: 9, confidence: 1 }]
+      expect(validatePullRequestBody(buildSmallPrBody(), { missingPartners: weak })).toEqual([])
     })
 
     it('passes with no partners as long as the section says so', () => {
@@ -279,11 +284,11 @@ describe('PR template validator', () => {
 
     it('fails a commented-out co-change section like a missing one', () => {
       const partners = [
-        { partner: 'a.ts', file: 'b.ts', together: 5, fileChanges: 6, confidence: 0.8 },
+        { partner: 'a.ts', file: 'b.ts', together: 15, fileChanges: 16, confidence: 0.938 },
       ]
       const body = buildSmallPrBody().replace(
         /## 🔗 Co-change partners left untouched[\s\S]*?---\n/,
-        '<!--\n## 🔗 Co-change partners left untouched\n\n- `a.ts` (with `b.ts`, 5/6): because\n-->\n---\n',
+        '<!--\n## 🔗 Co-change partners left untouched\n\n- `a.ts` (with `b.ts`, 15/16): because\n-->\n---\n',
       )
       const errors = validatePullRequestBody(body, { missingPartners: partners })
       expect(errors).toEqual([

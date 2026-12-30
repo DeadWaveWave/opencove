@@ -47,7 +47,7 @@ beforeAll(() => {
   writeRepositoryFile(repository, COLOCATED_SPEC, "import { core } from './core'\n")
   writeRepositoryFile(repository, NOTES, 'notes 0\n')
   commit(repository, 'feat: initial')
-  for (let round = 1; round <= 7; round += 1) {
+  for (let round = 1; round <= 9; round += 1) {
     writeRepositoryFile(repository, CORE, `export const core = ${round}\n`)
     writeRepositoryFile(repository, NOTES, `notes ${round}\n`)
     commit(repository, `feat: round ${round}`)
@@ -93,10 +93,10 @@ describe('pnpm impact', () => {
       {
         file: CORE,
         partner: NOTES,
-        together: 8,
-        fileChanges: 8,
+        together: 10,
+        fileChanges: 10,
         confidence: 1,
-        alwaysTogether: false,
+        alwaysTogether: true,
         importLink: null,
       },
     ])
@@ -118,7 +118,7 @@ describe('pnpm impact', () => {
     const result = impact([CORE])
     expect(result.status).toBe(0)
     expect(result.stdout).toContain('Imported by')
-    expect(result.stdout).toContain(`${NOTES}  8/8  100%`)
+    expect(result.stdout).toContain(`${NOTES}  10/10  100%`)
     expect(result.stdout).toContain(
       'Related tests      2 (src/shared/lib/core.spec.ts, tests/unit/core.spec.ts)',
     )
@@ -152,14 +152,14 @@ describe('pnpm impact', () => {
     runGit(['clean', '-qfd'], repository)
   })
 
-  it('prints one pull request line per missing partner and never changes the repository', () => {
+  it('prints one pull request line per strong partner and never changes the repository', () => {
     const before = spawnSync('git', ['status', '--porcelain'], {
       cwd: repository,
       encoding: 'utf8',
     })
     const result = impact([CORE, '--pr-section'])
     expect(result.stdout).toBe(
-      `## 🔗 Co-change partners left untouched\n\n- \`${NOTES}\` (with \`${CORE}\`, 8/8): <reason>\n`,
+      `## 🔗 Co-change partners left untouched\n\n- \`${NOTES}\` (with \`${CORE}\`, 10/10): <reason>\n`,
     )
     const after = spawnSync('git', ['status', '--porcelain'], { cwd: repository, encoding: 'utf8' })
     expect(after.stdout).toBe(before.stdout)
