@@ -5,6 +5,7 @@ import { createControlSurfaceHttpRuntime } from '../../../src/app/main/controlSu
 import { createHeadlessPtyRuntime } from '../../../src/app/worker/headlessPtyRuntime'
 import { createAgentSessionObservation } from '../../../src/contexts/agent/infrastructure/watchers/createAgentSessionObservation'
 import { createApprovedWorkspaceStoreForPath } from '../../../src/contexts/workspace/infrastructure/approval/ApprovedWorkspaceStoreCore'
+import type { ControlSurfaceClientFeatures } from '../../../src/shared/contracts/controlSurface/clientFeatures'
 import { FakeTerminalProcessEngine } from '../../support/FakeTerminalProcessEngine'
 import {
   createInMemoryPersistenceStore,
@@ -31,7 +32,8 @@ function engineThatExitsBeforeSpawnResolves(name: string): FakeTerminalProcessEn
 
 /**
  * A home Worker and a remote Worker whose commands all end before their spawn is registered, one
- * project with a local mount, and its `space` on the remote mount.
+ * project with a local mount and its `space` on the remote mount, and one project without a mount
+ * with its `mountless-space`.
  */
 export async function createFastExitWorkers() {
   const root = await mkdtemp(join(tmpdir(), 'opencove-plugin-fast-exit-'))
@@ -54,6 +56,9 @@ export async function createFastExitWorkers() {
   await writeFile(join(plugin, 'index.html'), '<html><head></head><body>Fast exit</body></html>')
   const homeStore = createInMemoryPersistenceStore()
   const state = createMinimalState(localRoot, 'project', 'space')
+  state.workspaces.push(
+    ...createMinimalState(localRoot, 'mountless-project', 'mountless-space').workspaces,
+  )
   await homeStore.writeAppState(state)
 
   const startWorker = async (
@@ -92,11 +97,13 @@ export async function createFastExitWorkers() {
     id: string,
     payload: unknown,
     kind: 'command' | 'query' = 'command',
+    clientFeatures?: ControlSurfaceClientFeatures,
   ): Promise<T> => {
     const { data } = await invoke(`http://127.0.0.1:${home.port}`, 'home-token', {
       kind,
       id,
       payload,
+      clientFeatures,
     })
     const result = data as { ok: boolean; value: T; error?: unknown }
     if (!result.ok) {
@@ -133,6 +140,9 @@ export async function createFastExitWorkers() {
   }
   return {
     call,
+    localRoot,
+    remoteRoot,
+    remoteMountId: mount.mountId,
     openPluginView,
     dispose: async () => {
       await Promise.all([home.runtime.dispose(), remote.runtime.dispose()])
