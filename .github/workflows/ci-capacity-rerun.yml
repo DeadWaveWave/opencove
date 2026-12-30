@@ -1,9 +1,10 @@
 name: CI capacity re-run
 
 # GitHub cancels a macOS job that it cannot place on a runner after about 15 minutes. When that is
-# all that went wrong in the first attempt of a CI run that is still the newest, the failed jobs
-# are re-run once. A job that really failed is never re-run here, so a flaky test still reaches the
-# ci-red issue. The decision is scripts/ci-capacity-rerun.mjs; it reads everything through the API.
+# all that went wrong in an attempt of a CI run that is still the newest, the failed jobs are re-run,
+# up to MAX_RERUN_ATTEMPT (scripts/lib/ci-capacity-rerun.mjs). A job that really failed is never
+# re-run here, so a flaky test still reaches the ci-red issue. The decision is
+# scripts/ci-capacity-rerun.mjs; it reads everything through the API.
 #
 # By hand: Actions > CI capacity re-run > Run workflow, with the run id. It is a dry run unless
 # dry_run is turned off.

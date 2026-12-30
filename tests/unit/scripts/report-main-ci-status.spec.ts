@@ -591,13 +591,19 @@ describe('a capacity-only attempt', () => {
     )
   })
 
-  it('says that no re-run will be requested, and why, when this already is attempt 2', async () => {
+  it('still promises a re-run on attempt 2, which can miss a runner as well', async () => {
     const api = fakeApi(capacityResponses('capacity-only-855'))
     const { summaries } = await report(api, attempt(2))
+    expect(summaries.join('')).toContain('An automatic re-run will be requested')
+  })
+
+  it('says that no re-run will be requested, and why, when no attempt is left', async () => {
+    const api = fakeApi(capacityResponses('capacity-only-855'))
+    const { summaries } = await report(api, attempt(7))
     const text = summaries.join('')
     expect(text).toContain('capacity-only')
     expect(text).toContain('No automatic re-run will be requested')
-    expect(text).toContain('first-attempt')
+    expect(text).toContain('attempts-left')
     expect(text).not.toContain('An automatic re-run will be requested')
   })
 

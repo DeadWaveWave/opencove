@@ -3,6 +3,11 @@ import { createApi, defaultSleep } from './github-api.mjs'
 
 const MAIN_BRANCH = 'main'
 
+// The last attempt of a run that may be re-run. A re-run macOS job misses a runner as well (7 of
+// 30 in 2026-12), so one re-run left main unverified for days, while a cap keeps a permanent
+// shortage from looping. A lost job is cancelled only after about 15 minutes, which spaces them.
+export const MAX_RERUN_ATTEMPT = 6
+
 // The workflow passes DRY_RUN; anything but exactly 'false' is a dry run, so a missing variable
 // never re-runs.
 export const dryRunFrom = env => env.DRY_RUN !== 'false'
@@ -26,7 +31,7 @@ export async function predictRerun({ call, repo, run, classification }) {
   }
 }
 
-// The conditions for the one automatic re-run, in the order they are checked. Each is { code, ok,
+// The conditions for an automatic re-run, in the order they are checked. Each is { code, ok,
 // detail }; `ok` is null when it was not looked at. The re-run happens only when all of them hold,
 // so a real failure of a job is never re-run, and a flake still reaches the ci-red issue.
 //
@@ -50,7 +55,11 @@ export function decideRerun({ run, latestAttempt, classification, current, ignor
       ok: run.conclusion !== 'action_required',
       detail: `conclusion ${run.conclusion}`,
     },
-    { code: 'first-attempt', ok: run.run_attempt === 1, detail: `attempt ${run.run_attempt}` },
+    {
+      code: 'attempts-left',
+      ok: run.run_attempt <= MAX_RERUN_ATTEMPT,
+      detail: `attempt ${run.run_attempt}, up to ${MAX_RERUN_ATTEMPT} may be re-run`,
+    },
     {
       code: 'no-newer-attempt',
       ok: latestAttempt === run.run_attempt,
@@ -74,7 +83,7 @@ export function decideRerun({ run, latestAttempt, classification, current, ignor
   })
   const verdict = stopped
     ? `No re-run: stopped by ${stopped.code}.`
-    : 'Every condition holds: the failed jobs are re-run once.'
+    : 'Every condition holds: the failed jobs are re-run.'
   return {
     rerun: !stopped,
     stoppedBy: stopped?.code ?? null,
@@ -148,7 +157,7 @@ export async function runCapacityRerun({
       'completed',
       'not-successful',
       'not-action-required',
-      'first-attempt',
+      'attempts-left',
       'covered-event',
     ]
     if (
