@@ -16,7 +16,7 @@
 { "upgradeSupport": { "floor": "0.1.0", "reviewBy": "0.7.0", "decidedIn": "#642" },
   "entries": {
     "storage-cove-m0-keys": { "kind": "user-data", "expires": { "dataBefore": "0.3.0" },
-      "reason": "…", "decidedIn": "#642" } } }
+      "reason": "…", "lastProducer": "v0.2.0-nightly.20260327.1", "decidedIn": "#642" } } }
 ```
 
 | 字段 | 含义 |
@@ -25,6 +25,7 @@
 | `expires.until` | `package.json` 的 `version` 达到或超过该版本时到期 |
 | `expires.dataBefore` | `upgradeSupport.floor` 达到或超过该版本时到期（“不再支持从该版本之前写下的数据升级”） |
 | `reason` | 这条路径为什么存在；`third-party` 必须写出涉及的外部版本 |
+| `lastProducer` | 最后一个仍会产生旧状态（旧数据、旧 wire 形状、没有新能力的 peer）的已发布版本；写法见下 |
 | `decidedIn` | 做出（或续期）该决定的 issue / PR；创建和每次续期都必须更新 |
 | `upgradeSupport.floor` | 仍必须能升级的最老 OpenCove 版本；今天是 `0.1.0`，与 `SUPPORTED_INSTALLED_UPGRADE_SOURCE_VERSIONS` 覆盖的 schema 1..14 一致 |
 | `upgradeSupport.reviewBy` | floor 这个决定本身的到期版本 |
@@ -36,6 +37,11 @@
 - `until` 最多只能比 `package.json` 当前版本大 3 个 minor（当前 `0.5.x` 时最晚 `0.8.0`），防止用一个遥远的版本让条目永不到期；超出会以 `invalid-expiry` 失败。不接受“下一个主版本 `.0.0`”之类不受距离限制的值：那会让 `1.0.0` 成为所有条目最省事的写法，等于取消这条限制；结束时间确实更远的条目，到期时续期即可，每次续期都是一次有记录的决定。`dataBefore` 只允许 `user-data` 和 `machine-residue` 两种 kind 使用，其他 kind 一律用 `until`，否则同样以 `invalid-expiry` 失败。
 - 运行时与 wire 兼容（混合版本的 Worker / 客户端 / endpoint、旧 Control Surface 输入处理、旧 PTY 几何 revision）默认 `until` 为两个 minor 之后；当前默认是 `0.7.0`。
 - 数据迁移（`user-data`、`machine-residue`）用 `dataBefore`，只有 owner 提高 floor 才会到期，**不会**因为随手写的日期到期。floor 每个发布周期复查一次（`reviewBy`）。
+- **`lastProducer` 必须写成下面三种形式之一**，检查只读提交里的文件，不查 tag 是否存在，所以填写前要自己用 `git grep <旧写法> <tag>` 证明：
+  - release tag，例如 `v0.5.3`：最后一个仍产生旧状态的稳定版；没有任何稳定版产生过时，写最后一个产生它的 nightly tag（`v0.2.0-nightly.20260327.1`）。
+  - 外部工具和版本，例如 `Pi 0.80.3`：只用于 `third-party`，并且 `third-party` 不能写 OpenCove 的 tag。
+  - `unproven: <原因>`：没有任何已发布版本能证明旧状态已经停止产生，例如当前版本仍在写、调用方在仓库之外、所有 tag 都已经是新写法，或者只有还没发布的改动停掉了它。不要猜一个版本。
+- `lastProducer` 不能是 `package.json` 的当前版本或更新的版本（包括它的 nightly）。当前版本仍会产生的状态不是“旧状态”：那段代码通常不是兼容路径，应该改名并取消登记。这条规则按 `package.json` 判断，`--at` 不影响它。
 - 到期之后只有两个选择：删除这条路径，或带着新的 `reason` 和 `decidedIn` 续期。续期的 diff 应出现在发布准备 PR 中。
 
 ## 3. 在代码里标记
@@ -55,7 +61,7 @@
 | a | `expired` | 条目已到期，或 `reviewBy` 已到期 |
 | b | `unknown-id` | 标记引用了不存在的 id |
 | c | `stale-entry` | 注册表条目没有被任何标记使用 |
-| d | `missing-field` / `invalid-version` / `invalid-kind` / `invalid-expiry` / `invalid-id` | `reason`、`decidedIn` 缺失或为空，版本不合法，`kind` 或到期形式不合法 |
+| d | `missing-field` / `invalid-version` / `invalid-kind` / `invalid-expiry` / `invalid-id` / `invalid-last-producer` | `reason`、`lastProducer`、`decidedIn` 缺失或为空，版本不合法，`kind` 或到期形式不合法，`lastProducer` 不是规定的形式或写了当前版本 |
 | e | `feature-flag-unmarked` | `src/shared/featureFlags/` 下的文件没有 `@compat-file` |
 | f | ratchet | 未被标记覆盖的兼容信号超过 `scripts/compat-ratchet.json` 基线（也包括低于基线但没有更新基线） |
 
@@ -66,7 +72,7 @@
 选项：
 
 - `--at <version>`：按某个未来版本评估，不读取 `package.json` 的版本。
-- `--report`：列出在下一个 minor 到期的条目和所有文件级标记，不会失败。周期内用它提前看到要到期的路径。
+- `--report`：列出在下一个 minor 到期的条目（带 `lastProducer`）、所有 `unproven` 的条目和所有文件级标记，不会失败。周期内用它提前看到要到期的路径，续期前先看它的旧状态最后由哪个版本产生。
 - `--update-ratchet`：重写基线；总数相对合并基线上升或规则消失时拒绝，`--accept-rise <规则>`（可重复，只能和它一起用）点名接受。
 
 ## 5. 发布前
@@ -75,8 +81,8 @@
 
 ## 6. 新增或续期一条路径
 
-1. 在注册表里加条目：`kind`、到期条件、`reason`、`decidedIn`。
+1. 在注册表里加条目：`kind`、到期条件、`reason`、`lastProducer`、`decidedIn`。写不出 `lastProducer` 往往说明它不是兼容路径。
 2. 在代码里加 `@compat` / `@compat-file`。
 3. 新增 SQLite migration 或持久化格式兼容时，必须有 `user-data` 条目（见 `docs/architecture/PERSISTENCE.md`）。
-4. 续期：改 `until`（或在 owner 决定后提高 `floor`），同时更新 `reason` 与 `decidedIn`。
+4. 续期：改 `until`（或在 owner 决定后提高 `floor`），同时更新 `reason` 与 `decidedIn`，并复查 `lastProducer`：`unproven` 的条目此时可能已经能写出版本。
 5. 删除路径时，同时删除条目、所有标记，以及它独占的测试；只删条目会因 (b) 失败，只删标记会因 (c) 失败。

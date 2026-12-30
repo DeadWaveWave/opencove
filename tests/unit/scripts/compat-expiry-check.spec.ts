@@ -29,6 +29,7 @@ const entry = (overrides: Entry = {}): Entry => ({
   kind: 'wire',
   expires: { until: '0.7.0' },
   reason: 'Keeps the old wire shape for older callers.',
+  lastProducer: 'v0.4.0',
   decidedIn: '#642',
   ...overrides,
 })
@@ -171,6 +172,72 @@ describe('compat expiry check: registry rules', () => {
     expect(result.status).toBe(1)
     expect(result.stderr).toContain('(old-wire)')
     expect(result.stderr).toContain(message)
+  })
+
+  it.each([
+    ['a missing one', { lastProducer: undefined }, 'missing or empty `lastProducer`'],
+    ['a blank one', { lastProducer: '  ' }, 'missing or empty `lastProducer`'],
+    ['the current release', { lastProducer: 'v0.5.0' }, 'names the current release or a later one'],
+    [
+      'a nightly of the current release',
+      { lastProducer: 'v0.5.0-nightly.20261113.1' },
+      'names the current release or a later one',
+    ],
+    ['a later release', { lastProducer: 'v0.10.0' }, 'names the current release or a later one'],
+    ['a version that is not a tag', { lastProducer: '0.4.0' }, 'must be a release tag'],
+    ['an external tool on a wire entry', { lastProducer: 'Pi 0.80.3' }, 'must be a release tag'],
+    ['no reason why it is unproven', { lastProducer: 'unproven: ' }, 'must be a release tag'],
+    [
+      'an OpenCove tag on a third-party entry',
+      { kind: 'third-party', lastProducer: 'v0.4.0' },
+      'must be an external tool',
+    ],
+    [
+      'an external tool without a version',
+      { kind: 'third-party', lastProducer: 'Pi' },
+      'must be an external tool',
+    ],
+  ])('(d) rejects %s as the last producer', (_name, overrides, message) => {
+    const result = run(createFixture({ entries: { 'old-wire': entry(overrides) } }))
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('(old-wire)')
+    expect(result.stderr).toContain(message)
+  })
+
+  it.each([
+    ['a nightly tag', { lastProducer: 'v0.4.0-nightly.20261111.1' }],
+    ['an external tool version', { kind: 'third-party', lastProducer: 'Pi 0.80.3' }],
+    ['a stated lack of proof', { lastProducer: 'unproven: the callers are outside scripts' }],
+    [
+      'a stated lack of proof for a tool',
+      { kind: 'third-party', lastProducer: 'unproven: the tool publishes no changelog' },
+    ],
+  ])('accepts %s as the last producer', (_name, overrides) => {
+    expect(run(createFixture({ entries: { 'old-wire': entry(overrides) } })).status).toBe(0)
+  })
+
+  it('judges the last producer by package.json, so --at cannot turn it into an old release', () => {
+    const root = createFixture({ entries: { 'old-wire': entry({ lastProducer: 'v0.5.0' }) } })
+    expect(run(root, '--at', '0.6.0').stderr).toContain('names the current release')
+  })
+
+  it('reports the last producer of what expires next and every entry without proof', () => {
+    const root = createFixture({
+      version: '0.6.0',
+      entries: {
+        'old-wire': entry(),
+        'old-label': entry({ lastProducer: 'unproven: today it is still written' }),
+      },
+      files: {
+        'src/feature.ts': '// @compat old-wire\nexport const a = 1\n',
+        'src/label.ts': '// @compat old-label\nexport const b = 1\n',
+      },
+    })
+    const { stdout } = run(root, '--report')
+    expect(stdout).toContain('- old-wire (until 0.7.0, last producer v0.4.0)')
+    expect(stdout).toContain(
+      'Entries without a proven last producer (1):\n- old-label: today it is still written',
+    )
   })
 
   it('(d) rejects an invalid floor', () => {
@@ -334,7 +401,7 @@ describe('compat expiry check: --report', () => {
     const result = run(root, '--report')
     expect(result.status).toBe(0)
     expect(result.stdout).toContain('next minor release is 0.7.0')
-    expect(result.stdout).toContain('- old-wire (until 0.7.0)')
+    expect(result.stdout).toContain('- old-wire (until 0.7.0, last producer v0.4.0)')
     expect(result.stdout).not.toContain('later-wire (until')
     expect(result.stdout).toContain('- src/a.ts (old-wire)')
   })
@@ -355,7 +422,13 @@ describe('compat expiry check: scope and limits', () => {
   it.each(['wire', 'peer-version', 'third-party', 'kill-switch'])(
     'rejects `dataBefore` on a %s entry, so it cannot dodge the horizon',
     kind => {
-      const entries = { 'old-wire': entry({ kind, expires: { dataBefore: '0.3.0' } }) }
+      const entries = {
+        'old-wire': entry({
+          kind,
+          expires: { dataBefore: '0.3.0' },
+          ...(kind === 'third-party' ? { lastProducer: 'Pi 0.80.3' } : {}),
+        }),
+      }
       const result = run(createFixture({ entries }))
       expect(result.status).toBe(1)
       expect(result.stderr).toContain('[invalid-expiry] (old-wire)')

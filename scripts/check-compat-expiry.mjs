@@ -13,6 +13,7 @@ import {
   findExpired,
   nextMinorVersion,
   parseVersion,
+  unprovenReason,
   validateRegistry,
 } from './lib/compatRegistry.mjs'
 import { compareRatchet, formatRatchetIssues, serializeRatchet } from './lib/ratchet.mjs'
@@ -79,7 +80,14 @@ function printReport({ current, support, entries, fileMarkers }) {
   )
   lines.push(`Entries that expire at ${next}:${expiring.length === 0 ? ' none' : ''}`)
   for (const [id, entry] of expiring) {
-    lines.push(`- ${id} (until ${entry.expires.until}): ${entry.reason}`)
+    lines.push(
+      `- ${id} (until ${entry.expires.until}, last producer ${entry.lastProducer}): ${entry.reason}`,
+    )
+  }
+  const unproven = Object.entries(entries).filter(([, entry]) => unprovenReason(entry) !== null)
+  lines.push(`Entries without a proven last producer (${unproven.length}):`)
+  for (const [id, entry] of unproven) {
+    lines.push(`- ${id}: ${unprovenReason(entry)}`)
   }
   if (support) {
     lines.push(`Upgrade floor ${support.floor}, reviewed by ${support.reviewBy}`)

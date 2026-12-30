@@ -11,6 +11,7 @@
         "until": "0.8.0"
       },
       "reason": "Keeps whoami --tree quota counts and reports an upgrade requirement when a Worker predates the optional includeTree census rows; it must not present missing rows as an empty tree. Renewed when 0.7.0 was prepared: the CLI can still reach a Worker from before 0.5.1, which sends no census rows.",
+      "lastProducer": "v0.5.0",
       "decidedIn": "#969"
     },
     "mount-canonical-root-peer": {
@@ -19,6 +20,7 @@
         "until": "0.9.0"
       },
       "reason": "A Worker from before filesystem.canonicalPath cannot say the real path of a mount root that is a symlink. The mount then has no second spelling and paths in its real spelling are refused as outside the mount, as they were before the operation existed.",
+      "lastProducer": "unproven: Workers up to and including v0.7.0, the current release when this was written.",
       "decidedIn": "#995"
     },
     "storage-cove-m0-keys": {
@@ -27,6 +29,7 @@
         "dataBefore": "0.3.0"
       },
       "reason": "Reads, migrates and removes the localStorage keys (workspace state and node scrollback) that builds before the rename wrote under the old key prefix, now opencove:m0:.",
+      "lastProducer": "v0.2.0-nightly.20260327.1",
       "decidedIn": "#642"
     },
     "sqlite-workspace-state-kv": {
@@ -35,6 +38,7 @@
         "dataBefore": "0.3.0"
       },
       "reason": "Imports the pre-table workspace-state-raw KV row into the normalized SQLite schema when a version 1 database is opened, then drops the KV table.",
+      "lastProducer": "unproven: every tag already writes the tables; the first, v0.2.0-nightly.20260313.1, has schema version 2.",
       "decidedIn": "#642"
     },
     "canvas-space-collapse-legacy": {
@@ -43,6 +47,7 @@
         "dataBefore": "0.4.0"
       },
       "reason": "Converts Space disclosure ids saved before windows could collapse into collapsedNodeIds when a workspace opens.",
+      "lastProducer": "unproven: the first tag with Space collapse, v0.4.0-nightly.20261014.1, already converts these ids.",
       "decidedIn": "#642"
     },
     "settings-legacy-fields": {
@@ -51,6 +56,7 @@
         "dataBefore": "0.4.0"
       },
       "reason": "Normalizes settings written by older builds: per-provider model lists, the UI font scale percent, the pre-toggle pixel effect and canvas background flags, the optional sidebar view fields, and the full-access default of existing installs.",
+      "lastProducer": "v0.4.0",
       "decidedIn": "#642"
     },
     "terminal-display-calibration-legacy-storage": {
@@ -59,6 +65,7 @@
         "dataBefore": "0.3.1"
       },
       "reason": "Reads the sidecar calibration metadata that builds before the atomic calibration record wrote, and reports it as legacy proof.",
+      "lastProducer": "unproven: the first tag with the sidecar, v0.3.0, already writes the atomic record next to it.",
       "decidedIn": "#642"
     },
     "terminal-recovery-legacy-records": {
@@ -67,6 +74,7 @@
         "dataBefore": "0.3.1"
       },
       "reason": "Reads recovery records and checksums written before durable runtime bindings, and mirrors scrollback into node_scrollback rows for readers that predate recovery records.",
+      "lastProducer": "unproven: the current version still writes node_scrollback rows without a recovery record when it imports a whole workspace state.",
       "decidedIn": "#642"
     },
     "legacy-managed-agent-hooks": {
@@ -75,6 +83,7 @@
         "dataBefore": "0.3.1"
       },
       "reason": "Removes OpenCove-managed hook entries that earlier builds wrote into the user's Claude settings, Codex hooks.json and Codex config.toml, leaving user-owned entries alone.",
+      "lastProducer": "v0.2.0-nightly.20260821.1",
       "decidedIn": "#642"
     },
     "legacy-cli-launchers": {
@@ -83,6 +92,7 @@
         "dataBefore": "0.5.0"
       },
       "reason": "Repairs launcher scripts written by builds before the CLI shipped as one built file, so they point at the packaged CLI instead of src/app/cli/opencove.mjs.",
+      "lastProducer": "v0.4.0",
       "decidedIn": "#642"
     },
     "managed-claude-worker-support": {
@@ -91,6 +101,7 @@
         "until": "0.8.0"
       },
       "reason": "Keeps Claude sessions on the legacy creation and resume path when the Worker or the client does not declare managedClaudeResumeBindingV1, and shows the upgrade notice. Renewed when 0.7.0 was prepared: a Desktop, CLI or Worker from before 0.5.0 can still be paired with a current one.",
+      "lastProducer": "v0.4.0",
       "decidedIn": "#969"
     },
     "completed-terminal-spawn-answer": {
@@ -99,6 +110,7 @@
         "until": "0.9.0"
       },
       "reason": "A terminal spawn whose process ended before it was registered answers with the ended session only to a caller that declares completedSpawnV1; clients that do not declare it, and Workers from before 0.8.0, keep the terminal.spawn_failed answer. When it expires, give every caller the ended session or renew it.",
+      "lastProducer": "unproven: clients and Workers up to and including v0.7.0, the current release when this was written.",
       "decidedIn": "#947"
     },
     "managed-claude-bindings-kill-switch": {
@@ -107,6 +119,7 @@
         "until": "0.8.0"
       },
       "reason": "OPENCOVE_MANAGED_CLAUDE_BINDINGS=0 lets a Worker administrator pause managed Claude restarts and new resume targets. Renewed when 0.7.0 was prepared: it stays the Worker administrator's way to pause managed Claude restarts until it is retired together with managed-claude-worker-support.",
+      "lastProducer": "unproven: an administrator sets the variable; no version writes it.",
       "decidedIn": "#969"
     },
     "legacy-worker-process-identity": {
@@ -115,6 +128,7 @@
         "until": "0.8.0"
       },
       "reason": "Identity checks for Worker processes whose metadata predates the kernel lease, so a new Worker does not take over a live older one. Renewed when 0.7.0 was prepared: a Worker started by an older version can still be running when the new version starts after an upgrade.",
+      "lastProducer": "v0.4.0",
       "decidedIn": "#969"
     },
     "pty-geometry-legacy-revision": {
@@ -123,6 +137,7 @@
         "until": "0.8.0"
       },
       "reason": "Falls back to numeric geometry revisions when the peer cannot acknowledge operation ids: Desktop and browser clients against older Workers, and Workers against older upstream endpoints. Renewed when 0.7.0 was prepared: Desktop, browser clients and Workers of different versions can still be paired.",
+      "lastProducer": "v0.2.0-nightly.20260711.1",
       "decidedIn": "#969"
     },
     "ai-naming-temporary-flag": {
@@ -131,6 +146,7 @@
         "until": "0.8.0"
       },
       "reason": "Temporary switches that keep task title generation and worktree name suggestion off until the AI naming flows are rebuilt. Renewed when 0.6.0 was prepared: the rebuild has not started, so both flows stay off.",
+      "lastProducer": "unproven: the switches are constants in this repository; no version writes them.",
       "decidedIn": "#951"
     },
     "codex-legacy-notify-bridge": {
@@ -139,6 +155,7 @@
         "until": "0.8.0"
       },
       "reason": "Codex builds without lifecycle hooks (verified against Codex 0.166.0, which has them) only report turns through the notify bridge, so run-state arbitration keeps a legacy notify path next to hook evidence. Renewed when 0.7.0 was prepared: Codex builds without lifecycle hooks can still be installed.",
+      "lastProducer": "unproven: Codex 0.166.0 has the hooks, but the last version without them is not known; notify also reports turns whenever the hook trust of any version cannot be resolved.",
       "decidedIn": "#969"
     },
     "agent-legacy-run-state-label": {
@@ -147,6 +164,7 @@
         "until": "0.8.0"
       },
       "reason": "Agent run state keeps the single legacy `state` label next to the structured run state for existing UI and API consumers; it never feeds decisions. Renewed when 0.7.0 was prepared: the UI and API consumers that read the label have not yet moved to the structured run state.",
+      "lastProducer": "unproven: the current version still writes the label.",
       "decidedIn": "#969"
     },
     "pi-agent-settled-fallback": {
@@ -155,6 +173,7 @@
         "until": "0.8.0"
       },
       "reason": "Pi releases without the agent_settled event (verified against Pi 0.80.7, which emits it) need an idle check after agent_end, which the generated Pi status extension carries as its agent_end handler. Renewed when 0.7.0 was prepared: Pi releases without the agent_settled event can still be installed.",
+      "lastProducer": "Pi 0.80.3",
       "decidedIn": "#969"
     },
     "agent-exit-renderer-writer": {
@@ -163,6 +182,7 @@
         "until": "0.8.0"
       },
       "reason": "Desktop can reuse an older Worker that does not record agent exits; the renderer writes exit fields only when the connected Worker lacks features.agentExitObservationV1. Renewed when 0.7.0 was prepared: Desktop can still reuse a Worker from before 0.5.3.",
+      "lastProducer": "v0.5.2",
       "decidedIn": "#969"
     },
     "terminal-geometry-renderer-writer": {
@@ -171,6 +191,7 @@
         "until": "0.8.0"
       },
       "reason": "Desktop can reuse an older Worker that does not record committed terminal geometry; the renderer writes terminalGeometry only when the connected Worker lacks features.terminalGeometryObservationV1. Renewed when 0.7.0 was prepared: Desktop can still reuse a Worker from before 0.6.0.",
+      "lastProducer": "v0.5.3",
       "decidedIn": "#969"
     },
     "terminal-scrollback-renderer-writer": {
@@ -179,6 +200,7 @@
         "until": "0.8.0"
       },
       "reason": "Desktop can reuse an older Worker that reserves recovery records only on renderer saves; the renderer uploads terminal scrollback only when the connected Worker lacks features.terminalScrollbackCheckpointV1. Renewed when 0.7.0 was prepared: Desktop can still reuse a Worker from before 0.6.0.",
+      "lastProducer": "v0.5.3",
       "decidedIn": "#969"
     },
     "approved-roots-folded-spelling": {
@@ -187,6 +209,7 @@
         "dataBefore": "0.6.0"
       },
       "reason": "Reads approved-workspaces files written before exact on-disk spelling (no spelling field, case-folded win32 entries), resolves each entry against the disk, drops case-sibling ambiguity and retries entries that could not be resolved.",
+      "lastProducer": "v0.5.3",
       "decidedIn": "#901"
     },
     "approved-roots-startup-adoption": {
@@ -195,6 +218,7 @@
         "dataBefore": "0.6.0"
       },
       "reason": "Approves, once, the roots found in persisted state written by builds whose startup gate approved all of it, and again when the approvals file is lost.",
+      "lastProducer": "v0.5.3",
       "decidedIn": "#889"
     },
     "retired-gemini-agent-nodes": {
@@ -203,6 +227,7 @@
         "dataBefore": "0.7.0"
       },
       "reason": "Reads agent windows of the removed Gemini CLI provider back as plain terminal windows, and drops terminal provider hints naming it, in workspace state written before Gemini support was removed.",
+      "lastProducer": "v0.6.0",
       "decidedIn": "#963"
     }
   }
