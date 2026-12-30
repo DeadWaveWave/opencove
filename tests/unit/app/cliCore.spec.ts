@@ -1,5 +1,4 @@
 // @vitest-environment node
-import { CONTROL_SURFACE_OPERATIONS } from '../../../src/shared/contracts/controlSurface/operations'
 import { describe, it, expect, vi } from 'vitest'
 import { runWithTargetFixtures as run } from './cliTargetFixtures.helpers'
 import type { CliIo } from '../../../src/app/cli/core/io'
@@ -248,13 +247,10 @@ describe('TypeScript CLI core', () => {
       expect(f.fetch).not.toHaveBeenCalled()
     },
   )
-  it('legacy schema error', async () => {
+  it('prints the schema of an operation that takes no input', async () => {
     const f = fixture()
-    // Any operation still on the legacy contract has no input schema to print.
-    const legacy = CONTROL_SURFACE_OPERATIONS.find(op => op.contract === 'legacy')
-    expect(legacy).toBeDefined()
-    expect(await run(['api', 'schema', legacy!.id], f.io)).toBe(1)
-    expect(f.err()).toContain('api.schema_unavailable')
+    expect(await run(['api', 'schema', 'session.list'], f.io)).toBe(0)
+    expect(JSON.parse(f.out()).description).toMatch(/^Takes no input/)
   })
   it('routes session through the core', async () => {
     const f = fixture()

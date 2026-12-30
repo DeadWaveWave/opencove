@@ -148,32 +148,13 @@ describe('compat expiry check: registry rules', () => {
     expect(result.stderr).toContain('src/other.ts:2 [unknown-id] (missing-id)')
   })
 
-  it('(b) fails on a typed `compat:` anchor that names an unknown id', () => {
-    const root = createFixture({
-      files: {
-        'src/feature.ts': '// @compat old-wire\nexport const a = 1\n',
-        'src/op.ts': "export const op = defineOperation({\n  compat: 'missing-id',\n})\n",
-      },
-    })
-    const result = run(root)
-    expect(result.status).toBe(1)
-    expect(result.stderr).toContain('src/op.ts:2 [unknown-id] (missing-id)')
-  })
-
-  it('(c) fails on a registry entry that no marker or typed anchor uses', () => {
+  it('(c) fails on a registry entry that no marker uses', () => {
     const root = createFixture({
       entries: { 'old-wire': entry(), 'unused-entry': entry() },
     })
     const result = run(root)
     expect(result.status).toBe(1)
     expect(result.stderr).toContain(`${REGISTRY} [stale-entry] (unused-entry)`)
-  })
-
-  it('(c) counts a typed anchor as a use', () => {
-    const root = createFixture({
-      files: { 'src/op.ts': "export const op = defineOperation({\n  compat: 'old-wire',\n})\n" },
-    })
-    expect(run(root).status).toBe(0)
   })
 
   it.each([
@@ -396,35 +377,12 @@ describe('compat expiry check: scope and limits', () => {
     expect(result.stderr).toContain('latest allowed 0.8.0')
   })
 
-  it('does not treat a `compat` property on an arbitrary object as an anchor', () => {
-    const body = "export const x = other({\n  compat: 'old-wire',\n  note: 'legacy',\n})\n"
-    const scan = scanCompatSource('src/sample.ts', body)
-    expect(scan.anchors).toEqual([])
-    expect(scan.signals.map(signal => signal.text)).toContain('legacy')
-
-    const result = run(
-      createFixture({
-        files: {
-          'src/feature.ts': '// @compat old-wire\nexport const a = 1\n',
-          'src/signal.ts': body,
-        },
-      }),
-    )
-    expect(result.status).toBe(1)
-    expect(result.stderr).toContain('src/signal.ts [keyword]')
-  })
-
-  it('lets a typed anchor cover the legacy hook and the callee, nothing else in the call', () => {
-    const text = [
-      'export const op = defineOperation({',
-      "  compat: 'old-wire',",
-      '  legacyNormalize: raw => raw,',
-      "  summary: 'legacy summary',",
-      '})',
-      '',
-    ].join('\n')
-    const scan = scanCompatSource('src/sample.ts', text)
-    expect(scan.signals.map(signal => signal.line)).toEqual([4])
+  it('counts a `compat` property as a signal: only a marker covers compatibility code', () => {
+    const body = "export const x = other({\n  compat: 'old-wire',\n})\n"
+    const signals = scanCompatSource('src/sample.ts', body).signals
+    expect(signals.map(({ rule, line }) => ({ rule, line }))).toEqual([
+      { rule: 'keyword', line: 2 },
+    ])
   })
 })
 
@@ -589,20 +547,6 @@ describe('compat marker parsing', () => {
       '',
     ].join('\n')
     expect(scan(text).signals.map(signal => signal.line)).toEqual([4, 9])
-  })
-
-  it('lets a typed `compat:` anchor cover its property and the legacy callee, not the other properties', () => {
-    const text = [
-      'export const op = defineLegacyOperation({',
-      "  compat: 'old-wire',",
-      "  id: 'legacy.thing',",
-      '})',
-      'export const other = defineLegacyOperation({ id: 1 })',
-      '',
-    ].join('\n')
-    const result = scan(text)
-    expect(result.anchors.map(anchor => anchor.id)).toEqual(['old-wire', 'old-wire'])
-    expect(result.signals.map(signal => signal.line)).toEqual([3, 5])
   })
 
   it('rejects a marker that is not directly above a node', () => {

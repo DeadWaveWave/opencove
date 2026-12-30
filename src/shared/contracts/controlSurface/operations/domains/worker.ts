@@ -1,5 +1,6 @@
 import * as z from 'zod'
-import { defineLegacyOperation, defineOperation } from '../defineOperation'
+import { codeFrom, defineOperation } from '../defineOperation'
+import { noInput } from '../noInput'
 import { normalizeMaintenanceWire } from '../managedRuntimeNormalize'
 import { requireNullPayload } from '../workerConfigurationNormalize'
 import {
@@ -10,8 +11,7 @@ import {
 export const workerConfigGetOperation = defineOperation({
   input: z.null().describe('Send null to read the Worker configuration'),
   normalize: requireNullPayload,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: requireNullPayload,
+  invalidInputCode: 'worker.unavailable',
   errors: ['worker.unavailable'],
   id: 'worker.config.get',
   kind: 'query',
@@ -36,8 +36,7 @@ export const workerConfigSetOperation = defineOperation({
     }),
   }),
   normalize: normalizeSetConfig,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeSetConfig,
+  invalidInputCode: codeFrom(normalizeSetConfig, 'worker.unavailable'),
   errors: ['worker.unavailable'],
   id: 'worker.config.set',
   kind: 'command',
@@ -45,19 +44,16 @@ export const workerConfigSetOperation = defineOperation({
   availability: 'desktop-managed-worker',
   summary: 'Save Worker configuration with a revision check (Desktop-managed Worker only)',
 })
+const maintenanceRequest = z.object({
+  instanceId: z.string().describe('Target managed runtime instance identifier'),
+  lease: z
+    .string()
+    .describe('Lease identifier: 1 to 128 ASCII letters, digits, underscores or hyphens'),
+})
 export const workerMaintenanceAcquireOperation = defineOperation({
-  input: z.union([
-    z.object({
-      instanceId: z.string().describe('Target managed runtime instance identifier'),
-      lease: z
-        .string()
-        .describe('Lease identifier: 1 to 128 ASCII letters, digits, underscores or hyphens'),
-    }),
-    z.array(z.unknown()),
-  ]),
+  input: maintenanceRequest,
   normalize: normalizeMaintenanceWire,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeMaintenanceWire,
+  invalidInputCode: 'common.unavailable',
   errors: [],
   id: 'worker.maintenance.acquire',
   kind: 'command',
@@ -66,18 +62,9 @@ export const workerMaintenanceAcquireOperation = defineOperation({
   summary: 'Acquire an idle managed runtime lease and block new work',
 })
 export const workerMaintenanceActivateOperation = defineOperation({
-  input: z.union([
-    z.object({
-      instanceId: z.string().describe('Target managed runtime instance identifier'),
-      lease: z
-        .string()
-        .describe('Lease identifier: 1 to 128 ASCII letters, digits, underscores or hyphens'),
-    }),
-    z.array(z.unknown()),
-  ]),
+  input: maintenanceRequest,
   normalize: normalizeMaintenanceWire,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeMaintenanceWire,
+  invalidInputCode: 'common.unavailable',
   errors: [],
   id: 'worker.maintenance.activate',
   kind: 'command',
@@ -86,18 +73,9 @@ export const workerMaintenanceActivateOperation = defineOperation({
   summary: 'Activate a candidate managed runtime using its lease',
 })
 export const workerMaintenanceReleaseOperation = defineOperation({
-  input: z.union([
-    z.object({
-      instanceId: z.string().describe('Target managed runtime instance identifier'),
-      lease: z
-        .string()
-        .describe('Lease identifier: 1 to 128 ASCII letters, digits, underscores or hyphens'),
-    }),
-    z.array(z.unknown()),
-  ]),
+  input: maintenanceRequest,
   normalize: normalizeMaintenanceWire,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeMaintenanceWire,
+  invalidInputCode: 'common.unavailable',
   errors: [],
   id: 'worker.maintenance.release',
   kind: 'command',
@@ -105,8 +83,10 @@ export const workerMaintenanceReleaseOperation = defineOperation({
   availability: 'managed-runtime',
   summary: 'Release a managed runtime lease and resume accepting work',
 })
-export const workerMaintenanceStatusOperation = defineLegacyOperation({
-  compat: 'control-surface-legacy-validation',
+export const workerMaintenanceStatusOperation = defineOperation({
+  input: noInput,
+  normalize: () => null,
+  errors: [],
   id: 'worker.maintenance.status',
   kind: 'query',
   scope: 'admin',
@@ -114,18 +94,9 @@ export const workerMaintenanceStatusOperation = defineLegacyOperation({
   summary: 'Read the maintenance phase and activation id of a managed runtime',
 })
 export const workerMaintenanceStopOperation = defineOperation({
-  input: z.union([
-    z.object({
-      instanceId: z.string().describe('Target managed runtime instance identifier'),
-      lease: z
-        .string()
-        .describe('Lease identifier: 1 to 128 ASCII letters, digits, underscores or hyphens'),
-    }),
-    z.array(z.unknown()),
-  ]),
+  input: maintenanceRequest,
   normalize: normalizeMaintenanceWire,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeMaintenanceWire,
+  invalidInputCode: 'common.unavailable',
   errors: [],
   id: 'worker.maintenance.stop',
   kind: 'command',
@@ -136,8 +107,7 @@ export const workerMaintenanceStopOperation = defineOperation({
 export const workerShutdownOperation = defineOperation({
   input: z.null().describe('Send null to ask this Worker process to dispose and exit'),
   normalize: requireNullPayload,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: requireNullPayload,
+  invalidInputCode: 'common.unavailable',
   errors: [],
   id: 'worker.shutdown',
   kind: 'command',
@@ -157,8 +127,7 @@ export const workerWebAccessSetSecurityOperation = defineOperation({
     }),
   }),
   normalize: normalizeSetSecurity,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeSetSecurity,
+  invalidInputCode: codeFrom(normalizeSetSecurity, 'worker.unavailable'),
   errors: ['worker.unavailable'],
   id: 'worker.webAccess.setSecurity',
   kind: 'command',
@@ -178,8 +147,7 @@ export const workerWebAccessSetSettingsOperation = defineOperation({
     }),
   }),
   normalize: normalizeSetSettings,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeSetSettings,
+  invalidInputCode: codeFrom(normalizeSetSettings, 'worker.unavailable'),
   errors: ['worker.unavailable'],
   id: 'worker.webAccess.setSettings',
   kind: 'command',

@@ -40,9 +40,10 @@ not authorization; existing transport and handler authority checks remain in for
 The read-scope schema query `system.operation.describe` accepts `{ id: string }` and returns
 that metadata plus `inputSchema` and `errors`. Schema inputs use
 `z.toJSONSchema(op.input, { io: 'input', unrepresentable: 'throw' })`, computed lazily and
-cached by id within the runtime. Legacy operations return `inputSchema: null` and `errors: []`;
-schema errors are the registry's declared non-common codes, not an exhaustive transport-error
-catalog. Unknown or unregistered ids return `common.invalid_input` with a diagnostic message.
+cached by id within the runtime. Every operation has a schema; the schema of one that takes no
+input accepts any payload and says so in its `description`. `errors` are the registry's declared
+non-common codes, not an exhaustive transport-error catalog. Unknown or unregistered ids return
+`common.invalid_input` with a diagnostic message.
 The actual handler map owns availability; the schema cache is derived, non-durable state.
 
 A request that the schema refuses is answered with one issue per wrong field:
@@ -275,22 +276,27 @@ Current code has some handlers that directly orchestrate persistence/topology be
 1. Identify the state owner and durable truth; implement side effects in the existing usecase/owner.
 2. Add one definition in `shared/contracts/controlSurface/operations/domains/<prefix>.ts` and include
    it in `registry.ts`. Declare `id`, `kind`, `scope`, `availability`, a short summary and non-common
-   error codes. Unmigrated operations explicitly use `defineLegacyOperation`.
+   error codes. An operation without input uses `noInput`.
 3. Use two stages: `input` describes only wire shape and must pass
    `z.toJSONSchema(input, { io: 'input', unrepresentable: 'throw' })`. Do not use refine, transform,
    superRefine, preprocess or custom types. Pure `normalize` owns trimming, defaults, truncation,
    cross-field rules, enum fallbacks and URI checks; reject with `common.invalid_input`.
-   Preserve the legacy accept-domain, including permissive fields, until a versioned change.
+   What an operation accepts, including its permissive fields, only changes in a versioned change.
 4. Register schema operations through Main's `registerOperation`; retain handler authorization,
    lifecycle fences and default error codes. Registry metadata does not grant authorization.
-5. Add strict export, frozen-oracle parity and real composition registration tests before adding
-   CLI/IPC/Web mappings. Output schemas are outside this migration.
+5. Add strict export and real composition registration tests before adding CLI/IPC/Web mappings, and
+   valid payloads for the operation to `operationInputContract.cases.ts`. The contract test changes one
+   field at a time and records what the operation accepts, the normalized value and the refusal code in
+   `__snapshots__/operationInputs/<domain>.txt`; a changed line there is a changed contract. It also
+   requires every schema refusal to name the changed field, and fails for a new operation without a
+   case. Output schemas are outside the registry.
 
 Renderer / Preload layers may only `import type` from operations and must not import `zod` at
 runtime. `architecture.rendererNoOperationRuntime` enforces this boundary, including subpaths.
 
 ## Verification Anchors
 
+- `tests/contract/controlSurface/operationInputContract.spec.ts`
 - `tests/contract/controlSurface/controlSurfaceHttpServer.managedSshOperations.spec.ts`
 - `tests/unit/contexts/managedSshEndpointOperationOwner.spec.ts`
 - `tests/unit/contexts/endpointOverviewProjectionOwner.spec.ts`

@@ -150,7 +150,7 @@ it.each([...domains])('keeps what %s operations accept and refuse', async (domai
 /** The refusals of a request that differs in one field, whose issues do not point at that field. */
 function unnamedRefusals(id: string): string[] {
   const operation = getControlSurfaceOperation(id)
-  if (operation?.contract !== 'schema' || operation.legacyNormalize) {
+  if (operation?.contract !== 'schema') {
     return []
   }
   return operationPayloads[id].flatMap(({ payload, only }) =>

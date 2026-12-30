@@ -23,7 +23,7 @@ const valid: Record<string, unknown> = {
   'plugin.skill.get': { pluginId: 'sample', skillId: 'review' },
 }
 for (const op of pluginOperations) {
-  if (op.contract !== 'schema' || !(op.id in valid)) {
+  if (!(op.id in valid)) {
     continue
   }
   it(`${op.id}: strict JSON Schema export`, () => {
@@ -33,7 +33,7 @@ for (const op of pluginOperations) {
 }
 
 for (const op of pluginOperations) {
-  if (op.contract !== 'schema' || op.id === 'plugin.list' || !(op.id in valid)) {
+  if (op.id === 'plugin.list' || !(op.id in valid)) {
     continue
   }
   it(`${op.id}: wire schema enforces object fields and exports their constraints`, () => {

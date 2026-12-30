@@ -134,7 +134,7 @@ function run() {
         message: problem.message,
       })
     }
-    for (const usage of [...scan.markers, ...scan.anchors]) {
+    for (const usage of scan.markers) {
       usedIds.add(usage.id)
       if (!knownIds.has(usage.id)) {
         issues.push({
@@ -170,7 +170,7 @@ function run() {
       issues.push({
         rule: 'stale-entry',
         id,
-        message: `entry \`${id}\` is used by no marker or typed anchor: delete the entry, or mark the code it covers.`,
+        message: `entry \`${id}\` is used by no marker: delete the entry, or mark the code it covers.`,
       })
     }
   }

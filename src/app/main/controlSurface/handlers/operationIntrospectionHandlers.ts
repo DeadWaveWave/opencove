@@ -61,12 +61,9 @@ export function registerOperationIntrospectionHandlers(controlSurface: ControlSu
           debugMessage: `Unknown or unregistered operation: ${id}`,
         })
       }
-      let inputSchema: object | null = null
-      if (op.contract === 'schema') {
-        inputSchema =
-          schemas.get(id) ?? z.toJSONSchema(op.input, { io: 'input', unrepresentable: 'throw' })
-        schemas.set(id, inputSchema)
-      }
+      const inputSchema =
+        schemas.get(id) ?? z.toJSONSchema(op.input, { io: 'input', unrepresentable: 'throw' })
+      schemas.set(id, inputSchema)
       return {
         ...metadata(op),
         ...(ctx.requestAuth?.kind === 'session-grant'
@@ -76,7 +73,7 @@ export function registerOperationIntrospectionHandlers(controlSurface: ControlSu
             }
           : {}),
         inputSchema,
-        errors: op.contract === 'schema' ? [...op.errors] : [],
+        errors: [...op.errors],
       }
     },
   })

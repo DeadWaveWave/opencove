@@ -52,6 +52,8 @@ import { nodeConvertCommand } from './nodeConvert'
 import { nodeCopyCommand } from './nodeCopy'
 import { terminalCommands } from './terminal'
 import { websiteCommands } from './website'
+/** Every operation has a schema now, so a script that filters for the others gets an empty list. */
+const INPUT_CONTRACTS = ['schema', 'legacy']
 export const commands: Command[] = [
   eventsCommand,
   spaceCreateCommand,
@@ -240,10 +242,8 @@ export const commands: Command[] = [
       },
       contract: {
         type: 'string',
-        // @compat control-surface-legacy-validation
-        valueName: 'schema|legacy',
-        // @compat control-surface-legacy-validation
-        choices: ['schema', 'legacy'],
+        valueName: INPUT_CONTRACTS.join('|'),
+        choices: INPUT_CONTRACTS,
         description: 'Filter by input contract availability',
       },
     },
@@ -273,7 +273,7 @@ export const commands: Command[] = [
           commandOperations: 0,
         }
         row.operations++
-        row.schema += Number(op.contract === 'schema')
+        row.schema++
         row.commandOperations += Number(op.kind === 'command')
         domains.set(domain, row)
       }
@@ -356,9 +356,6 @@ export const commands: Command[] = [
       const op = getControlSurfaceOperation(positionals[0])
       if (!op) {
         unknownOperation(positionals[0])
-      }
-      if (op.contract !== 'schema') {
-        throw new CliError('api.schema_unavailable', 1, `No input schema for ${op.id}`)
       }
       let input: z.ZodType = op.input
       if (options.variant !== undefined) {
@@ -486,7 +483,7 @@ function schemaVariants(id: string) {
   if (!op && id) {
     unknownOperation(id)
   }
-  const input = op?.contract === 'schema' ? op.input : undefined
+  const input = op?.input
   return input instanceof z.ZodDiscriminatedUnion
     ? input.options.flatMap(branch => {
         if (!(branch instanceof z.ZodObject) || !(branch.shape.kind instanceof z.ZodLiteral)) {

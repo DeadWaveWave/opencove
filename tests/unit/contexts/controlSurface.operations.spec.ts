@@ -36,20 +36,9 @@ it('has unique, complete metadata and strictly exportable wire schemas', () => {
       'worker-process',
       'debug',
     ]).toContain(op.availability)
-    if (op.contract === 'schema') {
-      expect(() =>
-        z.toJSONSchema(op.input, { io: 'input', unrepresentable: 'throw' }),
-      ).not.toThrow()
-    }
+    expect(() => z.toJSONSchema(op.input, { io: 'input', unrepresentable: 'throw' })).not.toThrow()
   }
 })
-const validators: Record<string, (payload: unknown) => unknown> = {}
-const surface = {
-  register(id, handler) {
-    validators[id] = handler.validate
-  },
-} as ControlSurface
-
 it('preserves invalid_input envelopes and never reports received values', async () => {
   const { createControlSurface } =
     await import('../../../src/app/main/controlSurface/controlSurface')
@@ -81,7 +70,7 @@ it('preserves invalid_input envelopes and never reports received values', async 
 })
 
 it('defaults normalization to identity and freezes constructors', async () => {
-  const { defineOperation, defineLegacyOperation } =
+  const { defineOperation } =
     await import('../../../src/shared/contracts/controlSurface/operations')
   const meta = {
     id: 'test.identity',
@@ -93,11 +82,6 @@ it('defaults normalization to identity and freezes constructors', async () => {
   const op = defineOperation({ ...meta, input: z.string(), errors: [] })
   expect(op.normalize('value')).toBe('value')
   expect(Object.isFrozen(op)).toBe(true)
-  expect(
-    Object.isFrozen(
-      defineLegacyOperation({ ...meta, compat: 'control-surface-legacy-validation' }),
-    ),
-  ).toBe(true)
 })
 
 // Query kind describes dispatch, not whether the handler is side-effect-free.
@@ -108,73 +92,6 @@ it.each([
   ['plugin.sidebar.items', 'interact'],
 ] as const)('classifies side-effecting query %s as %s', (id, scope) => {
   expect(getControlSurfaceOperation(id)).toMatchObject({ kind: 'query', scope })
-})
-
-it('never lets a returning legacy normalizer override schema rejection', async () => {
-  const { defineOperation } =
-    await import('../../../src/shared/contracts/controlSurface/operations')
-  const { createControlSurface } =
-    await import('../../../src/app/main/controlSurface/controlSurface')
-  const actual = createControlSurface()
-  let dispatched = false
-  registerOperation(
-    actual,
-    defineOperation({
-      id: 'test.legacyAdmission',
-      kind: 'command',
-      scope: 'interact',
-      availability: 'always',
-      summary: 'Check schema admission.',
-      input: z.object({ id: z.string() }),
-      errors: [],
-      normalize: wire => wire,
-      legacyNormalize: () => ({ id: 'fallback' }),
-      compat: 'control-surface-legacy-validation',
-    }),
-    {
-      handle: () => {
-        dispatched = true
-      },
-      defaultErrorCode: 'common.unexpected',
-    },
-  )
-  const result = await actual.invoke(
-    { now: () => new Date() } as Parameters<ControlSurface['invoke']>[0],
-    {
-      id: 'test.legacyAdmission',
-      kind: 'command',
-      payload: { id: 123 },
-    },
-  )
-  expect(result).toMatchObject({ ok: false, error: { code: 'common.invalid_input' } })
-  expect(dispatched).toBe(false)
-})
-
-it('passes original own keys to legacy normalization after successful schema admission', async () => {
-  const { defineOperation } =
-    await import('../../../src/shared/contracts/controlSurface/operations')
-  const payload = JSON.parse('{"id":"sample","__proto__":true}') as unknown
-  const operation = defineOperation({
-    id: 'test.rawKeys',
-    kind: 'query',
-    scope: 'read',
-    availability: 'always',
-    summary: 'Check raw payload preservation.',
-    input: z.looseObject({ id: z.string() }),
-    errors: [],
-    normalize: wire => Object.keys(wire),
-    compat: 'control-surface-legacy-validation',
-    legacyNormalize: raw => {
-      expect(raw).toBe(payload)
-      return Object.keys(raw as object)
-    },
-  })
-  expect(operation.input.safeParse(payload).success).toBe(true)
-  registerOperation(surface, operation, {
-    handle: () => undefined,
-    defaultErrorCode: 'common.unexpected',
-  })
-  expect(validators[operation.id](payload)).toEqual(['id', '__proto__'])
 })
 
 it('describes every input field in words an agent can act on', () => {
@@ -209,9 +126,6 @@ it('describes every input field in words an agent can act on', () => {
     }
   }
   for (const op of CONTROL_SURFACE_OPERATIONS) {
-    if (op.contract !== 'schema') {
-      continue
-    }
     visit(z.toJSONSchema(op.input, { io: 'input', unrepresentable: 'throw' }), op.id, null)
   }
   expect(problems).toEqual([])

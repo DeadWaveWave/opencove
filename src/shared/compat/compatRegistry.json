@@ -125,14 +125,6 @@
       "reason": "Treats write results of remote persistence adapters that predate outcome reporting as legacy, and accepts the legacy \"unknown\" rejection reason. Renewed when 0.7.0 was prepared: remote persistence adapters from before outcome reporting can still be connected.",
       "decidedIn": "#969"
     },
-    "control-surface-legacy-validation": {
-      "kind": "wire",
-      "expires": {
-        "until": "0.8.0"
-      },
-      "reason": "legacyNormalize and defineLegacyOperation reproduce the pre-schema validation errors and raw-key handling for CLI and API callers; operationInputContract.spec.ts records what the operations accept and refuse. Renewed when 0.7.0 was prepared: removing it is its own change, not part of a release preparation.",
-      "decidedIn": "#969"
-    },
     "cli-legacy-input-handling": {
       "kind": "wire",
       "expires": {

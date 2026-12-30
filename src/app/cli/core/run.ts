@@ -58,17 +58,11 @@ import type { ZodType } from 'zod'
  * The part of an operation the CLI validates with. Narrowing to this view keeps the call path
  * independent of the registry's full union, which grows past what TypeScript can represent.
  */
-type CliOperation =
-  // @compat control-surface-legacy-validation
-  | { kind: 'query' | 'command'; contract: 'legacy' }
-  | {
-      kind: 'query' | 'command'
-      contract: 'schema'
-      input: ZodType
-      normalize(wire: never): unknown
-      // @compat control-surface-legacy-validation
-      legacyNormalize?(payload: unknown): unknown
-    }
+type CliOperation = {
+  kind: 'query' | 'command'
+  input: ZodType
+  normalize(wire: never): unknown
+}
 
 /**
  * The operations whose input the CLI refuses with the Worker's `common.invalid_input`; every other
@@ -326,12 +320,10 @@ async function runGuarded(argv: string[], io: CliIo, check?: LineCheck): Promise
       command.selectRender?.(args) ??
       (command.rawQueryFields ? rawRenderSpec(commandForOperation(id!)?.render) : command.render)
     validateRenderOptions(args.options, renderSpec, nextWords, { path: command.path, commands })
-    if (operation?.contract === 'schema' && !command.serverValidation) {
+    if (operation && !command.serverValidation) {
       try {
         const validation = operation.input.safeParse(input)
         if (!validation.success) {
-          // @compat control-surface-legacy-validation
-          operation.legacyNormalize?.(input)
           throw validationError(
             id!,
             describeInputIssues(operation.input, input, validation.error),

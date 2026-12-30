@@ -2,9 +2,6 @@
 import { expect, it } from 'vitest'
 import * as z from 'zod'
 import { getControlSurfaceOperation } from '../../../src/shared/contracts/controlSurface/operations'
-import { defineOperation } from '../../../src/shared/contracts/controlSurface/operations/defineOperation'
-import { registerOperation } from '../../../src/app/main/controlSurface/registerOperation'
-import type { ControlSurface } from '../../../src/app/main/controlSurface/controlSurface'
 
 const documented: Record<string, [string[], string[]]> = {
   'canvas.focus': [['target'], ['target']],
@@ -112,31 +109,4 @@ it('documents nested focus locators and update frame fields', () => {
   expect(objectShapes(exported('node.get'))[0].properties!.nodeId.type).toBe('string')
   const force = objectShapes(exported('worktree.archive'))[0].properties!.force
   expect(force.type).toEqual(['boolean', 'null'])
-})
-it('does not let a returning legacy hook bypass wire rejection', () => {
-  let validate!: (payload: unknown) => unknown
-  const surface = {
-    register(_id, handler) {
-      validate = handler.validate
-    },
-  } as ControlSurface
-  const operation = defineOperation({
-    id: 'test.legacy',
-    kind: 'query',
-    scope: 'read',
-    availability: 'always',
-    summary: 'Test',
-    input: z.object({ id: z.string() }),
-    errors: [],
-    normalize: wire => wire.id,
-    legacyNormalize: () => 'must not admit invalid wire',
-    compat: 'control-surface-legacy-validation',
-  })
-  registerOperation(surface, operation, {
-    handle: () => undefined,
-    defaultErrorCode: 'common.unexpected',
-  })
-  expect(() => validate({ id: 42 })).toThrow(
-    expect.objectContaining({ code: 'common.invalid_input' }),
-  )
 })

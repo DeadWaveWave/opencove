@@ -26,10 +26,6 @@ export function registerOperation<
     validate: payload => {
       const result = operation.input.safeParse(payload)
       if (!result.success) {
-        // @compat control-surface-legacy-validation
-        // Replay only for the legacy error descriptor. A returning hook must never
-        // admit a payload rejected by the wire schema.
-        operation.legacyNormalize?.(payload)
         const issues = describeInputIssues(operation.input, payload, result.error)
         const { invalidInputCode = 'common.invalid_input' } = operation
         throw createAppError(
@@ -40,11 +36,7 @@ export function registerOperation<
           },
         )
       }
-      // Object parsers may discard own __proto__ keys; compatibility checks must
-      // inspect the original payload, after schema admission has succeeded.
-      return /* @compat control-surface-legacy-validation */ operation.legacyNormalize
-        ? /* @compat control-surface-legacy-validation */ operation.legacyNormalize(payload)
-        : operation.normalize(result.data)
+      return operation.normalize(result.data)
     },
   })
 }
