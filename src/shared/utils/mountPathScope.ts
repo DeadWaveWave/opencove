@@ -8,6 +8,10 @@
  * - The resolver also accepts `case_insensitive` (Windows shapes, a segment differs only in case),
  *   but only to rebase the directory onto the root's own spelling (`rebaseOntoRoot`). The folded
  *   match grants nothing: a case-sensitive parent can hold `Repo` and `repo` side by side.
+ * - A root that is a symlink has a second spelling, its real path. That path is an alias: it rewrites
+ *   a path onto the root's own spelling (`rebaseAliasOntoRoot`), and the rewritten path is what gets
+ *   compared, stored and forwarded. The alias grants nothing, and only the root has one: a symlink
+ *   inside the root is never resolved here.
  * - Shapes this parser does not model (device and long-path prefixes, relative and drive-relative
  *   paths, empty input, non-`file` URIs, malformed escapes, and Windows segments that Win32 would
  *   rewrite: a trailing dot or space, all dots) do not parse, so they are `outside`.
@@ -208,6 +212,20 @@ export function isSameScopePath(left: string, right: string): boolean {
   return key.length > 0 && key === scopePathKey(right)
 }
 
+/** The root's own bytes, then the segments: the result is inside the root by construction. */
+function joinOntoRoot(root: ScopePath, rootPath: string, tail: string[]): string {
+  const spelling = rootPath.trim()
+  if (tail.length === 0) {
+    return spelling
+  }
+  const separator = root.kind !== 'posix' && spelling.includes('\\') ? '\\' : '/'
+  return `${spelling.replace(/[\\/]+$/, '')}${separator}${tail.join(separator)}`
+}
+
+function isUri(value: string): boolean {
+  return /^[a-zA-Z][a-zA-Z0-9+.-]+:\/\//.test(value.trim())
+}
+
 /**
  * The target written onto the root's own spelling: the root as the mount spells it, then the target's
  * remaining segments. The result starts with the root's bytes, so it passes the fence by
@@ -220,16 +238,87 @@ export function rebaseOntoRoot(root: string, target: string): string | null {
   if (
     !parsedRoot ||
     !parsedTarget ||
-    /^[a-zA-Z][a-zA-Z0-9+.-]+:\/\//.test(root.trim()) ||
+    isUri(root) ||
     classifyParsedPathWithinRoot(parsedRoot, parsedTarget) === 'outside'
   ) {
     return null
   }
-  const tail = parsedTarget.segments.slice(parsedRoot.segments.length)
-  const spelling = root.trim()
-  if (tail.length === 0) {
-    return spelling
+  return joinOntoRoot(parsedRoot, root, parsedTarget.segments.slice(parsedRoot.segments.length))
+}
+
+/** A mount root in the mount's own spelling, and its real path when that is another one. */
+export interface MountRootSpelling {
+  rootPath: string
+  canonicalRootPath?: string | null
+}
+
+/** `/`, `C:\` or `\\host\share`: everything on the volume would be "inside" it. */
+function isVolumeRoot(path: ScopePath): boolean {
+  return path.segments.length <= (path.kind === 'unc' ? 1 : 0)
+}
+
+/** A POSIX name may hold a backslash, which this parser reads as a separator: not rewritten. */
+function hasAmbiguousSeparator(path: ScopePath, spelling: string): boolean {
+  return path.kind === 'posix' && spelling.includes('\\')
+}
+
+/**
+ * The real path of a root as an alias worth keeping, or `null`: it says nothing new when it is the
+ * root's own spelling, and a volume root is refused because it would rewrite paths that have nothing
+ * to do with the mount. The value comes from another Worker or from a file, so nothing is assumed.
+ */
+export function normalizeRootAlias(rootPath: string, canonicalPath: unknown): string | null {
+  if (typeof canonicalPath !== 'string' || isUri(canonicalPath) || isUri(rootPath)) {
+    return null
   }
-  const separator = spelling.includes('\\') ? '\\' : '/'
-  return `${spelling.replace(/[\\/]+$/, '')}${separator}${tail.join(separator)}`
+  const root = parseScopePath(rootPath)
+  const alias = parseScopePath(canonicalPath)
+  if (
+    !root ||
+    !alias ||
+    isVolumeRoot(alias) ||
+    hasAmbiguousSeparator(root, rootPath) ||
+    hasAmbiguousSeparator(alias, canonicalPath)
+  ) {
+    return null
+  }
+  const isRoot =
+    root.segments.length === alias.segments.length &&
+    classifyParsedPathWithinRoot(root, alias) === 'exact'
+  return isRoot ? null : canonicalPath.trim()
+}
+
+/**
+ * A path or URI that names the root by its real path, written onto the root's own spelling. Segments
+ * compare exactly, as in the fence. `null` when the target is not inside the real path or the mount
+ * has no usable alias.
+ */
+export function rebaseAliasOntoRoot(mount: MountRootSpelling, target: string): string | null {
+  const alias = parseScopePath(normalizeRootAlias(mount.rootPath, mount.canonicalRootPath) ?? '')
+  const root = parseScopePath(mount.rootPath)
+  const parsedTarget = parseScopePath(target)
+  if (
+    !alias ||
+    !root ||
+    !parsedTarget ||
+    hasAmbiguousSeparator(parsedTarget, target) ||
+    classifyParsedPathWithinRoot(alias, parsedTarget) !== 'exact'
+  ) {
+    return null
+  }
+  return joinOntoRoot(root, mount.rootPath, parsedTarget.segments.slice(alias.segments.length))
+}
+
+/**
+ * A directory as the mount spells it, for the resolvers (never for the fence, which folds no case):
+ * the caller's string when it is inside the root as written, the root's spelling and the rest when
+ * it is inside by letter case or by the real path, `null` when it is outside.
+ */
+export function spellWithinMount(mount: MountRootSpelling, directory: string): string | null {
+  const within = classifyPathWithinRoot(mount.rootPath, directory)
+  return within === 'exact'
+    ? directory
+    : within === 'case_insensitive'
+      ? rebaseOntoRoot(mount.rootPath, directory)
+      : rebaseAliasOntoRoot(mount, directory)
 }

@@ -4,6 +4,7 @@ import {
   isSameComparablePath,
   repairWorkspaceSpaces,
   resolveSpaceMountContext,
+  spellSpaceDirectory,
 } from '@contexts/workspace/presentation/renderer'
 import type {
   WorkspaceSpaceState,
@@ -112,14 +113,16 @@ function repairSpaceBinding(options: {
     fallbackToFirstMount: takesMountRoot,
   })
   const targetMountId = resolved.mount?.mountId ?? null
-  // A directory that differs from the root only in letter case is written back in the root's own
-  // spelling (#894): the one place the rebase is persisted besides a launch's repair.
+  // A directory that differs from the root only in letter case, or that names a Worker's root by its
+  // real path, is written back in the root's own spelling (#894, #995): the one place the rebase is
+  // persisted besides a launch's repair.
+  const spelledDirectory = resolved.mount
+    ? spellSpaceDirectory(resolved.mount, space.directoryPath)
+    : null
   const directoryPath = takesMountRoot
     ? (resolved.mount?.rootPath ?? space.directoryPath)
-    : resolved.mount &&
-        resolved.withinMount &&
-        isSameComparablePath(resolved.workingDirectory, space.directoryPath)
-      ? resolved.workingDirectory
+    : spelledDirectory !== null && spelledDirectory === resolved.workingDirectory
+      ? spelledDirectory
       : space.directoryPath
   if (targetMountId === (space.targetMountId ?? null) && directoryPath === space.directoryPath) {
     return space

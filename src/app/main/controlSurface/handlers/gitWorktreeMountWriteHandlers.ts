@@ -18,23 +18,9 @@ import type {
   RemoveGitWorktreeResult,
 } from '../../../../shared/contracts/dto'
 import { createAppError } from '../../../../shared/errors/appError'
-import {
-  assertFileUriWithinMountRoot,
-  invokeRemoteValue,
-  resolveMountTargetOrThrow,
-} from './filesystemMountSupport'
-import { fromFileUri } from '../../../../contexts/filesystem/domain'
-
-function resolvePathFromUriOrThrow(uri: string, operationId: string): string {
-  const resolved = fromFileUri(uri)
-  if (!resolved) {
-    throw createAppError('common.invalid_input', {
-      debugMessage: `Invalid payload for ${operationId}.`,
-    })
-  }
-
-  return resolved
-}
+import { fencedMountHandler, invokeRemoteValue } from './filesystemMountSupport'
+import { mountUriPath } from '../topology/fileUriScope'
+import { spellRemoteWorktrees } from './remoteWorktreeSpelling'
 
 export function registerGitWorktreeMountWriteHandlers(
   controlSurface: ControlSurface,
@@ -45,164 +31,145 @@ export function registerGitWorktreeMountWriteHandlers(
   },
 ): void {
   registerOperation(controlSurface, gitWorktreeCreateInMountOperation, {
-    handle: async (_ctx, payload): Promise<CreateGitWorktreeResult> => {
-      const target = await resolveMountTargetOrThrow({
-        topology: deps.topology,
-        mountId: payload.mountId,
-      })
+    handle: fencedMountHandler(
+      { topology: deps.topology },
+      gitWorktreeCreateInMountOperation.id,
+      async (_ctx, { target, input }): Promise<CreateGitWorktreeResult> => {
+        const worktreesRoot = mountUriPath(
+          input.worktreesRootUri,
+          'gitWorktree.createInMount worktreesRootUri',
+        )
+        const repoPath = target.rootPath
 
-      assertFileUriWithinMountRoot({
-        target,
-        uri: payload.worktreesRootUri,
-        debugMessage: 'gitWorktree.createInMount worktreesRootUri is outside mount root',
-      })
+        if (target.endpointId === 'local') {
+          const [repoApproved, worktreesRootApproved] = await Promise.all([
+            deps.approvedWorkspaces.isPathApproved(repoPath),
+            deps.approvedWorkspaces.isPathApproved(worktreesRoot),
+          ])
 
-      const worktreesRoot = resolvePathFromUriOrThrow(
-        payload.worktreesRootUri,
-        'gitWorktree.createInMount worktreesRootUri',
-      )
-      const repoPath = target.rootPath
+          if (!repoApproved || !worktreesRootApproved) {
+            throw createAppError('common.approved_path_required', {
+              debugMessage: 'gitWorktree.createInMount path is outside approved roots',
+            })
+          }
 
-      if (target.endpointId === 'local') {
-        const [repoApproved, worktreesRootApproved] = await Promise.all([
-          deps.approvedWorkspaces.isPathApproved(repoPath),
-          deps.approvedWorkspaces.isPathApproved(worktreesRoot),
-        ])
-
-        if (!repoApproved || !worktreesRootApproved) {
-          throw createAppError('common.approved_path_required', {
-            debugMessage: 'gitWorktree.createInMount path is outside approved roots',
+          const created = await createGitWorktreeUseCase(deps.gitWorktreePort, {
+            repoPath,
+            worktreesRoot,
+            branchMode: input.branchMode,
           })
+          await deps.approvedWorkspaces.registerRoot(created.worktree.path)
+          return created
         }
 
-        const created = await createGitWorktreeUseCase(deps.gitWorktreePort, {
-          repoPath,
-          worktreesRoot,
-          branchMode: payload.branchMode,
+        const created = await invokeRemoteValue<CreateGitWorktreeResult>({
+          topology: deps.topology,
+          endpointId: target.endpointId,
+          kind: 'command',
+          id: 'gitWorktree.create',
+          payload: { repoPath, worktreesRoot, branchMode: input.branchMode },
         })
-        await deps.approvedWorkspaces.registerRoot(created.worktree.path)
-        return created
-      }
-
-      return await invokeRemoteValue<CreateGitWorktreeResult>({
-        topology: deps.topology,
-        endpointId: target.endpointId,
-        kind: 'command',
-        id: 'gitWorktree.create',
-        payload: { repoPath, worktreesRoot, branchMode: payload.branchMode },
-      })
-    },
+        const [worktree] = await spellRemoteWorktrees(deps.topology, target, [created.worktree])
+        return { ...created, worktree }
+      },
+    ),
     defaultErrorCode: 'worktree.create_failed',
   })
 
   registerOperation(controlSurface, gitWorktreeRemoveInMountOperation, {
-    handle: async (_ctx, payload): Promise<RemoveGitWorktreeResult> => {
-      const target = await resolveMountTargetOrThrow({
-        topology: deps.topology,
-        mountId: payload.mountId,
-      })
+    handle: fencedMountHandler(
+      { topology: deps.topology },
+      gitWorktreeRemoveInMountOperation.id,
+      async (_ctx, { target, input }): Promise<RemoveGitWorktreeResult> => {
+        const worktreePath = mountUriPath(
+          input.worktreeUri,
+          'gitWorktree.removeInMount worktreeUri',
+        )
+        const repoPath = target.rootPath
 
-      assertFileUriWithinMountRoot({
-        target,
-        uri: payload.worktreeUri,
-        debugMessage: 'gitWorktree.removeInMount worktreeUri is outside mount root',
-      })
+        if (target.endpointId === 'local') {
+          const [repoApproved, worktreeApproved] = await Promise.all([
+            deps.approvedWorkspaces.isPathApproved(repoPath),
+            deps.approvedWorkspaces.isPathApproved(worktreePath),
+          ])
 
-      const worktreePath = resolvePathFromUriOrThrow(
-        payload.worktreeUri,
-        'gitWorktree.removeInMount worktreeUri',
-      )
-      const repoPath = target.rootPath
+          if (!repoApproved || !worktreeApproved) {
+            throw createAppError('common.approved_path_required', {
+              debugMessage: 'gitWorktree.removeInMount path is outside approved roots',
+            })
+          }
 
-      if (target.endpointId === 'local') {
-        const [repoApproved, worktreeApproved] = await Promise.all([
-          deps.approvedWorkspaces.isPathApproved(repoPath),
-          deps.approvedWorkspaces.isPathApproved(worktreePath),
-        ])
-
-        if (!repoApproved || !worktreeApproved) {
-          throw createAppError('common.approved_path_required', {
-            debugMessage: 'gitWorktree.removeInMount path is outside approved roots',
+          return await removeGitWorktreeUseCase(deps.gitWorktreePort, {
+            repoPath,
+            worktreePath,
+            force: input.force,
+            deleteBranch: input.deleteBranch,
           })
         }
 
-        return await removeGitWorktreeUseCase(deps.gitWorktreePort, {
-          repoPath,
-          worktreePath,
-          force: payload.force,
-          deleteBranch: payload.deleteBranch,
+        return await invokeRemoteValue<RemoveGitWorktreeResult>({
+          topology: deps.topology,
+          endpointId: target.endpointId,
+          kind: 'command',
+          id: 'gitWorktree.remove',
+          payload: {
+            repoPath,
+            worktreePath,
+            force: input.force,
+            deleteBranch: input.deleteBranch,
+          },
         })
-      }
-
-      return await invokeRemoteValue<RemoveGitWorktreeResult>({
-        topology: deps.topology,
-        endpointId: target.endpointId,
-        kind: 'command',
-        id: 'gitWorktree.remove',
-        payload: {
-          repoPath,
-          worktreePath,
-          force: payload.force,
-          deleteBranch: payload.deleteBranch,
-        },
-      })
-    },
+      },
+    ),
     defaultErrorCode: 'worktree.remove_failed',
   })
 
   registerOperation(controlSurface, gitWorktreeRenameBranchInMountOperation, {
-    handle: async (_ctx, payload): Promise<void> => {
-      const target = await resolveMountTargetOrThrow({
-        topology: deps.topology,
-        mountId: payload.mountId,
-      })
+    handle: fencedMountHandler(
+      { topology: deps.topology },
+      gitWorktreeRenameBranchInMountOperation.id,
+      async (_ctx, { target, input }): Promise<void> => {
+        const worktreePath = mountUriPath(
+          input.worktreeUri,
+          'gitWorktree.renameBranchInMount worktreeUri',
+        )
+        const repoPath = target.rootPath
 
-      assertFileUriWithinMountRoot({
-        target,
-        uri: payload.worktreeUri,
-        debugMessage: 'gitWorktree.renameBranchInMount worktreeUri is outside mount root',
-      })
+        if (target.endpointId === 'local') {
+          const [repoApproved, worktreeApproved] = await Promise.all([
+            deps.approvedWorkspaces.isPathApproved(repoPath),
+            deps.approvedWorkspaces.isPathApproved(worktreePath),
+          ])
 
-      const worktreePath = resolvePathFromUriOrThrow(
-        payload.worktreeUri,
-        'gitWorktree.renameBranchInMount worktreeUri',
-      )
-      const repoPath = target.rootPath
+          if (!repoApproved || !worktreeApproved) {
+            throw createAppError('common.approved_path_required', {
+              debugMessage: 'gitWorktree.renameBranchInMount path is outside approved roots',
+            })
+          }
 
-      if (target.endpointId === 'local') {
-        const [repoApproved, worktreeApproved] = await Promise.all([
-          deps.approvedWorkspaces.isPathApproved(repoPath),
-          deps.approvedWorkspaces.isPathApproved(worktreePath),
-        ])
-
-        if (!repoApproved || !worktreeApproved) {
-          throw createAppError('common.approved_path_required', {
-            debugMessage: 'gitWorktree.renameBranchInMount path is outside approved roots',
+          await renameGitBranchUseCase(deps.gitWorktreePort, {
+            repoPath,
+            worktreePath,
+            currentName: input.currentName,
+            nextName: input.nextName,
           })
+          return
         }
 
-        await renameGitBranchUseCase(deps.gitWorktreePort, {
-          repoPath,
-          worktreePath,
-          currentName: payload.currentName,
-          nextName: payload.nextName,
+        await invokeRemoteValue<void>({
+          topology: deps.topology,
+          endpointId: target.endpointId,
+          kind: 'command',
+          id: 'gitWorktree.renameBranch',
+          payload: {
+            repoPath,
+            worktreePath,
+            currentName: input.currentName,
+            nextName: input.nextName,
+          },
         })
-        return
-      }
-
-      await invokeRemoteValue<void>({
-        topology: deps.topology,
-        endpointId: target.endpointId,
-        kind: 'command',
-        id: 'gitWorktree.renameBranch',
-        payload: {
-          repoPath,
-          worktreePath,
-          currentName: payload.currentName,
-          nextName: payload.nextName,
-        },
-      })
-    },
+      },
+    ),
     defaultErrorCode: 'worktree.rename_branch_failed',
   })
 }

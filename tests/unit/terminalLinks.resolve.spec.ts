@@ -67,6 +67,33 @@ describe('terminal link target resolution', () => {
     expect(stat).toHaveBeenCalledTimes(1)
   })
 
+  // #995: a program prints the real path of a mount root that is a symlink. A window is looked up by
+  // its URI, so both spellings have to give the same one.
+  it('takes the URI the mount answers and keeps the printed path', async () => {
+    const stat = vi.fn().mockResolvedValue({ kind: 'file', uri: 'file:///repo/worktree/a.ts' })
+    const resolve = async (rawTarget: string) =>
+      await resolveTerminalLinkTarget({ kind: 'file', rawTarget }, observed, stat)
+
+    expect(await resolve('/data/worktree/a.ts')).toEqual({
+      status: 'resolved',
+      target: {
+        kind: 'file',
+        uri: 'file:///repo/worktree/a.ts',
+        path: '/data/worktree/a.ts',
+        mountId: 'source-mount',
+        endpointId: 'source-worker',
+      },
+    })
+    expect(stat).toHaveBeenCalledExactlyOnceWith({
+      uri: 'file:///data/worktree/a.ts',
+      mountId: 'source-mount',
+      endpointId: 'source-worker',
+    })
+    expect(await resolve('/repo/worktree/a.ts')).toMatchObject({
+      target: { uri: 'file:///repo/worktree/a.ts' },
+    })
+  })
+
   it('verifies exactly the source route and carries the full editor selection', async () => {
     const stat = vi.fn().mockResolvedValue({ kind: 'file' })
     const result = await resolveTerminalLinkTarget(

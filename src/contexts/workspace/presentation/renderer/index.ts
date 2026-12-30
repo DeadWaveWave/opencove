@@ -14,6 +14,7 @@ export {
 export {
   isSameComparablePath,
   resolveSpaceMountContext,
+  spellSpaceDirectory,
 } from './components/workspaceCanvas/hooks/spaceMountLaunchContext'
 export { useCanvasCommitProbe } from './components/shared/windowCommitProbe'
 export { createWorkerCapabilitiesReader } from './utils/workerCapabilitiesApi'

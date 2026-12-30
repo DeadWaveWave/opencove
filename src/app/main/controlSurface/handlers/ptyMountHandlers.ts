@@ -2,7 +2,6 @@ import { spawnForbiddenDetails } from '../../../../shared/errors/agentSpawnError
 import { getPublicTerminalSpawnCommand } from '../../../../platform/terminal/publicTerminalSpawnCommand'
 import { ptySpawnInMountOperation } from '../../../../shared/contracts/controlSurface/operations/domains/pty'
 import { registerOperation } from '../registerOperation'
-import { fromFileUri } from '../../../../contexts/filesystem/domain'
 import type { ApprovedWorkspaceStore } from '../../../../contexts/workspace/infrastructure/approval/ApprovedWorkspaceStore'
 import { createAppError, OpenCoveAppError } from '../../../../shared/errors/appError'
 import type { SpawnTerminalInput, SpawnTerminalResult } from '../../../../shared/contracts/dto'
@@ -10,7 +9,8 @@ import { TerminalProfileResolver } from '../../../../platform/terminal/TerminalP
 import type { ControlSurface } from '../controlSurface'
 import type { TerminalSpawnAdmission } from '../../../../contexts/terminal/application/TerminalRuntimeAvailability'
 import type { WorkerTopologyStore } from '../topology/topologyStore'
-import { assertFileUriWithinRootUri } from '../topology/fileUriScope'
+import { mountUriPath } from '../topology/fileUriScope'
+import { fenceMountUriOrThrow } from './filesystemMountSupport'
 import type { MultiEndpointPtyRuntime } from '../ptyStream/multiEndpointPtyRuntime'
 import type { PtyStreamHub } from '../ptyStream/ptyStreamHub'
 import { invokeControlSurface } from '../remote/controlSurfaceHttpClient'
@@ -29,17 +29,6 @@ function normalizeOptionalString(value: unknown): string | null {
 
   const trimmed = value.trim()
   return trimmed.length > 0 ? trimmed : null
-}
-
-function resolvePathFromUriOrThrow(uri: string, operationId: string): string {
-  const resolved = fromFileUri(uri)
-  if (!resolved) {
-    throw createAppError('common.invalid_input', {
-      debugMessage: `Invalid payload for ${operationId}.`,
-    })
-  }
-
-  return resolved
 }
 
 async function invokeRemoteValue<TResult>(options: {
@@ -99,14 +88,14 @@ export function registerPtyMountHandlers(
         ctx.terminalRecoverySpawnScope,
       )
 
-      const cwdUri = payload.cwdUri ?? target.rootUri
-      assertFileUriWithinRootUri({
-        rootUri: target.rootUri,
-        uri: cwdUri,
-        debugMessage: 'pty.spawnInMount cwdUri is outside mount root',
+      const cwdUri = await fenceMountUriOrThrow({
+        topology: deps.topology,
+        target,
+        uri: payload.cwdUri ?? target.rootUri,
+        label: 'pty.spawnInMount cwdUri',
       })
 
-      const cwd = resolvePathFromUriOrThrow(cwdUri, 'pty.spawnInMount cwdUri')
+      const cwd = mountUriPath(cwdUri, 'pty.spawnInMount cwdUri')
       ctx.terminalSpawnLifecycle?.assertExecution?.({
         cwd,
         mountId: target.mountId,

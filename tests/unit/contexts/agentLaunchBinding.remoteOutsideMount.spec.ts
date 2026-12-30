@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { resolveWorkspaceAgentLaunchBinding } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useWorkspaceAgentLaunch.shared'
-import { assertFileUriWithinRootUri } from '../../../src/app/main/controlSurface/topology/fileUriScope'
+import { fenceUriWithinRoot } from '../../../src/app/main/controlSurface/topology/fileUriScope'
 import { toFileUri } from '../../../src/contexts/filesystem/domain'
 import { MOUNT_PATH_SCOPE_ROWS } from '../shared/mountPathScope.table'
 
 // #892: the renderer's own agent binding follows the shared mount path rule. A remote binding is
 // kept, and a directory outside its mount is refused with the registry reason.
-function stubMounts(endpointId: string, rootPath: string): void {
+function stubMounts(endpointId: string, rootPath: string, canonicalRootPath?: string): void {
   window.opencoveApi = {
     controlSurface: {
       invoke: vi.fn(async () => ({
@@ -20,6 +20,7 @@ function stubMounts(endpointId: string, rootPath: string): void {
             targetId: 'target-1',
             rootPath,
             rootUri: `file://${rootPath}`,
+            canonicalRootPath,
             createdAt: '',
             updatedAt: '',
           },
@@ -65,6 +66,26 @@ describe('resolveWorkspaceAgentLaunchBinding on a remote mount', () => {
     await expect(bind('/srv/elsewhere')).resolves.toEqual({
       mountId: 'mount-1',
       executionDirectory: '/srv/elsewhere',
+    })
+  })
+
+  // #995: the Worker's root is a symlink and the Space was saved with the root's real path.
+  it('launches a directory that names the root by its real path as the mount spells it', async () => {
+    stubMounts('worker-1', '/srv/project', '/data/project')
+    await expect(bind('/data/project/pkg')).resolves.toEqual({
+      mountId: 'mount-1',
+      executionDirectory: '/srv/project/pkg',
+    })
+    await expect(bind('/data/project2/pkg')).rejects.toMatchObject({
+      details: { reason: 'space_outside_worker_mount' },
+    })
+  })
+
+  it('launches a local worktree in the directory it was saved with', async () => {
+    stubMounts('local', '/srv/project', '/data/project')
+    await expect(bind('/data/project/pkg')).resolves.toEqual({
+      mountId: 'mount-1',
+      executionDirectory: '/data/project/pkg',
     })
   })
 
@@ -139,13 +160,9 @@ describe('resolveWorkspaceAgentLaunchBinding on a remote mount', () => {
     }
 
     function expectFenced(executionDirectory: string): void {
-      expect(() =>
-        assertFileUriWithinRootUri({
-          rootUri: 'file:///C:/Work/Repo',
-          uri: toFileUri(executionDirectory),
-          debugMessage: 'Outside mount',
-        }),
-      ).not.toThrow()
+      expect(
+        fenceUriWithinRoot('file:///C:/Work/Repo', toFileUri(executionDirectory)),
+      ).not.toBeNull()
     }
 
     it('is rebased onto the mount root when the Space is bound to the mount', async () => {

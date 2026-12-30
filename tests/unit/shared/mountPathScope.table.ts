@@ -299,3 +299,145 @@ export const MOUNT_PATH_SCOPE_ROWS: readonly MountPathScopeRow[] = [
     expected: 'outside',
   },
 ]
+
+export interface MountRootAliasRow {
+  name: string
+  rootPath: string
+  canonicalRootPath: string | null
+  path: string
+  /** The path in the root's own spelling, or `null` when the alias must not help. */
+  spelled: string | null
+}
+
+/**
+ * The same decision for a root that has a second spelling, its real path (#995). The module spec and
+ * the fence spec iterate it. No row's `path` is inside `rootPath` as written.
+ */
+export const MOUNT_ROOT_ALIAS_ROWS: readonly MountRootAliasRow[] = [
+  {
+    name: 'a file below the real root',
+    rootPath: '/home/me/project',
+    canonicalRootPath: '/data/me/project',
+    path: '/data/me/project/docs/a.md',
+    spelled: '/home/me/project/docs/a.md',
+  },
+  {
+    name: 'the real root itself',
+    rootPath: '/home/me/project',
+    canonicalRootPath: '/data/me/project',
+    path: '/data/me/project/',
+    spelled: '/home/me/project',
+  },
+  {
+    name: 'a trailing separator on the root',
+    rootPath: '/home/me/project/',
+    canonicalRootPath: '/data/me/project/',
+    path: '/data/me/project/a.md',
+    spelled: '/home/me/project/a.md',
+  },
+  {
+    name: 'a name with characters a URI escapes',
+    rootPath: '/home/me/project',
+    canonicalRootPath: '/data/me/project',
+    path: '/data/me/project/100% a#b?.md',
+    spelled: '/home/me/project/100% a#b?.md',
+  },
+  {
+    name: 'dot segments that stay inside',
+    rootPath: '/home/me/project',
+    canonicalRootPath: '/data/me/project',
+    path: '/data/me/project/docs/../a.md',
+    spelled: '/home/me/project/a.md',
+  },
+  {
+    name: 'dot segments that leave the real root',
+    rootPath: '/home/me/project',
+    canonicalRootPath: '/data/me/project',
+    path: '/data/me/project/../secret.md',
+    spelled: null,
+  },
+  {
+    name: 'a sibling of the real root with the same prefix',
+    rootPath: '/home/me/project',
+    canonicalRootPath: '/data/me/project',
+    path: '/data/me/project2/a.md',
+    spelled: null,
+  },
+  {
+    name: 'the parent of the real root',
+    rootPath: '/home/me/project',
+    canonicalRootPath: '/data/me/project',
+    path: '/data/me',
+    spelled: null,
+  },
+  {
+    name: 'another case of the real root',
+    rootPath: '/home/me/project',
+    canonicalRootPath: '/data/me/project',
+    path: '/data/me/Project/a.md',
+    spelled: null,
+  },
+  {
+    name: 'a file name with a backslash',
+    rootPath: '/home/me/project',
+    canonicalRootPath: '/data/me/project',
+    path: '/data/me/project/a\\b.md',
+    spelled: null,
+  },
+  {
+    name: 'no known real path',
+    rootPath: '/home/me/project',
+    canonicalRootPath: null,
+    path: '/data/me/project/a.md',
+    spelled: null,
+  },
+  {
+    name: 'a real path that is the filesystem root',
+    rootPath: '/home/me/disk',
+    canonicalRootPath: '/',
+    path: '/etc/hosts',
+    spelled: null,
+  },
+  {
+    name: 'a real path that is relative',
+    rootPath: '/home/me/project',
+    canonicalRootPath: 'data/me/project',
+    path: '/data/me/project/a.md',
+    spelled: null,
+  },
+  {
+    name: 'a drive root',
+    rootPath: 'C:\\work\\disk',
+    canonicalRootPath: 'D:\\',
+    path: 'D:\\other\\a.md',
+    spelled: null,
+  },
+  {
+    name: 'a share root',
+    rootPath: 'Z:\\',
+    canonicalRootPath: '\\\\server\\share',
+    path: '\\\\server\\share\\a.md',
+    spelled: null,
+  },
+  {
+    name: 'a junction on Windows',
+    rootPath: 'C:\\Users\\me\\project',
+    canonicalRootPath: 'D:\\data\\project',
+    path: 'd:/data/project/docs/a.md',
+    spelled: 'C:\\Users\\me\\project\\docs\\a.md',
+  },
+  {
+    name: 'another case of a junction',
+    rootPath: 'C:\\Users\\me\\project',
+    canonicalRootPath: 'D:\\data\\project',
+    path: 'D:\\Data\\project\\a.md',
+    spelled: null,
+  },
+  {
+    name: 'a mapped folder of a share',
+    rootPath: 'Z:\\project',
+    canonicalRootPath: '\\\\server\\share\\project',
+    path: '\\\\SERVER\\share\\project\\a.md',
+    spelled: 'Z:\\project\\a.md',
+  },
+]

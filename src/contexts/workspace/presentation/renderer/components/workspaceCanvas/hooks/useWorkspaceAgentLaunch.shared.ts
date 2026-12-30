@@ -1,11 +1,7 @@
 import { createAppError, isAppErrorDescriptor } from '@shared/errors/appError'
 import { terminalSpawnApplicationDescriptor } from '@shared/errors/terminalSpawnErrorReasons'
-import {
-  classifyPathWithinRoot,
-  isSameScopePath,
-  rebaseOntoRoot,
-} from '@shared/utils/mountPathScope'
-import { resolveBestMount } from './spaceMountLaunchContext'
+import { isSameScopePath } from '@shared/utils/mountPathScope'
+import { resolveBestMount, spellSpaceDirectory } from './spaceMountLaunchContext'
 import { prepareManagedClaudeCreationIntent } from '../../../utils/managedClaudeCreation'
 import {
   ABSENT_MANAGED_CLAUDE_BINDING,
@@ -122,19 +118,6 @@ function updateSpaceTargetMountId({
   )
 }
 
-/**
- * The directory on the mount root's own spelling when it is inside only by letter case (#894): the
- * Main fence compares segments exactly, so the raw spelling would be refused there. An exact or
- * outside directory is returned as it is.
- */
-function onMountSpelling(
-  rootPath: string,
-  directory: string,
-  within = classifyPathWithinRoot(rootPath, directory),
-): string {
-  return (within === 'case_insensitive' ? rebaseOntoRoot(rootPath, directory) : null) ?? directory
-}
-
 export async function resolveWorkspaceAgentLaunchBinding({
   workspaceId,
   workspacePath,
@@ -187,16 +170,22 @@ export async function resolveWorkspaceAgentLaunchBinding({
   const currentMount = mounts.find(mount => mount.mountId === mountId) ?? null
 
   if (currentMount) {
-    const within = classifyPathWithinRoot(currentMount.rootPath, nextExecutionDirectory)
+    // The Main fence compares segments exactly, so the directory goes there as the mount spells it
+    // (#894, #995).
+    const spelledDirectory = spellSpaceDirectory(currentMount, nextExecutionDirectory)
     // A Worker's folder is never launched from a directory outside its mount (#892).
-    if (currentMount.endpointId !== 'local' && !usesProjectPlaceholder && within === 'outside') {
+    if (
+      currentMount.endpointId !== 'local' &&
+      !usesProjectPlaceholder &&
+      spelledDirectory === null
+    ) {
       throw createAppError(terminalSpawnApplicationDescriptor('space_outside_worker_mount'))
     }
     return {
       mountId,
       executionDirectory: usesProjectPlaceholder
         ? currentMount.rootPath
-        : onMountSpelling(currentMount.rootPath, nextExecutionDirectory, within),
+        : (spelledDirectory ?? nextExecutionDirectory),
     }
   }
 
@@ -221,7 +210,7 @@ export async function resolveWorkspaceAgentLaunchBinding({
 
   nextExecutionDirectory = isWorkspaceDirectory
     ? resolvedMount.rootPath
-    : onMountSpelling(resolvedMount.rootPath, nextExecutionDirectory)
+    : (spellSpaceDirectory(resolvedMount, nextExecutionDirectory) ?? nextExecutionDirectory)
 
   return {
     mountId,

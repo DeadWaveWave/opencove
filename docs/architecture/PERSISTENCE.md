@@ -209,7 +209,8 @@ Endpoint/mount registry 不写入 SQLite：
 - remote endpoint token 与 topology 分开保存。
 - secrets 文件权限按平台尽量收紧。
 - local endpoint 不作为普通 remote endpoint 记录持久化。
-- mount record 保存 `projectId`、`endpointId`、`rootPath`、`rootUri` 和排序。
+- mount record 保存 `projectId`、`endpointId`、`rootPath`、`rootUri` 和排序；root 是符号链接且真实路径已知时
+  还有可选的 `canonicalRootPath`。它是可以重新取得的派生值：旧版本写回文件时会丢掉它，之后再次取得。
 
 Topology 文件 normalize 会丢弃无效 endpoint/mount record，避免坏记录阻塞启动。
 

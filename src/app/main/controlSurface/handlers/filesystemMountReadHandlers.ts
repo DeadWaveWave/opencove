@@ -13,6 +13,7 @@ import {
   statUseCase,
 } from '../../../../contexts/filesystem/application'
 import type {
+  FileSystemStat,
   ReadDirectoryInput,
   ReadDirectoryResult,
   ReadFileBytesInput,
@@ -24,11 +25,7 @@ import type {
 import { normalizeReadFileBytesResult } from '../../../../shared/contracts/dto/filesystemBytes'
 import type { ControlSurface } from '../controlSurface'
 import type { WorkerTopologyStore } from '../topology/topologyStore'
-import {
-  assertFileUriWithinMountRoot,
-  invokeRemoteValue,
-  resolveMountTargetOrThrow,
-} from './filesystemMountSupport'
+import { fencedMountHandler, invokeRemoteValue } from './filesystemMountSupport'
 export function registerFilesystemMountReadHandlers(
   controlSurface: ControlSurface,
   deps: {
@@ -38,144 +35,89 @@ export function registerFilesystemMountReadHandlers(
   },
 ): void {
   registerOperation(controlSurface, filesystemReadFileBytesInMountOperation, {
-    handle: async (_ctx, payload): Promise<ReadFileBytesResult> => {
-      const target = await resolveMountTargetOrThrow({
-        topology: deps.topology,
-        mountId: payload.mountId,
-      })
+    handle: fencedMountHandler(
+      deps,
+      filesystemReadFileBytesInMountOperation.id,
+      async (_ctx, { target, input }): Promise<ReadFileBytesResult> => {
+        if (target.endpointId === 'local') {
+          return await readFileBytesUseCase(deps.port, input satisfies ReadFileBytesInput)
+        }
 
-      if (target.endpointId === 'local') {
-        await deps.assertApprovedUri(
-          payload.uri,
-          'filesystem.readFileBytesInMount uri is outside approved roots',
-        )
-      }
+        const result = await invokeRemoteValue<unknown>({
+          topology: deps.topology,
+          endpointId: target.endpointId,
+          kind: 'query',
+          id: 'filesystem.readFileBytes',
+          payload: { uri: input.uri } satisfies ReadFileBytesInput,
+        })
 
-      assertFileUriWithinMountRoot({
-        target,
-        uri: payload.uri,
-        debugMessage: 'filesystem.readFileBytesInMount uri is outside mount root',
-      })
-
-      if (target.endpointId === 'local') {
-        return await readFileBytesUseCase(deps.port, payload satisfies ReadFileBytesInput)
-      }
-
-      const result = await invokeRemoteValue<unknown>({
-        topology: deps.topology,
-        endpointId: target.endpointId,
-        kind: 'query',
-        id: 'filesystem.readFileBytes',
-        payload: { uri: payload.uri } satisfies ReadFileBytesInput,
-      })
-
-      return normalizeReadFileBytesResult(result, 'filesystem.readFileBytes')
-    },
+        return normalizeReadFileBytesResult(result, 'filesystem.readFileBytes')
+      },
+    ),
     defaultErrorCode: 'filesystem.read_file_bytes_failed',
   })
 
   registerOperation(controlSurface, filesystemReadFileTextInMountOperation, {
-    handle: async (_ctx, payload): Promise<ReadFileTextResult> => {
-      const target = await resolveMountTargetOrThrow({
-        topology: deps.topology,
-        mountId: payload.mountId,
-      })
+    handle: fencedMountHandler(
+      deps,
+      filesystemReadFileTextInMountOperation.id,
+      async (_ctx, { target, input }): Promise<ReadFileTextResult> => {
+        if (target.endpointId === 'local') {
+          return await readFileTextUseCase(deps.port, input satisfies ReadFileTextInput)
+        }
 
-      if (target.endpointId === 'local') {
-        await deps.assertApprovedUri(
-          payload.uri,
-          'filesystem.readFileTextInMount uri is outside approved roots',
-        )
-      }
-
-      assertFileUriWithinMountRoot({
-        target,
-        uri: payload.uri,
-        debugMessage: 'filesystem.readFileTextInMount uri is outside mount root',
-      })
-
-      if (target.endpointId === 'local') {
-        return await readFileTextUseCase(deps.port, payload satisfies ReadFileTextInput)
-      }
-
-      return await invokeRemoteValue<ReadFileTextResult>({
-        topology: deps.topology,
-        endpointId: target.endpointId,
-        kind: 'query',
-        id: 'filesystem.readFileText',
-        payload: { uri: payload.uri, maxBytes: payload.maxBytes } satisfies ReadFileTextInput,
-      })
-    },
+        return await invokeRemoteValue<ReadFileTextResult>({
+          topology: deps.topology,
+          endpointId: target.endpointId,
+          kind: 'query',
+          id: 'filesystem.readFileText',
+          payload: { uri: input.uri, maxBytes: input.maxBytes } satisfies ReadFileTextInput,
+        })
+      },
+    ),
     defaultErrorCode: 'common.unexpected',
   })
 
   registerOperation(controlSurface, filesystemStatInMountOperation, {
-    handle: async (_ctx, payload) => {
-      const target = await resolveMountTargetOrThrow({
-        topology: deps.topology,
-        mountId: payload.mountId,
-      })
-
-      if (target.endpointId === 'local') {
-        await deps.assertApprovedUri(
-          payload.uri,
-          'filesystem.statInMount uri is outside approved roots',
-        )
-      }
-
-      assertFileUriWithinMountRoot({
-        target,
-        uri: payload.uri,
-        debugMessage: 'filesystem.statInMount uri is outside mount root',
-      })
-
-      if (target.endpointId === 'local') {
-        return await statUseCase(deps.port, payload satisfies StatInput)
-      }
-
-      return await invokeRemoteValue({
-        topology: deps.topology,
-        endpointId: target.endpointId,
-        kind: 'query',
-        id: 'filesystem.stat',
-        payload: { uri: payload.uri } satisfies StatInput,
-      })
-    },
+    handle: fencedMountHandler(
+      deps,
+      filesystemStatInMountOperation.id,
+      async (_ctx, { target, input }): Promise<FileSystemStat> => {
+        const stat =
+          target.endpointId === 'local'
+            ? await statUseCase(deps.port, input satisfies StatInput)
+            : await invokeRemoteValue<FileSystemStat>({
+                topology: deps.topology,
+                endpointId: target.endpointId,
+                kind: 'query',
+                id: 'filesystem.stat',
+                payload: { uri: input.uri } satisfies StatInput,
+              })
+        // The mount's spelling is the file's identity on the canvas, whichever one was asked.
+        return { ...stat, uri: input.uri }
+      },
+    ),
     defaultErrorCode: 'common.unexpected',
   })
 
   registerOperation(controlSurface, filesystemReadDirectoryInMountOperation, {
-    handle: async (_ctx, payload): Promise<ReadDirectoryResult> => {
-      const target = await resolveMountTargetOrThrow({
-        topology: deps.topology,
-        mountId: payload.mountId,
-      })
+    handle: fencedMountHandler(
+      deps,
+      filesystemReadDirectoryInMountOperation.id,
+      async (_ctx, { target, input }): Promise<ReadDirectoryResult> => {
+        if (target.endpointId === 'local') {
+          return await readDirectoryUseCase(deps.port, input satisfies ReadDirectoryInput)
+        }
 
-      if (target.endpointId === 'local') {
-        await deps.assertApprovedUri(
-          payload.uri,
-          'filesystem.readDirectoryInMount uri is outside approved roots',
-        )
-      }
-
-      assertFileUriWithinMountRoot({
-        target,
-        uri: payload.uri,
-        debugMessage: 'filesystem.readDirectoryInMount uri is outside mount root',
-      })
-
-      if (target.endpointId === 'local') {
-        return await readDirectoryUseCase(deps.port, payload satisfies ReadDirectoryInput)
-      }
-
-      return await invokeRemoteValue<ReadDirectoryResult>({
-        topology: deps.topology,
-        endpointId: target.endpointId,
-        kind: 'query',
-        id: 'filesystem.readDirectory',
-        payload: { uri: payload.uri, maxEntries: payload.maxEntries } satisfies ReadDirectoryInput,
-      })
-    },
+        return await invokeRemoteValue<ReadDirectoryResult>({
+          topology: deps.topology,
+          endpointId: target.endpointId,
+          kind: 'query',
+          id: 'filesystem.readDirectory',
+          payload: { uri: input.uri, maxEntries: input.maxEntries } satisfies ReadDirectoryInput,
+        })
+      },
+    ),
     defaultErrorCode: 'common.unexpected',
   })
 }

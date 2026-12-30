@@ -13,6 +13,14 @@
       "reason": "Keeps whoami --tree quota counts and reports an upgrade requirement when a Worker predates the optional includeTree census rows; it must not present missing rows as an empty tree. Renewed when 0.7.0 was prepared: the CLI can still reach a Worker from before 0.5.1, which sends no census rows.",
       "decidedIn": "#969"
     },
+    "mount-canonical-root-peer": {
+      "kind": "peer-version",
+      "expires": {
+        "until": "0.9.0"
+      },
+      "reason": "A Worker from before filesystem.canonicalPath cannot say the real path of a mount root that is a symlink. The mount then has no second spelling and paths in its real spelling are refused as outside the mount, as they were before the operation existed.",
+      "decidedIn": "#995"
+    },
     "storage-cove-m0-keys": {
       "kind": "user-data",
       "expires": {

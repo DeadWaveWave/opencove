@@ -1,4 +1,5 @@
 import {
+  filesystemCanonicalPathOperation,
   filesystemReadFileBytesOperation,
   filesystemCreateDirectoryOperation,
   filesystemCopyEntryOperation,
@@ -17,6 +18,7 @@ import {
 import { FILE_MUTATION_CAPABILITIES } from '../../../../contexts/filesystem/domain'
 import { fileURLToPath } from 'node:url'
 import type { ControlSurface } from '../controlSurface'
+import { resolveApprovedCanonicalPath } from '../topology/mountCanonicalRoot'
 import type { ApprovedWorkspaceStore } from '../../../../contexts/workspace/infrastructure/approval/ApprovedWorkspaceStore'
 import { createAppError } from '../../../../shared/errors/appError'
 import { createLocalFileSystemPort } from '../../../../contexts/filesystem/infrastructure'
@@ -70,6 +72,13 @@ export function registerFilesystemHandlers(
       throw createAppError('common.approved_path_required', { debugMessage })
     }
   }
+
+  registerOperation(controlSurface, filesystemCanonicalPathOperation, {
+    handle: async (_ctx, payload): Promise<{ path: string }> => ({
+      path: await resolveApprovedCanonicalPath(deps.approvedWorkspaces, payload.path),
+    }),
+    defaultErrorCode: 'common.unexpected',
+  })
 
   registerOperation(controlSurface, filesystemReadFileTextOperation, {
     handle: async (_ctx, payload): Promise<ReadFileTextResult> => {

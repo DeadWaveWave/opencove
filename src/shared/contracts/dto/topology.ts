@@ -244,8 +244,14 @@ export interface MountDto {
   sortOrder: number
   endpointId: string
   targetId: string
+  /** The root as the person wrote it: the only spelling that is stored, compared and forwarded. */
   rootPath: string
   rootUri: string
+  /**
+   * The root's real path when `rootPath` goes through a symlink; absent when it does not or is not
+   * known. Only an alias for reading a path in the other spelling: it grants no access.
+   */
+  canonicalRootPath?: string
   createdAt: string
   updatedAt: string
 }
@@ -291,4 +297,5 @@ export interface ResolveMountTargetResult {
   targetId: string
   rootPath: string
   rootUri: string
+  canonicalRootPath?: string
 }

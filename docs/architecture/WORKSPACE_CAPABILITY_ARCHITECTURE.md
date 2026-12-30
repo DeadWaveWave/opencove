@@ -44,7 +44,7 @@ Mount:
 
 - 将 project 内的工作目录绑定到 endpoint。
 - 保存 `rootPath/rootUri`、排序和显示名称。
-- Mount root 是 filesystem、PTY 和 worktree 操作的 scope。
+- Mount root 是 filesystem、PTY 和 worktree 操作的 scope；root 的真实路径只是读取路径用的别名（[FILESYSTEM](../canvas/FILESYSTEM.md#core-model)）。
 
 Session:
 

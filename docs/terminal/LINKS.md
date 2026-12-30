@@ -49,6 +49,12 @@ filesystem Control Surface. A local endpoint path outside that mount falls back 
 unscoped filesystem and its approved-root checks; its resolved target has no mount. Remote
 sources never fall back to the local filesystem, including mount-scope and transport failures.
 
+A mount root that is a symlink has a second spelling, its real path, which is what programs usually
+print. The mounted stat accepts both and answers the URI in the mount's own spelling
+([Mount Routing](../canvas/FILESYSTEM.md#mount-routing)). The resolved target takes that URI, so a
+file has one identity however it was printed; the printed path is kept for display and Copy. A
+Worker which cannot tell the root's real path refuses the printed spelling with `outside_mount`.
+
 Unresolved links distinguish outside the Worker mount (`outside_mount`), missing approval
 (`not_approved`), missing entries (`not_found`), OS permissions (`forbidden`) and unavailable
 transport. Desktop local links requiring approval offer an Open action with an ellipsis.
@@ -107,7 +113,7 @@ require a matching source mount even when the terminal has moved between Spaces.
 targets, including fallback from a source mount, open in the source's containing Space or at
 workspace root if there is none. Their document nodes carry an explicit
 `{ endpointId: 'local', mountId: null }` binding that survives persistence and never inherits the
-Space's mount. Reuse requires the same URI, destination Space and resolved mount. Pending
+Space's mount. Reuse requires the same URI (the one the mount answered), destination Space and resolved mount. Pending
 navigation checks the source terminal's own binding, independently of the target's route. On Electron, verified local directories open in the system
 file manager through the existing approved-path boundary; they do not require a matching Space.
 This requires a confirmed local Home Worker, because its `local` endpoint name alone does not

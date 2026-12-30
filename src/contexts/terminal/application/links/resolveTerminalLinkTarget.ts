@@ -14,7 +14,8 @@ export type { TerminalLinkSourceContext, TerminalLinkTargetInput, TerminalLinkTa
 export type { TerminalResolvedFileTarget } from '../../domain/links/terminalLinkTarget'
 
 export type TerminalLinkStatResult =
-  | { kind: 'file' | 'directory' | 'unknown' }
+  // `uri`: the entry as its mount spells it; a program may have printed another spelling.
+  | { kind: 'file' | 'directory' | 'unknown'; uri?: string }
   | { reason: 'not_found' | 'forbidden' | 'unavailable' | 'outside_mount' | 'not_approved' }
   | null
 
@@ -100,8 +101,11 @@ async function resolveSingleTarget(
   if (entry.kind === 'unknown') {
     return { status: 'unresolved', reason: 'unsupported_entry' }
   }
+  // A window is found again by its URI, so the target takes the mount's spelling and only `path`
+  // keeps what was printed.
   const target: TerminalResolvedFileTarget = {
     ...reference,
+    uri: entry.uri ?? reference.uri,
     kind: entry.kind,
     path: prepared.path,
   }

@@ -52,6 +52,7 @@ describe('filesystem read authority around a mount', () => {
           rootPath: mountRoot,
           rootUri: toFileUri(mountRoot),
         }),
+        checkMountCanonicalRoot: async () => null,
       } as never,
     })
     return controlSurface

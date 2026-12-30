@@ -25,6 +25,18 @@ import { codeFrom, defineOperation } from '../defineOperation'
 import { noInput } from '../noInput'
 import * as z from 'zod'
 import { normalizeWriteFileTextPayload } from '../filesystemNormalize'
+export const filesystemCanonicalPathOperation = defineOperation({
+  input: z.object({
+    path: z.string().trim().min(1).describe('Absolute path of an approved directory'),
+  }),
+  normalize: (input): { path: string } => input,
+  errors: ['common.approved_path_required'],
+  id: 'filesystem.canonicalPath',
+  kind: 'query',
+  scope: 'read',
+  availability: 'always',
+  summary: 'Get the real path of an approved directory, with symlinks resolved',
+})
 export const filesystemCopyEntryOperation = defineOperation({
   input: z.object({
     sourceUri: z.string().describe('Source file URI within approved roots'),
@@ -324,6 +336,7 @@ export const filesystemWriteFileTextInMountOperation = defineOperation({
   summary: 'Write file text within a local or remote mount root',
 })
 export const filesystemOperations = [
+  filesystemCanonicalPathOperation,
   filesystemCopyEntryOperation,
   filesystemCopyEntryInMountOperation,
   filesystemCreateDirectoryOperation,

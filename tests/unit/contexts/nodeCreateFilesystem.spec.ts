@@ -198,6 +198,26 @@ describe('node.create document and folder', () => {
     expect(toCompactNodeData(worker)).toEqual({ kind, path })
   })
 
+  // #995: the mount answers with its own spelling, which the canvas compares when it opens a file.
+  it.each([
+    ['document', 'file', { uri: 'file:///repo/src' }],
+    ['folder', 'directory', { uri: 'file:///repo/src', rootUri: 'file:///repo' }],
+  ] as const)('stores a %s the way the mount spells it', async (kind, type, task) => {
+    const f = fixture(async () => ({
+      uri: 'file:///repo/src',
+      kind: type,
+      sizeBytes: 1,
+      mtimeMs: 1,
+    }))
+    const created = await createNodeForNodeControl({
+      ...f,
+      now: new Date(),
+      input: { kind, space, data: { path: '/data/repo/src' } },
+    })
+    expect(f.node().task).toMatchObject(task)
+    expect(created.node).toMatchObject({ title: 'src', data: { path: '/repo/src', uri: task.uri } })
+  })
+
   it('keeps a caller title and lets update rename and move the window', async () => {
     const f = fixture(entry('file'))
     const created = await createNodeForNodeControl({

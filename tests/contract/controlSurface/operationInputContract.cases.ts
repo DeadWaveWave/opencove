@@ -107,6 +107,7 @@ export const operationPayloads: Record<string, readonly PayloadSeed[]> = {
   'endpoint.updateManagedSsh': [
     { payload: { endpointId: 'remote-1', ...managedSsh, remotePlatform: 'windows' } },
   ],
+  'filesystem.canonicalPath': [{ payload: { path: '/tmp/repo' } }],
   'filesystem.copyEntry': [{ payload: { sourceUri: uri, targetUri: 'file:///tmp/repo/b.txt' } }],
   'filesystem.copyEntryInMount': [
     { payload: { mountId: 'mount-1', sourceUri: uri, targetUri: 'file:///tmp/repo/b.txt' } },

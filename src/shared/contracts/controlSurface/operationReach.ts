@@ -43,6 +43,7 @@ export const OPERATION_REACH = {
   'endpoint.repair': 'host',
   'endpoint.sshConfigHosts': 'host',
   'endpoint.updateManagedSsh': 'host',
+  'filesystem.canonicalPath': 'host',
   'filesystem.copyEntry': 'host',
   'filesystem.copyEntryInMount': 'canvas',
   'filesystem.createDirectory': 'host',
