@@ -101,7 +101,7 @@ describe('native dropped path approval', () => {
     async invalid => {
       const event = sender()
       if (invalid === 'subframe') {
-        Object.assign(event, { senderFrame: { ...event.senderFrame } })
+        Object.assign(event, { senderFrame: { url: event.senderFrame!.url } })
       }
       if (invalid === 'foreign-window') {
         electron.fromWebContents.mockReturnValue({ webContents: {} })

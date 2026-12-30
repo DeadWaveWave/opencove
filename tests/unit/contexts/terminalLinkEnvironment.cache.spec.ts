@@ -7,7 +7,6 @@ async function loadApi() {
 
 function stubInvoke(invoke: (request: unknown) => Promise<unknown>): void {
   vi.stubGlobal('window', {
-    ...globalThis.window,
     opencoveApi: { controlSurface: { invoke: vi.fn(invoke) } },
   })
 }

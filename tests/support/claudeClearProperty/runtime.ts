@@ -40,18 +40,18 @@ export function clearPropertyRuntime() {
     now = until
   }
   const archive = new InMemoryAgentTurnArchive({ now: () => now }),
+    { append } = archive,
     archived: ArchivedAgentTurn[] = []
   const registry = new AgentRunStateRegistry({
     epoch: 'e',
     now: () => now,
     schedule,
-    archive: {
-      ...archive,
-      append: record => {
+    archive: Object.assign(archive, {
+      append: (record: ArchivedAgentTurn) => {
         archived.push(structuredClone(record))
-        return archive.append(record)
+        return append(record)
       },
-    },
+    }),
     membership: () => 'member',
     createTurnId: () => `t${++turn}`,
   })

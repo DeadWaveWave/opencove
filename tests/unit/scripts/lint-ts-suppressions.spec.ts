@@ -1,11 +1,9 @@
-import { execFile } from 'node:child_process'
-import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { readFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { lintProbes } from '../../support/oxlintProbe'
 
 const rootDir = resolve(import.meta.dirname, '../../..')
-const oxlintCli = resolve(rootDir, 'node_modules/oxlint/bin/oxlint')
 
 // Every probe is the same function, with one comment above a line that does not type-check.
 function probe(comment: string): string {
@@ -50,53 +48,17 @@ const probes = [
   { file: 'tests/support/nocheck.ts', source: noCheck, refused: true },
 ]
 
-function runOxlint(cwd: string): Promise<string> {
-  return new Promise((resolveOutput, reject) => {
-    execFile(
-      process.execPath,
-      [oxlintCli, '-c', '.oxlintrc.json', '--format', 'json', '.'],
-      { cwd },
-      (error, stdout) => {
-        // oxlint exits with 1 when it reports an error, which is what most probes are for.
-        if (error && !stdout.trim().startsWith('{')) {
-          reject(error)
-          return
-        }
-        resolveOutput(stdout)
-      },
-    )
-  })
-}
-
 describe('TypeScript suppression comments', () => {
-  let directory = ''
   let refusedFiles = new Set<string>()
 
   beforeAll(async () => {
-    directory = await mkdtemp(join(tmpdir(), 'opencove-lint-'))
-    await copyFile(resolve(rootDir, '.oxlintrc.json'), join(directory, '.oxlintrc.json'))
-    await Promise.all(
-      probes.map(async ({ file, source }) => {
-        await mkdir(dirname(join(directory, file)), { recursive: true })
-        await writeFile(join(directory, file), source)
-      }),
-    )
-
-    const report = JSON.parse(await runOxlint(directory)) as {
-      diagnostics: Array<{ code: string; severity: string; filename: string }>
-    }
+    const diagnostics = await lintProbes(probes)
     refusedFiles = new Set(
-      report.diagnostics
+      diagnostics
         .filter(entry => entry.code.includes('ban-ts-comment') && entry.severity === 'error')
-        .map(entry => entry.filename.replaceAll('\\', '/')),
+        .map(entry => entry.filename),
     )
   }, 60_000)
-
-  afterAll(async () => {
-    if (directory) {
-      await rm(directory, { recursive: true, force: true })
-    }
-  })
 
   it.each(probes)(
     '$file is refused by the repository lint config: $refused',
@@ -112,7 +74,7 @@ describe('TypeScript suppression comments', () => {
     // so only a second, read-only run sees what the fix left behind. That run fails on any warning,
     // not only on errors, so a new warning cannot pass the gate or CI unread.
     expect(pkg.scripts['lint:fix']).toBe('oxlint --fix .')
-    expect(pkg.scripts.lint).toBe('oxlint --max-warnings=0 .')
+    expect(pkg.scripts.lint).toBe('oxlint --type-aware --max-warnings=0 .')
     expect(pkg.scripts['verify:checks']).toContain(' && pnpm lint:fix && pnpm lint && ')
   })
 })

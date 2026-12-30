@@ -127,7 +127,7 @@ it.each(['partial append', 'larger rewrite', 'oversized append', 'stable retry']
                 await writeFile(path, real + ' '.repeat(8 * 1024 * 1024))
               }
               if (kind === 'stable retry') {
-                return { ...(await stat()), size: Buffer.byteLength(real) + 1 }
+                return Object.assign(await stat(), { size: Buffer.byteLength(real) + 1 })
               }
             }
             return stat()
