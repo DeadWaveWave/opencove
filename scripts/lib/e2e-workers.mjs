@@ -14,3 +14,20 @@ export function resolveE2EWorkers(rawValue) {
 
   return 1
 }
+
+/**
+ * How many Xvfb displays the run has to start itself: one per worker when there are several, so two
+ * apps never share focus or clipboard, and one on a Linux host without a display, such as a cloud
+ * container, where Electron cannot start at all.
+ */
+export function countVirtualDisplays({
+  platform = process.platform,
+  workers = resolveE2EWorkers(process.env['OPENCOVE_E2E_WORKERS']),
+  env = process.env,
+} = {}) {
+  if (workers > 1) {
+    return workers
+  }
+  const hasDisplay = [env['DISPLAY'], env['WAYLAND_DISPLAY']].some(value => value?.trim())
+  return platform === 'linux' && !hasDisplay ? 1 : 0
+}

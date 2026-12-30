@@ -1,4 +1,5 @@
-import { chromium, expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+import { launchHeadlessChromium } from './headless-chromium'
 import { writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { join } from 'node:path'
@@ -189,7 +190,7 @@ test('Web access settings preserve Worker, PTY, Renderer, xterm, history, and vi
     'utf8',
   )
   const { electronApp, window } = await launchApp({ windowMode: 'offscreen', userDataDir })
-  const browser = await chromium.launch({ headless: true })
+  const browser = await launchHeadlessChromium()
   let mainFrameNavigations = 0
   window.on('framenavigated', frame => {
     if (frame === window.mainFrame()) {

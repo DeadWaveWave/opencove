@@ -50,7 +50,7 @@ function copyDefinedEnv(
   return next
 }
 
-/** With OPENCOVE_E2E_WORKERS>1 the global setup starts one Xvfb per worker slot. */
+/** The global setup starts one Xvfb per worker slot where the host cannot provide the display. */
 function resolveWorkerDisplay(): string | undefined {
   const displays = process.env['OPENCOVE_E2E_DISPLAYS']?.split(',').filter(Boolean)
   if (!displays?.length) {
