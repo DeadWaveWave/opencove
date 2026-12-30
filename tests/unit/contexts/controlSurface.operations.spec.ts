@@ -3,11 +3,13 @@ import { expect, it } from 'vitest'
 import * as z from 'zod'
 import {
   CONTROL_SURFACE_OPERATIONS,
+  defineOperation,
   getControlSurfaceOperation,
 } from '../../../src/shared/contracts/controlSurface/operations'
 import { registerOperation } from '../../../src/app/main/controlSurface/registerOperation'
 import type { ControlSurface } from '../../../src/app/main/controlSurface/controlSurface'
 import { sessionLaunchAgentOperation } from '../../../src/shared/contracts/controlSurface/operations/domains/session'
+import { validateOperationInput } from '../../support/validateOperationInput'
 
 it('has unique, complete metadata and strictly exportable wire schemas', () => {
   expect(new Set(CONTROL_SURFACE_OPERATIONS.map(op => op.id)).size).toBe(
@@ -69,9 +71,38 @@ it('preserves invalid_input envelopes and never reports received values', async 
   }
 })
 
-it('defaults normalization to identity and freezes constructors', async () => {
-  const { defineOperation } =
-    await import('../../../src/shared/contracts/controlSurface/operations')
+it('names three wrong fields in the message and all of them in the issues', () => {
+  const field = z.object({ id: z.string() })
+  const operation = defineOperation({
+    id: 'test.manyFields',
+    kind: 'query',
+    scope: 'read',
+    availability: 'always',
+    summary: 'Count the wrong fields.',
+    input: z.object({
+      a: z.string(),
+      b: field,
+      c: z.array(z.string()),
+      d: z.string(),
+      e: z.string(),
+    }),
+    errors: [],
+  })
+  expect(() => validateOperationInput(operation, { a: 1, b: {}, c: ['x', 2] })).toThrow(
+    expect.objectContaining({
+      debugMessage: expect.stringMatching(
+        /^Invalid payload for test\.manyFields: a: [^;]+; b\.id: [^;]+; c\.1: [^;]+; and 2 more$/,
+      ),
+      details: {
+        issues: [['a'], ['b', 'id'], ['c', 1], ['d'], ['e']].map(path =>
+          expect.objectContaining({ path, expected: 'string' }),
+        ),
+      },
+    }),
+  )
+})
+
+it('defaults normalization to identity and freezes constructors', () => {
   const meta = {
     id: 'test.identity',
     kind: 'query',

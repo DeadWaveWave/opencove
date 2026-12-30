@@ -67,6 +67,18 @@ it('rejects unknown frame keys locally before executing a dedicated mutation', a
   })
 })
 it.each([
+  ['common.invalid_input', 'node create note --space s --x 1e300'],
+  ['common.invalid_input', 'node update note --node n --x 1e300'],
+  ['common.invalid_input', 'terminal list --spawned-by= '],
+  ['cli.usage', 'space update --space s --grow 99999999'],
+  ['cli.usage', 'website back --node= '],
+])('keeps the code %s of what it refuses by itself: %s', async (code, line) => {
+  const f = fixture()
+  expect(await run(line.split(/ (?=\S)/), f.io)).toBe(2)
+  expect(f.fetch).not.toHaveBeenCalled()
+  expect(f.error()).toMatchObject({ code, details: { issues: [expect.anything()] } })
+})
+it.each([
   {
     nodes: [
       { id: 'a', title: 'A' },
