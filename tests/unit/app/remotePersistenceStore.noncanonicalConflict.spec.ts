@@ -132,28 +132,13 @@ describe('remote persistence conflict validation', () => {
     await expect(store.readAppStateSnapshot!()).resolves.toEqual({ revision: 4, state })
   })
 
-  it.each([
-    {
-      label: 'malformed node ownership',
-      corrupt: (state: ReturnType<typeof createMergeState>) => {
-        state.workspaces[0]!.nodes[0]!.workerBinding = {
-          endpointId: 'local',
-          mountId: 42,
-        }
-      },
-    },
-    {
-      label: 'noncanonical settings',
-      corrupt: (state: ReturnType<typeof createMergeState>) => {
-        const settings = state.settings as { language: unknown }
-        settings.language = 'invalid'
-      },
-    },
-  ])('does not retry $label as an unmerged overwrite', async ({ corrupt }) => {
+  it('does not retry malformed node ownership as an unmerged overwrite', async () => {
     const initialState = createMergeState(0, 'initial')
     const latestState = createMergeState(10, 'latest')
     const localState = createMergeState(0, 'local')
-    corrupt(localState)
+    Object.assign(localState.workspaces[0]!.nodes[0]!, {
+      workerBinding: { endpointId: 'local', mountId: 42 },
+    })
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(
@@ -200,5 +185,57 @@ describe('remote persistence conflict validation', () => {
       reason: 'io',
     })
     expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+
+  // A value with a defined normal form is never a reason to refuse a save: a Settings field may hold
+  // what is being typed at the moment another writer commits.
+  it.each([
+    ['an out-of-range number', { terminalFontSize: 30 }, { terminalFontSize: 22 }],
+    ['an emptied number', { uiFontSize: 0 }, { uiFontSize: 14 }],
+    ['text being typed', { taskTitleModel: 'opus ' }, { taskTitleModel: 'opus' }],
+    ['a value of another release', { language: 'unknown' }, { language: 'en' }],
+  ])('normalizes %s and merges the save on a conflict', async (_label, typed, stored) => {
+    const initialState = createMergeState(0, 'initial')
+    const latestState = createMergeState(0, 'initial')
+    latestState.workspaces[0]!.name = 'Renamed elsewhere'
+    const localState = createMergeState(500, 'initial')
+    Object.assign(localState.settings, typed)
+    const reply = (envelope: Record<string, unknown>, status?: number) =>
+      response({ __opencoveControlEnvelope: true, ...envelope }, status)
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(reply({ ok: true, value: { revision: 7, state: initialState } }))
+      .mockResolvedValueOnce(
+        reply(
+          {
+            ok: false,
+            error: { code: 'persistence.invalid_state', debugMessage: 'revision conflict' },
+          },
+          409,
+        ),
+      )
+      .mockResolvedValueOnce(reply({ ok: true, value: { revision: 8, state: latestState } }))
+      .mockResolvedValueOnce(reply({ ok: true, value: { revision: 9, corrected: false } }))
+    vi.stubGlobal('fetch', withWorkerCompatibility(fetchMock as typeof fetch))
+    const store = createRemotePersistenceStore(async () => ({
+      hostname: '127.0.0.1',
+      port: 4310,
+      token: 'token-1',
+    }))
+
+    await store.readAppState()
+    await expect(store.writeAppState(localState, { baseRevision: 7 })).resolves.toMatchObject({
+      ok: true,
+      revision: 9,
+      merged: true,
+    })
+    const written = JSON.parse(String(fetchMock.mock.calls[3]![1].body)) as {
+      payload: { baseRevision: number; state: typeof localState }
+    }
+    expect(written.payload.baseRevision).toBe(8)
+    expect(written.payload.state).toMatchObject({
+      settings: stored,
+      workspaces: [{ name: 'Renamed elsewhere', nodes: [{ position: { x: 500, y: 0 } }] }],
+    })
   })
 })

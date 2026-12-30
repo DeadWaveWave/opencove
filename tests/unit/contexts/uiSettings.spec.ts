@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   DEFAULT_AGENT_SETTINGS,
-  isNormalizedAgentSettings,
   normalizeAgentSettings,
 } from '../../../src/contexts/settings/domain/agentSettings'
+import { isNormalizedAgentSettings } from '../../support/normalizedAgentSettings'
 import {
   UI_THEMES,
   UI_THEME_DESCRIPTORS,

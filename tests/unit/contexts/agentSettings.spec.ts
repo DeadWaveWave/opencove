@@ -3,13 +3,13 @@ import {
   AGENT_PROVIDERS,
   DEFAULT_AGENT_SETTINGS,
   SELECTABLE_AGENT_PROVIDERS,
-  isNormalizedAgentSettings,
   isValidProvider,
   mergeSelectableAgentProviderOrder,
   normalizeAgentSettings,
   normalizeSelectableAgentProviderOrder,
   resolveSelectableAgentProvider,
 } from '../../../src/contexts/settings/domain/agentSettings'
+import { isNormalizedAgentSettings } from '../../support/normalizedAgentSettings'
 
 describe('agent provider selection', () => {
   it('offers every provider, and no longer knows Gemini CLI', () => {

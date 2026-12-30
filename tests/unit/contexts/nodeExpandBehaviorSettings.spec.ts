@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   DEFAULT_AGENT_SETTINGS,
-  isNormalizedAgentSettings,
   normalizeAgentSettings,
 } from '../../../src/contexts/settings/domain/agentSettings'
+import { isNormalizedAgentSettings } from '../../support/normalizedAgentSettings'
 import { createSettingsPanelUpdaters } from '../../../src/contexts/settings/presentation/renderer/useSettingsPanelUpdaters'
 
 describe('window expansion settings', () => {

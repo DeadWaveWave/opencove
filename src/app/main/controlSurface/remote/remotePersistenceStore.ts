@@ -23,7 +23,6 @@ import { mergeAgentSettings } from '../../../../contexts/settings/domain'
 import { canonicalizePersistedAppState as normalizePersistedAppStateForMerge } from '../../../../shared/sync/canonicalizePersistedAppState'
 import type { NormalizedPersistedAppStateContract } from '../../../../shared/contracts/normalizedPersistedAppState'
 import {
-  isNormalizedAgentSettings,
   normalizeAgentSettings,
   type AgentSettings,
 } from '../../../../contexts/settings/domain/agentSettings'
@@ -88,14 +87,12 @@ type RemoteAppStateSnapshot = {
   rawState: unknown | null
 }
 
-function normalizeRemotePersistedAppState(value: unknown): RemotePersistedAppState | null {
-  return normalizePersistedAppStateForMerge(value, settings => normalizeAgentSettings(settings))
-}
-
-function normalizeLocalPersistedAppState(value: unknown): RemotePersistedAppState | null {
-  return normalizePersistedAppStateForMerge(value, settings =>
-    isNormalizedAgentSettings(settings) ? settings : null,
-  )
+/**
+ * Both sides of a merge use this: settings have a defined normal form, so a value that is still being
+ * typed is normalized, never a reason to refuse the save. Only broken structure yields null.
+ */
+function normalizeAppState(value: unknown): RemotePersistedAppState | null {
+  return normalizePersistedAppStateForMerge(value, normalizeAgentSettings)
 }
 
 function requireRemoteAppStateSnapshot(value: unknown): RemoteAppStateSnapshot {
@@ -104,7 +101,7 @@ function requireRemoteAppStateSnapshot(value: unknown): RemoteAppStateSnapshot {
   }
 
   const record = value as Record<string, unknown>
-  const state = record.state === null ? null : normalizeRemotePersistedAppState(record.state)
+  const state = record.state === null ? null : normalizeAppState(record.state)
   if (
     typeof record.revision !== 'number' ||
     !Number.isSafeInteger(record.revision) ||
@@ -356,7 +353,7 @@ export function createRemotePersistenceStore(
           state,
           read: readLatestSnapshot,
           write: attemptWrite,
-          normalize: normalizeLocalPersistedAppState,
+          normalize: normalizeAppState,
           merge: (latest, local, ancestor) =>
             mergePersistedAppStates(latest, local, ancestor, mergeAgentSettings),
           isConflict: isRevisionConflictError,

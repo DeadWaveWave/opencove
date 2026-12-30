@@ -127,8 +127,9 @@ Worker 是共享 durable state owner；Renderer 拥有待发布本地编辑及�
 只用于祖先查找，不是共享状态 owner。重启仍以 Worker/SQLite 为准，不恢复内存缓存。
 跨进程 raw/legacy 结构由 `persistedAppState.ts` 描述，merge-ready 结构由
 `normalizedPersistedAppState.ts` 描述；Settings domain 通过 normalizer 提供 canonical settings。
-Adapter 保留原始读取结果给 hydration/migration；不能规范化的冲突 snapshot 或 candidate
-必须失败，不能降级为未合并覆盖。Hydration 将终端 durable `agent` 绑定投影到
+Adapter 保留原始读取结果给 hydration/migration。有规范形式的值（Settings、可选字段的缺省）在写路径上
+规范化，不是拒绝保存的理由：Settings 字段在另一写入者提交的瞬间可能正处于输入中。只有结构损坏的
+冲突 snapshot 或 candidate 必须失败，且不能降级为未合并覆盖。Hydration 将终端 durable `agent` 绑定投影到
 `terminalAgentBinding`；canonical normalizer 必须先将它还原到 `agent`，再移除投影字段。
 接受基线、发布与 guarded rebase 使用同一 durable 表示，不能把恢复绑定当作可丢弃的 UI 数据。
 Guarded rebase 重新解析 workspace 前，未受保护的节点也必须转换为 durable 表示，
