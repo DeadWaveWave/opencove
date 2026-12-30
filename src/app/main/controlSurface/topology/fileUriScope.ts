@@ -25,7 +25,8 @@ export type Fenced<Input> = {
 /**
  * The mount fence: only a URI that is inside the root segment for segment passes. It never folds
  * a path segment's case (a case-sensitive directory may hold `Repo` beside `repo`); the shared rule
- * folds just the drive letter and the UNC host. A shape it cannot parse is outside (`null`).
+ * folds just the drive letter, the UNC host and the macOS alias `/private/{var,tmp,etc}`, and such a
+ * URI passes as it was written. A shape it cannot parse is outside (`null`).
  */
 export function fenceUriWithinRoot(rootUri: string, uri: string): MountUri | null {
   return classifyPathWithinRoot(rootUri, uri) === 'exact' ? (uri as MountUri) : null
@@ -33,9 +34,9 @@ export function fenceUriWithinRoot(rootUri: string, uri: string): MountUri | nul
 
 /**
  * The fence for a root that is a symlink: a URI that names the root by its real path is written onto
- * the root's own spelling, and what is written has to pass the unchanged fence. The real path itself
- * is never accepted, because the Worker's approval check is weaker for it: a path under an approved
- * real root is approved as text, before a symlink inside the root is resolved.
+ * the root's own spelling, and what is written has to pass the unchanged fence. The alias never
+ * forwards the real path itself, because the Worker's approval check is weaker for it: a path under
+ * an approved real root is approved as text, before a symlink inside the root is resolved.
  */
 export function fenceMountUri(
   mount: MountRootSpelling & { rootUri: string },

@@ -78,7 +78,7 @@ Mount root 的真实路径由拥有文件的 Worker 回答（`filesystem.canonic
 - 创建 mount 之后在后台取得，创建不等待它（远端 mount 在批准 root 之后）。
 - 已经是 mount 写法的路径不查询，也没有额外开销。其他路径先确认真实路径（同一 mount 的并发请求只问一次，60 秒内不重复问），再判断是否在 root 内；符号链接改指别处后最多 60 秒生效，无需重启。
 - Worker 没有回答时沿用上次的结果；从未知道、或 Worker 太旧没有这个操作时没有别名，真实路径写法和以前一样以 `outside_mount` 拒绝。
-- `filesystem.statInMount` 回答的 `uri` 总是 mount 写法，同一个文件在画布上只有一个身份。
+- `filesystem.statInMount` 回答校验后的 `uri`：经别名匹配的路径回答 mount 写法，同一个文件在画布上只有一个身份。
 - 远端 mount 的 `gitWorktree.createInMount` / `listWorktreesInMount` 把 Git 给出的真实路径改写成 mount 写法，Space 目录因此留在 mount 内。本机 worktree 仍是真实路径：本机 worktree Space 的创建、归档和不一致提示都按真实路径比较。Space 目录同理：只有远端 mount 的目录按别名改写并修复，没有绑定 mount 的 Space 不按真实路径猜测 mount，因为另一台机器可能有相同的真实路径。
 
 ## Renderer Integration
@@ -123,7 +123,7 @@ Renderer 不拥有文件访问规则：
 3. 本机文件读写必须通过 approved roots。
 4. Remote mount 文件读写必须由目标 Worker 执行，Desktop 不直接访问远端文件系统。
 5. Copy / move / rename 同时校验 source 与 target。
-6. 发给 Worker 的路径总是 mount 自己的写法；真实路径写法能访问的，不多于 mount 写法能访问的。
+6. 经别名匹配的路径总是以 mount 自己的写法发给 Worker；真实路径写法能访问的，不多于 mount 写法能访问的。例外（#995 之前就有）：macOS 系统目录的别名 `/private/{var,tmp,etc}` 由 mount 校验直接当作同一路径，按传入的写法转发和回答，不经过别名改写。
 
 ## Verification Anchors
 
