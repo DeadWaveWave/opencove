@@ -17,7 +17,7 @@ import {
 } from './lib/compatRegistry.mjs'
 import { compareRatchet, formatRatchetIssues, serializeRatchet } from './lib/ratchet.mjs'
 import { guardRatchetUpdate, parseAcceptRises } from './lib/ratchet-git.mjs'
-import { isCompatScannedFile, isOracleFile, isParitySpecFile } from './lib/compatScope.mjs'
+import { isCompatScannedFile } from './lib/compatScope.mjs'
 import { listRepositoryFiles, resolveRepositoryRoot } from './lib/repo-files.mjs'
 
 const REGISTRY_FILE = 'src/shared/compat/compatRegistry.json'
@@ -156,23 +156,6 @@ function run() {
         rule: 'feature-flag-unmarked',
         message:
           'Feature flags are compatibility code: add `// @compat-file <id>` in the first lines.',
-      })
-    }
-    if (isOracleFile(file) && scan.markers.length + scan.anchors.length === 0) {
-      issues.push({
-        file,
-        line: 1,
-        rule: 'oracle-unmarked',
-        message: 'Legacy oracle files need `// @compat-file <id>` in the first lines.',
-      })
-    }
-    if (isParitySpecFile(file) && !hasFileMarker(scan)) {
-      issues.push({
-        file,
-        line: 1,
-        rule: 'parity-spec-unmarked',
-        message:
-          'Parity specs compare the legacy oracles with the schemas: add `// @compat-file <id>` in the first lines.',
       })
     }
     if (!file.startsWith(REGISTRY_INFRASTRUCTURE_DIRECTORY)) {

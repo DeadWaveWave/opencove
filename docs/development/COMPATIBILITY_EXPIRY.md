@@ -43,13 +43,13 @@
 - `// @compat <id>` 写在被覆盖的声明、语句、对象属性、展开项、类型成员或参数的**正上方一行**（之间可以夹 JSDoc / 注释，但不能有空行）；覆盖范围是下一个 AST 节点的完整范围。联合类型成员前的 `|` 不算节点，标记写在 `|` 所在行之上即可。
 - `/* @compat <id> */` 写在同一行、紧贴被覆盖的表达式之前（例如 `a ?? /* @compat <id> */ legacyValue`），只覆盖它后面的那个节点；用于只有一小段是兼容代码的行。标记写在 `&&`、`||`、`??` 链或条件表达式的开头时，只覆盖第一项（条件表达式覆盖其条件）。
 - **标记只能覆盖兼容部分。** 不要把标记放在仍然活着的函数或语句上；如果一段活代码里只有一个属性、一个参数或一个分支是兼容代码，把标记移到那一项上。
-- `// @compat-file <id>` 写在文件前 5 行内，覆盖整个文件。**只用于整个文件都是兼容代码的情况**（例如 `legacyManagedHookCleanup.ts`、`migrate.ts`、旧校验器 oracle）。检查脚本无法发现在这类文件里新加入的无关兼容代码，需要 reviewer 把关。
+- `// @compat-file <id>` 写在文件前 5 行内，覆盖整个文件。**只用于整个文件都是兼容代码的情况**（例如 `legacyManagedHookCleanup.ts`、`migrate.ts`）。检查脚本无法发现在这类文件里新加入的无关兼容代码，需要 reviewer 把关。
 - 类型锚点在编译期（`pnpm check`）生效：`defineLegacyOperation` 必须带 `compat: CompatId`；设置 `legacyNormalize` 时也必须带 `compat`；`compat` 必须是注册表里存在的 id（`CompatId` 来自 `src/shared/compat/compatId.ts`）。只有传给 `defineOperation` / `defineLegacyOperation` 的对象里的 `compat: '<id>'` 才算锚点：它算注册表条目的使用，并只覆盖 `compat` 属性、同一对象里的 `legacyNormalize` 属性，以及 `defineLegacyOperation` 这个调用名。任何其他对象里的 `compat` 属性只是普通属性，不覆盖任何信号。`compat` 不会进入运行时的 operation 对象（`defineOperation` 会去掉它）。`defineOperation.compat.spec.ts` 里的 `@ts-expect-error` 用例由 `pnpm check` 检查。
 - 不属于兼容代码但命中了关键词的地方，**改措辞**而不是加标记。
 
 ## 4. 检查什么
 
-`pnpm compat:check` 扫描 `src/**/*.{ts,tsx}`（非测试、非 `.d.ts`）、`tests/support/controlSurfaceLegacyOracles/` 和六个 `tests/unit/contexts/controlSurface.*Parity.spec.ts`（它们必须带 `@compat-file`，否则以 `parity-spec-unmarked` 失败），在以下情况失败，并给出文件、行号和 id：
+`pnpm compat:check` 扫描 `src/**/*.{ts,tsx}`（非测试、非 `.d.ts`），在以下情况失败，并给出文件、行号和 id：
 
 | 编号 | 规则名 | 含义 |
 | --- | --- | --- |
@@ -58,10 +58,9 @@
 | c | `stale-entry` | 注册表条目没有被任何标记或锚点使用 |
 | d | `missing-field` / `invalid-version` / `invalid-kind` / `invalid-expiry` / `invalid-id` | `reason`、`decidedIn` 缺失或为空，版本不合法，`kind` 或到期形式不合法 |
 | e | `feature-flag-unmarked` | `src/shared/featureFlags/` 下的文件没有 `@compat-file` |
-| f | `oracle-unmarked` | oracle 文件没有标记 |
-| g | ratchet | 未被标记覆盖的兼容信号超过 `scripts/compat-ratchet.json` 基线（也包括低于基线但没有更新基线） |
+| f | ratchet | 未被标记覆盖的兼容信号超过 `scripts/compat-ratchet.json` 基线（也包括低于基线但没有更新基线） |
 
-信号是匹配 `legacy`、`deprecated`、`backwards compat…`、`compat` / `compatibility`（作为词）的标识符或注释，`cove:m0:` 字符串，`clientFeatures.` 读取（`defineLegacyOperation` 和 `legacyNormalize` 本身含 `legacy`，因此也被计入）。import 语句不计。基线只会下降：某个文件的计数下降时，用 `node scripts/check-compat-expiry.mjs --update-ratchet` 在同一个改动里更新基线。`--update-ratchet` 按规则总数与合并基线（`git merge-base HEAD origin/main`）上的基线比较：任一规则总数上升或规则消失就拒绝写入，除非用 `--accept-rise <规则>` 点名并在 PR 描述的 `## 📈 Ratchet rises` 段落里给出理由（见 `DEVELOPMENT.md` 的“棘轮基线守卫”）；文件间移动或重命名但总数不变则允许。比较对象始终是合并基线上的文件，不是磁盘上的文件，所以删除或手改基线文件不会改变拒绝与否：基线文件在合并基线上不存在时，每条总数大于 0 的规则都是一次上升；合并基线上有文件时，删除后重新生成只要总数不超过合并基线就允许。扫描到 0 个文件时不会写入基线。信号列表是安全网而不是围墙：真正的保证来自类型锚点、目录规则（`featureFlags/`、oracle）和 review。设计上“加一行标记”比“改标识符绕开关键词”更便宜。
+信号是匹配 `legacy`、`deprecated`、`backwards compat…`、`compat` / `compatibility`（作为词）的标识符或注释，`cove:m0:` 字符串，`clientFeatures.` 读取（`defineLegacyOperation` 和 `legacyNormalize` 本身含 `legacy`，因此也被计入）。import 语句不计。基线只会下降：某个文件的计数下降时，用 `node scripts/check-compat-expiry.mjs --update-ratchet` 在同一个改动里更新基线。`--update-ratchet` 按规则总数与合并基线（`git merge-base HEAD origin/main`）上的基线比较：任一规则总数上升或规则消失就拒绝写入，除非用 `--accept-rise <规则>` 点名并在 PR 描述的 `## 📈 Ratchet rises` 段落里给出理由（见 `DEVELOPMENT.md` 的“棘轮基线守卫”）；文件间移动或重命名但总数不变则允许。比较对象始终是合并基线上的文件，不是磁盘上的文件，所以删除或手改基线文件不会改变拒绝与否：基线文件在合并基线上不存在时，每条总数大于 0 的规则都是一次上升；合并基线上有文件时，删除后重新生成只要总数不超过合并基线就允许。扫描到 0 个文件时不会写入基线。信号列表是安全网而不是围墙：真正的保证来自类型锚点、目录规则（`featureFlags/`）和 review。设计上“加一行标记”比“改标识符绕开关键词”更便宜。
 
 命名检查（`scripts/check-naming.mjs`）只在 `compat:check` 扫描的文件里跳过 `cove:m0:`，该前缀在这些文件里由本检查负责；在同一行写 `legacy` 不再能让它通过。其他文件（测试、e2e 等）里出现 `cove:m0:` 仍然是命名违规。
 
@@ -81,4 +80,4 @@
 2. 在代码里加 `@compat` / `@compat-file` 或 `compat:` 锚点。
 3. 新增 SQLite migration 或持久化格式兼容时，必须有 `user-data` 条目（见 `docs/architecture/PERSISTENCE.md`）。
 4. 续期：改 `until`（或在 owner 决定后提高 `floor`），同时更新 `reason` 与 `decidedIn`。
-5. 删除路径时，同时删除条目、所有标记，以及它独占的测试（例如 `control-surface-legacy-validation` 对应的 oracle 文件和 parity specs）；只删条目会因 (b) 失败，只删标记会因 (c) 失败。
+5. 删除路径时，同时删除条目、所有标记，以及它独占的测试；只删条目会因 (b) 失败，只删标记会因 (c) 失败。

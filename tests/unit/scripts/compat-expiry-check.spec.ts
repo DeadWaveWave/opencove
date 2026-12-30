@@ -217,27 +217,6 @@ describe('compat expiry check: registry rules', () => {
     expect(run(root).status).toBe(0)
   })
 
-  it('(f) requires a marker in every oracle file', () => {
-    const root = createFixture({
-      files: {
-        'src/feature.ts': '// @compat old-wire\nexport const a = 1\n',
-        'tests/support/controlSurfaceLegacyOracles/node.ts': 'export const oracle = 1\n',
-      },
-    })
-    const result = run(root)
-    expect(result.status).toBe(1)
-    expect(result.stderr).toContain(
-      'tests/support/controlSurfaceLegacyOracles/node.ts:1 [oracle-unmarked]',
-    )
-
-    writeRepositoryFile(
-      root,
-      'tests/support/controlSurfaceLegacyOracles/node.ts',
-      '// @compat-file old-wire\nexport const oracle = 1\n',
-    )
-    expect(run(root).status).toBe(0)
-  })
-
   it('ignores spec files, declaration files and other tests', () => {
     const root = createFixture({
       files: {
@@ -269,7 +248,7 @@ describe('compat expiry check: unmarked signals ratchet', () => {
     'src/signal.ts': body,
   })
 
-  it('(g) fails on unmarked signals above the baseline and names file and rule', () => {
+  it('(f) fails on unmarked signals above the baseline and names file and rule', () => {
     const root = createFixture({ files: signalFile('export const legacyShape = 1\n') })
     const result = run(root)
     expect(result.status).toBe(1)
@@ -289,7 +268,7 @@ describe('compat expiry check: unmarked signals ratchet', () => {
       'storage-prefix',
     ],
     ['clientFeatures read', 'export const on = ctx.clientFeatures?.flag\n', 'client-features'],
-  ])('(g) counts %s as a signal', (_name, body, rule) => {
+  ])('(f) counts %s as a signal', (_name, body, rule) => {
     const result = run(createFixture({ files: signalFile(body) }))
     expect(result.status).toBe(1)
     expect(result.stderr).toContain(`src/signal.ts [${rule}]`)
@@ -381,42 +360,6 @@ describe('compat expiry check: --report', () => {
 })
 
 describe('compat expiry check: scope and limits', () => {
-  it('requires a file marker on every Control Surface parity spec', () => {
-    const root = createFixture({
-      files: {
-        'src/feature.ts': '// @compat old-wire\nexport const a = 1\n',
-        'tests/unit/contexts/controlSurface.sampleParity.spec.ts': 'export const parity = 1\n',
-      },
-    })
-    const result = run(root)
-    expect(result.status).toBe(1)
-    expect(result.stderr).toContain(
-      'tests/unit/contexts/controlSurface.sampleParity.spec.ts:1 [parity-spec-unmarked]',
-    )
-
-    writeRepositoryFile(
-      root,
-      'tests/unit/contexts/controlSurface.sampleParity.spec.ts',
-      '// @compat-file old-wire\nexport const parity = 1\n',
-    )
-    expect(run(root).status).toBe(0)
-  })
-
-  it('keeps an entry alive only while a parity spec or oracle still uses it', () => {
-    const root = createFixture({
-      files: {
-        'tests/unit/contexts/controlSurface.sampleParity.spec.ts':
-          '// @compat-file old-wire\nexport const parity = 1\n',
-      },
-    })
-    expect(run(root).status).toBe(0)
-    rmSync(join(root, 'tests/unit/contexts/controlSurface.sampleParity.spec.ts'))
-    writeRepositoryFile(root, 'src/other.ts', 'export const a = 1\n')
-    const result = run(root)
-    expect(result.status).toBe(1)
-    expect(result.stderr).toContain('[stale-entry] (old-wire)')
-  })
-
   it('rejects an `until` more than three minor versions ahead of package.json', () => {
     const far = { 'old-wire': entry({ expires: { until: '0.9.0' } }) }
     const result = run(createFixture({ entries: far }))

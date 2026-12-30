@@ -7,13 +7,7 @@ import {
 } from '../../../src/shared/contracts/controlSurface/operations'
 import { registerOperation } from '../../../src/app/main/controlSurface/registerOperation'
 import type { ControlSurface } from '../../../src/app/main/controlSurface/controlSurface'
-import { normalizeCreatePayload } from '../../support/controlSurfaceLegacyOracles/node'
-import { normalizeLaunchAgentPayload } from '../../support/controlSurfaceLegacyOracles/session'
-import { normalizeWriteFileTextPayload } from '../../support/controlSurfaceLegacyOracles/filesystem'
-import { corpus } from '../../support/controlSurfaceLegacyOracles/corpus'
-import { nodeCreateOperation } from '../../../src/shared/contracts/controlSurface/operations/domains/node'
 import { sessionLaunchAgentOperation } from '../../../src/shared/contracts/controlSurface/operations/domains/session'
-import { filesystemWriteFileTextOperation } from '../../../src/shared/contracts/controlSurface/operations/domains/filesystem'
 
 it('has unique, complete metadata and strictly exportable wire schemas', () => {
   expect(new Set(CONTROL_SURFACE_OPERATIONS.map(op => op.id)).size).toBe(
@@ -55,50 +49,6 @@ const surface = {
     validators[id] = handler.validate
   },
 } as ControlSurface
-registerOperation(surface, nodeCreateOperation, {
-  handle: () => undefined,
-  defaultErrorCode: 'common.unexpected',
-})
-registerOperation(surface, sessionLaunchAgentOperation, {
-  handle: () => undefined,
-  defaultErrorCode: 'agent.launch_failed',
-})
-registerOperation(surface, filesystemWriteFileTextOperation, {
-  handle: () => undefined,
-  defaultErrorCode: 'common.unexpected',
-})
-const oracles: Record<string, (payload: unknown) => unknown> = {
-  'node.create': normalizeCreatePayload,
-  // The frozen oracle predates this opt-in field; legacy corpus inputs omit it.
-  'session.launchAgent': payload => ({
-    ...normalizeLaunchAgentPayload(payload),
-    codexReuseRunningAppServer: null,
-  }),
-  'filesystem.writeFileText': normalizeWriteFileTextPayload,
-}
-function attempt(parse: (payload: unknown) => unknown, payload: unknown) {
-  try {
-    return { ok: true, value: parse(payload) }
-  } catch {
-    return { ok: false }
-  }
-}
-for (const [id, cases] of Object.entries(corpus)) {
-  for (const [index, item] of cases.entries()) {
-    it(`${id} ${index}: ${item.name}`, () => {
-      if (id === 'node.create') {
-        const parsed = nodeCreateOperation.input.safeParse(item.payload)
-        expect(attempt(validators[id], item.payload)).toStrictEqual(
-          parsed.success ? attempt(oracles[id], parsed.data) : { ok: false },
-        )
-        return
-      }
-      expect(attempt(validators[id], item.payload)).toStrictEqual(
-        attempt(oracles[id], item.payload),
-      )
-    })
-  }
-}
 
 it('preserves invalid_input envelopes and never reports received values', async () => {
   const { createControlSurface } =
