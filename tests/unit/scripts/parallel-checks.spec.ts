@@ -66,6 +66,8 @@ describe('run-checks.mjs', () => {
         scripts: {
           good: `node -e "console.log('good output')"`,
           bad: `node -e "console.error('bad output'); process.exit(4)"`,
+          // Windows does not know this command, which has to fail as well.
+          killed: 'kill -9 $$',
         },
       }),
     )
@@ -88,6 +90,13 @@ describe('run-checks.mjs', () => {
     expect(result.output).toContain('bad output')
     expect(result.output).toContain('good output')
     expect(result.output).toMatch(/1 of 2 FAILED in .*: bad\n$/)
+  })
+
+  // What the system does to a check when the memory runs out: there is no exit code to read.
+  it('counts a check that was killed as failed', async () => {
+    const result = await run(['killed', 'good'])
+    expect(result.code).toBe(1)
+    expect(result.output).toMatch(/1 of 2 FAILED in .*: killed\n$/)
   })
 
   it('exits with 0 when every check passes and not with 0 when it was asked for nothing', async () => {
