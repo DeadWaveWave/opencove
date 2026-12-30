@@ -66,7 +66,8 @@ async function expectCompleteSequence(
   )
 }
 
-async function reserveFreePort(): Promise<number> {
+/** The app must bind a port the user chose, so the test holds one until the app asks for it. */
+async function holdFreePort(): Promise<{ port: number; release: () => Promise<void> }> {
   const server = createServer()
   await new Promise<void>((resolvePromise, rejectPromise) => {
     server.once('error', rejectPromise)
@@ -74,10 +75,14 @@ async function reserveFreePort(): Promise<number> {
   })
   const address = server.address()
   if (!address || typeof address === 'string') {
-    throw new Error('Failed to reserve a Web access test port')
+    throw new Error('Failed to hold a Web access test port')
   }
-  await new Promise<void>(resolvePromise => server.close(() => resolvePromise()))
-  return address.port
+  return {
+    port: address.port,
+    release: async () => {
+      await new Promise<void>(resolvePromise => server.close(() => resolvePromise()))
+    },
+  }
 }
 
 async function openWebSettings(page: Page): Promise<void> {
@@ -101,10 +106,14 @@ async function applyWebEnabled(page: Page, enabled: boolean): Promise<void> {
   await expect(page.locator('.terminal-node')).toHaveCount(2)
 }
 
-async function applyWebPort(page: Page, port: number): Promise<void> {
+async function applyWebPort(
+  page: Page,
+  { port, release }: Awaited<ReturnType<typeof holdFreePort>>,
+): Promise<void> {
   await openWebSettings(page)
   const input = page.locator('[data-testid="settings-experimental-worker-web-ui-port"]')
   await input.fill(String(port))
+  await release()
   await page.locator('[data-testid="settings-experimental-worker-web-ui-port-save"]').click()
   await expect
     .poll(
@@ -273,9 +282,10 @@ test('Web access settings preserve Worker, PTY, Renderer, xterm, history, and vi
     })
     const navigationBaseline = mainFrameNavigations
 
-    const requestedPort = await reserveFreePort()
     await applyWebEnabled(window, true)
-    await applyWebPort(window, requestedPort)
+    const requested = await holdFreePort()
+    const requestedPort = requested.port
+    await applyWebPort(window, requested)
     const occupiedServer = createServer()
     await new Promise<void>((resolvePromise, rejectPromise) => {
       occupiedServer.once('error', rejectPromise)

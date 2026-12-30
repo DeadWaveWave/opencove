@@ -1,6 +1,5 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { access } from 'node:fs/promises'
-import net from 'node:net'
 import path from 'node:path'
 import { expect, type Locator, type Page } from '@playwright/test'
 import { waitForControlSurfaceConnection } from './controlSurfaceConnection.helpers'
@@ -24,31 +23,6 @@ async function resolveElectronBinaryPath(): Promise<string> {
   }
 
   return candidate
-}
-
-export async function reserveLoopbackPort(): Promise<number> {
-  await new Promise(resolve => setTimeout(resolve, 0))
-  return await new Promise((resolve, reject) => {
-    const server = net.createServer()
-    server.on('error', reject)
-    server.listen(0, '127.0.0.1', () => {
-      const address = server.address()
-      if (!address || typeof address === 'string') {
-        server.close(() => reject(new Error('[e2e] Failed to reserve an ephemeral port.')))
-        return
-      }
-
-      const port = address.port
-      server.close(error => {
-        if (error) {
-          reject(error)
-          return
-        }
-
-        resolve(port)
-      })
-    })
-  })
 }
 
 export async function pathExists(targetPath: string): Promise<boolean> {
@@ -129,10 +103,13 @@ export interface RemoteWorkerHandle {
   port: number
 }
 
+/**
+ * The Worker always binds an ephemeral port and publishes it (`handle.port`). There is no port
+ * option: a port chosen by the test has to be free first, and anything can take it before the bind.
+ */
 export async function startRemoteWorker(options: {
   deploymentId?: string
   hostname: string
-  port: number
   token: string
   userDataDir: string
   homeDir: string
@@ -159,7 +136,7 @@ export async function startRemoteWorker(options: {
       '--hostname',
       options.hostname,
       '--port',
-      String(options.port),
+      '0',
       `--token=${options.token}`,
       '--user-data',
       options.userDataDir,
@@ -198,24 +175,20 @@ export async function startRemoteWorker(options: {
     return merged.trim().length > 0 ? merged : '[no remote worker logs captured]'
   }
 
-  let port = options.port
   try {
-    if (port === 0) {
-      const connection = await waitForControlSurfaceConnection(options.userDataDir)
-      port = Number(new URL(connection.endpoint).port)
-    }
+    const connection = await waitForControlSurfaceConnection(options.userDataDir)
+    const port = Number(new URL(connection.endpoint).port)
     await waitForControlSurfaceReady({
       hostname: options.hostname,
       port,
       token: options.token,
     })
+    return { child, logs, port }
   } catch (error) {
     await stopRemoteWorker(child)
     const message = error instanceof Error ? error.message : String(error)
     throw new Error(`${message}\nRemote Worker logs:\n${logs()}`, { cause: error })
   }
-
-  return { child, logs, port }
 }
 
 export async function stopRemoteWorker(child: ChildProcessWithoutNullStreams): Promise<void> {

@@ -12,7 +12,6 @@ import {
   openSettings,
   pathExists,
   pollFor,
-  reserveLoopbackPort,
   startRemoteWorker,
   stopRemoteWorker,
   switchSettingsPage,
@@ -47,7 +46,6 @@ test.describe('M6 - Remote mount worktree integration', () => {
 
   test('creates and archives worktrees via remote mount', async () => {
     const remoteToken = `m6-e2e-${randomUUID()}`
-    const remotePort = await reserveLoopbackPort()
     const remoteHost = '127.0.0.1'
 
     const remoteBaseDir = await mkdtemp(path.join(tmpdir(), 'opencove-e2e-m6-remote-worktree-'))
@@ -74,7 +72,6 @@ test.describe('M6 - Remote mount worktree integration', () => {
 
     const remoteWorker = await startRemoteWorker({
       hostname: remoteHost,
-      port: remotePort,
       token: remoteToken,
       userDataDir: remoteWorkerUserDataDir,
       homeDir: path.dirname(remoteRepoDir),
@@ -146,7 +143,7 @@ test.describe('M6 - Remote mount worktree integration', () => {
         .fill(remoteHost)
       await window
         .locator('[data-testid="settings-endpoints-register-port"]')
-        .fill(String(remotePort))
+        .fill(String(remoteWorker.port))
       await window.locator('[data-testid="settings-endpoints-register-token"]').fill(remoteToken)
       await window.locator('[data-testid="settings-endpoints-register-submit"]').click()
 

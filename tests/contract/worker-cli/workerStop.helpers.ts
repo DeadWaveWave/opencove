@@ -35,7 +35,6 @@ export async function startStopFixture(): Promise<StopFixture> {
   await mkdir(profile, { recursive: true })
   const worker = await startRemoteWorker({
     hostname: '127.0.0.1',
-    port: 0,
     token,
     userDataDir: profile,
     homeDir: join(root, 'home'),
@@ -87,7 +86,6 @@ export async function expectDisposed(fixture: StopFixture, exit: ExitObservation
 
   const next = await startRemoteWorker({
     hostname: '127.0.0.1',
-    port: 0,
     token: randomUUID(),
     userDataDir: profile,
     homeDir: join(fixture.root, 'home'),

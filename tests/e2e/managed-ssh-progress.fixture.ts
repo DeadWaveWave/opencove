@@ -121,7 +121,6 @@ export async function withManagedSshProgress(
         worker = await startRemoteWorker({
           deploymentId: endpointId,
           hostname: '127.0.0.1',
-          port: 0,
           token: secrets.tokensByCredentialRef[endpointId]!,
           userDataDir: path.join(root, 'worker'),
           homeDir: remoteHome,

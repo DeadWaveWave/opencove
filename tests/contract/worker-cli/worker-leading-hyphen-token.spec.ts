@@ -18,7 +18,6 @@ test('Worker authenticates an opaque bearer token that starts with hyphens', asy
   try {
     worker = await startRemoteWorker({
       hostname: '127.0.0.1',
-      port: 0,
       token,
       userDataDir,
       homeDir,

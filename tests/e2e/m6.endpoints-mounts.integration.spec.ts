@@ -24,7 +24,6 @@ import {
   pathExists,
   pollFor,
   pollForEndpointPing,
-  reserveLoopbackPort,
   startRemoteWorker,
   stopRemoteWorker,
   switchSettingsPage,
@@ -33,7 +32,6 @@ test.describe('M6 - Desktop endpoints/mounts integration', () => {
   test.setTimeout(180_000)
   test('registers endpoint, creates projects, and routes space/terminal/agent via remote mount', async () => {
     const remoteToken = `m6-e2e-${randomUUID()}`
-    const remotePort = await reserveLoopbackPort()
     const remoteHost = '127.0.0.1'
     const remoteBaseDir = await mkdtemp(path.join(tmpdir(), 'opencove-e2e-m6-remote-'))
     const remoteOnlyDir = path.join(remoteBaseDir, 'remote-only')
@@ -58,7 +56,6 @@ test.describe('M6 - Desktop endpoints/mounts integration', () => {
     const remoteWorkerHomeDir = remoteBaseDir
     const remoteWorker = await startRemoteWorker({
       hostname: remoteHost,
-      port: remotePort,
       token: remoteToken,
       userDataDir: remoteWorkerUserDataDir,
       homeDir: remoteWorkerHomeDir,
@@ -123,7 +120,7 @@ test.describe('M6 - Desktop endpoints/mounts integration', () => {
         .fill(remoteHost)
       await window
         .locator('[data-testid="settings-endpoints-register-port"]')
-        .fill(String(remotePort))
+        .fill(String(remoteWorker.port))
       await window.locator('[data-testid="settings-endpoints-register-token"]').fill(remoteToken)
       await window.locator('[data-testid="settings-endpoints-register-submit"]').click()
 
