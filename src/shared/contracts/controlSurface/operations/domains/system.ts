@@ -1,14 +1,9 @@
 import * as z from 'zod'
-import { normalizeSystemCapabilities, normalizeSystemPing } from '../systemHandlersNormalize'
-import { defineLegacyOperation, defineOperation } from '../defineOperation'
+import { defineOperation } from '../defineOperation'
+import { noInput, normalizeNoInput } from '../noInput'
 export const systemCapabilitiesOperation = defineOperation({
-  // @compat control-surface-legacy-validation
-  input: z
-    .unknown()
-    .describe(
-      'Legacy system.capabilities wire payload; normalization preserves the existing accept-domain.',
-    ),
-  normalize: normalizeSystemCapabilities,
+  input: noInput,
+  normalize: normalizeNoInput,
   errors: [],
   id: 'system.capabilities',
   kind: 'query',
@@ -16,8 +11,10 @@ export const systemCapabilitiesOperation = defineOperation({
   availability: 'always',
   summary: 'Get protocol features, build identity and runtime readiness',
 })
-export const systemHomeDirectoryOperation = defineLegacyOperation({
-  compat: 'control-surface-legacy-validation',
+export const systemHomeDirectoryOperation = defineOperation({
+  input: noInput,
+  normalize: normalizeNoInput,
+  errors: [],
   id: 'system.homeDirectory',
   kind: 'query',
   scope: 'read',
@@ -25,13 +22,8 @@ export const systemHomeDirectoryOperation = defineLegacyOperation({
   summary: 'Get the Worker home directory, hostname and platform',
 })
 export const systemPingOperation = defineOperation({
-  // @compat control-surface-legacy-validation
-  input: z
-    .unknown()
-    .describe(
-      'Legacy system.ping wire payload; normalization preserves the existing accept-domain.',
-    ),
-  normalize: normalizeSystemPing,
+  input: noInput,
+  normalize: normalizeNoInput,
   errors: [],
   id: 'system.ping',
   kind: 'query',

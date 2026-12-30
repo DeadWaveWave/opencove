@@ -1,11 +1,16 @@
 import { getPublicTerminalSpawnCommand } from '../../../../platform/terminal/publicTerminalSpawnCommand'
 import { registerOperation } from '../registerOperation'
 import {
+  sessionListOperation,
   sessionSnapshotOperation,
   sessionPresentationSnapshotOperation,
   sessionSpawnTerminalOperation,
 } from '@shared/contracts/controlSurface/operations/domains/session'
-import { ptySpawnOperation } from '@shared/contracts/controlSurface/operations/domains/pty'
+import {
+  ptyDebugCrashHostOperation,
+  ptyListProfilesOperation,
+  ptySpawnOperation,
+} from '@shared/contracts/controlSurface/operations/domains/pty'
 import process from 'node:process'
 import { registerSessionInputHandlers } from './sessionInputHandlers'
 import { resolveDefaultShell } from '../../../../platform/process/pty/defaultShell'
@@ -69,9 +74,7 @@ export function registerSessionStreamingHandlers(
   },
 ): void {
   registerSessionInputHandlers(controlSurface, deps)
-  controlSurface.register('session.list', {
-    kind: 'query',
-    validate: payload => payload ?? null,
+  registerOperation(controlSurface, sessionListOperation, {
     handle: (): ListSessionsResult => deps.ptyStreamHub.listSessions(),
     defaultErrorCode: 'common.unexpected',
   })
@@ -250,9 +253,7 @@ export function registerSessionStreamingHandlers(
     defaultErrorCode: 'terminal.spawn_failed',
   })
 
-  controlSurface.register('pty.listProfiles', {
-    kind: 'query',
-    validate: payload => payload ?? null,
+  registerOperation(controlSurface, ptyListProfilesOperation, {
     handle: async (): Promise<ListTerminalProfilesResult> =>
       deps.ptyRuntime.listProfiles
         ? await deps.ptyRuntime.listProfiles()
@@ -329,9 +330,7 @@ export function registerSessionStreamingHandlers(
   })
 
   if (deps.ptyRuntime.debugCrashHost) {
-    controlSurface.register('pty.debugCrashHost', {
-      kind: 'command',
-      validate: payload => payload ?? null,
+    registerOperation(controlSurface, ptyDebugCrashHostOperation, {
       handle: async () => {
         const sessionIds = deps.ptyStreamHub
           .listSessions()

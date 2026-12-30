@@ -4,17 +4,12 @@ import { agentRunStateSchema } from '../../../dto/agentRunStateSchema'
 import { normalizeListSessionsPayload } from '../agentCatalogNormalize'
 import { defineOperation } from '../defineOperation'
 export const agentListSessionsOperation = defineOperation({
-  input: z.union([
-    z.looseObject({
-      provider: z.string().describe('Agent provider id'),
-      cwd: z.string().describe('Approved absolute workspace path'),
-      limit: z.number().nullish().describe('Positive result limit, capped at 100'),
-    }),
-    z.array(z.unknown()),
-  ]),
+  input: z.looseObject({
+    provider: z.string().describe('Agent provider id'),
+    cwd: z.string().describe('Approved absolute workspace path'),
+    limit: z.number().nullish().describe('Positive result limit, capped at 100'),
+  }),
   normalize: normalizeListSessionsPayload,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeListSessionsPayload,
   errors: [],
   id: 'agent.listSessions',
   kind: 'query',

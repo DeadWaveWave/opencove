@@ -1,17 +1,22 @@
 import { normalizePtySpawnPayload } from '../sessionStreamingNormalize'
 import * as z from 'zod'
 import { normalizePtySpawnInMount } from '../ptyMountHandlersNormalize'
-import { defineLegacyOperation, defineOperation } from '../defineOperation'
-export const ptyDebugCrashHostOperation = defineLegacyOperation({
-  compat: 'control-surface-legacy-validation',
+import { defineOperation } from '../defineOperation'
+import { noInput, normalizeNoInput } from '../noInput'
+export const ptyDebugCrashHostOperation = defineOperation({
+  input: noInput,
+  normalize: normalizeNoInput,
+  errors: [],
   id: 'pty.debugCrashHost',
   kind: 'command',
   scope: 'admin',
   availability: 'debug',
   summary: 'Crash the PTY host and terminate its sessions (debug only)',
 })
-export const ptyListProfilesOperation = defineLegacyOperation({
-  compat: 'control-surface-legacy-validation',
+export const ptyListProfilesOperation = defineOperation({
+  input: noInput,
+  normalize: normalizeNoInput,
+  errors: [],
   id: 'pty.listProfiles',
   kind: 'query',
   scope: 'read',
@@ -54,8 +59,6 @@ export const ptySpawnOperation = defineOperation({
       .describe('Positive row count, rounded down; invalid values use the operation default'),
   }),
   normalize: normalizePtySpawnPayload,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizePtySpawnPayload,
   errors: ['terminal.spawn_failed', 'terminal.runtime_not_ready'],
   id: 'pty.spawn',
   kind: 'command',
@@ -76,8 +79,6 @@ export const ptySpawnInMountOperation = defineOperation({
     env: z.unknown().optional(),
   }),
   normalize: normalizePtySpawnInMount,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizePtySpawnInMount,
   errors: ['worker.unavailable', 'terminal.spawn_failed', 'terminal.runtime_not_ready'],
   id: 'pty.spawnInMount',
   kind: 'command',
