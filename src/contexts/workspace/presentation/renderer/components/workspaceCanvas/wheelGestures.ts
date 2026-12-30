@@ -1,3 +1,4 @@
+import type { Viewport } from '@xyflow/react'
 import {
   classifyCurrentWheelInputMode,
   inferCanvasInputModalityFromWheel,
@@ -6,7 +7,7 @@ import {
   type DetectedCanvasInputMode,
   type WheelInputSample,
 } from '../../utils/inputModality'
-import { TRACKPAD_GESTURE_LOCK_GAP_MS } from './constants'
+import { TRACKPAD_GESTURE_LOCK_GAP_MS, TRACKPAD_PAN_SCROLL_SPEED } from './constants'
 import type {
   TrackpadGestureAction,
   TrackpadGestureLockState,
@@ -186,5 +187,17 @@ export function resolveCanvasWheelGesture({
     nextDetectedCanvasInputMode,
     nextInputModalityState,
     nextTrackpadGestureLock,
+  }
+}
+
+/**
+ * The viewport after a wheel pan. Its offset is in screen pixels, so the zoom is no part of the
+ * distance: the same swipe moves the canvas equally far on the screen at every zoom.
+ */
+export function panViewportByWheel(viewport: Viewport, deltaX: number, deltaY: number): Viewport {
+  return {
+    ...viewport,
+    x: viewport.x - deltaX * TRACKPAD_PAN_SCROLL_SPEED,
+    y: viewport.y - deltaY * TRACKPAD_PAN_SCROLL_SPEED,
   }
 }

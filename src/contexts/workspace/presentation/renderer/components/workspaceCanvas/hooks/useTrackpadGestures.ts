@@ -20,13 +20,12 @@ import {
   MAX_CANVAS_ZOOM,
   MIN_CANVAS_ZOOM,
   TRACKPAD_GESTURE_LOCK_GAP_MS,
-  TRACKPAD_PAN_SCROLL_SPEED,
   VIEWPORT_INTERACTION_SETTLE_MS,
 } from '../constants'
 import { writeViewportInteractionActive } from '../../terminalNode/reactFlowState'
 import { clampNumber, resolveWheelTarget } from '../helpers'
 import type { TrackpadGestureLockState } from '../types'
-import { resolveCanvasWheelGesture } from '../wheelGestures'
+import { panViewportByWheel, resolveCanvasWheelGesture } from '../wheelGestures'
 import {
   isMacLikePlatform,
   resolveCanvasWheelGestureCaptureActive,
@@ -199,13 +198,7 @@ export function useWorkspaceCanvasTrackpadGestures({
           deltaY = 0
         }
 
-        const nextViewport = {
-          x: currentViewport.x - (deltaX / currentViewport.zoom) * TRACKPAD_PAN_SCROLL_SPEED,
-          y: currentViewport.y - (deltaY / currentViewport.zoom) * TRACKPAD_PAN_SCROLL_SPEED,
-          zoom: currentViewport.zoom,
-        }
-
-        reactFlow.setViewport(nextViewport, { duration: 0 })
+        reactFlow.setViewport(panViewportByWheel(currentViewport, deltaX, deltaY), { duration: 0 })
         return
       }
 

@@ -7,9 +7,11 @@ import {
 import {
   MAX_CANVAS_ZOOM,
   MIN_CANVAS_ZOOM,
-  TRACKPAD_PAN_SCROLL_SPEED,
 } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/constants'
-import { resolveCanvasWheelGesture } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/wheelGestures'
+import {
+  panViewportByWheel,
+  resolveCanvasWheelGesture,
+} from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/wheelGestures'
 import type { TrackpadGestureLockState } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/types'
 import {
   createCanvasInputModalityState,
@@ -183,12 +185,7 @@ export function useSpaceArchiveReplayWheelGestures({
           deltaY = 0
         }
 
-        const nextViewport = {
-          x: currentViewport.x - (deltaX / currentViewport.zoom) * TRACKPAD_PAN_SCROLL_SPEED,
-          y: currentViewport.y - (deltaY / currentViewport.zoom) * TRACKPAD_PAN_SCROLL_SPEED,
-          zoom: currentViewport.zoom,
-        }
-
+        const nextViewport = panViewportByWheel(currentViewport, deltaX, deltaY)
         viewportRef.current = nextViewport
         reactFlow.setViewport(nextViewport, { duration: 0 })
         return

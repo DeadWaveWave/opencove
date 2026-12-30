@@ -523,9 +523,9 @@ describe('useWorkspaceCanvasTrackpadGestures', () => {
       expect(mounted.camera()).toEqual({ x: 120 - 100 * 1.5, y: 50 - 50 * 1.5, zoom: 1.5 })
     })
 
-    // consecutive events of different kinds chain too; a pan divides its delta
-    // by the zoom the previous zoom event left in React Flow's store.
-    it('pans after a zoom by the zoom React Flow shows', () => {
+    // consecutive events of different kinds chain too: a pan starts where the zoom event before it
+    // left React Flow's camera, and keeps that zoom.
+    it('pans after a zoom from the camera React Flow shows', () => {
       const mounted = mountGestures()
 
       mounted.wheel(mounted.canvas, { deltaY: -50, ctrlKey: true, timeStamp: 100 })
@@ -533,7 +533,16 @@ describe('useWorkspaceCanvasTrackpadGestures', () => {
       mounted.wheel(mounted.canvas, { deltaX: 100, timeStamp: 400 })
 
       expect(zoomed.zoom).not.toBe(1)
-      expect(mounted.camera().x).toBeCloseTo(zoomed.x - 50 / zoomed.zoom, 6)
+      expect(mounted.camera()).toEqual({ ...zoomed, x: zoomed.x - 50 })
+    })
+
+    it.each([0.5, 1, 2])('moves the canvas equally far on the screen at zoom %s', zoom => {
+      const mounted = mountGestures()
+      mounted.moveCamera({ x: 0, y: 0, zoom })
+
+      mounted.wheel(mounted.canvas, { deltaX: 100, deltaY: 40 })
+
+      expect(mounted.camera()).toEqual({ x: -50, y: -20, zoom })
     })
   })
 })
