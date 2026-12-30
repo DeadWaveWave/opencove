@@ -106,8 +106,8 @@ describe('type check of the tests', () => {
 
   it('reads every test of the repository, the type tests included', () => {
     const root = resolve(import.meta.dirname, '../../..')
-    const { config } = ts.readConfigFile(join(root, 'tsconfig.tests.json'), ts.sys.readFile)
-    const project = ts.parseJsonConfigFileContent(config, ts.sys, root)
+    const { config } = ts.readConfigFile(join(root, 'tests/tsconfig.json'), ts.sys.readFile)
+    const project = ts.parseJsonConfigFileContent(config, ts.sys, join(root, 'tests'))
     const included = new Set(project.fileNames)
     const tests = listRepositoryFiles(root)
       .filter(file => /^tests\/.*\.tsx?$|\.spec\.tsx?$/.test(file))

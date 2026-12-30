@@ -115,8 +115,6 @@
     "tests/contract/worker-cli/cli.space-create-near.spec.ts": 1,
     "tests/contract/worker-cli/cli.space-geometry.spec.ts": 3,
     "tests/contract/worker-cli/playwright.config.ts": 1,
-    "tests/e2e-web-canvas/terminalWebglAddon.contract.spec.ts": 3,
-    "tests/e2e-web-canvas/terminalWebglAddon.helpers.ts": 1,
     "tests/e2e-web-canvas/workerWebCanvas.add-project.spec.ts": 2,
     "tests/e2e-web-canvas/workerWebCanvas.terminal-auto-calibration.spec.ts": 7,
     "tests/e2e/add-project-wizard.inline-endpoint.spec.ts": 2,

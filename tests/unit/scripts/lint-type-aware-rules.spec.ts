@@ -12,7 +12,6 @@ const projectFiles = [
   'tsconfig.json',
   'tsconfig.node.json',
   'tsconfig.web.json',
-  'tsconfig.tests.json',
   'tests/tsconfig.json',
 ]
 

@@ -1,12 +1,30 @@
 {
-  // For the type-aware rules of `pnpm lint` and for editors: without a project of its own a test
-  // file cannot resolve `@shared/...`, and an unresolved type is `any`, about which a rule says
-  // nothing. Not part of `pnpm check`; the files that are, are listed in ../tsconfig.tests.json.
+  // Every test, also the ones beside their source. Used by `pnpm test-types:check`, by the
+  // type-aware rules of `pnpm lint`, which see an unresolved `@shared/...` type as `any`, and by
+  // editors.
   "extends": "../tsconfig.web.json",
-  "include": ["../src/app/renderer/env.d.ts", "**/*"],
+  "include": [
+    "../src/app/renderer/env.d.ts",
+    "**/*",
+    "../src/**/*.spec.ts",
+    "../src/**/*.spec.tsx",
+    "../harness/**/*.spec.ts"
+  ],
   "compilerOptions": {
     "composite": false,
+    "incremental": true,
+    "rootDir": "..",
     "noEmit": true,
-    "types": ["node"]
+    "tsBuildInfoFile": "../node_modules/.cache/opencove/test-types.tsbuildinfo",
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
+    "types": ["node", "vitest/globals"],
+    "paths": {
+      "@/*": ["../src/*"],
+      "@app/*": ["../src/app/*"],
+      "@contexts/*": ["../src/contexts/*"],
+      "@platform/*": ["../src/platform/*"],
+      "@shared/*": ["../src/shared/*"]
+    }
   }
 }

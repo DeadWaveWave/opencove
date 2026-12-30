@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Type-checks every test (`tsconfig.tests.json`) and compares the errors per file with
+// Type-checks every test (`tests/tsconfig.json`) and compares the errors per file with
 // `scripts/test-types-ratchet.json`. A file that is not listed there must have none.
 //
 //   pnpm test-types:check    fails when a count differs from the baseline
@@ -22,7 +22,7 @@ import {
 } from './lib/test-types.mjs'
 
 const DEFAULT_REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const PROJECT = 'tsconfig.tests.json'
+const PROJECT = 'tests/tsconfig.json'
 const UPDATE_FLAG = '--update-ratchet'
 
 const isTestFile = file => file.startsWith('tests/') || /\.spec\.tsx?$/.test(file)
