@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { expandChecks } from '../../../scripts/lib/parallel-checks.mjs'
 
 const rootDir = resolve(import.meta.dirname, '../../..')
 
@@ -22,12 +23,34 @@ describe('repository checks wiring', () => {
     expect(workflow).toMatch(/on:\n {2}push:\n {4}branches: \[main\]\n {2}pull_request:/)
   })
 
-  it('starts `verify:checks` with `pnpm verify:repo` and leaves no husky or lint-staged setup', async () => {
+  it('runs every repository check and leaves no husky or lint-staged setup', async () => {
     const pkg = JSON.parse(await readFile(resolve(rootDir, 'package.json'), 'utf8'))
+    const checksOf = (script: string) =>
+      expandChecks(pkg.scripts, [script])
+        .map(check => check.name)
+        .toSorted()
 
-    expect(pkg.scripts['verify:checks'].startsWith('pnpm verify:repo && ')).toBe(true)
-    expect(pkg.scripts['verify:repo']).toBe(
-      'pnpm line-check && pnpm naming-check && pnpm ui:style-check && pnpm arch:check && pnpm deadcode:check && pnpm compat:check && pnpm test-gates:check',
+    const repositoryChecks = [
+      'arch:check',
+      'compat:check',
+      'deadcode:check',
+      'line-check',
+      'naming-check',
+      'test-gates:check',
+      'ui:style-check',
+    ]
+    expect(checksOf('verify:repo')).toEqual(repositoryChecks)
+    expect(pkg.scripts['verify:checks'].startsWith('pnpm lint:fix && ')).toBe(true)
+    pkg.scripts['verify:checks'] = pkg.scripts['verify:checks'].slice('pnpm lint:fix && '.length)
+    expect(checksOf('verify:checks')).toEqual(
+      [
+        ...repositoryChecks,
+        'check',
+        'e2e:budget:staged',
+        'format-check:staged',
+        'lint',
+        'secret-check:staged',
+      ].toSorted(),
     )
     expect(pkg.scripts['compat:check']).toBe('node scripts/check-compat-expiry.mjs')
     expect(pkg.scripts['line-check']).toBe('node scripts/check-max-lines.mjs')

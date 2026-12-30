@@ -75,6 +75,8 @@ describe('TypeScript suppression comments', () => {
     // not only on errors, so a new warning cannot pass the gate or CI unread.
     expect(pkg.scripts['lint:fix']).toBe('oxlint --fix .')
     expect(pkg.scripts.lint).toBe('oxlint --type-aware --max-warnings=0 .')
-    expect(pkg.scripts['verify:checks']).toContain(' && pnpm lint:fix && pnpm lint && ')
+    expect(pkg.scripts['verify:checks']).toMatch(
+      /^pnpm lint:fix && node scripts\/run-checks\.mjs (?:\S+ )*lint(?: |$)/,
+    )
   })
 })

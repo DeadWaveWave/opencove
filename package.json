@@ -135,13 +135,14 @@
     "release:major": "node scripts/prepare-release.mjs major",
     "release:version": "node scripts/prepare-release.mjs",
     "pre-commit": "pnpm verify:quick",
-    "verify:repo": "pnpm line-check && pnpm naming-check && pnpm ui:style-check && pnpm arch:check && pnpm deadcode:check && pnpm compat:check && pnpm test-gates:check",
-    "verify:checks": "pnpm verify:repo && pnpm secret-check:staged && node scripts/check-e2e-budget.mjs --staged && pnpm lint:fix && pnpm lint && pnpm format-check:staged && pnpm check",
+    "verify:repo": "node scripts/run-checks.mjs arch:check deadcode:check compat:check test-gates:check ui:style-check naming-check line-check",
+    "verify:checks": "pnpm lint:fix && node scripts/run-checks.mjs check lint verify:repo secret-check:staged e2e:budget:staged format-check:staged",
     "impact": "node scripts/impact.mjs",
     "impact:index": "node scripts/impact-index.mjs",
     "verify:quick": "pnpm verify:checks && pnpm test:staged && pnpm test:terminal-recovery:native && pnpm test:e2e:pre-commit && pnpm impact --staged --brief",
     "verify:full": "pnpm verify:checks && pnpm test --run && pnpm test:terminal-recovery:native && pnpm test:e2e:pre-commit --full",
     "e2e:budget": "node scripts/check-e2e-budget.mjs",
+    "e2e:budget:staged": "node scripts/check-e2e-budget.mjs --staged",
     "e2e:budget:update": "node scripts/check-e2e-budget.mjs --update"
   },
   "dependencies": {
