@@ -76,6 +76,7 @@ async function resolveSingleTarget(
     ...(source.mountId ? { mountId: source.mountId } : {}),
     ...(source.endpointId ? { endpointId: source.endpointId } : {}),
   }
+  const isLocalSource = (source.endpointId ?? 'local') === 'local'
   let entry: TerminalLinkStatResult
   try {
     entry = await stat(reference)
@@ -84,7 +85,7 @@ async function resolveSingleTarget(
       'reason' in entry &&
       entry.reason === 'outside_mount' &&
       reference.mountId &&
-      (source.endpointId ?? 'local') === 'local'
+      isLocalSource
     ) {
       reference = { uri: reference.uri, endpointId: 'local' }
       entry = await stat(reference)
@@ -108,6 +109,9 @@ async function resolveSingleTarget(
     uri: entry.uri ?? reference.uri,
     kind: entry.kind,
     path: prepared.path,
+  }
+  if (isLocalSource && reference.mountId && target.uri !== reference.uri) {
+    target.unmountedUri = reference.uri
   }
   for (const key of ['line', 'column', 'lineEnd', 'columnEnd'] as const) {
     const value = input[key]
