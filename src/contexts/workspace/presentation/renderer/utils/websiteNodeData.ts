@@ -1,5 +1,6 @@
 import type { BrowserMode, WebsiteWindowSessionMode } from '@shared/contracts/dto'
-import type { NodeFrame, WebsiteNodeData } from '../types'
+import { normalizeNodeFrame } from '@shared/sync/durableFields'
+import type { WebsiteNodeData } from '../types'
 
 export function resolveDefaultBrowserMode(): BrowserMode {
   return typeof window !== 'undefined' &&
@@ -31,41 +32,6 @@ export function createWebsiteNodeData(
         ? 'iframe'
         : (input.browserMode ?? resolveDefaultBrowserMode()),
     isFullscreen: input.isFullscreen === true,
-    previousFrame: normalizeWebsiteNodeFrame(input.previousFrame),
-  }
-}
-
-export function normalizeWebsiteNodeFrame(value: unknown): NodeFrame | null {
-  if (!value || typeof value !== 'object') {
-    return null
-  }
-
-  const record = value as Record<string, unknown>
-  const position = record.position
-  const size = record.size
-  if (!position || typeof position !== 'object' || !size || typeof size !== 'object') {
-    return null
-  }
-
-  const positionRecord = position as Record<string, unknown>
-  const sizeRecord = size as Record<string, unknown>
-  if (
-    typeof positionRecord.x !== 'number' ||
-    !Number.isFinite(positionRecord.x) ||
-    typeof positionRecord.y !== 'number' ||
-    !Number.isFinite(positionRecord.y) ||
-    typeof sizeRecord.width !== 'number' ||
-    !Number.isFinite(sizeRecord.width) ||
-    typeof sizeRecord.height !== 'number' ||
-    !Number.isFinite(sizeRecord.height) ||
-    sizeRecord.width <= 0 ||
-    sizeRecord.height <= 0
-  ) {
-    return null
-  }
-
-  return {
-    position: { x: positionRecord.x, y: positionRecord.y },
-    size: { width: sizeRecord.width, height: sizeRecord.height },
+    previousFrame: normalizeNodeFrame(input.previousFrame),
   }
 }

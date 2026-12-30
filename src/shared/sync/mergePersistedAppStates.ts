@@ -19,25 +19,6 @@ export type MergeSettings<TSettings extends object> = (
   ancestor: TSettings | null,
 ) => TSettings
 
-// Preserve the former comparators' null/absent and trimmed task-link semantics.
-function canonicalNode(node: PersistedTerminalNode): PersistedTerminalNode {
-  return {
-    ...node,
-    workerBinding: node.workerBinding ?? null,
-    sidebarSortOrder: node.sidebarSortOrder ?? undefined,
-    task:
-      node.kind === 'task' && node.task && 'requirement' in node.task
-        ? {
-            ...node.task,
-            linkedAgentNodeId:
-              'linkedAgentNodeId' in node.task && typeof node.task.linkedAgentNodeId === 'string'
-                ? node.task.linkedAgentNodeId.trim() || null
-                : null,
-          }
-        : node.task,
-  }
-}
-
 function mergeNodes(
   baseNodes: PersistedTerminalNode[],
   localNodes: PersistedTerminalNode[],
@@ -63,13 +44,7 @@ function mergeNodes(
     }
 
     const snapshotNode = snapshotById.get(baseNode.id)
-    merged.push(
-      mergePersistedNode(
-        canonicalNode(baseNode),
-        canonicalNode(localNode),
-        snapshotNode ? canonicalNode(snapshotNode) : null,
-      ),
-    )
+    merged.push(mergePersistedNode(baseNode, localNode, snapshotNode ?? null))
     seen.add(baseNode.id)
   }
 
@@ -86,16 +61,6 @@ function mergeNodes(
   }
 
   return merged
-}
-
-function canonicalSpace(space: WorkspaceSpaceState): WorkspaceSpaceState {
-  return {
-    ...space,
-    boundary: space.boundary ?? null,
-    parentSpaceId: space.parentSpaceId ?? null,
-    sortOrder: space.sortOrder ?? 0,
-    pinned: space.pinned === true,
-  }
 }
 
 function mergeSpaces(options: {
@@ -279,11 +244,7 @@ function mergeSpaces(options: {
     mergedSpaces.push(
       snapshotSpace
         ? {
-            ...mergeValue(
-              canonicalSpace(baseSpace),
-              canonicalSpace(localSpace),
-              canonicalSpace(snapshotSpace),
-            ),
+            ...mergeValue(baseSpace, localSpace, snapshotSpace),
             nodeIds,
           }
         : mergedSpace,

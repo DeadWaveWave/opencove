@@ -450,7 +450,6 @@
     "src/contexts/workspace/presentation/renderer/utils/canvasCollapseArrange.snapshot.ts": 1,
     "src/contexts/workspace/presentation/renderer/utils/canvasCollapseArrange.ts": 1,
     "src/contexts/workspace/presentation/renderer/utils/persistence/drain.ts": 1,
-    "src/contexts/workspace/presentation/renderer/utils/persistence/normalize.ts": 1,
     "src/contexts/workspace/presentation/renderer/utils/persistence/publicationState.ts": 1,
     "src/contexts/workspace/presentation/renderer/utils/persistence/read.ts": 1,
     "src/contexts/workspace/presentation/renderer/utils/persistence/reconcilePublication.ts": 1,
@@ -520,13 +519,13 @@
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useWorkspaceAgentLaunch.shared.ts": 1,
     "src/contexts/workspace/presentation/renderer/utils/managedClaudeLifecycle.ts": 3,
     "src/contexts/workspace/presentation/renderer/utils/managedClaudeWorkerSupport.ts": 1,
-    "src/contexts/workspace/presentation/renderer/utils/persistence/ensureAgentNodeData.ts": 1,
     "src/contexts/worktree/infrastructure/git/WorktreeNameSuggestionCommandFactory.ts": 1,
     "src/platform/process/ptyHost/protocol.ts": 1,
     "src/shared/diagnostics/agentLaunchRuntimeDiagnostics.ts": 2,
     "src/shared/runtime/agentForegroundRecognition.ts": 1,
     "src/shared/runtime/terminalAgentActivity.ts": 1,
     "src/shared/runtime/terminalSessionMetadataProjection.ts": 1,
+    "src/shared/sync/durableNodePayload.ts": 1,
     "src/shared/sync/managedClaudeResumeIdentity.ts": 1
   },
   "architecture.variantLiteralDecision.nodeKind": {
@@ -637,8 +636,7 @@
     "src/contexts/workspace/presentation/renderer/utils/agentSessionTitleSync.ts": 1,
     "src/contexts/workspace/presentation/renderer/utils/agentTitle.ts": 3,
     "src/contexts/workspace/presentation/renderer/utils/nodeTransform.ts": 20,
-    "src/contexts/workspace/presentation/renderer/utils/persistence/ensure.ts": 15,
-    "src/contexts/workspace/presentation/renderer/utils/persistence/ensureSpaceArchiveRecord.ts": 5,
+    "src/contexts/workspace/presentation/renderer/utils/persistence/ensure.ts": 2,
     "src/contexts/workspace/presentation/renderer/utils/persistence/read.ts": 2,
     "src/contexts/workspace/presentation/renderer/utils/persistence/toPersistedState.ts": 9,
     "src/contexts/workspace/presentation/renderer/utils/spaceArchiveRecords.ts": 5,
@@ -651,8 +649,8 @@
     "src/shared/contracts/controlSurface/operations/nodeNormalize.ts": 1,
     "src/shared/errors/agentSpawnError.ts": 1,
     "src/shared/runtime/terminalSessionMetadataProjection.ts": 1,
-    "src/shared/sync/mergePersistedAppStates.ts": 1,
-    "src/shared/sync/normalizePersistedAppStateForMerge.ts": 7,
+    "src/shared/sync/durableNode.ts": 4,
+    "src/shared/sync/durableNodePayload.ts": 1,
     "src/shared/sync/persistedAppStateStorage.ts": 1,
     "src/shared/sync/persistedNodeValidation.ts": 2
   },
@@ -661,8 +659,7 @@
     "src/contexts/workspace/domain/workspaceArrange/workspaceArrange.ordering.ts": 1,
     "src/contexts/workspace/domain/workspaceArrange/workspaceArrange.semantic.ts": 1,
     "src/contexts/workspace/presentation/renderer/utils/spaceArchiveRecords.ts": 1,
-    "src/contexts/worktree/presentation/renderer/windows/spaceWorktreeWindowState.ts": 1,
-    "src/shared/sync/normalizePersistedAppStateForMerge.ts": 1
+    "src/contexts/worktree/presentation/renderer/windows/spaceWorktreeWindowState.ts": 1
   },
   "architecture.windowOpenCoveApiBoundary": {
     "src/app/renderer/bootstrap/renderApp.tsx": 1,

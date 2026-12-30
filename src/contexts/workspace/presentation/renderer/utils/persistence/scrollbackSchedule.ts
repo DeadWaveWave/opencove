@@ -1,7 +1,7 @@
 import type { PersistWriteResult } from './types'
 import { createAppErrorDescriptor } from '@shared/errors/appError'
 import { getPersistencePort } from './port'
-import { normalizeScrollback } from './normalize'
+import { normalizeScrollback } from '@shared/sync/durableFields'
 
 type ScrollbackWriteTarget = 'terminal' | 'agent-placeholder'
 

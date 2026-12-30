@@ -1,16 +1,33 @@
-import { normalizeManagedClaudeResumeBindingOwnership } from './managedClaudeResumeProjection'
 import type { ManagedClaudeResumeBindingOwnership } from '../contracts/managedClaudeLaunch'
-export const MAX_PERSISTED_SCROLLBACK_CHARS = 400_000
 import type { LabelColor, NodeLabelColorOverride } from '../types/labelColor'
 import { normalizeLabelColor, normalizeNodeLabelColorOverride } from '../types/labelColor'
 import { normalizeProjectIconId, type ProjectIconId } from '../types/projectIcon'
 import { normalizeSpaceBoundary, type SpaceBoundary } from '../types/spaceBoundary'
 import { normalizeNodeWorkerBinding, type NodeWorkerBinding } from '../types/nodeWorkerBinding'
+import {
+  normalizeEnvironmentVariables,
+  normalizeOptionalSortOrder,
+  normalizeOptionalString,
+  normalizeScrollback,
+  normalizeStringList,
+  normalizeTerminalGeometry,
+  type NormalizedTerminalGeometry,
+} from './durableFields'
+import {
+  MAX_PULL_REQUEST_BASE_BRANCHES,
+  MAX_SPACE_ARCHIVE_RECORDS,
+  normalizeSpaceSortOrder,
+} from './durableWorkspace'
+import { normalizeManagedClaudeResumeBindingOwnership } from './managedClaudeResumeProjection'
+import { isRecord } from './persistedStateValidationPrimitives'
+export { normalizeScrollback, normalizeTerminalGeometry } from './durableFields'
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value)
-}
-
+/**
+ * What the Worker stores. It guarantees the columns (types, ids, limits) with the shared field rules,
+ * and keeps the JSON payloads of nodes and archives as they came: a client of another release may
+ * have written fields this one does not know. Their durable form is decided where they are read
+ * (`durableWorkspace.ts`), and storing a document must not change it.
+ */
 function normalizeFiniteNumber(value: unknown, fallback: number): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : fallback
 }
@@ -19,75 +36,12 @@ function normalizeString(value: unknown, fallback = ''): string {
   return typeof value === 'string' ? value : fallback
 }
 
-function normalizeOptionalString(value: unknown): string | null {
-  if (typeof value !== 'string') {
-    return null
-  }
-
-  const trimmed = value.trim()
-  return trimmed.length > 0 ? trimmed : null
-}
-
 function normalizeNullableString(value: unknown): string | null {
-  return value === null ? null : typeof value === 'string' ? value : null
-}
-
-function normalizeOptionalSortOrder(value: unknown): number | null {
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    return null
-  }
-
-  return Math.max(0, Math.floor(value))
+  return typeof value === 'string' ? value : null
 }
 
 function normalizeBoolean(value: unknown, fallback: boolean): boolean {
   return typeof value === 'boolean' ? value : fallback
-}
-
-export function normalizeScrollback(value: unknown): string | null {
-  if (typeof value !== 'string') {
-    return null
-  }
-
-  if (value.length === 0) {
-    return null
-  }
-
-  if (value.length <= MAX_PERSISTED_SCROLLBACK_CHARS) {
-    return value
-  }
-
-  return value.slice(-MAX_PERSISTED_SCROLLBACK_CHARS)
-}
-
-export type NormalizedTerminalGeometry = { cols: number; rows: number }
-
-export function normalizeTerminalGeometry(value: unknown): NormalizedTerminalGeometry | null {
-  if (!isRecord(value)) {
-    return null
-  }
-
-  const cols = value.cols
-  const rows = value.rows
-  if (
-    typeof cols !== 'number' ||
-    !Number.isFinite(cols) ||
-    typeof rows !== 'number' ||
-    !Number.isFinite(rows)
-  ) {
-    return null
-  }
-
-  const normalizedCols = Math.floor(cols)
-  const normalizedRows = Math.floor(rows)
-  if (normalizedCols <= 0 || normalizedRows <= 0) {
-    return null
-  }
-
-  return {
-    cols: Math.min(1_000, normalizedCols),
-    rows: Math.min(1_000, normalizedRows),
-  }
 }
 
 export type NormalizedPersistedNode = {
@@ -206,79 +160,6 @@ function normalizeNodeIds(value: unknown): string[] {
   return value.filter((nodeId): nodeId is string => typeof nodeId === 'string' && nodeId.length > 0)
 }
 
-function normalizeStringArray(value: unknown): string[] {
-  if (!Array.isArray(value)) {
-    return []
-  }
-
-  const normalized = value
-    .map(item => (typeof item === 'string' ? item.trim() : ''))
-    .filter(Boolean)
-
-  return [...new Set(normalized)].slice(0, 50)
-}
-
-function normalizeCollapseIds(value: unknown): string[] {
-  if (!Array.isArray(value)) {
-    return []
-  }
-
-  return [
-    ...new Set(value.map(item => (typeof item === 'string' ? item.trim() : '')).filter(Boolean)),
-  ]
-}
-
-function normalizeEnvironmentVariables(value: unknown): Record<string, string> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return {}
-  }
-
-  const result: Record<string, string> = {}
-  let count = 0
-
-  for (const [key, val] of Object.entries(value)) {
-    const trimmedKey = typeof key === 'string' ? key.trim() : ''
-    if (trimmedKey.length === 0) {
-      continue
-    }
-
-    if (typeof val !== 'string') {
-      continue
-    }
-
-    result[trimmedKey] = val
-    count += 1
-
-    if (count >= 100) {
-      break
-    }
-  }
-
-  return result
-}
-
-function normalizeSpaceArchiveRecords(value: unknown): unknown[] {
-  if (!Array.isArray(value)) {
-    return []
-  }
-
-  const records: unknown[] = []
-
-  for (const item of value) {
-    if (!isRecord(item)) {
-      continue
-    }
-
-    records.push(item)
-
-    if (records.length >= 50) {
-      break
-    }
-  }
-
-  return records
-}
-
 export function normalizePersistedAppState(value: unknown): NormalizedPersistedAppState | null {
   if (!isRecord(value)) {
     return null
@@ -353,7 +234,7 @@ export function normalizePersistedAppState(value: unknown): NormalizedPersistedA
         terminalProviderHint: normalizeOptionalString(node.terminalProviderHint),
         labelColorOverride: normalizeNodeLabelColorOverride(node.labelColorOverride),
         sidebarSortOrder:
-          kind === 'agent' ? normalizeOptionalSortOrder(node.sidebarSortOrder) : null,
+          kind === 'agent' ? (normalizeOptionalSortOrder(node.sidebarSortOrder) ?? null) : null,
         status: typeof node.status === 'string' ? node.status : null,
         startedAt: typeof node.startedAt === 'string' ? node.startedAt : null,
         endedAt: typeof node.endedAt === 'string' ? node.endedAt : null,
@@ -393,7 +274,7 @@ export function normalizePersistedAppState(value: unknown): NormalizedPersistedA
         targetMountId: normalizeOptionalString(space.targetMountId),
         parentSpaceId: normalizeOptionalString(space.parentSpaceId),
         boundary: normalizeSpaceBoundary(space.boundary ?? space.boundaryJson),
-        sortOrder: Math.max(0, Math.floor(normalizeFiniteNumber(space.sortOrder, index))),
+        sortOrder: normalizeSpaceSortOrder(space.sortOrder, index),
         pinned: normalizeBoolean(space.pinned, false),
         labelColor: normalizeLabelColor(space.labelColor),
         nodeIds: normalizeNodeIds(space.nodeIds),
@@ -407,9 +288,15 @@ export function normalizePersistedAppState(value: unknown): NormalizedPersistedA
       iconId: normalizeProjectIconId(workspace.iconId),
       path: normalizeString(workspace.path),
       worktreesRoot: normalizeString(workspace.worktreesRoot),
-      pullRequestBaseBranchOptions: normalizeStringArray(workspace.pullRequestBaseBranchOptions),
+      pullRequestBaseBranchOptions: normalizeStringList(
+        workspace.pullRequestBaseBranchOptions,
+        MAX_PULL_REQUEST_BASE_BRANCHES,
+      ),
       environmentVariables: normalizeEnvironmentVariables(workspace.environmentVariables),
-      spaceArchiveRecords: normalizeSpaceArchiveRecords(workspace.spaceArchiveRecords),
+      spaceArchiveRecords: (Array.isArray(workspace.spaceArchiveRecords)
+        ? workspace.spaceArchiveRecords.filter(isRecord)
+        : []
+      ).slice(0, MAX_SPACE_ARCHIVE_RECORDS),
       viewport: normalizeViewport(workspace.viewport),
       isMinimapVisible: normalizeBoolean(workspace.isMinimapVisible, true),
       spaces: normalizedSpaces,
@@ -424,8 +311,8 @@ export function normalizePersistedAppState(value: unknown): NormalizedPersistedA
       nodes: normalizedNodes,
       ...(Array.isArray(workspace.collapsedNodeIds) || Array.isArray(workspace.collapsedSpaceIds)
         ? {
-            collapsedNodeIds: normalizeCollapseIds(workspace.collapsedNodeIds),
-            collapsedSpaceIds: normalizeCollapseIds(workspace.collapsedSpaceIds),
+            collapsedNodeIds: normalizeStringList(workspace.collapsedNodeIds),
+            collapsedSpaceIds: normalizeStringList(workspace.collapsedSpaceIds),
           }
         : {}),
     })

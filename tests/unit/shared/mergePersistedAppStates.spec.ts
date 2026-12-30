@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { mergePersistedAppStates } from '../../support/mergePersistedAppStatesForTest'
-import { DEFAULT_AGENT_SETTINGS } from '@contexts/settings/domain/agentSettings'
+import {
+  DEFAULT_AGENT_SETTINGS,
+  normalizeAgentSettings,
+} from '@contexts/settings/domain/agentSettings'
+import { normalizePersistedAppStateForMerge } from '@shared/sync/normalizePersistedAppStateForMerge'
 import type {
   PersistedAppState,
   WorkspaceSpaceRect,
@@ -394,7 +398,7 @@ it('retains node creation/deletion and no-ancestor local-wins compatibility', ()
   )
 })
 
-it('canonicalizes trimmed task links and absent worker bindings before comparing', () => {
+it('does not take a normalized task link or worker binding for a local edit', () => {
   const ancestor = createState({ rect: { x: 0, y: 0, width: 100, height: 100 }, nodeTitle: 'old' })
   ancestor.workspaces[0].nodes[0].kind = 'task'
   ancestor.workspaces[0].nodes[0].task = {
@@ -419,7 +423,12 @@ it('canonicalizes trimmed task links and absent worker bindings before comparing
     linkedAgentNodeId: 'a',
   }
   local.workspaces[0].nodes[0].workerBinding = null
-  expect(mergePersistedAppStates(latest, local, ancestor).workspaces[0].nodes[0]).toMatchObject({
+  const normalize = (state: PersistedAppState) =>
+    normalizePersistedAppStateForMerge(state, normalizeAgentSettings)!
+  expect(
+    mergePersistedAppStates(normalize(latest), normalize(local), normalize(ancestor)).workspaces[0]
+      .nodes[0],
+  ).toMatchObject({
     task: { linkedAgentNodeId: 'b' },
     workerBinding: { endpointId: 'remote', mountId: 'mount' },
   })

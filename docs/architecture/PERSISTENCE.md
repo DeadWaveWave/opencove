@@ -129,12 +129,36 @@ Worker 是共享 durable state owner；Renderer 拥有待发布本地编辑及�
 `normalizedPersistedAppState.ts` 描述；Settings domain 通过 normalizer 提供 canonical settings。
 Adapter 保留原始读取结果给 hydration/migration。有规范形式的值（Settings、可选字段的缺省）在写路径上
 规范化，不是拒绝保存的理由：Settings 字段在另一写入者提交的瞬间可能正处于输入中。只有结构损坏的
-冲突 snapshot 或 candidate 必须失败，且不能降级为未合并覆盖。Hydration 将终端 durable `agent` 绑定投影到
-`terminalAgentBinding`；canonical normalizer 必须先将它还原到 `agent`，再移除投影字段。
-接受基线、发布与 guarded rebase 使用同一 durable 表示，不能把恢复绑定当作可丢弃的 UI 数据。
-Guarded rebase 重新解析 workspace 前，未受保护的节点也必须转换为 durable 表示，
-避免旁边节点的 guard 清空终端恢复绑定。
+冲突 snapshot 或 candidate 必须失败，且不能降级为未合并覆盖。
 没有 ancestor 的调用仍使用兼容合并规则；它不具备 S1 的完整三方保证。
+
+### 唯一的 durable 规范形式
+
+同一份存储字节对每个 owner 必须是同一内容。合并、比较基线与 hydration 曾各有一个 normalizer；
+只要默认值不同（缺 provider hint 的终端绑定、Worker 创建的网页窗口、没有验证标记的归档 Agent），
+客户端就会拒绝自己刚保存的 snapshot，并且不再保存（#986）。现在规则只有一处：
+
+- **`src/shared/sync/durableWorkspace.ts`** 决定 workspace 的规范形式；`durableNode.ts`、
+  `durableNodePayload.ts`、`durableSpaceArchive.ts` 决定其中各记录，`durableFields.ts` 是字段规则。
+  返回类型是 `Complete<Persisted…>`：给 durable contract 加字段而不决定其缺省值，不能通过编译；
+  新的 node kind 或归档 kind 同理。
+- **合并**（`normalizePersistedAppStateForMerge.ts`）= `isPersistedAppState` 结构检查 + 规范形式。
+- **Hydration**（Renderer 的 `persistence/ensure.ts`）= 规范形式 + 展示投影：终端的 durable `agent`
+  显示为 `terminalAgentBinding`。规范形式同时接受这两种写法，所以 hydrated 节点可以直接参与比较与合并，
+  恢复绑定不会被当作可丢弃的 UI 数据。
+- **存储**（`persistedAppStateStorage.ts`）用同一套字段规则保证列，但原样保存节点与归档的 JSON：
+  其他版本的客户端可能写入本版本不认识的字段。存储不得改变文档的规范形式。
+
+不变量：`content(hydrate(x)) = content(store(x)) = content(x)`；规范化是幂等的；合并与两侧以哪种形式
+持有文档无关；完整文档不丢任何字段。`tests/unit/shared/durableStateAgreement.property.spec.ts` 用生成的
+文档（每个字段的缺省、`null`、空白与带空格写法）验证，新字段要加入
+`tests/support/convergence/generatedDocuments.ts` 的字段表；native contract 让同一批文档经过真实 SQLite。
+
+两条规则不要改成“顺手清理”：
+
+- 带有效 `managedClaudeResumeBindingOwnership` 的 Agent，其恢复元组归 Worker 所有，规范形式逐字保留；
+  没有该标记时，未验证的会话 ID 不是 durable 状态。
+- 目录按原样保存（文件夹名可以以空格开头或结尾），空白才等于没有。
 
 ## Installed Upgrade Contract
 

@@ -17,7 +17,7 @@ import {
   type TerminalRecoveryRecord,
   type TerminalRuntimeBinding,
 } from '../../domain/recovery/terminalRecovery'
-import { MAX_PERSISTED_SCROLLBACK_CHARS } from '../../../../platform/persistence/sqlite/constants'
+import { MAX_PERSISTED_SCROLLBACK_CHARS } from '../../../../shared/sync/durableFields'
 import {
   legacyRecoveryChecksum,
   recoveryChecksum,

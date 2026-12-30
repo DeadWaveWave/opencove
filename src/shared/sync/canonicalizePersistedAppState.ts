@@ -1,4 +1,3 @@
-import { normalizePersistedAppState as normalizeStorage } from './persistedAppStateStorage'
 import {
   normalizePersistedAppStateForMerge,
   type PersistedSettingsNormalizer,
@@ -46,21 +45,14 @@ export function stripPersistedAppViewState<T extends ViewState>(state: T): T {
     }),
   }
 }
-/** One shared representation for adapter ancestry and renderer content comparisons.
- * Preserve semantic workspace/link/JSON-array order; normalize storage defaults before comparison. */
+/** One shared representation for adapter ancestry and renderer content comparisons: the durable form,
+ * without the order and view state that storage does not keep. */
 export function canonicalizePersistedAppState<TSettings extends object>(
   value: unknown,
   normalizeSettings: PersistedSettingsNormalizer<TSettings>,
   options: { preserveNodeOrder?: boolean } = {},
 ) {
-  const prepared = normalizePersistedAppStateForMerge(value, normalizeSettings)
-  if (!prepared) {
-    return null
-  }
-  const normalized = normalizePersistedAppStateForMerge(
-    normalizeStorage(prepared),
-    normalizeSettings,
-  )
+  const normalized = normalizePersistedAppStateForMerge(value, normalizeSettings)
   if (!normalized) {
     return null
   }
