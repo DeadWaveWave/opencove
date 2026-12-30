@@ -180,7 +180,6 @@
   "devDependencies": {
     "@electron-toolkit/tsconfig": "^1.0.1",
     "@playwright/test": "^1.58.2",
-    "@secretlint/secretlint-rule-preset-recommend": "^13.1.0",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.3",
     "@types/better-sqlite3": "^7.6.13",
@@ -202,7 +201,7 @@
     "oxlint": "1.61.0",
     "oxlint-tsgolint": "7.0.2009",
     "prettier": "^3.8.5",
-    "secretlint": "^13.1.0",
+    "secretlint": "^14.1.0",
     "typescript": "^7.0.2",
     "typescript6": "npm:@typescript/typescript6@6.0.2",
     "vite": "^8.4.1",
