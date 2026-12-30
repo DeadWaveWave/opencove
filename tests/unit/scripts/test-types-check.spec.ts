@@ -56,6 +56,14 @@ describe('type check of the tests', () => {
     expect(code).toBe(0)
   })
 
+  // The compiler checks files in parallel, and whether it reaches this limit depends on which files
+  // share a checker: the same source reports it in one run and not in the next.
+  it('ignores the depth limit of the compiler in a test, which is not a fact about its types', () => {
+    const depth = `${NEW}(4,2): error TS2589: Type instantiation is excessively deep.`
+    expect(check([typeError(OLD, 3), depth]).code).toBe(0)
+    expect(check([depth.replace(NEW, 'src/app/main/index.ts')]).code).toBe(1)
+  })
+
   it('names the place of an error in a file that had none', () => {
     const { code, text } = check([typeError(OLD, 3), typeError(NEW, 12)])
     expect(code).toBe(1)
