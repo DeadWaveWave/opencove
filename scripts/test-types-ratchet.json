@@ -449,7 +449,6 @@
     "tests/unit/app/ptyStreamHub.windowsPty.spec.ts": 6,
     "tests/unit/app/ptyStreamService.recoveryBarrier.spec.ts": 8,
     "tests/unit/app/remoteAgentRunMirror.spec.ts": 1,
-    "tests/unit/app/remotePersistenceStore.noncanonicalConflict.spec.ts": 1,
     "tests/unit/app/remotePersistenceStore.revision.spec.ts": 2,
     "tests/unit/app/remotePersistenceStore.rootApproval.spec.ts": 1,
     "tests/unit/app/remotePtyEndpointProxy.overflowRecovery.spec.ts": 2,

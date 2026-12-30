@@ -50,6 +50,8 @@ function Appearance({ settings, change }: SectionProps) {
       onChangeUiFontSize={uiFontSize => change({ uiFontSize })}
       onChangeWindowKindColors={noop}
       onChangeWindowMaterial={noop}
+      canvasFarViewEnabled={settings.canvasFarViewEnabled}
+      onChangeCanvasFarView={noop}
     />
   )
 }

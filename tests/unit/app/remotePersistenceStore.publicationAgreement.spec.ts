@@ -58,7 +58,8 @@ function connectWorker(state: Record<string, unknown>) {
     opencoveApi: {
       persistence: {
         readAppState: async () => ({ ...(await store.readAppStateSnapshot!()), recovery: null }),
-        writeAppState: (input: { state: unknown }) => store.writeAppState(input.state, input),
+        writeAppState: (input: { state: unknown; baseRevision?: number | null }) =>
+          store.writeAppState(input.state, input),
       },
     },
   })
