@@ -7,14 +7,14 @@ import { createTerminalInputOrder } from '../../../src/contexts/workspace/presen
 type ClipboardAnswer = { text: string; hasImage: boolean }
 
 /** A terminal whose clipboard reads are answered by the test, as a slow main process would. */
-function createTerminalFixture() {
+function createTerminalFixture(platform = 'linux') {
   const reads: Array<{ answer: (value: ClipboardAnswer) => void; fail: () => void }> = []
   const written: string[] = []
   Object.defineProperty(window, 'opencoveApi', {
     configurable: true,
     writable: true,
     value: {
-      meta: { platform: 'linux' },
+      meta: { platform },
       pty: {
         write: async ({ data }: { data: string }) => {
           written.push(data)
@@ -105,6 +105,7 @@ describe('terminal input that follows a paste', () => {
     vi.useFakeTimers()
   })
   afterEach(() => {
+    vi.restoreAllMocks()
     vi.useRealTimers()
   })
 
@@ -164,6 +165,19 @@ describe('terminal input that follows a paste', () => {
     terminal.type('x')
     read.answer(text('late'))
     expect(await terminal.received()).toBe('ls\rxlate')
+  })
+
+  // ChromeOS and Android report no platform the web client knows, while `navigator.platform` is
+  // Linux: the shortcut is the same, so the paste must keep its place there too.
+  it('waits for the paste in a browser on a platform without a name of its own', async () => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('Linux x86_64')
+    const terminal = createTerminalFixture('browser')
+    const read = await terminal.paste()
+    terminal.type('\r')
+    expect(await terminal.received()).toBe('')
+
+    read?.answer(text('ls'))
+    expect(await terminal.received()).toBe('ls\r')
   })
 
   it('is dropped together with a paste that never arrived', async () => {

@@ -28,7 +28,12 @@ export function createTerminalClipboardHandler(options: {
   isDisposed: () => boolean
   inputOrder: Pick<TerminalInputOrder, 'push' | 'reserve'>
 }): (event: KeyboardEvent) => boolean {
-  const platformInfo = { platform: options.platform === 'darwin' ? 'MacIntel' : options.platform }
+  // The web client says `browser` for a platform it has no name for (ChromeOS, Android). The key
+  // handler behind this one then asks the navigator and would paste without a place in the order.
+  const platformInfo =
+    options.platform === 'browser'
+      ? navigator
+      : { platform: options.platform === 'darwin' ? 'MacIntel' : options.platform }
   const readClipboard =
     options.readClipboard ??
     (async () => {
