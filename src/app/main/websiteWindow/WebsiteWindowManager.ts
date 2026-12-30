@@ -1,4 +1,4 @@
-import type { BrowserWindow, Session } from 'electron'
+import type { BrowserWindow, Session, WebContents } from 'electron'
 import type {
   ActivateWebsiteWindowInput,
   CaptureWebsiteWindowSnapshotInput,
@@ -40,7 +40,10 @@ import {
   transitionWebsiteWindowToWarm,
   transitionWebsiteWindowToCold,
 } from './websiteWindowLifecycle'
-import { loadWebsiteWindowRuntimeDesiredUrl } from './websiteWindowNavigationOps'
+import {
+  findWebsiteWindowRuntimeByContents,
+  loadWebsiteWindowRuntimeDesiredUrl,
+} from './websiteWindowNavigationOps'
 import { resolveBrowserWindowScaleFactor } from './websiteWindowScaleFactor'
 import {
   findInWebsiteWindowNode,
@@ -293,6 +296,12 @@ export class WebsiteWindowManager {
 
   stopFindInPage(nodeId: string): void {
     stopFindInWebsiteWindowNode(this.runtimeByNodeId, nodeId)
+  }
+
+  findNodeIdByContents(contents: WebContents): string | null {
+    return (
+      findWebsiteWindowRuntimeByContents(this.runtimeByNodeId.values(), contents)?.nodeId ?? null
+    )
   }
 
   cancelDownload(downloadId: string): void {

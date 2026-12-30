@@ -8,7 +8,7 @@ import type {
 } from '../../../shared/contracts/dto'
 import type { BrowserProfileStore } from '../../../contexts/browser/infrastructure/main/BrowserProfileStore'
 import type { WebsiteWindowRuntime } from './websiteWindowRuntime'
-import { resolveWebsiteWindowRuntimeWebContents } from './websiteWindowNavigationOps'
+import { findWebsiteWindowRuntimeByContents } from './websiteWindowNavigationOps'
 
 export type BrowserProfileStoreResolver = () => Promise<BrowserProfileStore>
 
@@ -130,7 +130,7 @@ export class WebsiteWindowBrowserIntegration {
     origin: string,
     callback: (granted: boolean) => void,
   ): void {
-    const runtime = this.findRuntimeByContents(contents)
+    const runtime = findWebsiteWindowRuntimeByContents(this.options.getRuntimes(), contents)
     if (!runtime) {
       callback(false)
       return
@@ -188,7 +188,7 @@ export class WebsiteWindowBrowserIntegration {
   }
 
   public handleDownload(contents: WebContents, item: DownloadItem): void {
-    const runtime = this.findRuntimeByContents(contents)
+    const runtime = findWebsiteWindowRuntimeByContents(this.options.getRuntimes(), contents)
     const downloadId = randomUUID()
     const url = item.getURL()
     const filename = item.getFilename()
@@ -269,21 +269,6 @@ export class WebsiteWindowBrowserIntegration {
         })
       })
       .catch(() => undefined)
-  }
-
-  private findRuntimeByContents(contents: WebContents | null): WebsiteWindowRuntime | null {
-    if (!contents) {
-      return null
-    }
-
-    for (const runtime of this.options.getRuntimes()) {
-      const candidate = resolveWebsiteWindowRuntimeWebContents(runtime)
-      if (candidate === contents) {
-        return runtime
-      }
-    }
-
-    return null
   }
 }
 

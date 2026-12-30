@@ -27,6 +27,7 @@ Main owns real website runtime through `WebsiteWindowManager`:
 - handles lifecycle transitions
 - emits state/snapshot/error/open-url events
 - enforces active budget
+- knows which page has the keyboard: it names the node of a page's close shortcut, and gives the keyboard back to the canvas when the focused page closes
 
 Renderer owns:
 

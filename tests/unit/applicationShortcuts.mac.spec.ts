@@ -29,7 +29,7 @@ describe('application shortcut boundary (macOS)', () => {
       f.key('keyDown')
       f.key('keyUp')
       expect(mocks.quit).not.toHaveBeenCalled()
-      expect(f.contents.send).toHaveBeenCalledWith('app:shortcut', 'quit-cancelled')
+      expect(f.contents.send).toHaveBeenCalledWith('app:shortcut', { type: 'quit-cancelled' })
       f.dispose()
     },
   )
@@ -41,9 +41,9 @@ describe('application shortcut boundary (macOS)', () => {
       f.contents.send.mockClear()
       f.key('keyDown', value)
       f.key('keyDown', 'x')
-      expect(f.contents.send.mock.calls.filter(call => call[1] === 'quit-cancelled')).toHaveLength(
-        1,
-      )
+      expect(
+        f.contents.send.mock.calls.filter(call => call[1].type === 'quit-cancelled'),
+      ).toHaveLength(1)
       expect(vi.getTimerCount()).toBe(0)
       expect(mocks.quit).not.toHaveBeenCalled()
       f.dispose()

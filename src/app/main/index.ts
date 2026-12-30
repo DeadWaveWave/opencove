@@ -30,6 +30,7 @@ import { scheduleRendererRecovery } from './rendererCrashRecovery'
 import { registerQuickPhrasesContextMenu } from './contextMenu/registerQuickPhrasesContextMenu'
 import { registerQuitCoordinator } from './quitCoordinator'
 import { registerApplicationShortcuts } from './applicationShortcuts'
+import { findWebsiteWindowNodeIdAcrossManagers } from './websiteWindow/websiteWindowManagerRegistry'
 import { broadcastWindowFullScreen } from './ipc/windowFullScreen'
 import { broadcastWindowFocus } from './ipc/windowFocus'
 import {
@@ -198,7 +199,9 @@ function createWindow(): void {
   }
 
   const rendererFailureContext = createRendererFailureContext(mainWindow)
-  const disposeApplicationShortcuts = registerApplicationShortcuts(mainWindow)
+  const disposeApplicationShortcuts = registerApplicationShortcuts(mainWindow, {
+    resolveWebsiteNodeId: findWebsiteWindowNodeIdAcrossManagers,
+  })
   broadcastWindowFullScreen(mainWindow)
   broadcastWindowFocus(mainWindow)
   const quickPhrasesContextMenuDisposable = registerQuickPhrasesContextMenu({

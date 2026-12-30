@@ -22,21 +22,27 @@ export function useCloseSelectedNodeShortcut({
       return
     }
     let active = true
-    const unsubscribe = window.opencoveApi?.lifecycle?.onApplicationShortcut?.(event => {
-      if (event !== 'close-selected-node') {
-        return
-      }
+    const resolveCanvasFocus = (): string | null => {
       const selected = readSelection().nodeIds
       const focusedElement = document.activeElement?.closest('.react-flow__node')
       const focusedId = canvasRef.current?.contains(focusedElement ?? null)
         ? focusedElement?.getAttribute('data-id')
         : null
       // Terminal/editor input focus is independent of canvas multiselection.
-      const nodeId = focusedId ?? (selected.length === 1 ? selected[0] : null)
+      if (focusedId) {
+        return focusedId
+      }
+      if (selected.length > 1) {
+        onShowMessage?.(t('common.closeShortcutSelectWindow'), 'warning')
+      }
+      return selected.length === 1 ? selected[0] : null
+    }
+    const unsubscribe = window.opencoveApi?.lifecycle?.onApplicationShortcut?.(event => {
+      if (event.type !== 'close-node') {
+        return
+      }
+      const nodeId = event.target.kind === 'node' ? event.target.nodeId : resolveCanvasFocus()
       if (!nodeId) {
-        if (selected.length > 1) {
-          onShowMessage?.(t('common.closeShortcutSelectWindow'), 'warning')
-        }
         return
       }
       const node = readDocument().nodes.find(item => item.id === nodeId && !item.hidden)

@@ -2,7 +2,10 @@ import React from 'react'
 import { act } from '@testing-library/react'
 import type { Node } from '@xyflow/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { ApplicationShortcutEvent } from '../../../src/shared/contracts/applicationShortcut'
+import type {
+  ApplicationShortcutEvent,
+  CloseNodeTarget,
+} from '../../../src/shared/contracts/applicationShortcut'
 import { useCloseSelectedNodeShortcut } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useCloseSelectedNodeShortcut'
 import type { TerminalNodeData } from '../../../src/contexts/workspace/presentation/renderer/types'
 
@@ -52,7 +55,8 @@ function fixture(selected = ['a'], kind = 'terminal') {
     canvas,
     result,
     unsubscribe,
-    send: () => act(() => listener('close-selected-node')),
+    send: (target: CloseNodeTarget = { kind: 'canvas-focus' }) =>
+      act(() => listener({ type: 'close-node', target })),
   }
 }
 afterEach(() => {
@@ -89,6 +93,23 @@ describe('selected node close shortcut', () => {
       f.result.unmount()
     },
   )
+  // A website page takes the keyboard without the canvas noticing: the DOM focus and the selection
+  // still name the window used before it.
+  it('closes the window main names, whatever the canvas has focused and selected', () => {
+    const f = fixture(['a'])
+    f.canvas.querySelector<HTMLInputElement>('[data-id="a"] input')?.focus()
+    f.send({ kind: 'node', nodeId: 'b' })
+    expect(f.props.closeNode).toHaveBeenCalledExactlyOnceWith('b')
+    f.result.unmount()
+  })
+  it('closes nothing when the named window is gone', () => {
+    const f = fixture(['a'])
+    f.canvas.querySelector<HTMLInputElement>('[data-id="a"] input')?.focus()
+    f.send({ kind: 'node', nodeId: 'gone' })
+    expect(f.props.closeNode).not.toHaveBeenCalled()
+    expect(f.props.onShowMessage).not.toHaveBeenCalled()
+    f.result.unmount()
+  })
   it('does nothing with neither focus nor selection', () => {
     const f = fixture([])
     f.send()

@@ -3,6 +3,7 @@ import type { WebsiteWindowEventPayload, WebsiteWindowPolicy } from '../../../sh
 import { matchesAnyHostPattern } from '../../../shared/utils/hostPatterns'
 import type { WebsiteWindowRuntime } from './websiteWindowRuntime'
 import { disposeWebsiteWindowDeviceMetrics } from './websiteWindowDeviceMetrics'
+import { resolveWebsiteWindowRuntimeWebContents } from './websiteWindowNavigationOps'
 import { captureWebsiteWindowRuntimeSnapshot } from './websiteWindowRuntimeViewOps'
 
 function cancelDiscardTimer(runtime: WebsiteWindowRuntime): void {
@@ -108,11 +109,21 @@ function isKeepAliveHost(runtime: WebsiteWindowRuntime, policy: WebsiteWindowPol
   })
 }
 
+/** Removing the view that has the keyboard leaves it with no contents at all until a click. */
+function returnKeyboardToHost(runtime: WebsiteWindowRuntime, window: BrowserWindow): void {
+  const contents = resolveWebsiteWindowRuntimeWebContents(runtime)
+  // Focusing contents also raises the window, so a window in the background keeps its state.
+  if (contents?.isFocused() && !window.isDestroyed() && window.isFocused()) {
+    window.webContents.focus()
+  }
+}
+
 export function disposeWebsiteWindowRuntime(
   runtime: WebsiteWindowRuntime,
   window: BrowserWindow,
 ): void {
   cancelDiscardTimer(runtime)
+  returnKeyboardToHost(runtime, window)
   disposeWebContents(runtime, window)
 }
 

@@ -14,7 +14,7 @@ describe.each(['darwin', 'win32', 'linux'])('%s application shortcut policy', pl
   })
   it('consumes W without offering a window-close or quit action', () => {
     const policy = createApplicationShortcutPolicy(platform)
-    expect(policy.handle(input('w'))).toEqual({ consumed: true, action: 'close-selected-node' })
+    expect(policy.handle(input('w'))).toEqual({ consumed: true, action: 'close-node' })
     expect(policy.handle(input('w', 'keyDown', { isAutoRepeat: true }))).toEqual({ consumed: true })
     expect(policy.handle(input('w', 'keyUp'))).toEqual({ consumed: true })
   })

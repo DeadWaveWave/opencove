@@ -22,6 +22,23 @@ export function resolveWebsiteWindowRuntimeWebContents(
   }
 }
 
+export function findWebsiteWindowRuntimeByContents(
+  runtimes: Iterable<WebsiteWindowRuntime>,
+  contents: WebContents | null,
+): WebsiteWindowRuntime | null {
+  if (!contents) {
+    return null
+  }
+
+  for (const runtime of runtimes) {
+    if (resolveWebsiteWindowRuntimeWebContents(runtime) === contents) {
+      return runtime
+    }
+  }
+
+  return null
+}
+
 export function loadWebsiteWindowRuntimeDesiredUrl({
   runtime,
   emit,

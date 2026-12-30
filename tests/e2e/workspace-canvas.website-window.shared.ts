@@ -79,6 +79,50 @@ export async function readWebsiteRuntimeState(
   }, nodeId)
 }
 
+export async function focusWebsitePage(
+  electronApp: ElectronApplication,
+  nodeId: string,
+): Promise<void> {
+  await electronApp.evaluate(({ BrowserWindow }, targetNodeId) => {
+    const manager = BrowserWindow.getAllWindows()[0].__opencoveWebsiteWindowManager
+    manager.runtimeByNodeId.get(targetNodeId).view.webContents.focus()
+  }, nodeId)
+}
+
+/** Which contents receive real key presses: 'canvas', the node id of a page, or null for none. */
+export async function readKeyboardOwner(electronApp: ElectronApplication): Promise<string | null> {
+  return await electronApp.evaluate(({ BrowserWindow, webContents }) => {
+    const win = BrowserWindow.getAllWindows()[0]
+    const focused = webContents.getFocusedWebContents()
+    if (!focused) {
+      return null
+    }
+    if (focused === win.webContents) {
+      return 'canvas'
+    }
+    for (const [nodeId, runtime] of win.__opencoveWebsiteWindowManager.runtimeByNodeId) {
+      if (runtime.view?.webContents === focused) {
+        return nodeId
+      }
+    }
+    return 'unknown'
+  })
+}
+
+export async function pressCloseShortcutInFocusedContents(
+  electronApp: ElectronApplication,
+): Promise<void> {
+  await electronApp.evaluate(({ webContents }) => {
+    const contents = webContents.getFocusedWebContents()
+    if (!contents) {
+      throw new Error('No contents have the keyboard')
+    }
+    const modifiers: ('meta' | 'control')[] = [process.platform === 'darwin' ? 'meta' : 'control']
+    contents.sendInputEvent({ type: 'keyDown', keyCode: 'w', modifiers })
+    contents.sendInputEvent({ type: 'keyUp', keyCode: 'w', modifiers })
+  })
+}
+
 export async function enableWebsiteWindowPolicy(window: Page): Promise<void> {
   await window.evaluate(async policy => {
     const api = window.opencoveApi?.websiteWindow
