@@ -1,9 +1,5 @@
-import {
-  APP_UPDATE_CHANNELS,
-  APP_UPDATE_POLICIES,
-  type AppUpdateChannel,
-  type AppUpdatePolicy,
-} from '../../../shared/contracts/dto'
+import type { AppUpdateChannel, AppUpdatePolicy } from '../../../shared/contracts/dto'
+import { APP_UPDATE_CHANNELS, APP_UPDATE_POLICIES } from '../../../shared/contracts/dto/update'
 
 export function isValidUpdatePolicy(value: unknown): value is AppUpdatePolicy {
   return typeof value === 'string' && APP_UPDATE_POLICIES.includes(value as AppUpdatePolicy)

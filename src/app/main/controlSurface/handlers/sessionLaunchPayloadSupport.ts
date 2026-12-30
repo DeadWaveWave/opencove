@@ -1,9 +1,10 @@
 import type {
   AgentLaunchMode,
+  AgentProviderId,
   LaunchAgentSessionInMountInput,
   LaunchAgentSessionInput,
 } from '../../../../shared/contracts/dto'
-import { AGENT_PROVIDER_IDS, type AgentProviderId } from '../../../../shared/contracts/dto'
+import { AGENT_PROVIDER_IDS } from '../../../../shared/contracts/dto/agent'
 import { createAppError } from '../../../../shared/errors/appError'
 import type { RequestAuth } from '../http/requestAuth'
 

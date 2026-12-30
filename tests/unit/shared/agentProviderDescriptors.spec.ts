@@ -5,7 +5,7 @@ import {
   isTerminalAgentShimProvider,
   tracksClaudeConversations,
 } from '../../../src/shared/contracts/agentProviderDescriptors'
-import { AGENT_PROVIDER_IDS, isAgentProviderId } from '../../../src/shared/contracts/dto'
+import { AGENT_PROVIDER_IDS, isAgentProviderId } from '../../../src/shared/contracts/dto/agent'
 import { createBuiltinAgentProviderContributions } from '../../../src/contexts/agent/infrastructure/providers/catalog/BuiltinAgentProviderCatalog'
 import {
   AGENT_PROVIDER_CAPABILITIES,

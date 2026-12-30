@@ -1,19 +1,21 @@
 import { isAbsolute, win32 } from 'node:path'
+import type {
+  CanvasImageMimeType,
+  CopyWorkspacePathInput,
+  DeleteCanvasImageInput,
+  EnsureDirectoryInput,
+  ListWorkspacePathOpenersInput,
+  OpenWorkspacePathInput,
+  ReadCanvasImageInput,
+  WorkspacePathOpenerId,
+  WorkspacePathOpenerRef,
+  WriteCanvasImageInput,
+} from '../../../../shared/contracts/dto'
 import {
   CANVAS_IMAGE_MIME_TYPES,
   MAX_CANVAS_IMAGE_BYTES,
   WORKSPACE_PATH_OPENER_IDS,
-  type CanvasImageMimeType,
-  type CopyWorkspacePathInput,
-  type DeleteCanvasImageInput,
-  type EnsureDirectoryInput,
-  type ListWorkspacePathOpenersInput,
-  type OpenWorkspacePathInput,
-  type ReadCanvasImageInput,
-  type WorkspacePathOpenerId,
-  type WorkspacePathOpenerRef,
-  type WriteCanvasImageInput,
-} from '../../../../shared/contracts/dto'
+} from '../../../../shared/contracts/dto/workspace'
 import { createAppError } from '../../../../shared/errors/appError'
 import { parseCustomOpenerId } from '../../domain/openTarget'
 

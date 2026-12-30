@@ -1,8 +1,5 @@
-import {
-  AGENT_PROVIDER_IDS,
-  type AgentProviderId,
-  type AttachAgentStateWatcherInput,
-} from '../../dto'
+import type { AgentProviderId, AttachAgentStateWatcherInput } from '../../dto'
+import { AGENT_PROVIDER_IDS } from '../../dto/agent'
 import { createAppError } from '../../../errors/appError'
 import { isRecord, normalizeOptionalString } from './sessionNormalize'
 function normalizeSessionId(payload: unknown, operationId: string): string {

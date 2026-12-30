@@ -1,4 +1,4 @@
-import { isAgentProviderId, type AgentProviderId } from '../contracts/dto'
+import { isAgentProviderId } from '../contracts/dto/agent'
 import type {
   PersistedAgentRuntimeStatus,
   PersistedExecutionDirectoryMode,
@@ -7,7 +7,12 @@ import type {
   PersistedTaskRuntimeStatus,
   PersistedViewport,
 } from '../contracts/persistedAppState'
-import type { AgentLaunchMode, TaskPriority, TerminalRuntimeKind } from '../contracts/dto'
+import type {
+  AgentLaunchMode,
+  AgentProviderId,
+  TaskPriority,
+  TerminalRuntimeKind,
+} from '../contracts/dto'
 import {
   isAgentRuntimeStatus,
   isExecutionDirectoryMode,

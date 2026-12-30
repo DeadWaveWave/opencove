@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { AGENT_PROVIDER_IDS } from '../../../src/shared/contracts/dto'
+import { AGENT_PROVIDER_IDS } from '../../../src/shared/contracts/dto/agent'
 import { createSessionFileStateWatcher } from '../../../src/contexts/agent/infrastructure/watchers/SessionFileStateWatcherFactory'
 import { resolveSessionStateObservationKind } from '../../../src/contexts/terminal/presentation/main-ipc/sessionStateWatcherProvider'
 

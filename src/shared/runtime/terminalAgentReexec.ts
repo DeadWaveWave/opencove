@@ -1,12 +1,12 @@
 import { isTerminalAgentShimProvider } from '../contracts/agentProviderDescriptors'
-import {
-  AGENT_PROVIDER_IDS,
-  type TerminalAgentActivityFence,
-  type TerminalAgentActivitySnapshot,
-  type TerminalAgentReexecInput,
-  type TerminalAgentReexecResult,
-  type TerminalAgentReexecStatus,
+import type {
+  TerminalAgentActivityFence,
+  TerminalAgentActivitySnapshot,
+  TerminalAgentReexecInput,
+  TerminalAgentReexecResult,
+  TerminalAgentReexecStatus,
 } from '../contracts/dto'
+import { AGENT_PROVIDER_IDS } from '../contracts/dto/agent'
 
 const AGENT_PROVIDER_ID_SET = new Set<string>(AGENT_PROVIDER_IDS)
 const TERMINAL_AGENT_REEXEC_STATUSES = new Set<TerminalAgentReexecStatus>([

@@ -1,6 +1,7 @@
 import { normalizeManagedClaudeLaunchIntent } from './managedClaudeLaunchSchema'
 import { assertInitialPromptText } from '../../../utils/initialPromptValidation'
-import { AGENT_PROVIDER_IDS, type AgentProviderId, type LaunchAgentSessionInput } from '../../dto'
+import type { AgentProviderId, LaunchAgentSessionInput } from '../../dto'
+import { AGENT_PROVIDER_IDS } from '../../dto/agent'
 import { createAppError } from '../../../errors/appError'
 import { normalizeLaunchAgentEnv } from './sessionLaunchAgentEnv'
 

@@ -1,4 +1,4 @@
-import { APP_UPDATE_CHANNELS, APP_UPDATE_POLICIES } from '../../../shared/contracts/dto'
+import { APP_UPDATE_CHANNELS, APP_UPDATE_POLICIES } from '../../../shared/contracts/dto/update'
 import { AGENT_CONTROL_LEVELS } from './agentControlLevel'
 import { DEFAULT_AGENT_SETTINGS } from './agentSettings.defaults'
 import {

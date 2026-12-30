@@ -4,7 +4,7 @@ import { registerAgentIpcHandlers } from '../../../src/contexts/agent/presentati
 import type { PtyRuntime } from '../../../src/contexts/terminal/presentation/main-ipc/runtime'
 import { receivePowerShellSpawn } from '../../support/windowsPlatformReceiver'
 import { IPC_CHANNELS } from '../../../src/shared/contracts/ipc'
-import { AGENT_PROVIDER_IDS } from '../../../src/shared/contracts/dto'
+import { AGENT_PROVIDER_IDS } from '../../../src/shared/contracts/dto/agent'
 import { createInMemoryPersistenceStore } from '../controlSurface/controlSurfaceHttpServer.sessionStreaming.testUtils'
 import { invokeHandledIpc } from './ipcTestUtils'
 import {

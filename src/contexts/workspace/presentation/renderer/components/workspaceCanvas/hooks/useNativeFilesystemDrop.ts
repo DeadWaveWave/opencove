@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, type DragEventHandler } from 'react'
 import { useReactFlow } from '@xyflow/react'
 import { useTranslation } from '@app/renderer/i18n'
-import { CANVAS_IMAGE_MIME_TYPES } from '@shared/contracts/dto'
+import { CANVAS_IMAGE_MIME_TYPES } from '@shared/contracts/dto/workspace'
 import type { Point } from '../../../types'
 import { useReadCanvasDocument } from '../../../store/canvasStoreContext'
 import { getCollapsedNodeSize } from '../../../utils/canvasCollapse'

@@ -14,7 +14,7 @@ export {
   isWorktreeNameSuggestionProvider,
   type WorktreeNameSuggestionAgentProvider,
 } from '../../../shared/contracts/worktreeNameSuggestionProviders'
-import { AGENT_PROVIDER_IDS, isAgentProviderId } from '../../../shared/contracts/dto'
+import { AGENT_PROVIDER_IDS, isAgentProviderId } from '../../../shared/contracts/dto/agent'
 
 export const AGENT_PROVIDERS = AGENT_PROVIDER_IDS
 export const TASK_TITLE_PROVIDERS = ['claude-code', 'codex'] as const

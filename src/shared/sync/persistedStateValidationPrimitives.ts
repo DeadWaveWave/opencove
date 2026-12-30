@@ -1,11 +1,11 @@
-import {
-  CANVAS_IMAGE_MIME_TYPES,
-  isAgentProviderId,
-  type AgentLaunchMode,
-  type CanvasImageMimeType,
-  type TaskPriority,
-  type TerminalRuntimeKind,
+import type {
+  AgentLaunchMode,
+  CanvasImageMimeType,
+  TaskPriority,
+  TerminalRuntimeKind,
 } from '@shared/contracts/dto'
+import { isAgentProviderId } from '@shared/contracts/dto/agent'
+import { CANVAS_IMAGE_MIME_TYPES } from '@shared/contracts/dto/workspace'
 import {
   PERSISTED_WORKSPACE_NODE_KINDS,
   type PersistedAgentRuntimeStatus,

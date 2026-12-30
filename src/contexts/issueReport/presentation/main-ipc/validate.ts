@@ -6,7 +6,7 @@ import type {
   PrepareIssueReportInput,
   ShowIssueReportFileInput,
 } from '@shared/contracts/dto'
-import { ISSUE_REPORT_KINDS } from '@shared/contracts/dto'
+import { ISSUE_REPORT_KINDS } from '@shared/contracts/dto/issueReport'
 import { createAppError } from '@shared/errors/appError'
 
 const MAX_TITLE_LENGTH = 180
