@@ -3,8 +3,8 @@ import { registryWaitFixture } from './agentWaitRegistry.helpers'
 import { waitForAgents, type WaitUntil } from '../../../src/app/cli/core/agentWait'
 import type { AgentRunSnapshot } from '../../../src/shared/contracts/dto/agentRunState'
 
-export function ownerFixture(legacy = false, staleBindings = legacy) {
-  const f = registryWaitFixture(legacy, staleBindings)
+export function ownerFixture(staleBindings = false) {
+  const f = registryWaitFixture(staleBindings)
   let time = 1000
   const sequences = new Map<string, number>()
   const register = (sessionId: string, nodeId = 'n') =>

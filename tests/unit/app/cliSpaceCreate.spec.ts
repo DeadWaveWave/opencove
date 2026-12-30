@@ -357,22 +357,23 @@ it('preserves persistence errors without retrying or printing success', async ()
 })
 
 it('scopes moved node names to an explicitly selected parent in another project', async () => {
+  const foreignSpaceId = 'f0000000-0000-4000-8000-000000000001'
   const f = fixture()
-  f.values['space.get'] = { projectId: 'other-project', space: { ...space, id: 'foreign-space' } }
-  f.values['node.list'] = { nodes: [{ ...node, spaceId: 'foreign-space' }] }
-  f.values['node.get'] = { node: { ...node, projectId: 'other-project', spaceId: 'foreign-space' } }
+  f.values['space.get'] = { projectId: 'other-project', space: { ...space, id: foreignSpaceId } }
+  f.values['node.list'] = { nodes: [{ ...node, spaceId: foreignSpaceId }] }
+  f.values['node.get'] = { node: { ...node, projectId: 'other-project', spaceId: foreignSpaceId } }
   expect(
     await run(
-      ['space', 'create', '--name', 'Review', '--in', 'foreign-space', '--move', 'Shell'],
+      ['space', 'create', '--name', 'Review', '--in', foreignSpaceId, '--move', 'Shell'],
       f.io,
     ),
   ).toBe(0)
   expect(f.requests.find(r => r.id === 'node.list')?.payload).toEqual({
     projectId: 'other-project',
-    space: { kind: 'spaceId', spaceId: 'foreign-space' },
+    space: { kind: 'spaceId', spaceId: foreignSpaceId },
   })
   expect(f.requests.find(r => r.id === 'space.createChild')?.payload).toMatchObject({
-    parentSpaceId: 'foreign-space',
+    parentSpaceId: foreignSpaceId,
     initialNodeIds: [node.id],
   })
 })

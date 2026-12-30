@@ -6,11 +6,13 @@ import type { WaitUntil } from '../../../src/app/cli/core/agentWait'
 afterEach(() => vi.useRealTimers())
 
 it.each(
-  [false, true].flatMap(legacy => ['idle', 'exited', 'exact'].map(mode => ({ legacy, mode }))),
+  [false, true].flatMap(staleBindings =>
+    ['idle', 'exited', 'exact'].map(mode => ({ staleBindings, mode })),
+  ),
 )(
-  'uses the exited replacement while the displaced session is still live (legacy=$legacy, mode=$mode)',
-  async ({ legacy, mode }) => {
-    const f = ownerFixture(legacy)
+  'uses the exited replacement while the displaced session is still live (staleBindings=$staleBindings, mode=$mode)',
+  async ({ staleBindings, mode }) => {
+    const f = ownerFixture(staleBindings)
     f.observe('working', 'start')
     f.observe('idle', 'completed')
     f.register('r')
@@ -48,17 +50,17 @@ it.each(
   },
 )
 it.each(
-  [false, true].flatMap(legacy =>
-    ['idle', 'waiting', 'exited', 'turn-end', 'exact'].map(mode => ({ legacy, mode })),
+  [false, true].flatMap(staleBindings =>
+    ['idle', 'waiting', 'exited', 'turn-end', 'exact'].map(mode => ({ staleBindings, mode })),
   ),
 )(
-  'bounds owner queries while a displaced session emits continuously (legacy=$legacy, mode=$mode)',
-  async ({ legacy, mode }) => {
+  'bounds owner queries while a displaced session emits continuously (staleBindings=$staleBindings, mode=$mode)',
+  async ({ staleBindings, mode }) => {
     // A loaded event loop need not deliver six 1 ms ticks before the 30 ms completion.
     // Advance traffic, query latency and completion together, yielding to stream promises.
     vi.useFakeTimers()
     vi.setTimerTickMode('nextTimerAsync')
-    const f = ownerFixture(legacy)
+    const f = ownerFixture(staleBindings)
     f.observe('working', 'start')
     f.observe('idle', 'completed')
     f.register('r')

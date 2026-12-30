@@ -5,7 +5,7 @@ import { InMemoryAgentTurnArchive } from '../../support/agentTurnArchive/InMemor
 
 it('keeps an exact wait pending for the launch node after rebinding until its turn ends', async () => {
   const archive = new InMemoryAgentTurnArchive({ now: () => 100 })
-  const f = registryWaitFixture(false, false, archive)
+  const f = registryWaitFixture(false, archive)
   f.observe('working', 'start')
   f.registry.bind('s', { nodeId: 'replacement' })
   expect(f.registry.get({ nodeId: 'n' })).toBeNull()
@@ -45,7 +45,7 @@ it('keeps an exact wait pending for the launch node after rebinding until its tu
 
 it('keeps historical wait state unknown when an idle replacement owns the node', async () => {
   const archive = new InMemoryAgentTurnArchive({ now: () => 100 })
-  const f = registryWaitFixture(false, false, archive)
+  const f = registryWaitFixture(false, archive)
   try {
     f.observe('working', 'start')
     f.observe('idle', 'completed')

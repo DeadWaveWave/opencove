@@ -13,6 +13,8 @@ const baseline = (
   }
 ).operations
 
+const agent = { ...node, id: 'node-agent-1', kind: 'agent', title: 'Reviewer' }
+
 function oldWorker(options: { inputsV2?: boolean } = {}) {
   const f = identityFixture()
   f.values['system.operations'] = { operations: Object.keys(baseline).map(id => ({ id })) }
@@ -25,7 +27,6 @@ function oldWorker(options: { inputsV2?: boolean } = {}) {
       ...(options.inputsV2 ? { controlSurfaceInputsV2: true } : {}),
     },
   }
-  const agent = { ...node, id: 'node-agent-1', kind: 'agent', title: 'Reviewer' }
   const received: { id: string; payload: Record<string, unknown> }[] = []
   const unrecognized: string[] = []
   const original = f.io.fetch
@@ -162,6 +163,7 @@ it('sends node create document once the Worker advertises the generation', async
 
 it('agent restart on the released Worker, which lacks agent.reload, fails with exit 5', async () => {
   const f = oldWorker()
+  f.values['node.list'] = { nodes: [agent] }
   expect(await run(['agent', 'restart', '--node', 'node-agent-1'], f.io)).toBe(5)
   expect(f.requests.map(r => r.id)).not.toContain('agent.reload')
   expect(f.error().code).toBe('cli.unsupported')
@@ -169,6 +171,7 @@ it('agent restart on the released Worker, which lacks agent.reload, fails with e
 
 it('agent restart sends timeoutMs only when --timeout is given', async () => {
   const f = oldWorker()
+  f.values['node.list'] = { nodes: [agent] }
   f.values['system.operations'] = {
     operations: [...Object.keys(baseline), 'agent.reload'].map(id => ({ id })),
   }

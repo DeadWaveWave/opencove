@@ -6,7 +6,7 @@ import { CliError } from '../../../src/app/cli/core/errors'
 import { registryWaitFixture } from './agentWaitRegistry.helpers'
 
 it('consumes a queued completion after its idle event when history has already evicted it', async () => {
-  const f = registryWaitFixture(true)
+  const f = registryWaitFixture()
   f.observe('working', 'start')
   f.onSubscribe(() => {
     f.observe('idle', 'completed')

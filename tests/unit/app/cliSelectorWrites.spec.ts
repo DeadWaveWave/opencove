@@ -32,8 +32,8 @@ const nodes = [
   }),
   terminal('node-notes001', 'Notes', { kind: 'note', data: { kind: 'note', text: 'A' } }),
   terminal('node-site0001', 'Docs site', { kind: 'website', data: { kind: 'website' } }),
-  terminal('node-elsewhr', 'Elsewhere', { spaceId: side.id }),
-  terminal('node-rootcnv', 'Loose', { spaceId: null }),
+  terminal('e15e0000-0000-4000-8000-000000000001', 'Elsewhere', { spaceId: side.id }),
+  terminal('700c0000-0000-4000-8000-000000000001', 'Loose', { spaceId: null }),
   terminal('node-appnode', 'Far away', { projectId: app.id, spaceId: null }),
   terminal(node.id, node.title),
 ]
@@ -221,25 +221,38 @@ describe('a fuzzy near miss on a command that writes is read first, never writte
 describe('an exact ID in another Space gets the same answer as a title found there', () => {
   it.each([
     {
-      argv: ['node', 'get', '--node', 'node-elsewhr', '--space', 'Main'],
-      message: 'No node with ID "node-elsewhr" in Space "Main". It is in Space "Side".',
+      argv: ['node', 'get', '--node', 'e15e0000-0000-4000-8000-000000000001', '--space', 'Main'],
+      message:
+        'No node with ID "e15e0000-0000-4000-8000-000000000001" in Space "Main". It is in Space "Side".',
       next: [
-        `opencove node get --node node-elsewhr --space ${side.id}`,
+        `opencove node get --node e15e0000-0000-4000-8000-000000000001 --space ${side.id}`,
         `opencove node list --space ${space.id}`,
       ],
     },
     {
-      argv: ['node', 'get', 'node-rootcnv', '--space=Main'],
-      message: 'No node with ID "node-rootcnv" in Space "Main". It is on the root canvas.',
-      next: ['opencove node get node-rootcnv', `opencove node list --space ${space.id}`],
+      argv: ['node', 'get', '700c0000-0000-4000-8000-000000000001', '--space=Main'],
+      message:
+        'No node with ID "700c0000-0000-4000-8000-000000000001" in Space "Main". It is on the root canvas.',
+      next: [
+        'opencove node get 700c0000-0000-4000-8000-000000000001',
+        `opencove node list --space ${space.id}`,
+      ],
     },
     {
-      argv: ['node', 'delete', '--node', 'node-elsewhr', '--space', 'Main', '--dry-run'],
+      argv: [
+        'node',
+        'delete',
+        '--node',
+        'e15e0000-0000-4000-8000-000000000001',
+        '--space',
+        'Main',
+        '--dry-run',
+      ],
       message:
-        'No node with ID "node-elsewhr" in Space "Main". It is in Space "Side". Nothing was changed.',
+        'No node with ID "e15e0000-0000-4000-8000-000000000001" in Space "Main". It is in Space "Side". Nothing was changed.',
       next: [
-        'opencove node get --node node-elsewhr',
-        `opencove node delete --node node-elsewhr --space ${side.id} --dry-run`,
+        'opencove node get --node e15e0000-0000-4000-8000-000000000001',
+        `opencove node delete --node e15e0000-0000-4000-8000-000000000001 --space ${side.id} --dry-run`,
         `opencove node list --space ${space.id}`,
       ],
       hint: 'The match shown is outside where you looked: the first next command reads it; a preview of your command on it follows when the command has one.',

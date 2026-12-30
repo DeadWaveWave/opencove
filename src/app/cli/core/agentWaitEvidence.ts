@@ -66,7 +66,7 @@ export class AgentWaitEvidence {
   ) {}
 
   retain(snapshot: AgentRunSnapshot, event?: AgentRunEvent): void {
-    const end = selectedTurnEnd(snapshot, this.turnId, event)
+    const end = selectedTurnEnd(snapshot, this.turnId)
     if (!this.exactArchive) {
       if (!this.result && end) {
         this.result = end
@@ -107,11 +107,8 @@ export class AgentWaitEvidence {
           ? await archivedSelectedTurn(nodeId ?? snapshot!.nodeId!, this.turnId, payload =>
               this.query('agent.finalMessage', payload),
             )
-          : await endedSelectedTurn(
-              snapshot,
-              this.turnId,
-              payload => this.query('agent.finalMessage', payload),
-              event,
+          : await endedSelectedTurn(snapshot, this.turnId, payload =>
+              this.query('agent.finalMessage', payload),
             )
     } catch (error) {
       if (!(error instanceof CliError) || error.code !== 'agent.wait_turn_unavailable') {
@@ -121,7 +118,7 @@ export class AgentWaitEvidence {
         snapshot &&
         (error.details as { reason?: string } | undefined)?.reason === 'remote_history_unavailable'
       ) {
-        const retained = selectedTurnEnd(snapshot, this.turnId, event)
+        const retained = selectedTurnEnd(snapshot, this.turnId)
         if (retained) {
           this.result = { ...retained, memoryOnlyReason: 'remote' }
           this.snapshotResult = true

@@ -7,7 +7,7 @@ import { registryWaitFixture } from './agentWaitRegistry.helpers'
 it.each(['remote_history_unavailable', 'archive_unavailable'] as const)(
   'reconciles the exact-turn history fence before exit attention (%s)',
   async reason => {
-    const f = registryWaitFixture(true)
+    const f = registryWaitFixture()
     const runtime = new AgentRunStateRuntime(f.registry, () => 100)
     runtime.metadata({ sessionId: 's', agentProvider: 'claude-code', resumeSessionId: null })
     runtime.setBindings([{ sessionId: 's', nodeId: 'n', projectId: 'p', remote: false }])
@@ -45,7 +45,7 @@ it.each(['remote_history_unavailable', 'archive_unavailable'] as const)(
         expect(f.query.mock.calls.filter(([id]) => id === 'agent.list')).toHaveLength(3),
       )
       await new Promise(resolve => setImmediate(resolve))
-      // A real exit queues state_changed first, then turn_completed. Legacy wire strips lastEndedTurn.
+      // A real exit queues state_changed first, then turn_completed.
       runtime.exit('s')
       await assertion
       expect(f.events.slice(-2).map(event => event.type)).toEqual([

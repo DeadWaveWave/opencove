@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import type { AgentRunEvent, AgentRunSnapshot } from '../../../shared/contracts/dto/agentRunState'
+import type { AgentRunSnapshot } from '../../../shared/contracts/dto/agentRunState'
 import { CliError } from './errors'
 import { presentAgentTurnError, type AgentTurnErrorContext } from './agentTurnError'
 
@@ -50,12 +50,8 @@ export function turnUnavailable(
   )
 }
 
-/** A retained identity or a legacy event can certify an end without any history IO. */
-export function selectedTurnEnd(
-  snapshot: AgentRunSnapshot,
-  turnId: string,
-  event?: AgentRunEvent,
-): TurnWaitResult | null {
+/** The identity a snapshot retains certifies an end without any history IO. */
+export function selectedTurnEnd(snapshot: AgentRunSnapshot, turnId: string): TurnWaitResult | null {
   if (snapshot.turn?.id === turnId) {
     return null
   }
@@ -72,14 +68,6 @@ export function selectedTurnEnd(
   if (snapshot.lastEndedTurn?.id === turnId) {
     return result(snapshot.lastEndedTurn.outcome, snapshot.lastEndedTurn.endedAt)
   }
-  // @compat cli-legacy-input-handling
-  if (
-    event?.type === 'agent.turn_completed' &&
-    event.endedTurn?.id === turnId &&
-    !snapshot.lastEndedTurn
-  ) {
-    return result(event.snapshot.turnOutcome ?? 'unknown')
-  }
   return null
 }
 
@@ -88,9 +76,8 @@ export async function endedSelectedTurn(
   snapshot: AgentRunSnapshot,
   turnId: string,
   query: (payload: { sessionId: string; turnId: string }) => Promise<unknown>,
-  event?: AgentRunEvent,
 ): Promise<TurnWaitResult | null> {
-  const retained = selectedTurnEnd(snapshot, turnId, event)
+  const retained = selectedTurnEnd(snapshot, turnId)
   if (retained || snapshot.turn?.id === turnId) {
     return retained
   }

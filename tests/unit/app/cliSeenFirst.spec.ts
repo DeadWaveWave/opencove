@@ -28,9 +28,9 @@ const nodes = [
   item(node.id, node.title, space.id, { kind: 'terminal' }),
   item('node-blocker', 'Blocker', space.id),
   item('node-brief01', 'Brief', space.id),
-  item('node-brief02', 'Brief', review.id),
+  item('b41ef000-0000-4000-8000-000000000002', 'Brief', review.id),
   item('node-anchor1', 'Anchor', review.id),
-  item('node-report1', 'Report', review.id),
+  item('4e907000-0000-4000-8000-000000000001', 'Report', review.id),
   item('node-betanot', 'Far', archive.id, { projectId: beta.id }),
 ]
 const spacesOf: Record<string, object[]> = {
@@ -133,7 +133,7 @@ describe('a match outside the --space the caller named is read first, then previ
     {
       name: 'a title found only in another Space',
       argv: ['node', 'delete', '--node', 'Report', '--space', 'Main', '--dry-run', 'false'],
-      id: 'node-report1',
+      id: '4e907000-0000-4000-8000-000000000001',
       own: 'opencove node delete',
       message:
         'No node titled "Report" in Space "Main". It is in Space "Review". Nothing was changed.',
@@ -141,26 +141,34 @@ describe('a match outside the --space the caller named is read first, then previ
     {
       name: 'a title found only in another Space, on update',
       argv: ['node', 'update', '--node', 'Report', '--space', 'Main', '--title', 'Y'],
-      id: 'node-report1',
+      id: '4e907000-0000-4000-8000-000000000001',
       own: 'opencove node update',
       message:
         'No node titled "Report" in Space "Main". It is in Space "Review". Nothing was changed.',
     },
     {
       name: 'an exact ID that lives in another Space',
-      argv: ['node', 'delete', '--node', 'node-brief02', '--space', 'Main'],
-      id: 'node-brief02',
+      argv: ['node', 'delete', '--node', 'b41ef000-0000-4000-8000-000000000002', '--space', 'Main'],
+      id: 'b41ef000-0000-4000-8000-000000000002',
       own: 'opencove node delete',
       message:
-        'No node with ID "node-brief02" in Space "Main". It is in Space "Review". Nothing was changed.',
+        'No node with ID "b41ef000-0000-4000-8000-000000000002" in Space "Main". It is in Space "Review". Nothing was changed.',
     },
     {
       name: 'an exact ID that lives in another Space, with --no-dry-run',
-      argv: ['node', 'delete', '--node', 'node-brief02', '--space', 'Main', '--no-dry-run'],
-      id: 'node-brief02',
+      argv: [
+        'node',
+        'delete',
+        '--node',
+        'b41ef000-0000-4000-8000-000000000002',
+        '--space',
+        'Main',
+        '--no-dry-run',
+      ],
+      id: 'b41ef000-0000-4000-8000-000000000002',
       own: 'opencove node delete',
       message:
-        'No node with ID "node-brief02" in Space "Main". It is in Space "Review". Nothing was changed.',
+        'No node with ID "b41ef000-0000-4000-8000-000000000002" in Space "Main". It is in Space "Review". Nothing was changed.',
     },
   ])('$name', async ({ argv, id, own, message }) => {
     const f = world()
@@ -193,11 +201,26 @@ describe('a write without --dry-run gets only reads', () => {
     },
     {
       argv: ['note', 'append', '--node', 'Report', '--space', 'Main', '--text', 'x'],
-      next: ['opencove node get --node node-report1', `opencove note list --space ${space.id}`],
+      next: [
+        'opencove node get --node 4e907000-0000-4000-8000-000000000001',
+        `opencove note list --space ${space.id}`,
+      ],
     },
     {
-      argv: ['note', 'append', '--node', 'node-report1', '--space', 'Main', '--text', 'x'],
-      next: ['opencove node get --node node-report1', `opencove node list --space ${space.id}`],
+      argv: [
+        'note',
+        'append',
+        '--node',
+        '4e907000-0000-4000-8000-000000000001',
+        '--space',
+        'Main',
+        '--text',
+        'x',
+      ],
+      next: [
+        'opencove node get --node 4e907000-0000-4000-8000-000000000001',
+        `opencove node list --space ${space.id}`,
+      ],
     },
   ])('$argv', async ({ argv, next }) => {
     const f = world()
@@ -270,12 +293,10 @@ describe('node move --near is looked up in the destination, not in --space', () 
         placement: { kind: 'near', nodeId: 'node-anchor1' },
       }),
     ])
-    // The one list that could resolve "Anchor" is the destination's.
-    const anchorLookup = f.requests.findIndex(
-      r => r.id === 'node.get' && r.payload.nodeId === 'Anchor',
+    // "Anchor" is in the destination only, and one list of the destination finds it.
+    expect(writes(f, 'node.list').filter(r => r.payload.space?.spaceId === review.id)).toHaveLength(
+      1,
     )
-    const before = f.requests.slice(0, anchorLookup).filter(r => r.id === 'node.list')
-    expect(before.at(-1)?.payload).toMatchObject({ space: { kind: 'spaceId', spaceId: review.id } })
   })
 })
 

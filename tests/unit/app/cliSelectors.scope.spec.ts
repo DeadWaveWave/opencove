@@ -123,7 +123,7 @@ function foreignTarget(kind: 'node' | 'space', id: string, collidingName = false
   return f
 }
 
-const foreignIds = ['00000000-0000-4000-8000-000000000000', 'brief-side']
+const foreignIds = ['00000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-00000000001a']
 const targetCommands = [
   { path: ['node', 'get'], kind: 'node' },
   { path: ['space', 'get'], kind: 'space' },
