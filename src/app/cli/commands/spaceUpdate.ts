@@ -59,7 +59,6 @@ export const spaceUpdateCommand = defineCommand({
       'rect',
       ...frameFields.map(key => `rect.${key}`),
       'directoryPath',
-      'movedNodeIds',
       'labelColor',
       'frameAdjusted',
       'appliedFrame',

@@ -149,14 +149,6 @@
       "reason": "The CLI still accepts input of older peers: bare legacy ids in the selector (ids that are not UUIDs), probed for an exact target before a name or prefix is accepted, and turn-end events from a Worker that predates lastEndedTurn (#556), which the agent wait command accepts when the snapshot has no lastEndedTurn. Renewed when 0.7.0 was prepared: bare legacy ids can still be in saved data, and a Worker from before lastEndedTurn can still be reached.",
       "decidedIn": "#969"
     },
-    "space-update-legacy-node-move": {
-      "kind": "wire",
-      "expires": {
-        "until": "0.8.0"
-      },
-      "reason": "Keeps the always-empty movedNodeIds field in Space update results for clients written when boundary updates still moved nodes. Renewed when 0.7.0 was prepared: API clients written against older versions can still read the field.",
-      "decidedIn": "#969"
-    },
     "ai-naming-temporary-flag": {
       "kind": "kill-switch",
       "expires": {

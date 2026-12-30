@@ -108,7 +108,6 @@ it('joins granted CLI selectors, Worker updates, saved geometry and renderer syn
   expect(JSON.parse(stdout)).toMatchObject({
     id: 'space',
     name: 'Review',
-    movedNodeIds: [],
     frameAdjusted: true,
     appliedFrame: { x: 26, y: 0, width: 288, height: 264 },
   })
