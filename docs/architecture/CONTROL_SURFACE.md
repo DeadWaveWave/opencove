@@ -518,7 +518,8 @@ caller gets `terminal.spawn_failed`. A caller that reads a session's result decl
 `clientFeatures: { completedSpawnV1: true }`: the spawn operation answers with the ended session, whose
 output and exit code the hub already holds, and passes the declaration on to a remote Worker. A Worker
 that does not know the feature answers `terminal.spawn_failed`. Plugin operations declare it, so a
-command that ends at once is a completed job (#947).
+command that ends at once is a completed job (#947); `node.create` declares it for
+terminals, so such a command leaves an exited terminal node instead of "nothing was created".
 
 Canvas spawn identity comes from Worker workspace records or an authenticated new-node reservation.
 `node.create` allocates its ID before launching and uses the same ID when committing the node. Trusted
