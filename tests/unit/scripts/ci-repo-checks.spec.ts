@@ -37,6 +37,7 @@ describe('repository checks wiring', () => {
       'line-check',
       'naming-check',
       'test-gates:check',
+      'test-types:check',
       'ui:style-check',
     ]
     expect(checksOf('verify:repo')).toEqual(repositoryChecks)

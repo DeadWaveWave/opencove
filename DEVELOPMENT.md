@@ -97,10 +97,10 @@
 
 ### 棘轮基线守卫 (Ratchet Baseline Guard)
 
-任何以 `ratchet.json` 结尾的已跟踪文件都是棘轮基线（目前六个：架构、死代码、兼容、UI 样式、UI 标记、测试闸门），形状为 `{ 规则: { 文件: 正整数 } }`。守卫保证基线本身不能在无人确认的情况下增长，计数器、检查模式和文件格式都不变。
+任何以 `ratchet.json` 结尾的已跟踪文件都是棘轮基线（目前七个：架构、死代码、兼容、UI 样式、UI 标记、测试闸门、测试类型），形状为 `{ 规则: { 文件: 正整数 } }`。守卫保证基线本身不能在无人确认的情况下增长，计数器、检查模式和文件格式都不变。
 
 - **比较点**：合并基线 M（`git merge-base HEAD origin/main`；没有 `origin/main` 或浅克隆缺少它时退回 `HEAD`；没有提交时每个总数为 0）与分支头 H。比较的是每条规则的**总数**，缺失的文件或规则按 0 计；文件间移动、文件重命名不需要任何标志。
-- **更新命令**（`pnpm arch:ratchet`、`pnpm deadcode:ratchet`、`pnpm ui:style-ratchet`、`pnpm test-gates:ratchet`、`node scripts/check-compat-expiry.mjs --update-ratchet`）都先调用 `guardRatchetUpdate`：总数相对 M 上升、或 M 上总数大于 0 的规则消失时拒绝写入（退出 1），并打印 M 的来源、先修代码的建议和需要粘贴到 PR 描述里的段落。确实要记录时，对每条受影响规则加 `--accept-rise <规则>`（可重复；点名一条没有上升也没有消失的规则同样被拒绝）。没有环境变量或配置项可以替代这个标志，`package.json` 脚本也不得带它。
+- **更新命令**（`pnpm arch:ratchet`、`pnpm deadcode:ratchet`、`pnpm ui:style-ratchet`、`pnpm test-gates:ratchet`、`pnpm test-types:ratchet`、`node scripts/check-compat-expiry.mjs --update-ratchet`）都先调用 `guardRatchetUpdate`：总数相对 M 上升、或 M 上总数大于 0 的规则消失时拒绝写入（退出 1），并打印 M 的来源、先修代码的建议和需要粘贴到 PR 描述里的段落。确实要记录时，对每条受影响规则加 `--accept-rise <规则>`（可重复；点名一条没有上升也没有消失的规则同样被拒绝）。没有环境变量或配置项可以替代这个标志，`package.json` 脚本也不得带它。
 - **PR 描述**：`scripts/check-pr-template.mjs`（`pr-template-check.yml`，`pull_request` 触发）用同一函数比较 M 和 H；有上升或规则消失时，描述必须有 `## 📈 Ratchet rises` 段，每条一行：``- `基线路径` `规则` M总数 -> H总数: 类别: 理由``（消失写 `-> removed`）。类别是 `merge-skew:`（并行 PR 的合并偏差，须引用 `#N`）、`detection:`（规则检测变宽）、`new-rule:`（新规则或新棘轮）、`rename:`（规则 id 被改名、拆分或移除）、`debt:`（须引用将清除这笔债务的 issue `#N`）。检查失败时会打印可直接粘贴的段落；`pnpm ratchet:rises` 对工作区打印同样的段落。
 - **本地检查**：`node scripts/check-pr-template.mjs body.md --base origin/main --head HEAD`；既不带 `--base` 也没有 PR 事件时跳过棘轮部分。PR 描述里的 HTML 注释和围栏代码块会先被去掉，写在里面的段落不算数（GitHub 不把它们渲染成段落标题，合并的人看不到声明）。
 - **不在范围内**：`LINE_LIMIT_EXEMPTIONS`、兼容注册表的 `until`、`rules.json` 的例外和 E2E 用例预算。
@@ -227,7 +227,7 @@ CI 的 job 组成、分片规划、容量重跑、`ci-red`、nightly 与发布 s
     -   **调研/验收报告默认不入库**：调研分析报告，以及某次 PR 的 review / acceptance 记录，都只是**本地分析与决策产物**，不是仓库资产。它们是某一时刻的快照，会很快过期，却没有人维护。除非明确要求，否则不要提交；评审结论写在 PR 描述/评论里。`docs/` 只收**本项目自身的**长期文档：架构、不变量、开发流程、案例。若调研中得出的结论具有长期价值（如一条不变量），把**结论**写进对应的项目文档，而不是提交整份报告。
 -   **示例使用中性数据**：代码、测试、文档、提交信息和 PR / issue 里的示例与复现数据，一律使用中性的占位内容，不要直接照搬其他项目或真实会话中的内容。
 -   **提交前检查（本地快速门禁，合并前 CI 完整回归）**：
-    -   `pnpm verify:repo` 对整个仓库检查行数、命名（`cove:*` 等前缀）、UI 样式、测试闸门（`pnpm test-gates:check`）、架构棘轮（`pnpm arch:check`）、死代码（`pnpm deadcode:check`）与兼容路径到期（`pnpm compat:check`）；结果不依赖 staged 内容，CI（`ci-ubuntu` 的 `Repository checks` 步骤）以同样方式运行。这些只读检查由 `scripts/run-checks.mjs` 并行运行（默认最多 3 个，内存紧张时设 `OPENCOVE_CHECKS_CONCURRENCY=1`），一项失败不影响其他项，最后一行列出全部失败项。行数上限只约束手写代码（`.ts/.tsx/.mjs/.css/.sh` 等），生成文件与 `.md/.json/.jsonl/.yml/.html` 不受限；超限文件只能登记在 `scripts/check-max-lines.mjs` 的 `LINE_LIMIT_EXEMPTIONS` 中，且记录的行数只降不增。命名检查不处理 `cove:m0:` 前缀（由 `pnpm compat:check` 负责，写 `legacy` 不能绕过）；UI 设计系统前缀仍保留 `cove`（见上文命名约定）。
+    -   `pnpm verify:repo` 对整个仓库检查行数、命名（`cove:*` 等前缀）、UI 样式、测试类型（`pnpm test-types:check`）、测试闸门（`pnpm test-gates:check`）、架构棘轮（`pnpm arch:check`）、死代码（`pnpm deadcode:check`）与兼容路径到期（`pnpm compat:check`）；结果不依赖 staged 内容，CI（`ci-ubuntu` 的 `Repository checks` 步骤）以同样方式运行。这些只读检查由 `scripts/run-checks.mjs` 并行运行（默认最多 3 个，内存紧张时设 `OPENCOVE_CHECKS_CONCURRENCY=1`），一项失败不影响其他项，最后一行列出全部失败项。行数上限只约束手写代码（`.ts/.tsx/.mjs/.css/.sh` 等），生成文件与 `.md/.json/.jsonl/.yml/.html` 不受限；超限文件只能登记在 `scripts/check-max-lines.mjs` 的 `LINE_LIMIT_EXEMPTIONS` 中，且记录的行数只降不增。命名检查不处理 `cove:m0:` 前缀（由 `pnpm compat:check` 负责，写 `legacy` 不能绕过）；UI 设计系统前缀仍保留 `cove`（见上文命名约定）。
     -   其余 staged 检查（格式、密钥、相关测试）只看 staged 文件；CI 会对整个仓库重跑格式、密钥扫描与全部单测。对 0 个文件运行的 staged 检查实际上没有运行，将其报告为“通过”属于错误陈述；需要强制防空时，使用 `OPENCOVE_REQUIRE_STAGED=1 pnpm pre-commit`（运行前先 `git add -A`，并用 `git diff --cached --name-only` 确认文件列表非空）。
     -   若本次改动包含用户可感知变化（新增功能、UX 改动、修复 bug、默认行为变化），在**同一个提交**里新增一个 `changelog.d/<slug>.md`（格式见 `changelog.d/README.md`），不写 PR 编号，也不改 `CHANGELOG.md`；发 `stable` 时脚本把碎片并入新版本段并补上编号。`nightly` tag 不要求更新 changelog。
     -   创建/更新 PR 时：若本次改动包含用户可感知变化，必须跑对应 Playwright E2E，并列明本地验证范围；合并前以最终提交的 PR CI 为准（macOS 的完整 E2E 在合并后的 `main` push run 上运行）。
@@ -259,7 +259,8 @@ CI 的 job 组成、分片规划、容量重跑、`ci-red`、nightly 与发布 s
     - 若遇到“恢复/同步/持久化看起来没生效，但代码明明已改”的情况，先 `pnpm build` 再重启 App
     - 旧数据说明（M6 mounts / locations）：若你的 profile 早于 M6，引入 mounts 后首次启动会尝试自动修复旧项目数据（为缺失 mounts 的本地项目创建一个默认本地位置，并修复 Space 的 target mount 绑定）。若项目是 remote-only 且缺失位置数据，无法凭空推断远程路径，需要在项目菜单中手动添加位置后才能正常运行相关能力。
 -   **运行 CLI**：先 `pnpm build`，再 `pnpm opencove --help`；仅 CLI 迭代可用 `pnpm build:cli`，产物为 `out/cli/opencove.mjs`，不随 dev HMR 更新。
--   **类型检查**：`pnpm check`（`tsc -b`）。`typescript` 是 7.x（原生编译器，只提供 `tsc`，主入口没有编译器 API）；需要解析源码或使用 checker 的工具（`harness/architecture/lib/`、`scripts/lib/` 与读源码的 spec）一律 `import ts from 'typescript6'`，它是 `npm:@typescript/typescript6@6.0.2` 的别名，新代码不要再 `import 'typescript'`。`@ts-expect-error` 在 TS 7 报错行可能与 5.x 不同（重载失败落在出错的属性上），移动指令后要用 `pnpm check` 确认；`tests/` 下写了 `@ts-expect-error` 的 spec 必须列入 `tsconfig.tests.json`，否则指令不受检查（`tests/unit/scripts/type-tests-are-checked.spec.ts` 校验）；`tsconfig` 不再使用 `baseUrl`，`paths` 目标以 `./` 开头。
+-   **类型检查**：`pnpm check`（`tsc -b`）。`typescript` 是 7.x（原生编译器，只提供 `tsc`，主入口没有编译器 API）；需要解析源码或使用 checker 的工具（`harness/architecture/lib/`、`scripts/lib/` 与读源码的 spec）一律 `import ts from 'typescript6'`，它是 `npm:@typescript/typescript6@6.0.2` 的别名，新代码不要再 `import 'typescript'`。`@ts-expect-error` 在 TS 7 报错行可能与 5.x 不同（重载失败落在出错的属性上），移动指令后要用 `pnpm check` 确认；`tsconfig` 不再使用 `baseUrl`，`paths` 目标以 `./` 开头。
+-   **测试也要类型正确**：Vitest 不读类型，过期的夹具和形状不对的 mock 在运行时可能仍是绿的。`pnpm test-types:check`（属于 `pnpm verify:repo`）用 `tsconfig.tests.json` 检查全部测试；已有错误按文件记在 `scripts/test-types-ratchet.json`，只减不增，不在其中的文件必须为 0。改好后运行 `pnpm test-types:ratchet` 锁定。首次约 40 秒，之后增量约 6 秒。
 -   **运行单元测试**：`pnpm test --run`
     - 覆盖率运行（`pnpm test:coverage`，只在 `main` 的 push run 中执行）把用例默认超时设为 30 秒，其余运行保持 Vitest 默认的 5 秒（插桩使 CPU 密集用例慢约 4 倍）。因此只在覆盖率下超时的用例不要单独加超时参数；本身就需要更久的用例显式写出超时并注明实测值。该参数由 `tests/unit/scripts/coverage-timeout.spec.ts` 校验（实测数据见[CI 与 E2E 说明](docs/development/CI_AND_E2E_NOTES.md#覆盖率超时的实测数据)）。
 -   **真实 Worker / CLI 契约**：先 `pnpm build`，再 `pnpm test:contract:worker-cli`；重复验证可加 `--repeat-each=5`。默认并行（Linux 3 个 worker、macOS 2 个，见 `scripts/lib/e2e-workers.mjs`），不重试；用例不能监听固定端口或写固定路径。
