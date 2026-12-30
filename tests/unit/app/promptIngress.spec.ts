@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
-import { Terminal } from '@xterm/xterm'
+import { Terminal, type ITerminalOptions } from '@xterm/xterm'
 import { BracketedPasteIngressTracker } from '../../../src/app/main/controlSurface/ptyStream/BracketedPasteIngressTracker'
 import { PtyStreamHub } from '../../../src/app/main/controlSurface/ptyStream/ptyStreamHub'
+
+// The specs below feed malformed sequences on purpose. By default xterm prints its parser state for
+// each one, 69,000 lines in all, which buried every other failure in the CI log of the shard.
+const createTerminal = (options: ITerminalOptions = {}) =>
+  new Terminal({ allowProposedApi: true, logLevel: 'off', ...options })
 
 // The installed xterm browser package runs its parser without a DOM/open(), like headless.
 // Both packages share InputHandler/CoreService; no new dependency is required.
@@ -18,7 +23,7 @@ describe('bracketed paste ingress parity', () => {
   ])('matches xterm at every split for %#', async sequence => {
     for (let split = 0; split <= sequence.length; split++) {
       const tracker = new BracketedPasteIngressTracker()
-      const terminal = new Terminal({ allowProposedApi: true })
+      const terminal = createTerminal()
       for (const chunk of [sequence.slice(0, split), sequence.slice(split)]) {
         if (!chunk) {
           continue
@@ -80,7 +85,7 @@ it.each([
   const comparisons: Promise<void>[] = []
   for (let split = 0; split <= sequence.length; split++) {
     const tracker = new BracketedPasteIngressTracker(),
-      terminal = new Terminal({ allowProposedApi: true })
+      terminal = createTerminal()
     for (const chunk of [sequence.slice(0, split), sequence.slice(split)]) {
       tracker.feed(chunk)
       const expected = tracker.bracketedPaste
@@ -155,7 +160,7 @@ it('seeded VT500 randomized parity after every chunk (4000 sequences)', async ()
     '\x1b[0!p',
   ]
   const tracker = new BracketedPasteIngressTracker(),
-    terminal = new Terminal({ allowProposedApi: true, scrollback: 0 })
+    terminal = createTerminal({ scrollback: 0 })
   const comparisons: Promise<void>[] = []
   for (let index = 0; index < 4000; index++) {
     let sequence = ''
@@ -193,7 +198,7 @@ it('seeded VT500 randomized parity after every chunk (4000 sequences)', async ()
 
 it('matches xterm for long mixed printable runs without allocating byte arrays at ingress', async () => {
   const tracker = new BracketedPasteIngressTracker(),
-    terminal = new Terminal({ allowProposedApi: true, scrollback: 0 })
+    terminal = createTerminal({ scrollback: 0 })
   const run = 'plain ASCII 0123456789 '.repeat(12000)
   const chunks = [
     run,
