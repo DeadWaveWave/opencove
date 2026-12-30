@@ -1,10 +1,11 @@
 // @vitest-environment node
 
 import { randomUUID } from 'node:crypto'
-import { symlink, writeFile } from 'node:fs/promises'
+import { mkdir, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { resolveSpaceMountContext } from '../../../src/contexts/space/application/resolveSpaceMountContext'
+import * as http from '../../../src/app/main/controlSurface/remote/controlSurfaceHttpClient'
 import { CONTROL_SURFACE_OPERATIONS } from '../../../src/shared/contracts/controlSurface/operations'
 import { OPERATION_REACH } from '../../../src/shared/contracts/controlSurface/operationReach'
 import type { MountDto } from '../../../src/shared/contracts/dto'
@@ -199,15 +200,27 @@ describe.skipIf(process.platform === 'win32')('a mount whose root is a symlink (
 
   it('answers a stat in the mount’s spelling, so one file keeps one identity', async () => {
     const mount = await fixture.createMount(fixture.remoteEndpointId)
-    const answer = await fixture.home.invoke({
-      kind: 'query',
-      id: 'filesystem.statInMount',
-      payload: { mountId: mount.mountId, uri: fixture.uriIn(fixture.realRoot)('README.md') },
-    })
-    expect(answer).toMatchObject({
+    const stat = async () =>
+      await fixture.home.invoke({
+        kind: 'query',
+        id: 'filesystem.statInMount',
+        payload: { mountId: mount.mountId, uri: fixture.uriIn(fixture.realRoot)('README.md') },
+      })
+    const expected = {
       ok: true,
       value: { kind: 'file', uri: fixture.uriIn(fixture.root)('README.md') },
-    })
+    }
+    expect(await stat()).toMatchObject(expected)
+
+    // Also when the Worker answers with another spelling than it was asked in.
+    vi.mocked(http.invokeControlSurface).mockResolvedValueOnce({
+      httpStatus: 200,
+      result: {
+        ok: true,
+        value: { kind: 'file', uri: fixture.uriIn(fixture.realRoot)('README.md') },
+      },
+    } as never)
+    expect(await stat()).toMatchObject(expected)
   })
 
   it('starts a terminal in a worktree made through the mount and removes it again', async () => {
@@ -268,6 +281,34 @@ describe.skipIf(process.platform === 'win32')('a mount whose root is a symlink (
         [fixture.root, fixture.realRoot],
         [fixture.root, fixture.realRoot],
       ])
+    })
+  })
+
+  it('asks for the real path after the Worker approved the new root', async () => {
+    // The fixture approves a root before it makes the mount; here `mount.create` is the first to.
+    const projectId = randomUUID()
+    await mkdir(join(fixture.data, 'fresh'))
+    let approve!: () => void
+    fixture.state.approval = new Promise(resolve => {
+      approve = resolve
+    })
+    fixture.forwarded.length = 0
+    await fixture.home.invoke({
+      kind: 'command',
+      id: 'mount.create',
+      payload: {
+        projectId,
+        endpointId: fixture.remoteEndpointId,
+        rootPath: join(fixture.link, 'fresh'),
+        name: 'Fresh',
+      },
+    })
+    await vi.waitFor(() => expect(fixture.forwarded).toHaveLength(1))
+    approve()
+    await vi.waitFor(async () => {
+      expect((await fixture.listMounts(projectId))[0]?.canonicalRootPath).toBe(
+        join(fixture.data, 'fresh'),
+      )
     })
   })
 

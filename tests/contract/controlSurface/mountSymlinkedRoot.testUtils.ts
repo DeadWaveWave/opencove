@@ -96,13 +96,20 @@ export async function startSymlinkedRootFixture() {
   const remote = await startServer('remote')
   /** Every request Home sends to the other Worker, as it leaves Home. */
   const forwarded: InvokeRequest[] = []
-  /** `remoteLacksCanonicalPath`: the Worker answers like one from before the operation existed. */
-  const state = { remoteLacksCanonicalPath: false }
+  const state = {
+    /** The Worker answers like one from before the operation existed. */
+    remoteLacksCanonicalPath: false,
+    /** Holds back Home's request to approve a root until it settles. */
+    approval: Promise.resolve(),
+  }
   const sendRequest = http.invokeControlSurface
   const spy = vi
     .spyOn(http, 'invokeControlSurface')
     .mockImplementation(async (endpoint, request, options) => {
       forwarded.push(request as InvokeRequest)
+      if (request.id === 'workspace.approveRoot') {
+        await state.approval
+      }
       return await sendRequest(
         endpoint,
         state.remoteLacksCanonicalPath && request.id === 'filesystem.canonicalPath'
