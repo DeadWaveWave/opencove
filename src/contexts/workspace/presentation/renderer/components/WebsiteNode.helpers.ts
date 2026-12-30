@@ -58,7 +58,8 @@ export function resolveWebsiteWorkspaceBounds(
     const headerBottom = headerRect.top + headerRect.height
     if (Number.isFinite(headerBottom) && headerBottom > clipRect.top) {
       clipRect = {
-        ...clipRect,
+        left: clipRect.left,
+        width: clipRect.width,
         top: headerBottom,
         height: bottom - headerBottom,
       }
@@ -72,7 +73,8 @@ export function resolveWebsiteWorkspaceBounds(
     const sidebarRight = sidebarRect.left + sidebarRect.width
     if (Number.isFinite(sidebarRight) && sidebarRight > clipRect.left) {
       clipRect = {
-        ...clipRect,
+        top: clipRect.top,
+        height: clipRect.height,
         left: sidebarRight,
         width: right - sidebarRight,
       }
