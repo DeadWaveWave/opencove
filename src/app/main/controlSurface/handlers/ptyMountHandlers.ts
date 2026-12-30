@@ -1,6 +1,8 @@
 import { spawnForbiddenDetails } from '../../../../shared/errors/agentSpawnError'
 import { getPublicTerminalSpawnCommand } from '../../../../platform/terminal/publicTerminalSpawnCommand'
 import { ptySpawnInMountOperation } from '../../../../shared/contracts/controlSurface/operations/domains/pty'
+import { COMPLETED_SPAWN_CLIENT_FEATURES } from '../../../../shared/contracts/controlSurface/clientFeatures'
+import type { ControlSurfaceInvokeRequest } from '../../../../shared/contracts/controlSurface'
 import { registerOperation } from '../registerOperation'
 import type { ApprovedWorkspaceStore } from '../../../../contexts/workspace/infrastructure/approval/ApprovedWorkspaceStore'
 import { createAppError, OpenCoveAppError } from '../../../../shared/errors/appError'
@@ -36,12 +38,14 @@ async function invokeRemoteValue<TResult>(options: {
   id: string
   kind: 'query' | 'command'
   payload: unknown
+  clientFeatures?: ControlSurfaceInvokeRequest['clientFeatures']
 }): Promise<TResult> {
   try {
     const { result } = await invokeControlSurface(options.endpoint, {
       kind: options.kind,
       id: options.id,
       payload: options.payload,
+      clientFeatures: options.clientFeatures,
     })
 
     if (!result) {
@@ -143,6 +147,8 @@ export function registerPtyMountHandlers(
         const { sessionId } = await spawnTerminalWithActivity(deps.ptyRuntime, {
           assertActive: composeTerminalSpawnGuard(ctx),
           onSpawned: ctx.terminalSpawnLifecycle?.onSpawned,
+          // @compat completed-terminal-spawn-answer
+          acceptCompleted: ctx.clientFeatures?.completedSpawnV1,
           activity: deps.terminalAgentActivity,
           args: resolvedSpawn.args,
           cols,
@@ -196,6 +202,10 @@ export function registerPtyMountHandlers(
         kind: 'command',
         id: 'pty.spawn',
         payload: remoteSpawnPayload,
+        // @compat completed-terminal-spawn-answer
+        clientFeatures: ctx.clientFeatures?.completedSpawnV1
+          ? COMPLETED_SPAWN_CLIENT_FEATURES
+          : undefined,
       })
 
       const remoteSessionId = normalizeOptionalString(remoteResult.sessionId)

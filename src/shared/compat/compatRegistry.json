@@ -93,6 +93,14 @@
       "reason": "Keeps Claude sessions on the legacy creation and resume path when the Worker or the client does not declare managedClaudeResumeBindingV1, and shows the upgrade notice. Renewed when 0.7.0 was prepared: a Desktop, CLI or Worker from before 0.5.0 can still be paired with a current one.",
       "decidedIn": "#969"
     },
+    "completed-terminal-spawn-answer": {
+      "kind": "peer-version",
+      "expires": {
+        "until": "0.9.0"
+      },
+      "reason": "A terminal spawn whose process ended before it was registered answers with the ended session only to a caller that declares completedSpawnV1; clients that do not declare it, and Workers from before 0.8.0, keep the terminal.spawn_failed answer. When it expires, give every caller the ended session or renew it.",
+      "decidedIn": "#947"
+    },
     "managed-claude-bindings-kill-switch": {
       "kind": "kill-switch",
       "expires": {

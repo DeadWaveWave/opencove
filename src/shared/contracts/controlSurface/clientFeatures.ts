@@ -1,21 +1,34 @@
 import { createAppError } from '../../errors/appError'
 
-export type ControlSurfaceClientFeatures = { managedClaudeResumeBindingV1?: true }
+export type ControlSurfaceClientFeatures = {
+  managedClaudeResumeBindingV1?: true
+  /**
+   * A terminal spawn may answer with a session that has already ended: the caller reads its output
+   * and exit code from the session. Without it the caller gets `terminal.spawn_failed` (#947).
+   */
+  completedSpawnV1?: true
+}
 export const MANAGED_CLAUDE_CLIENT_FEATURES = { managedClaudeResumeBindingV1: true } as const
+export const COMPLETED_SPAWN_CLIENT_FEATURES = { completedSpawnV1: true } as const
+
+const CLIENT_FEATURES = {
+  ...MANAGED_CLAUDE_CLIENT_FEATURES,
+  ...COMPLETED_SPAWN_CLIENT_FEATURES,
+} as const satisfies Required<ControlSurfaceClientFeatures>
 
 export function normalizeClientFeatures(value: unknown): ControlSurfaceClientFeatures | undefined {
   if (value === undefined) {
     return undefined
   }
-  if (
-    !value ||
-    typeof value !== 'object' ||
-    Array.isArray(value) ||
-    ('managedClaudeResumeBindingV1' in value && value.managedClaudeResumeBindingV1 !== true)
-  ) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw createAppError('common.invalid_input')
   }
-  return 'managedClaudeResumeBindingV1' in value ? MANAGED_CLAUDE_CLIENT_FEATURES : {}
+  // A feature this version does not know is dropped: a newer peer may name it.
+  const known = Object.entries(value).filter(([name]) => Object.hasOwn(CLIENT_FEATURES, name))
+  if (known.some(([, enabled]) => enabled !== true)) {
+    throw createAppError('common.invalid_input')
+  }
+  return Object.fromEntries(known)
 }
 
 /** Lifecycle entry points whose nested invocations need the caller's acknowledgement. */

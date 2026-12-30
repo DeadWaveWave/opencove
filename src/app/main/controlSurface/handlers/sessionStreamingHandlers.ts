@@ -217,6 +217,8 @@ export function registerSessionStreamingHandlers(
       const { sessionId } = await spawnTerminalWithActivity(deps.ptyRuntime, {
         assertActive: composeTerminalSpawnGuard(ctx),
         onSpawned: ctx.terminalSpawnLifecycle?.onSpawned,
+        // @compat completed-terminal-spawn-answer
+        acceptCompleted: ctx.clientFeatures?.completedSpawnV1,
         activity: deps.terminalAgentActivity,
         args: resolvedSpawn.args,
         cols,
@@ -299,6 +301,8 @@ export function registerSessionStreamingHandlers(
       const { sessionId } = await spawnTerminalWithActivity(deps.ptyRuntime, {
         assertActive: composeTerminalSpawnGuard(ctx),
         onSpawned: ctx.terminalSpawnLifecycle?.onSpawned,
+        // @compat completed-terminal-spawn-answer
+        acceptCompleted: ctx.clientFeatures?.completedSpawnV1,
         activity: deps.terminalAgentActivity,
         args: resolvedSpawn.args,
         cols: payload.cols,

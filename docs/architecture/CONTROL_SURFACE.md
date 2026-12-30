@@ -512,6 +512,14 @@ registration. Pending/failed reservations cannot authenticate. Exit, kill and sh
 and close associated streams. `SessionRegistrationOwner` fences exit-before-registration and late
 spawn completion after shutdown. The token exists in plaintext only in the temporary spawn environment.
 
+A process can end before its spawn is registered: a busy Worker handles the PTY host's answer, output
+and exit in one turn. Registration then rejects the session and installs no state for it, and the
+caller gets `terminal.spawn_failed`. A caller that reads a session's result declares
+`clientFeatures: { completedSpawnV1: true }`: the spawn operation answers with the ended session, whose
+output and exit code the hub already holds, and passes the declaration on to a remote Worker. A Worker
+that does not know the feature answers `terminal.spawn_failed`. Plugin operations declare it, so a
+command that ends at once is a completed job (#947).
+
 Canvas spawn identity comes from Worker workspace records or an authenticated new-node reservation.
 `node.create` allocates its ID before launching and uses the same ID when committing the node. Trusted
 UI launchers likewise supply their reserved node ID; existing node membership is resolved from Worker
