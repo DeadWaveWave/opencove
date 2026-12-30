@@ -75,7 +75,7 @@ test('collapses all window kinds without remounting editors or resizing a live P
     const sessionId = original.sessionId!
     await window.evaluate(
       async ({ id, command }) => {
-        await window.opencoveApi.pty.write({ sessionId: id, data: `${command}\r` })
+        await globalThis.window.opencoveApi.pty.write({ sessionId: id, data: `${command}\r` })
       },
       {
         id: sessionId,
@@ -92,14 +92,17 @@ test('collapses all window kinds without remounting editors or resizing a live P
       .poll(() =>
         window.evaluate(
           async id =>
-            (await window.opencoveApi.pty.presentationSnapshot({ sessionId: id })).serializedScreen,
+            (await globalThis.window.opencoveApi.pty.presentationSnapshot({ sessionId: id }))
+              .serializedScreen,
           sessionId,
         ),
       )
       .toContain('COLLAPSED_SESSION_CONTINUES')
     expect(
       await window.evaluate(async id => {
-        const snapshot = await window.opencoveApi.pty.presentationSnapshot({ sessionId: id })
+        const snapshot = await globalThis.window.opencoveApi.pty.presentationSnapshot({
+          sessionId: id,
+        })
         return { cols: snapshot.cols, rows: snapshot.rows }
       }, sessionId),
     ).toEqual(original.size)
@@ -183,7 +186,7 @@ test('collapses all window kinds without remounting editors or resizing a live P
     await expect(roleCard).toBeVisible()
     const arrangedOnce = await readNodePositions()
     await window.evaluate(async () => {
-      await window.opencoveApi.controlSurface.invoke({
+      await globalThis.window.opencoveApi.controlSurface.invoke({
         kind: 'command',
         id: 'node.update',
         payload: { kind: 'task', nodeId: 'pixel-material-task', data: { status: 'done' } },

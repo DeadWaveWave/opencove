@@ -202,9 +202,7 @@ describe('a node drop into a Space', () => {
     const { harness, view } = setup([note('n1', 50, 60)], [spaceA(), spaceC()], {
       reactFlowNodes: () => [ghost],
     })
-    act(() =>
-      view.result.current.ownership.handleNodeDragStart({ ...keepSelection }, ghost, [ghost]),
-    )
+    act(() => view.result.current.ownership.handleNodeDragStart(keepSelection, ghost, [ghost]))
     const before = harness.readStoreDocument()
     harness.notifications.mockClear()
     harness.flush.mockClear()
@@ -692,7 +690,7 @@ describe('a node drag that pushes a Space frame', () => {
     const nodes = harness.readStoreDocument().nodes
     const n1 = nodes[0]
     const { nodeDragSession, ownership, publishers } = view.result.current
-    act(() => ownership.handleNodeDragStart({ ...keepSelection }, { ...n1, selected: true }, [n1]))
+    act(() => ownership.handleNodeDragStart(keepSelection, { ...n1, selected: true }, [n1]))
     expect(nodeDragSession.getDragStartSpaceSelection()).toEqual(['space-a'])
     act(() => nodeDragSession.beginNodeDragSession(nodes))
     act(() => {
@@ -849,7 +847,7 @@ describe('the workspace of a node drop', () => {
     view.rerender()
     const documentOfA = readWorkspaceDocument('workspace-a')
     const handlers = view.result.current
-    act(() => handlers.handleNodeDragStart({ ...keepSelection }, task, [task]))
+    act(() => handlers.handleNodeDragStart(keepSelection, task, [task]))
     act(() => {
       setDocumentNodes('workspace-b', [{ ...task, position: NODE_IN_C }])
     })

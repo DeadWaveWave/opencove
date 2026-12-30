@@ -194,7 +194,7 @@ describe('node.move', () => {
     async function moveToRoot(
       mounts: { rootPath: string }[],
       window: Record<string, unknown> = { executionDirectory: '/srv/work' },
-    ) {
+    ): Promise<{ executionDirectory?: string | null; expectedDirectory?: string | null }> {
       const f = moveFixture()
       f.workspace().path = '/data/opencove/projects/project'
       Object.assign(f.workspace().nodes[0], { kind: 'terminal' }, window)

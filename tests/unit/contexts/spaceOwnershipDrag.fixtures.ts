@@ -1,4 +1,3 @@
-import type React from 'react'
 import { act } from '@testing-library/react'
 import type { Node } from '@xyflow/react'
 import type {
@@ -72,7 +71,7 @@ export function spaceC(directoryPath = REPO): WorkspaceSpaceState {
 }
 
 export type View = ReturnType<typeof renderSpaceOwnershipInDocument>
-export const keepSelection = { clientX: 10, clientY: 10, shiftKey: true } as React.MouseEvent
+export const keepSelection = { clientX: 10, clientY: 10, shiftKey: true } as MouseEvent
 
 export function startDrag(
   view: View,
@@ -80,7 +79,7 @@ export function startDrag(
   id: string,
 ) {
   const node = harness.readStoreDocument().nodes.find(item => item.id === id)!
-  act(() => view.result.current.ownership.handleNodeDragStart({ ...keepSelection }, node, [node]))
+  act(() => view.result.current.ownership.handleNodeDragStart(keepSelection, node, [node]))
   return node
 }
 
@@ -105,7 +104,7 @@ export function stopAt(view: View, node: Node<TerminalNodeData>, point: { x: num
   const { ownership } = view.result.current
   act(() =>
     ownership.handleNodeDragStop(
-      { clientX: point.x, clientY: point.y, shiftKey: true } as React.MouseEvent,
+      { clientX: point.x, clientY: point.y, shiftKey: true } as MouseEvent,
       node,
       [node],
     ),
