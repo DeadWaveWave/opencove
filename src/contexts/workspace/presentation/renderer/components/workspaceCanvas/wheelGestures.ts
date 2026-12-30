@@ -1,3 +1,4 @@
+import type { Viewport } from '@xyflow/react'
 import {
   classifyCurrentWheelInputMode,
   inferCanvasInputModalityFromWheel,
@@ -6,7 +7,7 @@ import {
   type DetectedCanvasInputMode,
   type WheelInputSample,
 } from '../../utils/inputModality'
-import { TRACKPAD_GESTURE_LOCK_GAP_MS } from './constants'
+import { TRACKPAD_GESTURE_LOCK_GAP_MS, TRACKPAD_PAN_SCROLL_SPEED } from './constants'
 import type {
   TrackpadGestureAction,
   TrackpadGestureLockState,
@@ -186,5 +187,26 @@ export function resolveCanvasWheelGesture({
     nextDetectedCanvasInputMode,
     nextInputModalityState,
     nextTrackpadGestureLock,
+  }
+}
+
+// The one place that turns a wheel event into a pan (#988). A viewport's `x` and `y` are screen
+// pixels, and so are the wheel deltas, so the zoom takes no part: the same swipe moves the canvas
+// by the same distance on screen at every zoom.
+export function resolveWheelPanViewport(
+  viewport: Viewport,
+  event: Pick<WheelEvent, 'deltaX' | 'deltaY' | 'deltaMode' | 'shiftKey'>,
+  { isMac }: { isMac: boolean },
+): Viewport {
+  const deltaNormalize = event.deltaMode === 1 ? 20 : 1
+  // macOS turns a Shift wheel into a horizontal one itself; elsewhere the canvas does.
+  const isShiftedWheel = event.shiftKey && !isMac
+  const deltaX = (isShiftedWheel ? event.deltaY : event.deltaX) * deltaNormalize
+  const deltaY = isShiftedWheel ? 0 : event.deltaY * deltaNormalize
+
+  return {
+    x: viewport.x - deltaX * TRACKPAD_PAN_SCROLL_SPEED,
+    y: viewport.y - deltaY * TRACKPAD_PAN_SCROLL_SPEED,
+    zoom: viewport.zoom,
   }
 }

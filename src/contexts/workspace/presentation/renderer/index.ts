@@ -16,6 +16,11 @@ export {
   resolveSpaceMountContext,
   spellSpaceDirectory,
 } from './components/workspaceCanvas/hooks/spaceMountLaunchContext'
+export {
+  isMacLikePlatform,
+  resolveEffectiveWheelZoomModifierKey,
+  resolveWheelZoomDelta,
+} from './components/workspaceCanvas/hooks/useTrackpadGestures.helpers'
 export { useCanvasCommitProbe } from './components/shared/windowCommitProbe'
 export { createWorkerCapabilitiesReader } from './utils/workerCapabilitiesApi'
 export { resetTerminalScrollbackCapability } from './utils/persistence/terminalScrollbackPublication'
