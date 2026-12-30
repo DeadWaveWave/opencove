@@ -189,6 +189,23 @@ describe('TerminalProfileResolver', () => {
     })
   })
 
+  it.each([
+    ['wsl', 'wsl'],
+    ['C:\\Windows\\System32\\wsl.exe', 'wsl'],
+    ['pwsh.exe', 'windows'],
+  ])('takes the runtime of a shell the caller names from its path: %s', async (shell, kind) => {
+    const resolver = new TerminalProfileResolver({ platform: 'win32', env: () => ({}) })
+
+    const result = await resolver.resolveTerminalSpawn({
+      cwd: 'C:\\repo',
+      shell,
+      cols: 80,
+      rows: 24,
+    })
+
+    expect(result).toMatchObject({ command: shell, profileId: null, runtimeKind: kind })
+  })
+
   it('resolves Windows bash sessions with CHERE_INVOKING to preserve cwd', async () => {
     const resolver = new TerminalProfileResolver({
       platform: 'win32',

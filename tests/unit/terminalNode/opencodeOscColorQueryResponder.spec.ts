@@ -28,7 +28,7 @@ function createTerminalHarness(theme: Record<string, unknown>) {
 }
 
 describe('registerOpenCodeOscColorQueryResponder', () => {
-  it('answers palette queries from the applied ANSI snapshot and resets to the legacy fallback', () => {
+  it('answers palette queries from the applied ANSI snapshot and resets to the standard ANSI palette', () => {
     const { terminal, handlers } = createTerminalHarness({ red: '#ff0000' })
     const ptyWriteQueue = { enqueue: vi.fn(), flush: vi.fn() }
     let appliedAppearance: TerminalAppearanceSnapshot = {

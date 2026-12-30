@@ -125,14 +125,6 @@
       "reason": "Falls back to numeric geometry revisions when the peer cannot acknowledge operation ids: Desktop and browser clients against older Workers, and Workers against older upstream endpoints. Renewed when 0.7.0 was prepared: Desktop, browser clients and Workers of different versions can still be paired.",
       "decidedIn": "#969"
     },
-    "endpoint-runtime-legacy-failure": {
-      "kind": "peer-version",
-      "expires": {
-        "until": "0.8.0"
-      },
-      "reason": "Recognizes the runtime_legacy bootstrap failure that older managed runtimes report and projects it as an endpoint health state. Renewed when 0.7.0 was prepared: older managed runtimes can still report runtime_legacy.",
-      "decidedIn": "#969"
-    },
     "ai-naming-temporary-flag": {
       "kind": "kill-switch",
       "expires": {
@@ -163,30 +155,6 @@
         "until": "0.8.0"
       },
       "reason": "Pi releases without the agent_settled event (verified against Pi 0.80.7, which emits it) need an idle check after agent_end, which the generated Pi status extension carries as its agent_end handler. Renewed when 0.7.0 was prepared: Pi releases without the agent_settled event can still be installed.",
-      "decidedIn": "#969"
-    },
-    "opencode-tui-legacy-theme": {
-      "kind": "third-party",
-      "expires": {
-        "until": "0.8.0"
-      },
-      "reason": "Answers OpenCode color queries and theme-mode reports from terminal.options.theme and a legacy report key while no applied appearance exists; the bridge is verified against OpenCode 1.3.13. Renewed when 0.7.0 was prepared: OpenCode releases that rely on the legacy report key can still be installed.",
-      "decidedIn": "#969"
-    },
-    "github-pull-requests-legacy-resolve": {
-      "kind": "wire",
-      "expires": {
-        "until": "0.8.0"
-      },
-      "reason": "Resolves pull requests through the pre-mount integration.github.resolvePullRequests API for branches of Spaces that carry no mount id. Renewed when 0.7.0 was prepared: Spaces saved without a mount id can still exist.",
-      "decidedIn": "#969"
-    },
-    "terminal-profile-legacy-runtime-kind": {
-      "kind": "third-party",
-      "expires": {
-        "until": "0.8.0"
-      },
-      "reason": "Infers the runtime kind (WSL, Windows or POSIX) from the shell path for profiles saved without one; wsl.exe is the Windows WSL launcher that decides the WSL case. Renewed when 0.7.0 was prepared: terminal profiles saved without a runtime kind can still exist.",
       "decidedIn": "#969"
     },
     "agent-exit-renderer-writer": {

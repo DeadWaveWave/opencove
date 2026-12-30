@@ -200,17 +200,14 @@ export function registerOpenCodeOscColorQueryResponder({
         }
 
         const appliedTheme = getAppliedAppearance?.()?.xtermTheme ?? null
-        // @compat opencode-tui-legacy-theme
-        const legacyTheme = (
+        // Until an appearance is applied, the theme xterm was created with is what is on screen.
+        const terminalTheme = (
           terminal.options as unknown as {
             theme?: Partial<TerminalAppearanceTheme>
           }
         ).theme
         const color = resolveSpecialColor(
-          (appliedTheme ?? /* @compat opencode-tui-legacy-theme */ legacyTheme ?? null) as Record<
-            string,
-            unknown
-          > | null,
+          (appliedTheme ?? terminalTheme ?? null) as Record<string, unknown> | null,
           identifier,
         )
         if (!color) {

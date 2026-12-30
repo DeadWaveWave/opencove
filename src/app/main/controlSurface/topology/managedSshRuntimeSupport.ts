@@ -7,6 +7,7 @@ export {
   buildWindowsBootstrapScript,
 } from './managedSshBootstrapScripts'
 import { runCommand } from '../../../../platform/process/runCommand'
+import { UNPROVEN_IDENTITY_WIRE_CODE } from '../../../../shared/contracts/dto/topology'
 import { createManagedSshBootstrapProgressParser } from './managedSshBootstrapProgress'
 import type {
   ManagedSshEndpointOperationPhase,
@@ -41,12 +42,15 @@ export class ManagedSshBootstrapError extends Error {
   }
 }
 
+const MANAGED_CODE_PATTERN = new RegExp(
+  `\\[opencove-bootstrap:(credential_mismatch|build_mismatch|runtime_busy|${UNPROVEN_IDENTITY_WIRE_CODE}|recovery_required|client_update_required|channel_conflict|conflicting_build|protocol_mismatch|checksum_failed|platform_unsupported)\\]`,
+)
+
 export function classifyManagedSshBootstrapFailure(detail: string): ManagedSshBootstrapFailureKind {
-  // @compat endpoint-runtime-legacy-failure
-  const managedCode =
-    /\[opencove-bootstrap:(credential_mismatch|build_mismatch|runtime_busy|runtime_legacy|recovery_required|client_update_required|channel_conflict|conflicting_build|protocol_mismatch|checksum_failed|platform_unsupported)\]/.exec(
-      detail,
-    )?.[1]
+  const managedCode = MANAGED_CODE_PATTERN.exec(detail)?.[1]
+  if (managedCode === UNPROVEN_IDENTITY_WIRE_CODE) {
+    return 'runtime_identity_unproven'
+  }
   if (managedCode) {
     return managedCode as ManagedSshBootstrapFailureKind
   }

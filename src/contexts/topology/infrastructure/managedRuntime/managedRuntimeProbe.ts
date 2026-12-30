@@ -2,6 +2,7 @@ import {
   parseRuntimeBuildIdentity,
   hasManagedRuntimeCapabilities,
 } from '../../../../shared/contracts/runtimeBuild'
+import { UNPROVEN_IDENTITY_WIRE_CODE } from '../../../../shared/contracts/dto/topology'
 import type { ManagedRuntimeObservation } from '../../application/ports/ManagedDeploymentPort'
 
 export interface ManagedRuntimeConnection {
@@ -62,9 +63,8 @@ export async function probeManagedRuntime(
     typeof value.instanceId !== 'string' ||
     value.deploymentId !== connection.deploymentId
   ) {
-    // @compat endpoint-runtime-legacy-failure
     throw new Error(
-      '[opencove-bootstrap:runtime_legacy] Existing service cannot prove its managed deployment identity; arrange a safe stop before upgrading.',
+      `[opencove-bootstrap:${UNPROVEN_IDENTITY_WIRE_CODE}] Existing service cannot prove its managed deployment identity; arrange a safe stop before upgrading.`,
     )
   }
   if (value.runtimeReady !== true) {
