@@ -80,7 +80,7 @@
     "dev": "node scripts/run-electron-vite-dev.mjs",
     "build": "node scripts/run-electron-vite-build.mjs && node scripts/build-cli.mjs",
     "build:cli": "node scripts/build-cli.mjs",
-    "check": "tsc -b tsconfig.node.json tsconfig.web.json --noEmit",
+    "check": "tsc -b tsconfig.node.json tsconfig.web.json tsconfig.tests.json --noEmit",
     "preview": "node --import ./scripts/lib/isolateHostEnvironment.mjs node_modules/electron-vite/bin/electron-vite.js preview",
     "postinstall": "electron-builder install-app-deps && node scripts/install-electron.mjs",
     "build:release-manifest": "node scripts/generate-release-manifest.mjs",
