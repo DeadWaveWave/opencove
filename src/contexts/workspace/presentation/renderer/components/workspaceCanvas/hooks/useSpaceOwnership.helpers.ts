@@ -1,7 +1,8 @@
 import type { Node } from '@xyflow/react'
-import { resolveSpaceWorkingDirectory } from '@contexts/space/application/resolveSpaceWorkingDirectory'
+import { resolveSpaceDirectory, type RootCanvasDirectory } from '@contexts/space/application'
 import type { TerminalNodeData, WorkspaceSpaceRect, WorkspaceSpaceState } from '../../../types'
 import { pushAwayLayout, type LayoutItem } from '../../../utils/spaceLayout'
+import { expectDirectoryForNodes } from '../windowDirectory'
 import type { CanvasNodeWriter } from './useCanvasNodeWriter'
 
 export interface Rect {
@@ -345,82 +346,27 @@ export function computePushedPositionsToClearPinnedNodes({
 export function applyDirectoryExpectationForDrop({
   nodeIds,
   targetSpace,
-  workspacePath,
+  rootDirectory,
   updateNodes,
 }: {
   nodeIds: string[]
   targetSpace: WorkspaceSpaceState | null
-  workspacePath: string
+  rootDirectory: RootCanvasDirectory | null
   updateNodes: CanvasNodeWriter['updateNodes']
 }): void {
-  if (nodeIds.length === 0) {
+  const expectedDirectory = resolveSpaceDirectory(targetSpace, rootDirectory)
+  if (nodeIds.length === 0 || expectedDirectory === null) {
     return
   }
 
   const nodeIdSet = new Set(nodeIds)
-  const targetDirectory = resolveSpaceWorkingDirectory(targetSpace, workspacePath)
-
   updateNodes(
-    prevNodes => {
-      let hasChanged = false
-
-      const nextNodes = prevNodes.map(node => {
-        if (!nodeIdSet.has(node.id)) {
-          return node
-        }
-
-        if (node.data.kind === 'agent' && node.data.agent) {
-          const nextExpectedDirectory = targetDirectory
-
-          if (node.data.agent.expectedDirectory === nextExpectedDirectory) {
-            return node
-          }
-
-          hasChanged = true
-          return {
-            ...node,
-            data: {
-              ...node.data,
-              agent: {
-                ...node.data.agent,
-                expectedDirectory: nextExpectedDirectory,
-              },
-            },
-          }
-        }
-
-        if (node.data.kind === 'terminal') {
-          const executionDirectory =
-            typeof node.data.executionDirectory === 'string' &&
-            node.data.executionDirectory.trim().length > 0
-              ? node.data.executionDirectory
-              : workspacePath
-
-          const nextExpectedDirectory = targetDirectory
-
-          if (
-            node.data.executionDirectory === executionDirectory &&
-            node.data.expectedDirectory === nextExpectedDirectory
-          ) {
-            return node
-          }
-
-          hasChanged = true
-          return {
-            ...node,
-            data: {
-              ...node.data,
-              executionDirectory,
-              expectedDirectory: nextExpectedDirectory,
-            },
-          }
-        }
-
-        return node
-      })
-
-      return hasChanged ? nextNodes : prevNodes
-    },
+    prevNodes =>
+      expectDirectoryForNodes(prevNodes, {
+        nodeIds: nodeIdSet,
+        expectedDirectory,
+        fallbackExecutionDirectory: rootDirectory,
+      }),
     { syncLayout: false },
   )
 }

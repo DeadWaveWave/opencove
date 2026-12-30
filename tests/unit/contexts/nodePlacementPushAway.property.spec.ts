@@ -89,6 +89,7 @@ async function placeOnGrid(seed: number, steps = 4) {
       const moved = await moveNodesForNodeControl({
         store: f.store,
         input: { nodeIds: [placed], to: { kind: 'space', spaceId } },
+        listMounts: async () => [],
       })
       warnings = moved.warnings.length ? moved.warnings : undefined
       pushed = moved.pushed

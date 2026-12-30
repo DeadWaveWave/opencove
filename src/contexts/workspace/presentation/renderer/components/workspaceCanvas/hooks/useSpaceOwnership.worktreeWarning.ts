@@ -1,8 +1,9 @@
 import { useCallback } from 'react'
 import type { Edge, Node, ReactFlowInstance } from '@xyflow/react'
 import type { TranslateFn } from '@app/renderer/i18n'
-import { resolveSpaceWorkingDirectory } from '@contexts/space/application/resolveSpaceWorkingDirectory'
+import { resolveSpaceDirectory } from '@contexts/space/application'
 import type { TerminalNodeData, WorkspaceSpaceRect, WorkspaceSpaceState } from '../../../types'
+import { isOtherDirectory, resolveWindowDirectories } from '../windowDirectory'
 import { computeBoundingRect } from './useSpaceOwnership.helpers'
 import {
   collectNodeIdsChangingSpace,
@@ -13,11 +14,8 @@ import {
   useCanvasUiCommands,
   useReadCanvasDocument,
 } from '../../../store/canvasStoreContext'
+import { useReadRootCanvasDirectory } from '../../../store/useProjectMountsStore'
 import { useCanvasNodeWriter } from './useCanvasNodeWriter'
-
-function normalizeComparablePath(pathValue: string): string {
-  return pathValue.trim().replace(/[\\/]+$/, '')
-}
 
 interface SpaceOwnershipDropInput {
   draggedNodeIds: string[]
@@ -56,6 +54,7 @@ export function useWorkspaceCanvasSpaceOwnershipWorktreeWarning({
   continueSpaceWorktreeMismatchDropWarning: () => void
 } {
   const readDocument = useReadCanvasDocument()
+  const readRootDirectory = useReadRootCanvasDirectory(workspacePath)
   const { updateNodes } = useCanvasNodeWriter()
   const ui = useCanvasUiCommands()
   const shown = useCanvasShown()
@@ -130,13 +129,12 @@ export function useWorkspaceCanvasSpaceOwnershipWorktreeWarning({
               dropTargetPoint,
             )
           : resolveDropTargetSpaceAtPoint(dropTargetPoint)
-      const targetDirectory = resolveSpaceWorkingDirectory(targetSpace, workspacePath)
-
       if (hideWorktreeMismatchDropWarning) {
         return false
       }
 
-      const normalizedTargetDirectory = normalizeComparablePath(targetDirectory)
+      const rootDirectory = readRootDirectory()
+      const targetDirectory = resolveSpaceDirectory(targetSpace, rootDirectory)
       const nodeIdsChangingSpace = collectNodeIdsChangingSpace({
         spaces: readDocument().spaces,
         nodeIds: draggedNodeIds,
@@ -147,37 +145,20 @@ export function useWorkspaceCanvasSpaceOwnershipWorktreeWarning({
 
       for (const nodeId of nodeIdsChangingSpace) {
         const node = reactFlow.getNode(nodeId) ?? fallbackNodeById.get(nodeId)
-        if (!node) {
+        const directories = node ? resolveWindowDirectories(node.data, rootDirectory) : null
+        if (
+          !node ||
+          !directories ||
+          !isOtherDirectory(directories.expected, targetDirectory) ||
+          !isOtherDirectory(directories.execution, targetDirectory)
+        ) {
           continue
         }
 
-        if (node.data.kind === 'agent' && node.data.agent) {
-          const executionDirectory = node.data.agent.executionDirectory.trim() || workspacePath
-          const expectedDirectory = node.data.agent.expectedDirectory?.trim() || executionDirectory
-          if (
-            normalizeComparablePath(expectedDirectory) !== normalizedTargetDirectory &&
-            normalizeComparablePath(executionDirectory) !== normalizedTargetDirectory
-          ) {
-            agentCount += 1
-          }
-          continue
-        }
-
-        if (node.data.kind === 'terminal') {
-          const executionDirectory =
-            typeof node.data.executionDirectory === 'string' && node.data.executionDirectory.trim()
-              ? node.data.executionDirectory.trim()
-              : workspacePath
-          const expectedDirectory =
-            typeof node.data.expectedDirectory === 'string' && node.data.expectedDirectory.trim()
-              ? node.data.expectedDirectory.trim()
-              : executionDirectory
-          if (
-            normalizeComparablePath(expectedDirectory) !== normalizedTargetDirectory &&
-            normalizeComparablePath(executionDirectory) !== normalizedTargetDirectory
-          ) {
-            terminalCount += 1
-          }
+        if (node.data.kind === 'agent') {
+          agentCount += 1
+        } else {
+          terminalCount += 1
         }
       }
 
@@ -240,11 +221,11 @@ export function useWorkspaceCanvasSpaceOwnershipWorktreeWarning({
       hideWorktreeMismatchDropWarning,
       reactFlow,
       readDocument,
+      readRootDirectory,
       resolveDropTargetSpaceAtPoint,
       t,
       ui,
       updateNodes,
-      workspacePath,
     ],
   )
 

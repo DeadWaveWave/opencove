@@ -21,6 +21,7 @@ import {
 } from '../../../utils/canvasInteractionLayout'
 import { buildOwningSpaceIdByNodeId } from './workspaceLayoutPolicy'
 import { useCanvasDocumentCommands, useReadCanvasDocument } from '../../../store/canvasStoreContext'
+import { useReadRootCanvasDirectory } from '../../../store/useProjectMountsStore'
 import { useCanvasNodeWriter } from './useCanvasNodeWriter'
 
 function rectEquals(a: WorkspaceSpaceRect | null, b: WorkspaceSpaceRect | null): boolean {
@@ -82,6 +83,7 @@ export function useWorkspaceCanvasApplyOwnershipForDrop({
   t: TranslateFn
 }): (input: ApplyOwnershipForDropInput, options?: { allowDirectoryMismatch?: boolean }) => void {
   const readDocument = useReadCanvasDocument()
+  const readRootDirectory = useReadRootCanvasDirectory(workspacePath)
   const { updateNodes, updateCanvasDocument } = useCanvasNodeWriter()
   const { requestPersistFlush } = useCanvasDocumentCommands()
   return useCallback(
@@ -163,12 +165,14 @@ export function useWorkspaceCanvasApplyOwnershipForDrop({
         targetSpaceId,
       })
 
+      const rootDirectory = readRootDirectory()
+
       if (nodeIdsChangingSpace.length > 0) {
         const validationError = validateSpaceTransfer(
           nodeIdsChangingSpace,
           reactFlow.getNodes(),
           targetSpace,
-          workspacePath,
+          rootDirectory,
           t,
           { allowDirectoryMismatch: options?.allowDirectoryMismatch === true },
         )
@@ -317,7 +321,7 @@ export function useWorkspaceCanvasApplyOwnershipForDrop({
       applyDirectoryExpectationForDrop({
         nodeIds: nodeIdsChangingSpace,
         targetSpace,
-        workspacePath,
+        rootDirectory,
         updateNodes,
       })
 
@@ -328,13 +332,13 @@ export function useWorkspaceCanvasApplyOwnershipForDrop({
     [
       onShowMessage,
       readDocument,
+      readRootDirectory,
       reactFlow,
       requestPersistFlush,
       resolveSpaceAtPoint,
       t,
       updateCanvasDocument,
       updateNodes,
-      workspacePath,
       workspaceId,
     ],
   )

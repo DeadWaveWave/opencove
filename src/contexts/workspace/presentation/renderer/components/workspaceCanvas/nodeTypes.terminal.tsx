@@ -16,6 +16,7 @@ import {
 } from '../../utils/agentTitle'
 import { readNodePositionFromStoreState } from './nodePosition'
 import { useCanvasNodeCommands } from './nodeTypes.context'
+import { resolveDirectoryMismatch } from './windowDirectory'
 
 function WorkspaceCanvasTerminalNodeTypeComponent({
   data,
@@ -167,24 +168,7 @@ function WorkspaceCanvasTerminalNodeTypeComponent({
       agentHookInstallState={presentation.observation?.hookInstallState ?? null}
       blockedReason={presentation.observation?.blockedReason}
       agentStateDegraded={presentation.observation?.degraded === true}
-      directoryMismatch={
-        data.kind === 'agent' &&
-        data.agent?.expectedDirectory &&
-        data.agent.expectedDirectory !== data.agent.executionDirectory
-          ? {
-              executionDirectory: data.agent.executionDirectory,
-              expectedDirectory: data.agent.expectedDirectory,
-            }
-          : data.kind === 'terminal' &&
-              data.executionDirectory &&
-              data.expectedDirectory &&
-              data.expectedDirectory !== data.executionDirectory
-            ? {
-                executionDirectory: data.executionDirectory,
-                expectedDirectory: data.expectedDirectory,
-              }
-            : null
-      }
+      directoryMismatch={resolveDirectoryMismatch(data)}
       lastError={data.lastError}
       recoveryIssue={data.recoveryIssue ?? null}
       getPosition={getNodePosition}

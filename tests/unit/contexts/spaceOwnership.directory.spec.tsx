@@ -1,8 +1,10 @@
 import { act } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useProjectMountsStore } from '../../../src/contexts/workspace/presentation/renderer/store/useProjectMountsStore'
 import {
   DROP_INTO_C,
   FREE_AT,
+  FREE_DROP,
   NODE_IN_C,
   OTHER,
   REPO,
@@ -118,5 +120,95 @@ describe('the directory of a window in a node drop', () => {
       ['enters', REPO],
       ['task', task.data.expectedDirectory],
     ])
+  })
+})
+
+// #981: the path of a project without a local folder is an allocated metadata directory. Its root
+// canvas starts windows in the project's default location, so that is what a drop there means.
+describe('a node drop on the root canvas of a project without a local folder', () => {
+  const PLACEHOLDER = '/data/projects/workspace-1'
+  const LOCATION = '/srv/work'
+
+  function dropOnRoot(options: {
+    execution: string
+    hidden?: boolean
+    mounts?: { rootPath: string }[]
+  }) {
+    useProjectMountsStore.setState({
+      mountsByProjectId: options.mounts ? { 'workspace-1': options.mounts } : {},
+    })
+    const onShowMessage = vi.fn()
+    const { harness, view } = setup(
+      [
+        terminal('n1', NODE_IN_C.x, NODE_IN_C.y, {
+          execution: options.execution,
+          expected: options.execution,
+        }),
+      ],
+      [{ ...spaceC(options.execution), nodeIds: ['n1'] }],
+      {
+        workspacePath: PLACEHOLDER,
+        hideWorktreeMismatchDropWarning: options.hidden === true,
+        onShowMessage,
+      },
+    )
+    startDrag(view, harness, 'n1')
+    stopAt(view, releaseAt(harness, 'n1', FREE_AT), FREE_DROP)
+    const { nodes, spaces } = harness.readStoreDocument()
+    return {
+      warned: view.result.current.readUi().worktreeMismatchDrop !== null,
+      refused: onShowMessage.mock.calls.length > 0,
+      left: spaces[0].nodeIds.length === 0,
+      expectedDirectory: nodes[0].data.expectedDirectory,
+    }
+  }
+
+  afterEach(() => useProjectMountsStore.setState({ mountsByProjectId: {} }))
+
+  it.each([false, true])(
+    'accepts a window that runs in the default location (hidden %s)',
+    hidden => {
+      expect(
+        dropOnRoot({ execution: LOCATION, hidden, mounts: [{ rootPath: `${LOCATION}/` }] }),
+      ).toEqual({ warned: false, refused: false, left: true, expectedDirectory: `${LOCATION}/` })
+    },
+  )
+
+  it('still asks about a window that runs in another directory', () => {
+    expect(dropOnRoot({ execution: OTHER, mounts: [{ rootPath: LOCATION }] })).toEqual({
+      warned: true,
+      refused: false,
+      left: false,
+      expectedDirectory: OTHER,
+    })
+  })
+
+  it.each([false, true])(
+    'asks, refuses and writes nothing while the locations are not known (hidden %s)',
+    hidden => {
+      expect(dropOnRoot({ execution: OTHER, hidden })).toEqual({
+        warned: false,
+        refused: false,
+        left: true,
+        expectedDirectory: OTHER,
+      })
+    },
+  )
+
+  it('records the default location for a window without a recorded directory', () => {
+    useProjectMountsStore.setState({
+      mountsByProjectId: { 'workspace-1': [{ rootPath: LOCATION }] },
+    })
+    const unrecorded = terminal('n1', FREE_AT.x, FREE_AT.y, { execution: '', expected: null })
+    const { harness, view } = setup([unrecorded], [spaceC(LOCATION)], {
+      workspacePath: PLACEHOLDER,
+    })
+    startDrag(view, harness, 'n1')
+    stopAt(view, releaseAt(harness, 'n1', NODE_IN_C), DROP_INTO_C)
+
+    expect(harness.readStoreDocument().nodes[0].data).toMatchObject({
+      executionDirectory: LOCATION,
+      expectedDirectory: LOCATION,
+    })
   })
 })

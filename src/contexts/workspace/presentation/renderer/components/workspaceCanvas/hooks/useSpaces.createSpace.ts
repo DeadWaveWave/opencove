@@ -2,10 +2,10 @@ import { useCallback } from 'react'
 import { useTranslation } from '@app/renderer/i18n'
 import type { StandardWindowSizeBucket } from '@contexts/settings/domain/agentSettings'
 import type { Node, ReactFlowInstance } from '@xyflow/react'
-import { resolveSpaceWorkingDirectory } from '@contexts/space/application/resolveSpaceWorkingDirectory'
 import type { TerminalNodeData, WorkspaceSpaceRect, WorkspaceSpaceState } from '../../../types'
 import type { ShowWorkspaceCanvasMessage } from '../types'
 import { sanitizeSpaces, validateSpaceTransfer } from '../helpers'
+import { expectDirectoryForNodes } from '../windowDirectory'
 import { resolveTopLevelSpaceDirectoryFromNode } from './useFilesystemNodePaths'
 import { listProjectMounts, resolveBestMount } from './spaceMountLaunchContext'
 import { useCreateEmptySpace } from './useSpaces.createEmptySpace'
@@ -19,6 +19,7 @@ import {
   useReadCanvasDocument,
   useReadCanvasSelection,
 } from '../../../store/canvasStoreContext'
+import { useReadRootCanvasDirectory } from '../../../store/useProjectMountsStore'
 import { useCanvasNodeWriter } from './useCanvasNodeWriter'
 export function useWorkspaceCanvasCreateSpace({
   workspaceId,
@@ -51,6 +52,7 @@ export function useWorkspaceCanvasCreateSpace({
   const ui = useCanvasUiCommands()
   const readSelection = useReadCanvasSelection()
   const readDocument = useReadCanvasDocument()
+  const readRootDirectory = useReadRootCanvasDirectory(workspacePath)
   const { updateCanvasDocument } = useCanvasNodeWriter()
 
   const { t } = useTranslation()
@@ -92,12 +94,18 @@ export function useWorkspaceCanvasCreateSpace({
         return
       }
 
+      const rootDirectory = readRootDirectory()
+      const directoryPath =
+        payload.directoryPath.trim().length > 0 ? payload.directoryPath.trim() : workspacePath
+      // Another location can be picked for windows of the root canvas: they go into the Space, and
+      // their badge says where they run.
       const validationError = validateSpaceTransfer(
         normalizedNodeIds,
         document.nodes,
-        null,
-        workspacePath,
+        { directoryPath },
+        rootDirectory,
         t,
+        { allowRootDirectory: true },
       )
       if (validationError) {
         onShowMessage?.(validationError, 'warning')
@@ -129,8 +137,6 @@ export function useWorkspaceCanvasCreateSpace({
         )
 
       const nextSpaceId = crypto.randomUUID()
-      const directoryPath =
-        payload.directoryPath.trim().length > 0 ? payload.directoryPath.trim() : workspacePath
       const nextSpace: WorkspaceSpaceState = {
         id: nextSpaceId,
         name: normalizedName,
@@ -176,82 +182,17 @@ export function useWorkspaceCanvasCreateSpace({
         return { ...space, rect: pushedRect }
       })
 
-      const assignedNodeIdSet = new Set(normalizedNodeIds)
-      const targetDirectoryPath = resolveSpaceWorkingDirectory(nextSpace, workspacePath)
       // The positions, the directories and the Spaces are one store update.
       updateCanvasDocument(
         ({ nodes: prevNodes }) => {
           let hasChanged = false
 
-          const nextNodes = prevNodes.map(node => {
+          const movedNodes = prevNodes.map(node => {
             const nextPosition = nextNodePositionById.get(node.id)
-
-            const isAssignedToNewSpace = assignedNodeIdSet.has(node.id)
-
-            if (node.data.kind === 'agent' && node.data.agent && isAssignedToNewSpace) {
-              const nextExpectedDirectory = targetDirectoryPath
-              const hasPositionChange =
-                nextPosition &&
-                (node.position.x !== nextPosition.x || node.position.y !== nextPosition.y)
-
-              const hasDirectoryChange = node.data.agent.expectedDirectory !== nextExpectedDirectory
-
-              if (!hasPositionChange && !hasDirectoryChange) {
-                return node
-              }
-
-              hasChanged = true
-              return {
-                ...node,
-                ...(hasPositionChange ? { position: nextPosition } : null),
-                data: {
-                  ...node.data,
-                  agent: {
-                    ...node.data.agent,
-                    expectedDirectory: nextExpectedDirectory,
-                  },
-                },
-              }
-            }
-
-            if (node.data.kind === 'terminal' && isAssignedToNewSpace) {
-              const executionDirectory =
-                typeof node.data.executionDirectory === 'string' &&
-                node.data.executionDirectory.trim().length > 0
-                  ? node.data.executionDirectory
-                  : workspacePath
-
-              const nextExpectedDirectory = targetDirectoryPath
-
-              const hasPositionChange =
-                nextPosition &&
-                (node.position.x !== nextPosition.x || node.position.y !== nextPosition.y)
-
-              const hasDirectoryChange =
-                node.data.executionDirectory !== executionDirectory ||
-                node.data.expectedDirectory !== nextExpectedDirectory
-
-              if (!hasPositionChange && !hasDirectoryChange) {
-                return node
-              }
-
-              hasChanged = true
-              return {
-                ...node,
-                ...(hasPositionChange ? { position: nextPosition } : null),
-                data: {
-                  ...node.data,
-                  executionDirectory,
-                  expectedDirectory: nextExpectedDirectory,
-                },
-              }
-            }
-
-            if (!nextPosition) {
-              return node
-            }
-
-            if (node.position.x === nextPosition.x && node.position.y === nextPosition.y) {
+            if (
+              !nextPosition ||
+              (node.position.x === nextPosition.x && node.position.y === nextPosition.y)
+            ) {
               return node
             }
 
@@ -262,7 +203,14 @@ export function useWorkspaceCanvasCreateSpace({
             }
           })
 
-          return { nodes: hasChanged ? nextNodes : prevNodes, spaces: nextSpaces }
+          return {
+            nodes: expectDirectoryForNodes(hasChanged ? movedNodes : prevNodes, {
+              nodeIds: assignedNodeSet,
+              expectedDirectory: directoryPath,
+              fallbackExecutionDirectory: rootDirectory,
+            }),
+            spaces: nextSpaces,
+          }
         },
         { syncLayout: false, flush: true },
       )
@@ -273,6 +221,7 @@ export function useWorkspaceCanvasCreateSpace({
     [
       onShowMessage,
       readDocument,
+      readRootDirectory,
       resolveDefaultSpaceName,
       ui,
       updateCanvasDocument,

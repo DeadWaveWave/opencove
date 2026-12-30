@@ -6,6 +6,7 @@ import type {
 } from '../../../shared/contracts/dto/workspaceBootstrap'
 import type { WorkspaceBootstrapMutationOwner } from './workspaceBootstrapMutationOwner'
 import { DEFAULT_AGENT_SETTINGS, normalizeAgentSettings } from '../../settings/domain/agentSettings'
+import { resolveRootCanvasDirectory } from '../../space/application'
 import { createAppError } from '../../../shared/errors/appError'
 import {
   createProjectRecord,
@@ -157,7 +158,8 @@ async function createSpaceMutation(
   if (!state || !workspace) {
     throw createAppError('common.invalid_input', { debugMessage: 'Unknown projectId.' })
   }
-  const mount = (await ports.listMounts(workspace.id))[0]
+  const mounts = await ports.listMounts(workspace.id)
+  const mount = mounts[0]
   if (!mount) {
     throw createAppError('common.invalid_input', { debugMessage: 'Project has no default mount.' })
   }
@@ -198,6 +200,11 @@ async function createSpaceMutation(
     workspace,
     space: placed,
     nodeIds,
+    rootDirectory: resolveRootCanvasDirectory({
+      projectId: workspace.id,
+      workspacePath: workspace.path,
+      mounts,
+    }),
     allowOverlap: input.allowOverlap,
     placedNear: !!anchor,
   })

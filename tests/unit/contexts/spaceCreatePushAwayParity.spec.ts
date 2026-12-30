@@ -107,8 +107,13 @@ describe('space create --move and Create Space in OpenCove lay out the canvas th
         nodeIds: [],
         rect: { x: -5000, y: -5000, width: 400, height: 300 },
       }
-      const worker = planSpaceGroup({ state, workspace, space: placeholder, nodeIds: selected })
-        .state.workspaces[0]
+      const worker = planSpaceGroup({
+        state,
+        workspace,
+        space: placeholder,
+        nodeIds: selected,
+        rootDirectory: null,
+      }).state.workspaces[0]
 
       // The canvas recipe (useSpaces.createSpace): the new Space wraps the selection where it is.
       const selectedNodes = workspace.nodes.filter(node => selected.includes(node.id))

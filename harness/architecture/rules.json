@@ -119,7 +119,6 @@
         "src/app/renderer/shell/utils/format.ts",
         "src/app/renderer/shell/utils/ptyEventHub.ts",
         "src/app/renderer/shell/utils/ptyEventHub.listeners.ts",
-        "src/app/renderer/shell/utils/projectPlaceholderPath.ts",
         "src/app/renderer/shell/utils/pathHelpers.ts",
         "src/app/renderer/shell/utils/topologyEvents.ts",
         "src/app/renderer/shell/utils/notificationSound.ts",

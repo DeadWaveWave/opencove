@@ -7,6 +7,7 @@ import type { RegisterWorkerEndpointResult } from '../../src/shared/contracts/dt
 import { createTestUserDataDir, launchApp, removePathWithRetry } from './workspace-canvas.helpers'
 import { createRemoteOnlyProjectViaWizard } from './m6.endpoints-mounts.addProjectWizard.steps'
 import { verifyRemoteOnlyProjectDefaultMount } from './m6.endpoints-mounts.remoteOnly.steps'
+import { verifyRemoteRootCanvasDirectory } from './workspace-canvas.root-canvas-directory.steps'
 import { verifyRemoteSpaceDefaultTarget } from './workspace-canvas.space-target-default.steps'
 import { startRemoteWorker, stopRemoteWorker } from './m6.endpoints-mounts.integration.helpers'
 
@@ -88,6 +89,7 @@ test('remote project context menu launches terminal and agents in its default re
         endpointId: remoteEndpointId,
         rootPath: remoteOnlyDir,
       })
+      await verifyRemoteRootCanvasDirectory({ window, rootPath: remoteOnlyDir })
       await test.info().attach('remote-project-agent-launch', {
         body: await window.screenshot(),
         contentType: 'image/png',

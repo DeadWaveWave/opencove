@@ -528,7 +528,7 @@ describe('canvas document subscriptions', () => {
 
   // #810: a window subscribes to the one value it resolves from the Spaces (its mount, its working
   // directory), so a Space write renders the windows whose value it changes and no other. The
-  // inputs (the node id, its data, the workspace path) travel as arguments of the one module-scope
+  // inputs (the node id, its data, the root canvas directory) travel as arguments of the one module-scope
   // selector.
   it('the folder, file and task windows each subscribe to the one value they resolve', () => {
     const nodeTypes = readFileSync(`${CANVAS_DIR}${NODE_TYPES}`, 'utf8')
@@ -537,7 +537,7 @@ describe('canvas document subscriptions', () => {
     expect(nodeTypes.match(/\buseCanvasDocument\(/g)).toHaveLength(1)
     expect(nodeTypes).toMatch(/\buseCanvasDocument\(selectFilesystemNodeMountId, id, data\)/)
     expect(task.match(/\buseCanvasDocument\(/g)).toHaveLength(1)
-    expect(task).toMatch(/\buseCanvasDocument\(selectTaskWorkingDirectory, id, workspacePath\)/)
+    expect(task).toMatch(/\buseCanvasDocument\(selectTaskWorkingDirectory, id, rootDirectory\)/)
     expect(nodeTypes + task).not.toMatch(/\buseReadCanvasDocument\b/)
   })
 

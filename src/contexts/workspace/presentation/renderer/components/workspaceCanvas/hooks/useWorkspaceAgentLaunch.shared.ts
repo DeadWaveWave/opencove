@@ -7,7 +7,7 @@ import {
   ABSENT_MANAGED_CLAUDE_BINDING,
   type ManagedClaudeLifecycleReceipt,
 } from '@shared/contracts/managedClaudeLaunch'
-import { isAllocateProjectPlaceholderPath } from '@app/renderer/shell/utils/projectPlaceholderPath'
+import { isAllocateProjectPlaceholderPath } from '@shared/utils/projectPlaceholderPath'
 import { toFileUri } from '@contexts/filesystem/domain'
 import {
   resolveAgentExecutablePathOverride,

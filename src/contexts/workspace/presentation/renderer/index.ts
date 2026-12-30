@@ -16,6 +16,8 @@ export {
   resolveSpaceMountContext,
   spellSpaceDirectory,
 } from './components/workspaceCanvas/hooks/spaceMountLaunchContext'
+export { publishProjectMounts } from './store/useProjectMountsStore'
+export { repairPlaceholderExpectations } from './components/workspaceCanvas/windowDirectory'
 export {
   isMacLikePlatform,
   resolveEffectiveWheelZoomModifierKey,

@@ -2,6 +2,8 @@ import React from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { TaskNode } from '../../../src/contexts/workspace/presentation/renderer/components/TaskNode'
+import { TaskNodeResumeDialog } from '../../../src/contexts/task/presentation/renderer/components/taskNode/TaskNodeResumeDialog'
+import { translate } from '../../../src/app/renderer/i18n'
 import type { TaskAgentSessionRecord } from '../../../src/contexts/workspace/presentation/renderer/types'
 import '@app/renderer/shell/store/useAppStore'
 
@@ -98,6 +100,29 @@ describe('TaskNode agent sessions', () => {
     fireEvent.contextMenu(screen.getByTestId('task-node-agent-session-record-session-1'))
     fireEvent.click(screen.getByTestId('task-node-agent-session-menu-remove-session-1'))
     expect(onRemoveSession).toHaveBeenCalledWith('session-1')
+  })
+
+  it.each([
+    { currentDirectory: '/repo/', says: 'taskNode.resumeDialog.aligned' as const },
+    { currentDirectory: '/repo/other', says: 'taskNode.resumeDialog.mismatch' as const },
+    { currentDirectory: null, says: null },
+  ])('compares the bound directory with $currentDirectory', ({ currentDirectory, says }) => {
+    render(
+      <TaskNodeResumeDialog
+        record={{ id: 'session-1', boundDirectory: '/repo' } as TaskAgentSessionRecord}
+        currentDirectory={currentDirectory}
+        onCancel={() => undefined}
+        onResume={() => undefined}
+      />,
+    )
+
+    for (const key of [
+      'taskNode.resumeDialog.aligned',
+      'taskNode.resumeDialog.mismatch',
+    ] as const) {
+      expect(screen.queryAllByText(translate(key))).toHaveLength(key === says ? 1 : 0)
+    }
+    expect(screen.getAllByRole('textbox')).toHaveLength(currentDirectory === null ? 1 : 2)
   })
 
   it('hides resume action for unverified codex records', () => {

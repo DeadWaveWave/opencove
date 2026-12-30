@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAppStore, type AppStoreState } from '../store/useAppStore'
 import {
+  commitCanvasDocument,
   isSameComparablePath,
+  publishProjectMounts,
+  repairPlaceholderExpectations,
   repairWorkspaceSpaces,
   resolveSpaceMountContext,
   spellSpaceDirectory,
@@ -11,8 +14,8 @@ import type {
   WorkspaceState,
 } from '@contexts/workspace/presentation/renderer/types'
 import type { CreateMountResult, ListMountsResult } from '@shared/contracts/dto'
+import { isAllocateProjectPlaceholderPath } from '@shared/utils/projectPlaceholderPath'
 import { isAbsolutePath } from '../utils/pathHelpers'
-import { isAllocateProjectPlaceholderPath } from '../utils/projectPlaceholderPath'
 import { notifyTopologyChanged } from '../utils/topologyEvents'
 
 async function delay(ms: number): Promise<void> {
@@ -264,6 +267,7 @@ export function useWorkspaceMountRepair({
 
       let didCreateMount = false
       const repairedSpacesByWorkspaceId = new Map<string, WorkspaceSpaceState[]>()
+      const placeholderProjects: Parameters<typeof repairPlaceholderExpectations>[1][] = []
 
       await workspaces.reduce<Promise<void>>((acc, workspace) => {
         return acc.then(async () => {
@@ -288,9 +292,10 @@ export function useWorkspaceMountRepair({
               }),
           })
 
-          if (!mountResult) {
+          if (!mountResult || cancelled) {
             return
           }
+          publishProjectMounts(workspace.id, mountResult.mounts)
 
           if (mountResult.mounts.length === 0) {
             if (isAllocateProjectPlaceholderPath(rootPath, workspace.id)) {
@@ -329,6 +334,13 @@ export function useWorkspaceMountRepair({
           }
 
           const placeholderPath = isAllocateProjectPlaceholderPath(rootPath, workspace.id)
+          if (placeholderPath) {
+            placeholderProjects.push({
+              projectId: workspace.id,
+              workspacePath: workspace.path,
+              mounts: mountResult.mounts,
+            })
+          }
           const repairedSpaces = workspace.spaces.map(space =>
             repairSpaceBinding({ space, rootPath, mounts: mountResult.mounts, placeholderPath }),
           )
@@ -353,6 +365,15 @@ export function useWorkspaceMountRepair({
         )
         if (rebased.size > 0) {
           repairWorkspaceSpaces(rebased)
+        }
+        // Computed on the documents as they are now, after the Spaces took their directories.
+        const repairedProjects = placeholderProjects.filter(
+          project =>
+            commitCanvasDocument(project.projectId, document =>
+              repairPlaceholderExpectations(document, project),
+            ).status === 'applied',
+        )
+        if (rebased.size > 0 || repairedProjects.length > 0) {
           requestPersistFlush?.()
         }
         runAgain = needsAnotherRun

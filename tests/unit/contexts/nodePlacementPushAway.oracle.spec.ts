@@ -168,6 +168,7 @@ async function exercise(seed: number, steps = 6): Promise<Outcome[]> {
       const result = await moveNodesForNodeControl({
         store: f.store,
         input: { nodeIds: placed, to: { kind: 'space', spaceId } },
+        listMounts: async () => [],
       })
       destination = spaceId
       warnings = result.warnings

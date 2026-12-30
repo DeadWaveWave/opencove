@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { resolveRootCanvasDirectory } from '../../../../src/contexts/space/application/rootCanvasDirectory'
 import { computeSpaceDirectoryUpdate } from '../../../../src/contexts/space/application/updateSpaceDirectory'
+
+const rootDirectory = resolveRootCanvasDirectory({
+  projectId: 'workspace-1',
+  workspacePath: '/repo',
+  mounts: null,
+})
 
 describe('computeSpaceDirectoryUpdate', () => {
   it('updates directory and name while preserving other fields', () => {
@@ -14,7 +21,7 @@ describe('computeSpaceDirectoryUpdate', () => {
     ]
 
     const result = computeSpaceDirectoryUpdate({
-      workspacePath: '/repo',
+      rootDirectory,
       spaces,
       spaceId: 'space-1',
       directoryPath: '/repo/.opencove/worktrees/feat-inbox',
@@ -46,7 +53,7 @@ describe('computeSpaceDirectoryUpdate', () => {
     ]
 
     const result = computeSpaceDirectoryUpdate({
-      workspacePath: '/repo',
+      rootDirectory,
       spaces,
       spaceId: 'space-1',
       directoryPath: '/repo',
@@ -71,7 +78,7 @@ describe('computeSpaceDirectoryUpdate', () => {
     ]
 
     const result = computeSpaceDirectoryUpdate({
-      workspacePath: '/repo',
+      rootDirectory,
       spaces,
       spaceId: 'parent',
       directoryPath: '/repo',
@@ -134,7 +141,7 @@ describe('computeSpaceDirectoryUpdate', () => {
     ]
 
     const result = computeSpaceDirectoryUpdate({
-      workspacePath: '/repo',
+      rootDirectory,
       spaces,
       spaceId: 'parent',
       directoryPath: '/repo-next',
@@ -176,7 +183,7 @@ describe('computeSpaceDirectoryUpdate', () => {
     ]
 
     const result = computeSpaceDirectoryUpdate({
-      workspacePath: '/repo',
+      rootDirectory,
       spaces,
       spaceId: 'space-1',
       directoryPath: '/external/worktrees/feature-a',
@@ -221,7 +228,7 @@ describe('computeSpaceDirectoryUpdate', () => {
     }
     const update = (directoryPath: string, options: Record<string, unknown>) =>
       computeSpaceDirectoryUpdate({
-        workspacePath: '/repo',
+        rootDirectory,
         spaces: [mountedSpace],
         spaceId: 'space-1',
         directoryPath,
@@ -250,5 +257,34 @@ describe('computeSpaceDirectoryUpdate', () => {
         update('/external/wt', { mounts: [mount], targetMountId: 'mount-2' })?.targetMountId,
       ).toBe('mount-2')
     })
+  })
+
+  // #981: a remote project before its locations are listed. A Space without a directory of its own
+  // is not taken to have been in the project's allocated metadata directory.
+  it('moves no child along when the previous directory is not known', () => {
+    const base = { name: 'Space', nodeIds: [], rect: null }
+    const spaces = [
+      { ...base, id: 'parent', directoryPath: '' },
+      {
+        ...base,
+        id: 'child',
+        parentSpaceId: 'parent',
+        directoryPath: '/data/projects/workspace-1',
+      },
+    ]
+    const update = (root: typeof rootDirectory) =>
+      computeSpaceDirectoryUpdate({
+        rootDirectory: root,
+        spaces,
+        spaceId: 'parent',
+        directoryPath: '/srv/work',
+        options: { markNodeDirectoryMismatch: true },
+      })
+
+    expect(update(null)).toMatchObject({
+      previousEffectiveDirectory: null,
+      nextSpaces: [{ directoryPath: '/srv/work' }, { directoryPath: '/data/projects/workspace-1' }],
+    })
+    expect(update(rootDirectory)?.previousEffectiveDirectory).toBe('/repo')
   })
 })

@@ -60,6 +60,8 @@ Move / resize / arrange:
 Node operations:
 
 - 窗口的目录由所属 Space 给出。拖放只对**所属 Space 改变**的窗口询问目录不一致、校验并改写预期目录；留在原 Space 或根画布内的移动不询问、不拒绝、不改写目录，与 Worker 的 `node.move` 一致（#981）。
+- 根画布的目录不是 `workspace.path`：没有本地文件夹的项目，其 path 是分配的元数据目录，根画布的目录是默认位置（第一个 mount）的根；其他项目仍是 `workspace.path`，也包括默认位置在别处的项目（与启动规则一致）。位置尚未列出或项目没有位置时目录未知：不询问、不拒绝、不写入，Task 窗口的恢复对话框也不显示当前目录。`rootCanvasDirectory.ts` 是唯一来源，返回带类型标记的 `RootCanvasDirectory`，比较或记录窗口目录的函数只接受它。桌面端的位置由 `useWorkspaceMountRepair` 列出并发布到 `useProjectMountsStore`；它同时把以前写成元数据目录的 `expectedDirectory` 改为默认位置。Worker 在写入前从 topology 读取同一份 mount 列表。
+- 用选中窗口创建 Space 时，按**将要创建的 Space 的目录**校验选中的窗口；在根画布目录运行的窗口也可以放进所选的另一个位置，由窗口徽标说明它在哪里运行，两处都不是才拒绝。目录用 `isSameScopePath` 比较，拼写差异（结尾分隔符、Windows 大小写）不算不同目录。
 - 在某个 Space 内创建或拖入节点时，节点归属到命中的最内层 Space。
 - 创建所有窗口节点时，以折叠图标的可见尺寸计算碰撞，不为其隐藏的展开尺寸预留空间。优先寻找目标 Space 内的位置；空间不足时允许向外放置，再扩展该 Space 和祖先边框，不能因为子 Space 当前矩形已满而拒绝创建。
 - 创建后的自动扩容同样使用可见尺寸，持久化只更新窗口位置和 Space 边框，保留折叠窗口原本的展开尺寸。
@@ -152,6 +154,7 @@ Settings defaults may preselect deletion checkboxes, but they do not replace exp
 6. Runtime close / cleanup failures must not leave durable Space deletion and archive snapshot creation inconsistent.
 7. Node directory create applies to folder nodes that no Space owns yet, and writes a Space only when the folder directory resolves inside an existing project mount; otherwise it aborts with a warning and never falls back to a local location. A project switch or unmount while `mount.list` resolves writes nothing. The folder / owner / directory decision is a single pure function (`resolveTopLevelSpaceDirectoryFromNode`) shared by the menu, the pre-query warning and a post-query re-check on the current document, so a second click, a move into a Space, or a folder navigation during the wait writes nothing. The context menu closes on click, before the query.
 8. A drop that leaves a window in the Space (or on the root canvas) it was in never asks about a directory mismatch, never refuses the move and never writes the window's directories.
+9. No window is compared with, or recorded as expected in, the allocated metadata directory of a project without a local folder. An unknown root canvas directory asks, refuses and writes nothing.
 
 ## Verification Anchors
 
@@ -172,6 +175,11 @@ Current targeted checks:
 - `tests/unit/contexts/useSpaces.createSpaceFromNodeDirectory.spec.tsx`
 - `tests/unit/contexts/resolveSpaceMountContext.spec.ts`
 - `tests/unit/contexts/spaceOwnership.directory.spec.tsx` (directory check of a node drop)
+- `tests/unit/contexts/useSpaces.document.spec.tsx` (create Space with selected windows)
+- `src/contexts/space/application/rootCanvasDirectory.spec.ts` and `tests/unit/contexts/rootCanvasDirectory.guard.spec.ts` (one owner of the root canvas directory)
+- `tests/unit/app/useWorkspaceMountRepair.placeholder.spec.tsx` (published locations, repair of a stored expectation)
+- `tests/contract/controlSurface/nodeMove.spec.ts`
+- `tests/e2e/workspace-canvas.agent-launcher.remote-project.spec.ts` (root canvas of a remote project)
 - `tests/unit/contexts/space/spaceMoveOverlap.spec.ts`
 - `tests/unit/contexts/spaceMoveLayout.spec.ts`
 - `tests/unit/contexts/spaceArchivePlan.spec.ts` (GUI record parity)
