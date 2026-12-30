@@ -46,4 +46,28 @@ describe('application shortcut boundary', () => {
     f.dispose()
     expect(child.listenerCount('before-input-event')).toBe(0)
   })
+  it('does not close the previously focused canvas node from a native website view', () => {
+    const f = fixture()
+    const child = Object.assign(new EventEmitter(), { isDestroyed: () => false })
+    app.emit('web-contents-created', {}, child as unknown as WebContents)
+    const preventDefault = vi.fn()
+
+    child.emit(
+      'before-input-event',
+      { preventDefault },
+      {
+        type: 'keyDown',
+        key: 'w',
+        meta: process.platform === 'darwin',
+        control: process.platform !== 'darwin',
+        shift: false,
+        alt: false,
+        isAutoRepeat: false,
+      },
+    )
+
+    expect(preventDefault).toHaveBeenCalledOnce()
+    expect(f.contents.send).not.toHaveBeenCalledWith('app:shortcut', 'close-selected-node')
+    f.dispose()
+  })
 })

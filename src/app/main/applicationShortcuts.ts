@@ -49,7 +49,11 @@ export function registerApplicationShortcuts(window: BrowserWindow): () => void 
         send('quit-armed')
       } else if (result.action === 'close-selected-node') {
         reset()
-        send('close-selected-node')
+        // A native website view has its own input stream. The renderer cannot
+        // identify its node from this event and may still have a terminal selected.
+        if (contents === hostContents) {
+          send('close-selected-node')
+        }
       }
     }
     const onNavigate = (): void => {
