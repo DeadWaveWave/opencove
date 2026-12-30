@@ -229,5 +229,5 @@ export async function runPtyHostStressTest(): Promise<void> {
 
   unsubscribeData()
   unsubscribeExit()
-  ptyHost.dispose()
+  await ptyHost.dispose()
 }
