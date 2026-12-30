@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import ts from 'typescript6'
+import { parseSourceFile } from './source-file.mjs'
 
 // Variant rules. A variant is a closed set of string ids (agent providers, node kinds). Code that
 // decides what to do by comparing a variant's identity belongs to the variant's own registry entry.
@@ -147,12 +148,7 @@ export async function loadVariantSets({ root, config }) {
           cause: error,
         })
       }
-      const sourceFile = ts.createSourceFile(
-        variant.source.file,
-        text,
-        ts.ScriptTarget.Latest,
-        true,
-      )
+      const sourceFile = parseSourceFile(variant.source.file, text)
       const literals = readStringArrayExport(sourceFile, variant.source.export)
       if (!literals || literals.length === 0) {
         throw new Error(
@@ -440,8 +436,8 @@ function shortText(node, sourceFile) {
 
 export function findVariantViolations({
   relativePath,
-  filePath,
   source,
+  sourceFile,
   config,
   variants,
   matches,
@@ -451,11 +447,10 @@ export function findVariantViolations({
   if (!block || variants.length === 0) {
     return []
   }
-  // Cheap pre-filter: skip the parse when the file mentions no literal of any variant.
+  // Cheap pre-filter: skip the walk when the file mentions no literal of any variant.
   if (!variants.some(variant => [...variant.literals].some(literal => source.includes(literal)))) {
     return []
   }
-  const sourceFile = ts.createSourceFile(filePath, source, ts.ScriptTarget.Latest, true)
   const guards = variants.some(variant => variant.allowExitGuards)
     ? collectGuardShapes(sourceFile)
     : new Map()

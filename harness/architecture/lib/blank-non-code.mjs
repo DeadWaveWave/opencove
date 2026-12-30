@@ -1,4 +1,5 @@
 import ts from 'typescript6'
+import { parseSourceFile } from './source-file.mjs'
 
 /**
  * Replaces every comment, string, template text, regular expression and JSX text token with
@@ -6,9 +7,7 @@ import ts from 'typescript6'
  * the code are unchanged. The tokens come from the TypeScript parser, so a backtick in a regex
  * literal or in JSX text cannot start a template. Template `${...}` expressions stay code.
  */
-export function blankNonCode(source, filePath = 'source.ts') {
-  const kind = /\.[cm]?tsx$/.test(filePath) ? ts.ScriptKind.TSX : ts.ScriptKind.TS
-  const sourceFile = ts.createSourceFile(filePath, source, ts.ScriptTarget.Latest, false, kind)
+export function blankNonCode(source, sourceFile = parseSourceFile('source.ts', source)) {
   const ranges = []
   const seenComments = new Set()
 

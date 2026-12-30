@@ -167,13 +167,12 @@ function isNamedReExport(statement) {
   )
 }
 
-function entryShapeViolations({ relativePath, filePath, source, config, block, resolveTarget }) {
+function entryShapeViolations({ relativePath, sourceFile, config, block, resolveTarget }) {
   const contexts = config.contexts
   const own = classifyContext(relativePath, contexts)
   if (!own?.entry) {
     return []
   }
-  const sourceFile = ts.createSourceFile(filePath, source, ts.ScriptTarget.Latest, true)
   const ownDirPrefix = `${contexts.root}/${own.context}/${own.entryDir}/`
   const violations = []
   const report = (statement, found, expected) => {
