@@ -40,7 +40,6 @@ const documented: Record<string, [string[], string[]]> = {
     ],
     ['kind', 'nodeId'],
   ],
-  'project.list': [[], []],
   'project.remove': [['projectId', 'dryRun', 'includingSelf'], ['projectId']],
   'project.rename': [
     ['projectId', 'name'],

@@ -64,8 +64,6 @@ export const noteCreateOperation = defineOperation({
     })
     .superRefine(refineNoteFrame),
   normalize: normalizeCreateNotePayload,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeCreateNotePayload,
   errors: [
     'node.not_found',
     'space.not_found',
