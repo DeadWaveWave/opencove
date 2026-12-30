@@ -14,10 +14,7 @@ const spaceId = 'cli-names-space'
  * one it stopped at: the turn in the session file, the catalog entry, the window's bound session.
  */
 async function readTitleDelivery(page: Page, nodeId: string, cwd: string) {
-  const windowTitle = await page
-    .locator(`[data-id="${nodeId}"] [data-testid="terminal-node-title-display"]`)
-    .textContent()
-  const stations = await page.evaluate(
+  return await page.evaluate(
     async target => {
       const api = window.opencoveApi
       const run = await api.controlSurface.invoke<{
@@ -52,7 +49,24 @@ async function readTitleDelivery(page: Page, nodeId: string, cwd: string) {
     },
     { nodeId, cwd },
   )
-  return { windowTitle, ...stations }
+}
+
+/**
+ * The stations are read only after the wait has failed: the window finds the title through the same
+ * session catalog, so reading it during the wait could change the outcome or fail the test itself.
+ */
+async function expectSessionTitle(page: Page, nodeId: string, cwd: string, title: string) {
+  try {
+    await expect(
+      page.locator(`[data-id="${nodeId}"] [data-testid="terminal-node-title-display"]`),
+    ).toHaveText(title, { timeout: 15_000 })
+  } catch (error) {
+    const delivery = await readTitleDelivery(page, nodeId, cwd).catch(String)
+    throw new Error(
+      `${error instanceof Error ? error.message : String(error)}\nTitle delivery: ${JSON.stringify(delivery, null, 2)}`,
+      { cause: error },
+    )
+  }
 }
 
 test('CLI names survive session titles, rename by name and close it with agent stop', async () => {
@@ -183,9 +197,7 @@ test('CLI names survive session titles, rename by name and close it with agent s
     )
     const automatic = autoResult.node as { id: string; sessionId: string }
     await submitFirstInput(automatic)
-    await expect
-      .poll(() => readTitleDelivery(page, automatic.id, workspace), { timeout: 15_000 })
-      .toMatchObject({ windowTitle: 'Session title arrived' })
+    await expectSessionTitle(page, automatic.id, workspace, 'Session title arrived')
     // The automatic title proves the title sync ran; the named window still shows its CLI name.
     await expect(
       page.locator(`[data-id="${named.id}"] [data-testid="terminal-node-title-display"]`),
