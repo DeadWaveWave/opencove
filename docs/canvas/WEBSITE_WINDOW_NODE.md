@@ -34,6 +34,7 @@ Renderer owns:
 - user intent controls
 - durable node data edits
 - start page and placeholder display
+- page bounds: the page rect clipped to the rect of `.workspace-main`, the only source of the canvas area (its grid cell already excludes the header and the sidebar)
 
 Renderer never owns `webContents` or Electron view lifecycle.
 

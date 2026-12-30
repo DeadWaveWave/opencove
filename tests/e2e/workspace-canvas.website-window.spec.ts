@@ -232,6 +232,30 @@ test.describe('Workspace Canvas - Website Window', () => {
       const beforeWidth = before?.viewBounds?.width ?? null
       expect(typeof beforeWidth).toBe('number')
 
+      // The canvas area changes size with the sidebar; the page stays on screen and follows it.
+      const sidebar = window.getByTestId('workspace-sidebar')
+      const sidebarToggle = window.getByTestId('app-header-sidebar-toggle')
+      const expectPageShownInPlace = async (): Promise<void> => {
+        await expect
+          .poll(async () => {
+            const state = await readWebsiteRuntimeState(electronApp, 'website-edge-node')
+            const nodeLeft = await websiteNode
+              .locator('.website-node__viewport')
+              .evaluate(element => element.getBoundingClientRect().left)
+            return {
+              hostVisible: state?.hostVisible ?? null,
+              inPlace: Math.abs((state?.hostBounds?.x ?? Number.NaN) - nodeLeft) <= 1,
+            }
+          })
+          .toEqual({ hostVisible: true, inPlace: true })
+      }
+      await sidebarToggle.click()
+      await expect(sidebar).toBeHidden()
+      await expectPageShownInPlace()
+      await sidebarToggle.click()
+      await expect(sidebar).toBeVisible()
+      await expectPageShownInPlace()
+
       const pane = window.locator('.workspace-canvas .react-flow__pane')
       await expect(pane).toBeVisible()
       // Refresh activation to avoid the focus-based snapshot heuristic flipping us to warm/cold

@@ -11,6 +11,8 @@ const WEBSITE_WINDOW_TEST_POLICY = {
 
 interface WebsiteRuntimeState {
   hostAttachedToWindow: boolean
+  /** Main hides a view without moving it, so `hostBounds` of a hidden page are stale. */
+  hostVisible: boolean
   lifecycle: string
   viewBounds: {
     x: number
@@ -44,11 +46,13 @@ export async function readWebsiteRuntimeState(
     const hostAttachedToWindow = runtime.hostView
       ? win.contentView.children.includes(runtime.hostView)
       : false
+    const hostVisible = runtime.hostView ? runtime.hostView.getVisible() : false
     const hostBounds = runtime.hostView ? runtime.hostView.getBounds() : null
     if (!runtime.view || runtime.view.webContents.isDestroyed()) {
       return runtime
         ? {
             hostAttachedToWindow,
+            hostVisible,
             lifecycle: runtime.lifecycle,
             viewBounds: runtime.bounds,
             hostBounds,
@@ -63,6 +67,7 @@ export async function readWebsiteRuntimeState(
     const innerWidth = await runtime.view.webContents.executeJavaScript('window.innerWidth')
     return {
       hostAttachedToWindow,
+      hostVisible,
       lifecycle: runtime.lifecycle,
       viewBounds: runtime.view.getBounds(),
       hostBounds,
