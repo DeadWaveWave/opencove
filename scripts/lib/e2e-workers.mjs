@@ -31,3 +31,15 @@ export function countVirtualDisplays({
   const hasDisplay = [env['DISPLAY'], env['WAYLAND_DISPLAY']].some(value => value?.trim())
   return platform === 'linux' && !hasDisplay ? 1 : 0
 }
+
+const WORKER_CLI_CONTRACT_WORKERS = { linux: 3, darwin: 2 }
+
+/**
+ * The Playwright worker count of the Worker CLI contracts (tests/contract/worker-cli) on a
+ * `process.platform`: three on Linux, two on the three-core macOS runner, otherwise one. Every
+ * case owns its Worker process, profile, home, token and ephemeral port, so cases share nothing
+ * but the CPU. `--workers` on the command line overrides it.
+ */
+export function resolveWorkerCliContractWorkers(platform) {
+  return WORKER_CLI_CONTRACT_WORKERS[platform] ?? 1
+}

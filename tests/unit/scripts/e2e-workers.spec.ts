@@ -1,7 +1,11 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { countVirtualDisplays, resolveE2EWorkers } from '../../../scripts/lib/e2e-workers.mjs'
+import {
+  countVirtualDisplays,
+  resolveE2EWorkers,
+  resolveWorkerCliContractWorkers,
+} from '../../../scripts/lib/e2e-workers.mjs'
 
 const rootDir = resolve(import.meta.dirname, '../../..')
 
@@ -44,6 +48,27 @@ describe('countVirtualDisplays', () => {
 
   it('gives every one of several workers its own display, whatever the host has', () => {
     expect(countVirtualDisplays({ ...linux, workers: 2, env: { DISPLAY: ':0' } })).toBe(2)
+  })
+})
+
+describe('resolveWorkerCliContractWorkers', () => {
+  // The macOS runner has three cores. Windows runs the suite nowhere in CI, so it stays serial.
+  it.each([
+    ['linux', 3],
+    ['darwin', 2],
+    ['win32', 1],
+    ['freebsd', 1],
+  ])('runs the contracts on %s with %i worker(s)', (platform, expected) => {
+    expect(resolveWorkerCliContractWorkers(platform)).toBe(expected)
+  })
+
+  it('is the worker count of the contract config, which never retries', async () => {
+    const source = await readFile(
+      resolve(rootDir, 'tests/contract/worker-cli/playwright.config.ts'),
+      'utf8',
+    )
+    expect(source).toContain('workers: resolveWorkerCliContractWorkers(process.platform)')
+    expect(source).toMatch(/^ {2}retries: 0,$/m)
   })
 })
 
