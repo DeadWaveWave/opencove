@@ -2,6 +2,7 @@ import type { Terminal } from '@xterm/xterm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createTerminalCommandInputState } from '../../../src/contexts/workspace/presentation/renderer/components/terminalNode/commandInput'
 import { createRuntimeTerminalInputBridge } from '../../../src/contexts/workspace/presentation/renderer/components/terminalNode/createRuntimeTerminalInputBridge'
+import { createTerminalInputOrder } from '../../../src/contexts/workspace/presentation/renderer/components/terminalNode/terminalInputOrder'
 
 type ClipboardAnswer = { text: string; hasImage: boolean }
 
@@ -82,6 +83,22 @@ function createTerminalFixture() {
 }
 
 const text = (value: string): ClipboardAnswer => ({ text: value, hasImage: false })
+
+describe('terminal input order', () => {
+  it('goes on after a delivery that failed', () => {
+    const order = createTerminalInputOrder()
+    const delivered: string[] = []
+    const fill = order.reserve()
+    order.push(() => delivered.push('typed while reading'))
+    expect(() =>
+      fill(() => {
+        throw new Error('delivery failed')
+      }),
+    ).toThrow('delivery failed')
+    order.push(() => delivered.push('typed later'))
+    expect(delivered).toEqual(['typed while reading', 'typed later'])
+  })
+})
 
 describe('terminal input that follows a paste', () => {
   beforeEach(() => {

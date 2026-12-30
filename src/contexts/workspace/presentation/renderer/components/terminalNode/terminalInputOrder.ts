@@ -26,12 +26,23 @@ export function createTerminalInputOrder(): TerminalInputOrder {
   const places: Place[] = []
   let isDisposed = false
 
+  const deliverFilledPlaces = (): void => {
+    try {
+      while (places[0]?.deliver) {
+        places.shift()?.deliver?.()
+      }
+    } finally {
+      // A delivery that throws must not keep the input behind it: nothing else would release it.
+      if (places[0]?.deliver) {
+        deliverFilledPlaces()
+      }
+    }
+  }
+
   const fill = (place: Place, deliver: Deliver): void => {
     window.clearTimeout(place.limit)
     place.deliver = deliver
-    while (places[0]?.deliver) {
-      places.shift()?.deliver?.()
-    }
+    deliverFilledPlaces()
   }
 
   return {
