@@ -68,7 +68,10 @@ Current tactical baseline:
 16. terminal raster scale is renderer-only state. Canvas zoom selects a bounded discrete WebGL backing
     scale, while window DPR remains the sole layout authority for CSS cells, FitAddon and PTY geometry.
 17. WebGL device cells are integer pixels and device canvas dimensions are derived exactly from the
-    terminal grid. Raster scale changes must not remount xterm or change its columns and rows.
+    terminal grid. Raster scale changes must not remount xterm or change its columns and rows. The
+    addon's `handleResize` owns the canvas size at a raster scale other than 1: canvas, GL viewport
+    and cells agree to the pixel. The size its `ResizeObserver` reports only corrects rounding at
+    scale 1; a canvas smaller than its viewport cuts off the top row and the right columns.
 
 ## Constraints To Preserve
 
@@ -128,6 +131,14 @@ Validate with targeted checks:
 ```bash
 pnpm exec vitest run tests/unit/platform/terminal/TerminalPresentationSession.spec.ts tests/unit/app/ptyStreamHub.attach.authority.spec.ts tests/unit/app/ptyStreamHub.resize.authority.spec.ts tests/unit/app/ptyStreamHub.resize.spec.ts tests/unit/app/ptyStreamService.recoveryBarrier.spec.ts tests/unit/app/BrowserPtyClient.spec.ts tests/contract/ipc/ptyRuntimeGeometry.spec.ts tests/unit/contexts/terminalNode.output-scheduler.spec.ts tests/unit/terminalNode/terminalGeometrySync.commit.spec.ts tests/unit/terminalNode/terminalGeometrySync.domOverhang.spec.ts tests/unit/terminalNode/useCommittedTerminalGeometry.spec.ts tests/unit/terminalNode/terminalNodeFrame.findOverlay.spec.tsx tests/unit/terminalNode/terminalAppearance.spec.ts
 pnpm test:e2e
+```
+
+A change to `patches/@xterm__addon-webgl@*.patch` or to raster scale also needs the contract of the
+two shipped addon builds. It reads the real canvas, GL viewport and textures in Chromium, which no
+Vitest environment has:
+
+```bash
+pnpm test:e2e:web-canvas tests/e2e-web-canvas/terminalWebglAddon.contract.spec.ts --project=chromium
 ```
 
 ## Minimum E2E Coverage
