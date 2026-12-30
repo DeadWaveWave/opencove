@@ -133,14 +133,6 @@
       "reason": "Recognizes the runtime_legacy bootstrap failure that older managed runtimes report and projects it as an endpoint health state. Renewed when 0.7.0 was prepared: older managed runtimes can still report runtime_legacy.",
       "decidedIn": "#969"
     },
-    "remote-persistence-legacy-outcome": {
-      "kind": "peer-version",
-      "expires": {
-        "until": "0.8.0"
-      },
-      "reason": "Treats write results of remote persistence adapters that predate outcome reporting as legacy, and accepts the legacy \"unknown\" rejection reason. Renewed when 0.7.0 was prepared: remote persistence adapters from before outcome reporting can still be connected.",
-      "decidedIn": "#969"
-    },
     "ai-naming-temporary-flag": {
       "kind": "kill-switch",
       "expires": {

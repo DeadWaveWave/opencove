@@ -16,8 +16,7 @@
     "src/contexts/workspace/presentation/renderer/components/terminalNode/presentationSnapshotGeometry.ts": 1,
     "src/contexts/workspace/presentation/renderer/utils/persistence/accept.ts": 1,
     "src/shared/contracts/controlSurface/operations/managedClaudeLaunchSchema.ts": 1,
-    "src/shared/contracts/runtimeBuild.ts": 1,
-    "src/shared/sync/persistenceWriteOutcome.ts": 2
+    "src/shared/contracts/runtimeBuild.ts": 1
   },
   "storage-prefix": {}
 }
