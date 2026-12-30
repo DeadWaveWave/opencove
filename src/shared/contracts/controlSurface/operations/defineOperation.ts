@@ -27,6 +27,11 @@ export interface SchemaOperation<
   input: Wire
   normalize: (wire: z.output<Wire>) => Input
   errors: readonly AppErrorCode[]
+  /**
+   * The code of a request that `input` refuses; `common.invalid_input` unless given. Callers branch
+   * on it. A function, for an operation whose code depends on what is wrong with the request.
+   */
+  invalidInputCode?: AppErrorCode | ((payload: unknown) => AppErrorCode)
   // @compat control-surface-legacy-validation
   /** Migration hook: inspect raw keys and reproduce legacy errors. Cannot override schema rejection. */
   legacyNormalize?: (payload: unknown) => Input
@@ -53,6 +58,7 @@ export function defineOperation<
     input: Wire
     errors: readonly AppErrorCode[]
     normalize: (wire: z.output<Wire>) => Input
+    invalidInputCode?: SchemaOperation<Id, Kind, Wire, Input>['invalidInputCode']
   } & /* @compat control-surface-legacy-validation */ LegacyNormalizeDefinition<Input>,
 ): Readonly<SchemaOperation<Id, Kind, Wire, Input>>
 export function defineOperation<

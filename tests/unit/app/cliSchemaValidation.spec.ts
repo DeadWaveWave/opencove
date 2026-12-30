@@ -5,6 +5,7 @@ import { runWithTargetFixtures as run } from './cliTargetFixtures.helpers'
 import type { CliIo } from '../../../src/app/cli/core/io'
 import { nodeListOperation } from '../../../src/shared/contracts/controlSurface/operations/domains/node'
 import { OpenCoveAppError } from '../../../src/shared/errors/appError'
+import { validateOperationInput } from '../../support/validateOperationInput'
 
 function fixture(value: unknown = { nodes: [] }, error?: unknown) {
   let out = '',
@@ -35,7 +36,7 @@ function fixture(value: unknown = { nodes: [] }, error?: unknown) {
 it('reports server unknown keys with a correction, allowed keys and a valid example', async () => {
   let descriptor: unknown
   try {
-    nodeListOperation.legacyNormalize!({ spaceId: 's' })
+    validateOperationInput(nodeListOperation, { spaceId: 's' })
   } catch (error) {
     expect(error).toBeInstanceOf(OpenCoveAppError)
     descriptor = (error as OpenCoveAppError).toDescriptor()

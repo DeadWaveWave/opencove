@@ -45,6 +45,15 @@ schema errors are the registry's declared non-common codes, not an exhaustive tr
 catalog. Unknown or unregistered ids return `common.invalid_input` with a diagnostic message.
 The actual handler map owns availability; the schema cache is derived, non-durable state.
 
+A request that the schema refuses is answered with one issue per wrong field:
+`error.details.issues[]` holds `path`, `code`, `message` and what the field takes (`expected`,
+`values`, `allowedKeys`), and `error.debugMessage` lists the first three. Issues never hold the
+refused value. An unknown key comes alone, with the closest allowed key, because a misspelled key also
+leaves the right one missing. The CLI checks payloads with the same function
+(`operations/inputIssues.ts`). The code is `common.invalid_input` unless the operation declares
+`invalidInputCode`: older callers branch on `plugin.operation_failed`, `common.unavailable` or
+`worker.unavailable` for some operations, so a new operation should not declare one.
+
 ### Runtime And Listener Lifecycle
 
 Desktop 管理的本机 Worker 把长期运行的 `ControlSurfaceRuntime` 与 HTTP listen socket 分开：

@@ -7,8 +7,17 @@ import { registerManagedRuntimeHandlers } from '../../../src/app/main/controlSur
 import { registerPluginDistributionHandlers } from '../../../src/app/main/controlSurface/handlers/pluginDistributionHandlers'
 import { registerWorkerShutdownHandlers } from '../../../src/app/main/controlSurface/handlers/workerShutdownHandlers'
 import { registerWorkerConfigurationHandlers } from '../../../src/app/worker/workerConfigurationHandlers'
+import {
+  CONTROL_SURFACE_OPERATIONS,
+  getControlSurfaceOperation,
+} from '../../../src/shared/contracts/controlSurface/operations'
 import { toAppErrorDescriptor } from '../../../src/shared/errors/appError'
-import { mutations, operationPayloads, rootPayloads } from './operationInputContract.cases'
+import {
+  mutations,
+  operationPayloads,
+  rootPayloads,
+  withoutCases,
+} from './operationInputContract.cases'
 
 /*
  * What each operation accepts, the value its handler receives, and the error code of a refusal.
@@ -136,4 +145,40 @@ it.each([...domains])('keeps what %s operations accept and refuse', async (domai
   await expect(`${ids.map(describeOperation).join('\n\n')}\n`).toMatchFileSnapshot(
     `./__snapshots__/operationInputs/${domain}.txt`,
   )
+})
+
+/** The refusals of a request that differs in one field, whose issues do not point at that field. */
+function unnamedRefusals(id: string): string[] {
+  const operation = getControlSurfaceOperation(id)
+  if (operation?.contract !== 'schema' || operation.legacyNormalize) {
+    return []
+  }
+  return operationPayloads[id].flatMap(({ payload, only }) =>
+    [...mutations(payload, only)].flatMap(({ at, change, payload: changed }) => {
+      if (operation.input.safeParse(changed).success) {
+        return []
+      }
+      const added = { 'extra field': 'extraField', 'own __proto__': '__proto__' }[change]
+      const field = [at, added].filter(Boolean).join('.')
+      let issues: { path: PropertyKey[] }[] = []
+      try {
+        handlers[id].validate(changed)
+      } catch (error) {
+        issues = (toAppErrorDescriptor(error).details?.issues ?? []) as typeof issues
+      }
+      const named = issues.some(({ path }) => `${path.join('.')}.`.startsWith(`${field}.`))
+      return named ? [] : [`${id} ${field}`]
+    }),
+  )
+}
+
+it.each([...domains])('names the field in what %s operations refuse', (_domain, ids) => {
+  expect([...new Set(ids.flatMap(unnamedRefusals))]).toEqual([])
+})
+
+it('has a case for every operation outside the list of older ones', () => {
+  const missing = CONTROL_SURFACE_OPERATIONS.map(({ id }) => id).filter(
+    id => !Object.hasOwn(operationPayloads, id),
+  )
+  expect(missing.sort()).toEqual(withoutCases)
 })

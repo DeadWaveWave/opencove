@@ -11,6 +11,7 @@ import { listLimitNotice, cappedListNotice } from './listOutput'
 import { promptValidationPresentation } from '../../../shared/errors/agentPromptError'
 import { commands } from '../commands'
 import { getControlSurfaceOperation } from '../../../shared/contracts/controlSurface/operations'
+import { describeInputIssues } from '../../../shared/contracts/controlSurface/operations/inputIssues'
 import {
   canonicalWords,
   commandHelpNext,
@@ -68,6 +69,19 @@ type CliOperation =
       // @compat control-surface-legacy-validation
       legacyNormalize?(payload: unknown): unknown
     }
+
+/**
+ * The operations whose input the CLI refuses with the Worker's `common.invalid_input`; every other
+ * one answers `cli.usage`. Scripts branch on both codes.
+ */
+const WORKER_CODED_INPUTS = new Set([
+  'canvas.focus',
+  'node.create',
+  'node.delete',
+  'node.get',
+  'node.list',
+  'node.update',
+])
 
 /**
  * -q prints the new ID alone; a result without one (a dry run creates nothing) prints nothing, and
@@ -318,7 +332,13 @@ async function runGuarded(argv: string[], io: CliIo, check?: LineCheck): Promise
         if (!validation.success) {
           // @compat control-surface-legacy-validation
           operation.legacyNormalize?.(input)
-          throw validationError(id!, validation.error.issues, 2, 'cli.usage', input)
+          throw validationError(
+            id!,
+            describeInputIssues(operation.input, input, validation.error),
+            2,
+            WORKER_CODED_INPUTS.has(id!) ? 'common.invalid_input' : 'cli.usage',
+            input,
+          )
         }
         const parsed = validation.data
         operation.normalize(parsed as never)
