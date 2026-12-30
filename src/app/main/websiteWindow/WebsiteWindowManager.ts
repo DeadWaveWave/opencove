@@ -58,6 +58,7 @@ import {
   type BrowserProfileStoreResolver,
 } from './websiteWindowBrowserIntegration'
 import { attachWebsiteWindowHostView } from './websiteWindowHostView'
+import { WebsiteWindowPermissionPrompts } from './websiteWindowPermissionPrompts'
 
 export class WebsiteWindowManager {
   private policy: WebsiteWindowPolicy = { ...DEFAULT_WEBSITE_WINDOW_POLICY }
@@ -65,6 +66,7 @@ export class WebsiteWindowManager {
   private pendingSnapshotQualityByNodeId = new Map<string, number>()
   private configuredSessions = new WeakSet<Session>()
   private readonly browserIntegration: WebsiteWindowBrowserIntegration
+  private readonly permissionPrompts: WebsiteWindowPermissionPrompts
   private readonly disposeRendererListeners: () => void
   private isOccluded = false
   constructor(
@@ -75,6 +77,16 @@ export class WebsiteWindowManager {
       getBrowserProfileStore,
       getRuntimes: () => this.runtimeByNodeId.values(),
       emit: payload => this.emit(payload),
+    })
+    this.permissionPrompts = new WebsiteWindowPermissionPrompts({
+      getBrowserProfileStore,
+      getRuntimes: () => this.runtimeByNodeId.values(),
+      publish: nodeId => {
+        const runtime = this.runtimeByNodeId.get(nodeId)
+        if (runtime) {
+          this.emitState(runtime)
+        }
+      },
     })
     this.disposeRendererListeners = registerWebsiteWindowRendererLifecycle(window.webContents, () =>
       this.runtimeByNodeId.forEach(runtime => this.deactivate(runtime.nodeId)),
@@ -88,6 +100,7 @@ export class WebsiteWindowManager {
 
     this.runtimeByNodeId.clear()
     this.pendingSnapshotQualityByNodeId.clear()
+    this.permissionPrompts.dispose()
     this.browserIntegration.dispose()
   }
   configurePolicy(payload: ConfigureWebsiteWindowPolicyInput): void {
@@ -309,7 +322,7 @@ export class WebsiteWindowManager {
   }
 
   respondPermissionRequest(response: RespondBrowserPermissionInput): void {
-    this.browserIntegration.respondPermissionRequest(response)
+    void this.permissionPrompts.answer(response)
   }
 
   close(nodeId: string): void {
@@ -323,7 +336,6 @@ export class WebsiteWindowManager {
       return
     }
 
-    this.browserIntegration.cancelPermissionRequestsForNode(normalized)
     disposeWebsiteWindowRuntime(runtime, this.window)
     this.runtimeByNodeId.delete(normalized)
     this.emit({ type: 'closed', nodeId: normalized })
@@ -418,8 +430,10 @@ export class WebsiteWindowManager {
       recordHistoryVisit: nextRuntime => this.browserIntegration.recordHistoryVisit(nextRuntime),
       onPermissionCheck: (contents, permission, origin) =>
         this.browserIntegration.handlePermissionCheck(contents, permission, origin),
-      onPermissionRequest: (contents, permission, origin, callback) =>
-        this.browserIntegration.handlePermissionRequest(contents, permission, origin, callback),
+      onPermissionRequest: (contents, permission, origin, callback) => {
+        void this.permissionPrompts.request(contents, permission, origin, callback)
+      },
+      onDocumentEnd: contents => this.permissionPrompts.endDocument(contents),
       onDownload: (contents, item) => this.browserIntegration.handleDownload(contents, item),
     })
 
@@ -493,6 +507,7 @@ export class WebsiteWindowManager {
       canGoBack: runtime.canGoBack,
       canGoForward: runtime.canGoForward,
       faviconUrl: runtime.faviconUrl,
+      permissionPrompts: this.permissionPrompts.list(runtime.nodeId),
     })
   }
   private emit(payload: WebsiteWindowEventPayload): void {

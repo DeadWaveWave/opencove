@@ -55,6 +55,7 @@ function showLivePage(url: string | null, lifecycle: 'active' | 'warm' | 'cold' 
     canGoBack: true,
     canGoForward: true,
     faviconUrl: null,
+    permissionPrompts: [],
   })
 }
 

@@ -23,6 +23,7 @@ function reportLiveUrl(nodeId: string, url: string): void {
       canGoBack: false,
       canGoForward: false,
       faviconUrl: null,
+      permissionPrompts: [],
     })
   })
 }

@@ -104,7 +104,7 @@ export interface BrowserDownloadIdInput {
 }
 
 export interface RespondBrowserPermissionInput {
-  requestId: string
+  promptId: string
   decision: BrowserPermissionDecision
   remember: boolean
 }

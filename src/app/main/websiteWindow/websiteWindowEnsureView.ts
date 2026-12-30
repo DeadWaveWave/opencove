@@ -22,6 +22,7 @@ export function ensureWebsiteWindowView({
   recordHistoryVisit,
   onPermissionCheck,
   onPermissionRequest,
+  onDocumentEnd,
   onDownload,
 }: {
   runtime: WebsiteWindowRuntime
@@ -37,6 +38,8 @@ export function ensureWebsiteWindowView({
     origin: string,
     callback: (granted: boolean) => void,
   ) => void
+  /** The page that `contents` showed is gone. */
+  onDocumentEnd: (contents: WebContents) => void
   onDownload?: (contents: WebContents, item: DownloadItem) => void
 }): void {
   if (runtime.view) {
@@ -95,13 +98,15 @@ export function ensureWebsiteWindowView({
   })
 
   configureWebsiteViewAppearance(view)
-  configureWebContents(runtime.nodeId, view.webContents, emit)
+  // Read once: a view gives up its contents when they are destroyed.
+  const contents = view.webContents
+  configureWebContents(runtime.nodeId, contents, emit)
 
   runtime.snapshotDocumentReady = false
   runtime.view = view
   runtime.disposeWebContentsListeners = registerWebsiteWebContentsRuntimeListeners({
     runtime,
-    contents: view.webContents,
+    contents,
     emitState: nextRuntime => {
       emitState(nextRuntime)
     },
@@ -112,6 +117,7 @@ export function ensureWebsiteWindowView({
       flushPendingSnapshot(nextRuntime)
     },
     recordHistoryVisit,
+    onDocumentEnd: () => onDocumentEnd(contents),
   })
 }
 

@@ -193,6 +193,59 @@ test.describe('Website native presentation ownership', () => {
     }
   })
 
+  test('a remembered permission answer ends the question across project switch and reload', async () => {
+    let visits = 0
+    const server = createServer((request, response) => {
+      visits += request.url === '/' ? 1 : 0
+      response.writeHead(200, { 'Content-Type': 'text/html' })
+      response.end(`<!doctype html><title>visit ${visits}: asking</title><script>
+        navigator.storage.persist().then(granted => { document.title = 'visit ${visits}: ' + granted })
+      </script>`)
+    })
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    const address = server.address()
+    if (!address || typeof address === 'string') {
+      throw new Error('Missing server address')
+    }
+    const { electronApp, window } = await launchApp()
+    const expectTitle = (title: string) =>
+      expect
+        .poll(() =>
+          electronApp.evaluate(
+            ({ BrowserWindow }, nodeId) =>
+              BrowserWindow.getAllWindows()[0]
+                .__opencoveWebsiteWindowManager.runtimeByNodeId.get(nodeId)
+                ?.view?.webContents.getTitle(),
+            NODE_ID,
+          ),
+        )
+        .toBe(title)
+    try {
+      await seedWebsiteProjects(window, `http://127.0.0.1:${address.port}/`)
+      const prompt = window.locator('.website-node__permission')
+      await expect(prompt).toContainText('persistent-storage')
+      await expectTitle('visit 1: asking')
+      await expect(prompt.getByRole('checkbox')).toBeChecked()
+      await prompt.getByRole('button', { name: 'Allow' }).click()
+      await expect(prompt).toHaveCount(0)
+      await expectTitle('visit 1: true')
+
+      await window.getByTestId('workspace-item-website-project-b').click()
+      await expect(window.locator('.website-node')).toHaveCount(0)
+      await window.getByTestId('workspace-item-website-project-a').click()
+      await expectActive(electronApp, window)
+      await expect(prompt).toHaveCount(0)
+
+      await window.locator('.website-node').getByRole('button', { name: 'Reload' }).click()
+      await expectTitle('visit 2: true')
+      await expect(prompt).toHaveCount(0)
+    } finally {
+      await electronApp.close()
+      await closeWebsiteTestServer(server)
+    }
+  })
+
   test('parks the native view when the host renderer reloads', async () => {
     const probe = createServer()
     probe.listen(0, '127.0.0.1')

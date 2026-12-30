@@ -71,9 +71,21 @@ Events:
 - `open-url`
 - `find-result`
 - `download`
-- `permission-request`
+
+`state` carries the full current state of a node, including `permissionPrompts`.
 
 Browser profile operations are exposed separately through `browserProfile.*` preload APIs. Those APIs own history, bookmarks, downloads and permission decisions as client-local data. Website nodes now treat Home as a local start page projection rather than a remote homepage URL.
+
+## Permission Prompts
+
+Main owns every question (`websiteWindowPermissionPrompts.ts`, one registry per app window); the
+renderer shows the first entry of `permissionPrompts` and keeps no state of its own about it.
+
+- A prompt is `waiting -> allowed | denied | cancelled`, once. It exists only while the page now loaded in the node waits for the answer.
+- Repeated requests of one page for the same origin and permission share one prompt. Each request is denied after 30 seconds.
+- A prompt is cancelled (denied) when its page navigates, reloads, is replaced by an error page, crashes, or its view is given up (session change, discard, close). In-page navigation keeps it.
+- A remembered answer is stored first and then settles every waiting request with the same Electron session, origin and permission, in all nodes. It is stored even when its request has just ended.
+- Private sessions store nothing, so their next request asks again.
 
 ## Durable State
 
@@ -131,6 +143,8 @@ Pinned nodes and `keepAliveHosts` influence discard behavior but do not make bro
 
 - `tests/e2e/workspace-canvas.website-window.spec.ts`
 - `tests/e2e/workspace-canvas.website-window.freeze.spec.ts`
+- `tests/e2e/workspace-canvas.website-window.project-switch.spec.ts` (also the remembered permission answer)
+- `tests/unit/contexts/websiteWindowPermissionPrompts.spec.ts`
 - `tests/e2e/workspace-canvas.website-window.device-pixel-ratio.spec.ts`
 - `tests/e2e/workspace-canvas.website-window.iframe.spec.ts`
 - `tests/e2e/workspace-canvas.website-window.cli.spec.ts` (CLI navigate and reload reach the live page; see `docs/cli/WEBSITE.md`)

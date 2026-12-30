@@ -8,6 +8,9 @@ import { resolveBrowserWindowScaleFactor } from './websiteWindowScaleFactor'
 import { openExternalIfSafe } from './websiteWindowSecurity'
 import { resolveWebsiteNavigationUrl } from './websiteWindowUrl'
 
+/** A load that was stopped or superseded: the page before it stays. */
+const ERR_ABORTED = -3
+
 let nextFindRequestId = 1
 
 function resolveWebsiteOwnerWindowScaleFactor(contents: WebContents): number {
@@ -58,6 +61,7 @@ export function registerWebsiteWebContentsRuntimeListeners({
   emit,
   flushPendingSnapshot,
   recordHistoryVisit,
+  onDocumentEnd,
 }: {
   runtime: WebsiteWindowRuntime
   contents: WebContents
@@ -65,6 +69,8 @@ export function registerWebsiteWebContentsRuntimeListeners({
   emit: (payload: WebsiteWindowEventPayload) => void
   flushPendingSnapshot: (runtime: WebsiteWindowRuntime) => void
   recordHistoryVisit?: (runtime: WebsiteWindowRuntime) => void
+  /** The page these contents showed is gone: replaced, crashed, or the view is given up. */
+  onDocumentEnd: () => void
 }): () => void {
   const nodeId = runtime.nodeId
 
@@ -123,6 +129,7 @@ export function registerWebsiteWebContentsRuntimeListeners({
 
   const handleDidNavigate = (_event: Electron.Event, url: string) => {
     runtime.url = url
+    onDocumentEnd()
     publishState()
     recordHistoryVisit?.(runtime)
   }
@@ -172,8 +179,18 @@ export function registerWebsiteWebContentsRuntimeListeners({
     })
   }
 
-  const handleFailLoad = (_event: Electron.Event, _errorCode: number, errorDescription: string) => {
+  const handleFailLoad = (
+    _event: Electron.Event,
+    errorCode: number,
+    errorDescription: string,
+    _validatedUrl: string,
+    isMainFrame: boolean,
+  ) => {
     runtime.snapshotDocumentReady = false
+    // An error page replaces the document without a `did-navigate`.
+    if (isMainFrame && errorCode !== ERR_ABORTED) {
+      onDocumentEnd()
+    }
     emit({ type: 'error', nodeId, message: errorDescription || 'Page load failed' })
     publishState()
   }
@@ -196,6 +213,8 @@ export function registerWebsiteWebContentsRuntimeListeners({
   contents.on('before-input-event', handleBeforeInputEvent)
   contents.on('did-fail-load', handleFailLoad)
   contents.on('zoom-changed', handleZoomChanged)
+  contents.on('render-process-gone', onDocumentEnd)
+  contents.on('destroyed', onDocumentEnd)
 
   publishState()
 
@@ -210,5 +229,8 @@ export function registerWebsiteWebContentsRuntimeListeners({
     contents.removeListener('before-input-event', handleBeforeInputEvent)
     contents.removeListener('did-fail-load', handleFailLoad)
     contents.removeListener('zoom-changed', handleZoomChanged)
+    contents.removeListener('render-process-gone', onDocumentEnd)
+    contents.removeListener('destroyed', onDocumentEnd)
+    onDocumentEnd()
   }
 }

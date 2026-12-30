@@ -74,6 +74,13 @@ export interface CaptureWebsiteWindowSnapshotInput {
   quality?: number | null
 }
 
+/** A question of the page now loaded in a website window, which waits for the answer. */
+export interface WebsiteWindowPermissionPrompt {
+  promptId: string
+  origin: string
+  permission: string
+}
+
 export interface WebsiteWindowStateEvent {
   type: 'state'
   nodeId: string
@@ -85,6 +92,8 @@ export interface WebsiteWindowStateEvent {
   canGoBack: boolean
   canGoForward: boolean
   faviconUrl: string | null
+  /** Every open question, the oldest first. Main owns the list; the renderer only shows it. */
+  permissionPrompts: WebsiteWindowPermissionPrompt[]
 }
 
 export interface WebsiteWindowSnapshotEvent {
@@ -138,14 +147,6 @@ export interface WebsiteWindowDownloadEvent {
   error: string | null
 }
 
-export interface WebsiteWindowPermissionRequestEvent {
-  type: 'permission-request'
-  nodeId: string
-  requestId: string
-  origin: string
-  permission: string
-}
-
 export type WebsiteWindowEventPayload =
   | WebsiteWindowStateEvent
   | WebsiteWindowSnapshotEvent
@@ -155,7 +156,6 @@ export type WebsiteWindowEventPayload =
   | WebsiteWindowFindResultEvent
   | WebsiteWindowFindRequestEvent
   | WebsiteWindowDownloadEvent
-  | WebsiteWindowPermissionRequestEvent
 
 /** An action a connected client applies to its own live view of a website node. */
 export type WebsiteLiveViewAction = 'navigate' | 'reload' | 'back' | 'forward' | 'stop'
