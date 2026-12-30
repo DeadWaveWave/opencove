@@ -1,8 +1,8 @@
 // @vitest-environment node
-import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, relative, resolve, sep } from 'node:path'
+import { basename, join, relative, resolve, sep } from 'node:path'
 import { compileFunction } from 'node:vm'
 import { describe, expect, it } from 'vitest'
 import { isRelatedTestPath } from '../../../scripts/lib/file-read-dependents.mjs'
@@ -60,6 +60,37 @@ describe('Vitest projects', () => {
 describe('a spec that has not chosen an environment', () => {
   const readFrom = (filename: string, target: object): unknown =>
     compileFunction('return typeof target.window', ['target'], { filename })(target)
+
+  it('fails when it asked for a DOM, although its tests pass', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'opencove-vitest-setup-'))
+    try {
+      const setupFiles = [join(root, 'tests/support/vitest.setup.ts')]
+      const config = JSON.stringify({ test: { globals: true, setupFiles } })
+      const spec = "it('passes', () => expect(typeof window).toBe('undefined'))\n"
+      writeFileSync(join(directory, 'vitest.config.mjs'), `export default ${config}\n`)
+      writeFileSync(join(directory, 'unchosen.spec.ts'), spec)
+      writeFileSync(join(directory, 'chosen.spec.ts'), `// @vitest-environment node\n${spec}`)
+      const output = join(directory, 'results.json')
+      const vitest = join(root, 'node_modules/vitest/vitest.mjs')
+      const run = ['run', '--root', directory, '--reporter=json', `--outputFile=${output}`]
+      expect(spawnSync(process.execPath, [vitest, ...run], { cwd: directory }).status).toBe(1)
+
+      const { testResults } = JSON.parse(readFileSync(output, 'utf8')) as {
+        testResults: Array<{ name: string; status: string; assertionResults: unknown[] }>
+      }
+      const passed = [expect.objectContaining({ status: 'passed' })]
+      expect(
+        testResults
+          .map(result => [basename(result.name), result.status, result.assertionResults])
+          .sort(([left], [right]) => (String(left) < String(right) ? -1 : 1)),
+      ).toEqual([
+        ['chosen.spec.ts', 'passed', passed],
+        ['unchosen.spec.ts', 'failed', passed],
+      ])
+    } finally {
+      rmSync(directory, { recursive: true, force: true })
+    }
+  }, 60_000)
 
   it('is told which repository code asked for a DOM, and still sees none', () => {
     const target = {}
