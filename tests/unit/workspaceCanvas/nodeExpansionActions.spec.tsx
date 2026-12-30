@@ -495,6 +495,38 @@ describe('collapse and arrange, and its undo', () => {
     expect(actions.collapse().canUndoArrange('space-1')).toBe(false)
   })
 
+  // The state of a window decides the place of its card, so a second arrange can move cards nobody
+  // touched. The entry it records still goes back to the windows, not to the cards of the first.
+  it('undoes two arranges in a row back to the windows', () => {
+    const actions = arrangedSpace()
+    const original = actions.stored()
+    act(() => actions.collapse().collapseAndArrange('space-1'))
+    const cards = actions.stored().nodes.map(node => node.position)
+    act(() => {
+      setDocumentNodes(
+        actions.harness.workspaceId,
+        actions
+          .stored()
+          .nodes.map(node =>
+            node.id === 'peer' ? { ...node, data: { ...node.data, exitCode: 1 } } : node,
+          ),
+      )
+    })
+    act(() => actions.collapse().collapseAndArrange('space-1'))
+    expect(actions.stored().nodes.map(node => node.position)).toEqual([cards[1], cards[0]])
+
+    act(() => actions.collapse().undoArrange('space-1'))
+
+    const restored = actions.stored()
+    expect(restored.nodes.map(node => node.position)).toEqual(
+      original.nodes.map(node => node.position),
+    )
+    expect(restored.spaces.map(space => space.rect)).toEqual(
+      original.spaces.map(space => space.rect),
+    )
+    expect(useCanvasCollapseStore.getState().workspaces[WORKSPACE].collapsedNodeIds).toEqual({})
+  })
+
   // `canUndoArrange` cannot tell: once the layout has been restored it is false whatever the history
   // holds, so the entry itself is read from the slice.
   it('discards the undo entry of the Space it undid', () => {

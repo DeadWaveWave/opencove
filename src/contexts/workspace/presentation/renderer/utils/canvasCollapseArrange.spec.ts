@@ -265,6 +265,45 @@ describe('collapsed Space arrangement geometry', () => {
     expect(restored.spaces[0].rect).toEqual({ x: 70, y: 50, width: 1200, height: 700 })
   })
 
+  it('goes back to the windows after a second arrange, also when the Space moved in between', () => {
+    const nodes = [node('a', 100, 120, 'terminal'), node('b', 500, 120, 'terminal')]
+    const spaces = [space('root', { x: 0, y: 0, width: 1200, height: 700 }, ['a', 'b'])]
+    const first = planCollapsedArrangement('root', nodes, spaces, EMPTY_CANVAS_COLLAPSE)!
+    // `b` ends with an error in the meantime, which puts its card first.
+    const movedNodes = first.nodes.map(item => ({
+      ...item,
+      position: { x: item.position.x + 70, y: item.position.y + 50 },
+      data: { ...item.data, exitCode: item.id === 'b' ? 1 : null },
+    }))
+    const movedSpaces = first.spaces.map(item => ({
+      ...item,
+      rect: { ...item.rect!, x: item.rect!.x + 70, y: item.rect!.y + 50 },
+    }))
+    const second = planCollapsedArrangement(
+      'root',
+      movedNodes,
+      movedSpaces,
+      first.state,
+      first.snapshot,
+    )!
+    expect(second.nodes.map(item => item.position)).toEqual([
+      movedNodes[1].position,
+      movedNodes[0].position,
+    ])
+    const restored = restoreCollapsedArrangement(
+      second.snapshot,
+      second.nodes,
+      second.spaces,
+      second.state,
+    )
+    expect(restored.nodes.map(item => item.position)).toEqual([
+      { x: 170, y: 170 },
+      { x: 570, y: 170 },
+    ])
+    expect(restored.spaces[0].rect).toEqual({ x: 70, y: 50, width: 1200, height: 700 })
+    expect(restored.state).toEqual(EMPTY_CANVAS_COLLAPSE)
+  })
+
   it('invalidates undo after a nested Space is reparented or another child is added', () => {
     const nodes = [node('a', 48, 64)]
     const spaces = [

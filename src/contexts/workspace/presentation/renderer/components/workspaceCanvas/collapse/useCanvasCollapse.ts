@@ -200,7 +200,13 @@ export function useCanvasCollapseCommands({
       const current =
         useCanvasCollapseStore.getState().workspaces[workspaceId] ?? EMPTY_CANVAS_COLLAPSE
       const document = readDocument()
-      const plan = planCollapsedArrangement(spaceId, document.nodes, document.spaces, current)
+      const plan = planCollapsedArrangement(
+        spaceId,
+        document.nodes,
+        document.spaces,
+        current,
+        readUi().collapseUndo.get(spaceId),
+      )
       if (!plan) {
         return
       }
@@ -221,6 +227,7 @@ export function useCanvasCollapseCommands({
     [
       prepareMotion,
       readDocument,
+      readUi,
       requestPersistFlush,
       ui,
       update,

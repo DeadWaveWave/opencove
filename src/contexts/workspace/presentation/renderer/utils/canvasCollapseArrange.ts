@@ -38,12 +38,17 @@ interface Arrangement {
   state: CanvasCollapseState
 }
 
-/** Arrange display cards while retaining runtime sizes and each node's Space owner. */
+/**
+ * Arrange display cards while retaining runtime sizes and each node's Space owner. `earlier` is the
+ * undo entry the Space already has: as long as it can be restored, the new entry goes back to its
+ * layout, so arranging the cards again does not lose the places of the windows.
+ */
 export function planCollapsedArrangement(
   spaceId: string,
   nodes: Node<TerminalNodeData>[],
   spaces: WorkspaceSpaceState[],
   collapse: CanvasCollapseState,
+  earlier?: CollapseArrangeSnapshot,
 ): (Arrangement & { snapshot: CollapseArrangeSnapshot }) | null {
   if (!spaces.find(space => space.id === spaceId)?.rect) {
     return null
@@ -126,17 +131,20 @@ export function planCollapsedArrangement(
   ) {
     return null
   }
+  const before = earlier
+    ? restoreCollapsedArrangement(earlier, nodes, spaces, collapse)
+    : { nodes, spaces, state: collapse }
   return {
     nodes: nextNodes,
     spaces: nextSpaces,
     state: nextState,
     snapshot: createCollapseArrangeSnapshot({
       spaceId,
-      nodes,
-      spaces,
+      nodes: before.nodes,
+      spaces: before.spaces,
       nextNodes,
       nextSpaces,
-      collapse,
+      collapse: before.state,
       nextState,
       ids,
       descendants,
