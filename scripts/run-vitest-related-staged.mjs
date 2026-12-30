@@ -29,12 +29,15 @@ const TEST_RELATED_EXTENSIONS = new Set([
   '.cjs',
   '.mts',
   '.cts',
+  '.css',
 ])
 
-function resolveFilesFromStaged() {
-  const result = spawnSync('git', ['diff', '--cached', '--name-only', '--diff-filter=ACMR'], {
-    encoding: 'utf8',
-  })
+function resolveFilesFromStaged(diffFilter) {
+  const result = spawnSync(
+    'git',
+    ['diff', '--cached', '--name-only', `--diff-filter=${diffFilter}`],
+    { encoding: 'utf8' },
+  )
 
   if (result.status !== 0) {
     if (result.stderr) {
@@ -74,8 +77,10 @@ function shouldCheck(filePath) {
 }
 
 const hasExplicitTargets = process.argv.length > 2
-const targetFiles = hasExplicitTargets ? process.argv.slice(2) : resolveFilesFromStaged()
-const fileReadDependents = resolveFileReadDependentTests(targetFiles)
+const targetFiles = hasExplicitTargets ? process.argv.slice(2) : resolveFilesFromStaged('ACMR')
+// `vitest related` cannot take a deleted path, but a guard that lists the tree notices it is gone.
+const deletedFiles = hasExplicitTargets ? [] : resolveFilesFromStaged('D')
+const fileReadDependents = resolveFileReadDependentTests([...targetFiles, ...deletedFiles])
 const files = [...new Set([...targetFiles.filter(shouldCheck), ...fileReadDependents])]
 
 if (files.length === 0) {
@@ -89,7 +94,10 @@ if (files.length === 0) {
   process.exit(0)
 }
 
-const args = ['exec', 'vitest', 'related', '--run', '--passWithNoTests']
+// The source-tree guards are CPU-bound, and this gate shares the machine with whatever else runs on
+// it: Vitest's 5 s limit would measure that load. CI keeps the 5 s limit on its own runners.
+const VITEST_ARGS = ['related', '--run', '--passWithNoTests', '--testTimeout=30000']
+const args = ['exec', 'vitest', ...VITEST_ARGS]
 
 if (process.platform === 'win32') {
   for (const excludedGlob of WINDOWS_UNSUPPORTED_TEST_GLOBS) {
@@ -156,9 +164,7 @@ function resolveWindowsVitestInvocation() {
     command: process.execPath,
     args: [
       path.join(vitestPackageDir, 'vitest.mjs'),
-      'related',
-      '--run',
-      '--passWithNoTests',
+      ...VITEST_ARGS,
       '--config',
       path.join(driveRoot, 'vitest.config.ts'),
       ...WINDOWS_UNSUPPORTED_TEST_GLOBS.flatMap(excludedGlob => ['--exclude', excludedGlob]),

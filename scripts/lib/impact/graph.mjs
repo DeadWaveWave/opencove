@@ -11,16 +11,8 @@ import {
   toRelativeProjectPath,
 } from '../../../harness/architecture/lib/architecture-rules.mjs'
 import { readImportEdgesFromSource } from '../../../harness/architecture/lib/import-edges.mjs'
+import { isRelatedTestPath } from '../file-read-dependents.mjs'
 import { areaOf } from './areas.mjs'
-
-const SPEC_PATTERN = /\.spec\.[cm]?[jt]sx?$/
-// Playwright suites do not follow `vitest related`; the E2E section covers them.
-const PLAYWRIGHT_TEST_PREFIXES = [
-  'tests/e2e/',
-  'tests/e2e-web-canvas/',
-  'tests/e2e-web-shell/',
-  'tests/perf/',
-]
 
 const KIND_RANK = { runtime: 2, type: 1 }
 
@@ -57,7 +49,7 @@ export async function createImportGraph(root) {
   // The architecture rules skip specs that sit beside their source; they are related tests here.
   const colocatedSpecs = (
     await collectSourceFiles(absoluteRoot, { ...config, exclude: ['**/*.d.ts'] })
-  ).filter(file => SPEC_PATTERN.test(file))
+  ).filter(file => isRelatedTestPath(toRelativeProjectPath(absoluteRoot, file)))
   const extensions = new Set(config.includeExtensions)
   const texts = new Map()
   await Promise.all(
@@ -158,14 +150,6 @@ export function groupImportersByArea(importers) {
     ;(byArea[areaOf(importer.file)] ??= []).push(importer)
   }
   return Object.fromEntries(Object.entries(byArea).sort(([a], [b]) => (a < b ? -1 : 1)))
-}
-
-export function isRelatedTestPath(file) {
-  return (
-    SPEC_PATTERN.test(file) &&
-    (file.startsWith('tests/') || file.startsWith('src/')) &&
-    !PLAYWRIGHT_TEST_PREFIXES.some(prefix => file.startsWith(prefix))
-  )
 }
 
 export function describeLayer(graph, file) {

@@ -81,7 +81,7 @@ program that asked got its answer when the output first ran and may have exited,
 would be typed into the shell. Each replay that dropped replies logs one
 `terminal-replay:replies-suppressed` line, with sequence shapes only, to `runtime-diagnostics.log`.
 `onTerminalLiveInput` is the only reader of xterm's input channel
-(`tests/unit/terminalNode/terminalReplayGate.channels.spec.ts`); live output, including probes that
+(`tests/unit/terminalNode/terminalReplayGate.channels.guard.spec.ts`); live output, including probes that
 arrive during hydration, is still answered.
 
 1. Worker output path:

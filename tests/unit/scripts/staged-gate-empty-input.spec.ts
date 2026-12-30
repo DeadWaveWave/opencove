@@ -1,11 +1,14 @@
 import { spawnSync } from 'node:child_process'
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { delimiter, join, resolve } from 'node:path'
+import { delimiter, dirname, join, resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 const repositoryRoot = resolve(import.meta.dirname, '../../..')
 const temporaryRepositories: string[] = []
+
+const VITEST_RELATED =
+  '[fake-pnpm] exec vitest related --run --passWithNoTests --testTimeout=30000 '
 
 const gates = [
   {
@@ -24,7 +27,7 @@ const gates = [
     name: 'vitest-related',
     script: 'run-vitest-related-staged.mjs',
     fixture: { file: 'sample.ts', content: 'export const value = 1\n' },
-    expectedStdout: '[fake-pnpm] exec vitest related --run --passWithNoTests sample.ts\n',
+    expectedStdout: `${VITEST_RELATED}sample.ts\n`,
   },
 ] as const
 
@@ -136,5 +139,48 @@ describe.each(gates)('$name staged gate', gate => {
     expect(result.status).toBe(0)
     expect(result.stdout).toBe('')
     expect(result.stderr).toBe('')
+  })
+})
+
+describe('vitest-related staged gate selection', () => {
+  const guard = 'tests/unit/tree.guard.spec.ts'
+
+  function relatedFilesAfter(change: (path: string) => void): string[] {
+    const repository = createRepository()
+    for (const file of ['src/shared/kept.ts', 'src/shared/removed.ts', guard]) {
+      mkdirSync(dirname(join(repository.path, file)), { recursive: true })
+      writeFileSync(join(repository.path, file), 'export {}\n')
+    }
+    runGit(['add', 'src', 'tests'], repository.path)
+    const identity = ['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.com']
+    runGit([...identity, 'commit', '-m', 'base'], repository.path)
+    change(repository.path)
+    runGit(['add', '-A', 'src'], repository.path)
+
+    const result = spawnSync(
+      process.execPath,
+      [join(repositoryRoot, 'scripts/run-vitest-related-staged.mjs')],
+      { cwd: repository.path, encoding: 'utf8', env: repository.env },
+    )
+    expect(result.stderr).toBe('')
+    expect(result.status).toBe(0)
+    expect(result.stdout.startsWith(VITEST_RELATED)).toBe(true)
+    return result.stdout.slice(VITEST_RELATED.length).trim().split(' ')
+  }
+
+  it('runs the source-tree guards for a change under src/', () => {
+    expect(
+      relatedFilesAfter(path => writeFileSync(join(path, 'src/shared/kept.ts'), 'export {} //\n')),
+    ).toEqual(['src/shared/kept.ts', guard])
+  })
+
+  it('runs them for a deletion, without handing Vitest the deleted path', () => {
+    expect(relatedFilesAfter(path => rmSync(join(path, 'src/shared/removed.ts')))).toEqual([guard])
+  })
+
+  it('takes a stylesheet, with the specs that read stylesheets', () => {
+    const files = relatedFilesAfter(path => writeFileSync(join(path, 'src/shared/a.css'), 'a {}\n'))
+    expect(files.slice(0, 2)).toEqual(['src/shared/a.css', guard])
+    expect(files).toContain('tests/unit/terminalNode/terminalNodeStyles.spec.ts')
   })
 })

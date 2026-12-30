@@ -2,7 +2,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { selectPrecommitE2E } from '../../precommit-e2e-selection.mjs'
-import { resolveFileReadDependentTests } from '../file-read-dependents.mjs'
+import { isRelatedTestPath, resolveFileReadDependentTests } from '../file-read-dependents.mjs'
 import { areaOf } from './areas.mjs'
 import { STALE_AFTER_DAYS, findMissingPartners, indexAgeDays } from './cochange.mjs'
 import {
@@ -11,7 +11,6 @@ import {
   findImportLink,
   findImporters,
   groupImportersByArea,
-  isRelatedTestPath,
 } from './graph.mjs'
 import { resolveReadFirst } from './read-first.mjs'
 
@@ -19,7 +18,7 @@ export const REPORT_SCHEMA_VERSION = 1
 
 export const LIMITS = [
   'Not covered: string, IPC and DI coupling, CSS and locale files, dynamic imports, files with no history. See DEVELOPMENT.md.',
-  'Related tests follow static imports (re-exports included) and FILE_READ_DEPENDENTS, not runtime behaviour.',
+  'Related tests follow static imports (re-exports included), FILE_READ_DEPENDENTS and the guard specs, not runtime behaviour.',
   'Co-change partners say what usually changes together, not what must.',
 ]
 
@@ -54,7 +53,7 @@ export async function buildReport({ root, input, index, source, now = new Date()
   }
 
   const importers = {}
-  const testSet = new Set(resolveFileReadDependentTests(files))
+  const testSet = new Set(resolveFileReadDependentTests(files, root))
   for (const file of files) {
     if (isRelatedTestPath(file)) {
       testSet.add(file)
