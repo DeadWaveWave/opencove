@@ -14,8 +14,11 @@ import type {
   RespondBrowserPermissionInput,
 } from '../../../shared/contracts/dto'
 import { IPC_CHANNELS } from '../../../shared/contracts/ipc'
+import {
+  DEFAULT_WEBSITE_WINDOW_POLICY,
+  normalizeWebsiteWindowPolicy,
+} from '../../../contexts/settings/domain'
 import { boundsEqual, normalizeBounds } from './websiteWindowBounds'
-import { DEFAULT_WEBSITE_WINDOW_POLICY, normalizeWebsiteWindowPolicy } from './websiteWindowPolicy'
 import type { WebsiteWindowRuntime } from './websiteWindowRuntime'
 import { countActiveWebsiteWindowRuntimes } from './websiteWindowActiveCount'
 import {

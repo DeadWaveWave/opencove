@@ -7,3 +7,7 @@ export {
   normalizeAgentWorkerAccess,
 } from './agentControlLevel'
 export type { AgentControlLevel } from './agentControlLevel'
+export {
+  DEFAULT_WEBSITE_WINDOW_POLICY,
+  normalizeWebsiteWindowPolicy,
+} from './websiteWindowSettings'

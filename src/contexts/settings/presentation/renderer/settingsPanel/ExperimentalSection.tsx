@@ -1,6 +1,6 @@
 import React, { useCallback, useState } from 'react'
+import { BoundedNumberInput } from '@app/renderer/components/ui/BoundedNumberInput'
 import { Button } from '@app/renderer/components/ui/Button'
-import { NumberInput } from '@app/renderer/components/ui/NumberInput'
 import { SettingRow } from '@app/renderer/components/ui/SettingRow'
 import { Toggle } from '@app/renderer/components/ui/Toggle'
 import { useTranslation } from '@app/renderer/i18n'
@@ -10,6 +10,12 @@ import {
   BROWSER_SEARCH_ENGINES,
   type BrowserSearchEngineId,
 } from '@contexts/settings/domain/browserSettings'
+import {
+  MAX_ACTIVE_WEBSITE_WINDOWS,
+  MAX_WEBSITE_DISCARD_MINUTES,
+  MIN_ACTIVE_WEBSITE_WINDOWS,
+  MIN_WEBSITE_DISCARD_MINUTES,
+} from '@contexts/settings/domain/websiteWindowSettings'
 import type { BrowserMode } from '@shared/contracts/dto'
 import { SettingsGroup, SettingsGroupBody } from './SettingsGroup'
 
@@ -159,21 +165,15 @@ export function ExperimentalSection({
           label={t('settingsPanel.experimental.websiteWindowMaxActiveLabel')}
           description={t('settingsPanel.experimental.websiteWindowMaxActiveHelp')}
           control={
-            <NumberInput
+            <BoundedNumberInput
               id="settings-website-window-max-active"
               data-testid="settings-website-window-max-active"
               style={{ width: '80px' }}
-              min={1}
-              max={6}
+              min={MIN_ACTIVE_WEBSITE_WINDOWS}
+              max={MAX_ACTIVE_WEBSITE_WINDOWS}
               value={websiteWindowPolicy.maxActiveCount}
               disabled={!websiteWindowPolicy.enabled}
-              onChange={event => {
-                const next = Number(event.target.value)
-                if (!Number.isFinite(next)) {
-                  return
-                }
-                updateWebsiteWindowPolicy({ maxActiveCount: next })
-              }}
+              onCommit={maxActiveCount => updateWebsiteWindowPolicy({ maxActiveCount })}
             />
           }
         />
@@ -182,22 +182,16 @@ export function ExperimentalSection({
           label={t('settingsPanel.experimental.websiteWindowDiscardAfterLabel')}
           description={t('settingsPanel.experimental.websiteWindowDiscardAfterHelp')}
           control={
-            <NumberInput
+            <BoundedNumberInput
               id="settings-website-window-discard-after"
               data-testid="settings-website-window-discard-after"
               style={{ width: '80px' }}
               unit={t('common.minuteUnit')}
-              min={1}
-              max={240}
+              min={MIN_WEBSITE_DISCARD_MINUTES}
+              max={MAX_WEBSITE_DISCARD_MINUTES}
               value={websiteWindowPolicy.discardAfterMinutes}
               disabled={!websiteWindowPolicy.enabled}
-              onChange={event => {
-                const next = Number(event.target.value)
-                if (!Number.isFinite(next)) {
-                  return
-                }
-                updateWebsiteWindowPolicy({ discardAfterMinutes: next })
-              }}
+              onCommit={discardAfterMinutes => updateWebsiteWindowPolicy({ discardAfterMinutes })}
             />
           }
         />
