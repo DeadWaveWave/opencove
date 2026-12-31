@@ -72,7 +72,7 @@ export function TerminalNodeNotices({
   const showsApprovalPrompt = recoveryIssue === 'approved_path_required'
   // A terminal that did not start for another reason says why too, never a silent blank.
   const showsLaunchFailure =
-    !isAgentNode && !showsApprovalPrompt && sessionId.trim().length === 0 && Boolean(lastError)
+    !isAgentNode && !showsApprovalPrompt && sessionId.trim().length === 0 && !!lastError
 
   const outcome =
     recoveryIssue === 'session_unconfirmed'
@@ -159,7 +159,11 @@ export function TerminalNodeNotices({
       ) : null}
       {showsLaunchFailure ? (
         <div className="terminal-node__recovery-issue" role="status">
-          <span>{lastError}</span>
+          <span>
+            {outcome === 'unconfirmed'
+              ? t('terminalNode.terminalUnconfirmed', { reason: lastError })
+              : lastError}
+          </span>
           {onRetryPreparation ? (
             <RecoveryAction
               label={t('terminalNode.retryStart')}

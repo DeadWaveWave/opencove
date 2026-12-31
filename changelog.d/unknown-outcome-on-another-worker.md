@@ -4,7 +4,7 @@
 
 ### Fixed
 
-- Remote Workers: when the app starts and another Worker does not answer whether it started an agent or a terminal, the window says that this is not known. Before, OpenCove started a terminal there in place of the agent, although the agent could run. Another window of the same project does not start it again either; Retry does.
+- Remote Workers: when the app starts and another Worker does not answer whether it started an agent or a terminal, the window says that it is not known whether it runs. Before, OpenCove started a terminal there in place of the agent, although the agent could run. Another window of the same project does not start it again either; Retry does.
 - Agents, Terminals: a window that could not get its session back shows the new session when you start it again in another window. Before, it kept the old notice, and its Retry ended the session that ran.
 - CLI: `opencove terminal restart` no longer says that no new terminal was started when another Worker started it and its answer was lost. It says that this is not known, points to `opencove terminal list` first, and does not start the command again.
 - CLI: `opencove terminal run` says that the command may run when another Worker did not answer, and points to `opencove terminal list` first.

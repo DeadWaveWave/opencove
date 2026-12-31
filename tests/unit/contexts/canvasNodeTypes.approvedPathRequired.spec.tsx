@@ -1,6 +1,7 @@
 import React from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { translate } from '@app/renderer/i18n'
 import type { TerminalNodeProps } from '../../../src/contexts/workspace/presentation/renderer/components/TerminalNode.types'
 import { NodeCommandsProvider, withTerminalCommands } from '../../support/nodeCommandsFixture'
 import { WorkspaceCanvasTerminalNodeType } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/nodeTypes.terminal'
@@ -122,6 +123,27 @@ describe('terminal body approved-path actions', () => {
     expect(props.onApproveFolder).toBeUndefined()
     await props.onRetryPreparation?.()
     expect(spies.retryPreparation).toHaveBeenCalledWith('t-1')
+  })
+
+  // The reason of the error is the same for every request; only this names what it is about.
+  it.each([
+    ['session_unconfirmed', 'It is not known whether the terminal is running. No clear answer.'],
+    [null, 'No clear answer.'],
+  ] as const)('says of a terminal without a session (issue: %s) what is known', (issue, text) => {
+    render(
+      <TerminalNodeNotices
+        isAgentNode={false}
+        t={translate}
+        sessionId=""
+        isAgentRunning={false}
+        lastError="No clear answer."
+        recoveryIssue={issue}
+        approvalFolder={null}
+        onRetryPreparation={async () => undefined}
+      />,
+    )
+    expect(screen.getByRole('status').firstChild!.textContent).toBe(text)
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeVisible()
   })
 
   it('offers neither action for a terminal that is running, or for another recovery issue', () => {

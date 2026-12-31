@@ -383,6 +383,7 @@ export const en = {
     agentNotReloadedTitle: 'The agent was not reloaded',
     agentSessionGoesOn: 'Its session goes on.',
     agentUnconfirmedTitle: 'It is not known whether the agent is running',
+    terminalUnconfirmed: 'It is not known whether the terminal is running. {{reason}}',
     copyError: 'Copy error',
     errorCopied: 'Copied',
     showErrorDetails: 'Show all',
