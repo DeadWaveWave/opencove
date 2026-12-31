@@ -105,9 +105,10 @@ it('renames through one CAS and preserves directory, membership and geometry', a
       parentSpaceId: 'root',
       directoryPath: '/repo',
       rect: { x: 40, y: 40, width: 700, height: 500 },
-      movedNodeIds: [],
     },
   })
+  // A boundary update never moves nodes, so the result has no field that could list them.
+  expect(result).not.toHaveProperty('value.movedNodeIds')
   expect(f.write).toHaveBeenCalledExactlyOnceWith(expect.any(Object), { expectedRevision: 7 })
   expect(f.current().spaces[1]).toEqual({ ...f.state.workspaces[0].spaces[1], name: 'New name' })
 })
@@ -119,7 +120,6 @@ it('encloses direct nodes and child spaces when shrinking without moving content
     value: {
       frameAdjusted: true,
       appliedFrame: { x: 40, y: 40, width: 612, height: 332 },
-      movedNodeIds: [],
     },
   })
   expect(f.current().nodes).toEqual(f.state.workspaces[0].nodes)
@@ -132,7 +132,6 @@ it('fits the boundary around fixed members and child Spaces and grows ancestors'
     value: {
       frameAdjusted: true,
       appliedFrame: { x: 56, y: 48, width: 1544, height: 1452 },
-      movedNodeIds: [],
     },
   })
   expect(f.current().nodes).toEqual(f.state.workspaces[0].nodes)
@@ -148,7 +147,6 @@ it('applies a boundary-only position inside the available padding without adjust
     value: {
       frameAdjusted: false,
       appliedFrame: { x: 50, y: 45, width: 700, height: 500 },
-      movedNodeIds: [],
     },
   })
   expect(f.current().nodes).toEqual(f.state.workspaces[0].nodes)
@@ -159,7 +157,7 @@ it('grows every ancestor without translating descendants during resize', async (
   const f = fixture()
   expect(await f.invoke({ spaceId: 'child', frame: { width: 1400, height: 1200 } })).toMatchObject({
     ok: true,
-    value: { frameAdjusted: false, movedNodeIds: [] },
+    value: { frameAdjusted: false },
   })
   expect(f.current().spaces[1].rect).toEqual({ x: 40, y: 40, width: 1712, height: 1232 })
   expect(f.current().spaces[0].rect).toEqual({ x: 0, y: 0, width: 1764, height: 1284 })
@@ -241,7 +239,6 @@ it('combines rename and boundary containment in a single immutable write', async
       name: 'Together',
       frameAdjusted: true,
       appliedFrame: { x: -100, y: -80, width: 752, height: 452 },
-      movedNodeIds: [],
     },
   })
   expect(f.current().spaces[0].rect).toEqual({ x: -112, y: -92, width: 1112, height: 892 })
@@ -260,7 +257,6 @@ it('accepts any positive size for an empty Space and preserves unrequested dimen
     value: {
       appliedFrame: { x: -100, y: 10, width: 0.5, height: 40 },
       frameAdjusted: false,
-      movedNodeIds: [],
     },
   })
 })
@@ -367,7 +363,6 @@ it('changes a compact Space boundary without moving or resizing its canonical te
       rect: { x: 30, y: 40, width: 320, height: 144 },
       appliedFrame: { x: 30, y: 40, width: 320, height: 144 },
       frameAdjusted: false,
-      movedNodeIds: [],
     },
   })
   expect(f.current().nodes[0]).toMatchObject({
@@ -386,7 +381,6 @@ it('repositions an empty boundary without moving root nodes or another Space', a
     value: {
       appliedFrame: { x: -200, y: 300, width: 1000, height: 800 },
       frameAdjusted: false,
-      movedNodeIds: [],
     },
   })
   expect(f.current().nodes).toEqual(f.state.workspaces[0].nodes)
@@ -447,7 +441,6 @@ it.each(['s', 'root'])(
       value: {
         name: 'Renamed parent',
         rect: before.spaces[1].rect,
-        movedNodeIds: [],
       },
     })
     expect(f.write).toHaveBeenCalledExactlyOnceWith(expect.any(Object), { expectedRevision: 7 })

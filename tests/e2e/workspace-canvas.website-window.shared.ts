@@ -11,6 +11,8 @@ const WEBSITE_WINDOW_TEST_POLICY = {
 
 interface WebsiteRuntimeState {
   hostAttachedToWindow: boolean
+  /** Main hides a view without moving it, so `hostBounds` of a hidden page are stale. */
+  hostVisible: boolean
   lifecycle: string
   viewBounds: {
     x: number
@@ -44,11 +46,13 @@ export async function readWebsiteRuntimeState(
     const hostAttachedToWindow = runtime.hostView
       ? win.contentView.children.includes(runtime.hostView)
       : false
+    const hostVisible = runtime.hostView ? runtime.hostView.getVisible() : false
     const hostBounds = runtime.hostView ? runtime.hostView.getBounds() : null
     if (!runtime.view || runtime.view.webContents.isDestroyed()) {
       return runtime
         ? {
             hostAttachedToWindow,
+            hostVisible,
             lifecycle: runtime.lifecycle,
             viewBounds: runtime.bounds,
             hostBounds,
@@ -63,6 +67,7 @@ export async function readWebsiteRuntimeState(
     const innerWidth = await runtime.view.webContents.executeJavaScript('window.innerWidth')
     return {
       hostAttachedToWindow,
+      hostVisible,
       lifecycle: runtime.lifecycle,
       viewBounds: runtime.view.getBounds(),
       hostBounds,
@@ -71,6 +76,73 @@ export async function readWebsiteRuntimeState(
       hasSnapshot:
         typeof runtime.snapshotDataUrl === 'string' && runtime.snapshotDataUrl.length > 0,
     }
+  }, nodeId)
+}
+
+export async function focusWebsitePage(
+  electronApp: ElectronApplication,
+  nodeId: string,
+): Promise<void> {
+  await electronApp.evaluate(({ BrowserWindow }, targetNodeId) => {
+    const manager = BrowserWindow.getAllWindows()[0].__opencoveWebsiteWindowManager
+    manager.runtimeByNodeId.get(targetNodeId)!.view!.webContents.focus()
+  }, nodeId)
+}
+
+/**
+ * Whether the app window gets the keyboard of the machine. macOS gives it to the active app only,
+ * and an E2E never takes it from the person at a Mac, so there this activates the app on CI alone.
+ */
+export async function takeKeyboard(electronApp: ElectronApplication): Promise<boolean> {
+  if (process.platform !== 'darwin') {
+    return true
+  }
+  if (process.env.CI) {
+    await electronApp.evaluate(({ app, BrowserWindow }) => {
+      app.focus({ steal: true })
+      BrowserWindow.getAllWindows()[0].focus()
+    })
+  }
+  for (const deadline = Date.now() + 5_000; Date.now() < deadline; ) {
+    if (await electronApp.evaluate(e => e.BrowserWindow.getAllWindows()[0].isFocused())) {
+      return true
+    }
+    await new Promise(resolve => setTimeout(resolve, 100))
+  }
+  return false
+}
+
+/** Which contents receive real key presses: 'canvas', the node id of a page, or null for none. */
+export async function readKeyboardOwner(electronApp: ElectronApplication): Promise<string | null> {
+  return await electronApp.evaluate(({ BrowserWindow, webContents }) => {
+    const win = BrowserWindow.getAllWindows()[0]
+    const focused = webContents.getFocusedWebContents()
+    if (!focused) {
+      return null
+    }
+    if (focused === win.webContents) {
+      return 'canvas'
+    }
+    for (const [nodeId, runtime] of win.__opencoveWebsiteWindowManager.runtimeByNodeId) {
+      if (runtime.view?.webContents === focused) {
+        return nodeId
+      }
+    }
+    return 'unknown'
+  })
+}
+
+/** The close shortcut as the page of a website window gets it from the keyboard. */
+export async function pressCloseShortcutInPage(
+  electronApp: ElectronApplication,
+  nodeId: string,
+): Promise<void> {
+  await electronApp.evaluate(({ BrowserWindow }, targetNodeId) => {
+    const manager = BrowserWindow.getAllWindows()[0].__opencoveWebsiteWindowManager
+    const contents = manager.runtimeByNodeId.get(targetNodeId)!.view!.webContents
+    const modifiers: ('meta' | 'control')[] = [process.platform === 'darwin' ? 'meta' : 'control']
+    contents.sendInputEvent({ type: 'keyDown', keyCode: 'w', modifiers })
+    contents.sendInputEvent({ type: 'keyUp', keyCode: 'w', modifiers })
   }, nodeId)
 }
 

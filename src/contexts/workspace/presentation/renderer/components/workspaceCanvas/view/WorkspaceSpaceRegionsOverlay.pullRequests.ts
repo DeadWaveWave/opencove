@@ -11,14 +11,14 @@ import {
 } from './WorkspaceSpaceRegionsOverlay.helpers'
 
 const PULL_REQUEST_REFRESH_INTERVAL_MS = 60_000
-// @compat github-pull-requests-legacy-resolve
-const LEGACY_PULL_REQUEST_MOUNT_KEY = '__legacy__'
+// A Space whose folder is outside every local mount has no mount id: its branch is looked up by
+// repository path, and its key says so.
+const UNMOUNTED_PULL_REQUEST_KEY = '__unmounted__'
 const PULL_REQUEST_KEY_SEPARATOR = '\u0000'
 
 export function toPullRequestKey(mountId: string | null | undefined, branch: string): string {
   const normalizedMountId = mountId?.trim() ?? ''
-  // @compat github-pull-requests-legacy-resolve
-  const mountKey = normalizedMountId.length > 0 ? normalizedMountId : LEGACY_PULL_REQUEST_MOUNT_KEY
+  const mountKey = normalizedMountId.length > 0 ? normalizedMountId : UNMOUNTED_PULL_REQUEST_KEY
   return `${mountKey}${PULL_REQUEST_KEY_SEPARATOR}${branch}`
 }
 
@@ -37,8 +37,7 @@ export function useWorkspaceSpacePullRequests(options: {
 
   const pullRequestTargets = React.useMemo(() => {
     const branchesByMountId = new Map<string, Set<string>>()
-    // @compat github-pull-requests-legacy-resolve
-    const legacyBranches = new Set<string>()
+    const unmountedBranches = new Set<string>()
 
     options.spaceVisuals.forEach(space => {
       const info = resolveClosestWorktree(options.worktrees, space.directoryPath)
@@ -73,8 +72,7 @@ export function useWorkspaceSpacePullRequests(options: {
         return
       }
 
-      // @compat github-pull-requests-legacy-resolve
-      legacyBranches.add(branch)
+      unmountedBranches.add(branch)
     })
 
     const mountRequests = [...branchesByMountId.entries()]
@@ -84,8 +82,9 @@ export function useWorkspaceSpacePullRequests(options: {
       }))
       .sort((left, right) => left.mountId.localeCompare(right.mountId))
 
-    // @compat github-pull-requests-legacy-resolve
-    const legacy = [...legacyBranches].sort((left, right) => left.localeCompare(right))
+    const sortedUnmountedBranches = [...unmountedBranches].sort((left, right) =>
+      left.localeCompare(right),
+    )
 
     const keys: string[] = []
     mountRequests.forEach(request => {
@@ -93,15 +92,13 @@ export function useWorkspaceSpacePullRequests(options: {
         keys.push(toPullRequestKey(request.mountId, branch))
       })
     })
-    // @compat github-pull-requests-legacy-resolve
-    legacy.forEach(branch => {
+    sortedUnmountedBranches.forEach(branch => {
       keys.push(toPullRequestKey(null, branch))
     })
 
     return {
       mountRequests,
-      // @compat github-pull-requests-legacy-resolve
-      legacyBranches: legacy,
+      unmountedBranches: sortedUnmountedBranches,
       keys,
     }
   }, [
@@ -117,9 +114,8 @@ export function useWorkspaceSpacePullRequests(options: {
     pullRequestTargets.mountRequests.forEach(request => {
       parts.push(`${request.mountId}:${request.branches.join(',')}`)
     })
-    // @compat github-pull-requests-legacy-resolve
-    if (pullRequestTargets.legacyBranches.length > 0) {
-      parts.push(`legacy:${pullRequestTargets.legacyBranches.join(',')}`)
+    if (pullRequestTargets.unmountedBranches.length > 0) {
+      parts.push(`unmounted:${pullRequestTargets.unmountedBranches.join(',')}`)
     }
 
     return parts.join('|')
@@ -137,19 +133,14 @@ export function useWorkspaceSpacePullRequests(options: {
     }
 
     const controlSurfaceInvoke = window.opencoveApi?.controlSurface?.invoke
-    // @compat github-pull-requests-legacy-resolve
-    const legacyResolvePullRequests = window.opencoveApi?.integration?.github?.resolvePullRequests
+    const resolvePullRequestsByPath = window.opencoveApi?.integration?.github?.resolvePullRequests
     const canResolveMountRequests =
       pullRequestTargets.mountRequests.length > 0 && typeof controlSurfaceInvoke === 'function'
-    // @compat github-pull-requests-legacy-resolve
-    const canResolveLegacyRequests =
-      pullRequestTargets.legacyBranches.length > 0 &&
-      typeof legacyResolvePullRequests === 'function'
+    const canResolveUnmountedRequests =
+      pullRequestTargets.unmountedBranches.length > 0 &&
+      typeof resolvePullRequestsByPath === 'function'
 
-    if (
-      !canResolveMountRequests &&
-      /* @compat github-pull-requests-legacy-resolve */ !canResolveLegacyRequests
-    ) {
+    if (!canResolveMountRequests && !canResolveUnmountedRequests) {
       setPullRequestsByKey(Object.fromEntries(pullRequestTargets.keys.map(key => [key, null])))
       return
     }
@@ -183,15 +174,14 @@ export function useWorkspaceSpacePullRequests(options: {
         })
       }
 
-      // @compat github-pull-requests-legacy-resolve
       if (
-        pullRequestTargets.legacyBranches.length > 0 &&
-        typeof legacyResolvePullRequests === 'function'
+        pullRequestTargets.unmountedBranches.length > 0 &&
+        typeof resolvePullRequestsByPath === 'function'
       ) {
         tasks.push(
-          legacyResolvePullRequests({
+          resolvePullRequestsByPath({
             repoPath: options.worktreeRepoRootPath,
-            branches: pullRequestTargets.legacyBranches,
+            branches: pullRequestTargets.unmountedBranches,
           }).then(result => ({
             mountId: null,
             pullRequestsByBranch: result.pullRequestsByBranch,
@@ -223,12 +213,11 @@ export function useWorkspaceSpacePullRequests(options: {
           })
         }
 
-        // @compat github-pull-requests-legacy-resolve
         if (
-          pullRequestTargets.legacyBranches.length > 0 &&
-          typeof legacyResolvePullRequests !== 'function'
+          pullRequestTargets.unmountedBranches.length > 0 &&
+          typeof resolvePullRequestsByPath !== 'function'
         ) {
-          pullRequestTargets.legacyBranches.forEach(branch => {
+          pullRequestTargets.unmountedBranches.forEach(branch => {
             next[toPullRequestKey(null, branch)] = null
           })
         }

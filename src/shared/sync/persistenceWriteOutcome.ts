@@ -1,4 +1,4 @@
-import type { PersistWriteResult } from '../contracts/dto/persistence'
+import type { PersistWriteFailureReason, PersistWriteResult } from '../contracts/dto/persistence'
 import { OpenCoveAppError, isAppErrorDescriptor, toAppErrorDescriptor } from '../errors/appError'
 export type WriteFailure = Extract<PersistWriteResult, { ok: false }>
 /** Preserve the submission boundary even when an adapter performs preparatory reads. */
@@ -60,22 +60,28 @@ export function persistenceWriteFailure(
     ].includes(descriptor.code)
   return { ok: false, reason: 'io', error: descriptor, outcome: rejected ? 'rejected' : fallback }
 }
+/** Whether the reason alone proves that a write which failed in I/O committed nothing. */
+const PROVES_NOTHING_COMMITTED: Record<PersistWriteFailureReason, boolean> = {
+  unavailable: true,
+  quota: true,
+  payload_too_large: true,
+  conflict: true,
+  io: false,
+  unknown: false,
+}
+/** A store reports only why a write failed; this adds whether it may still have committed. */
 export function classifyWriteResult(result: PersistWriteResult): PersistWriteResult {
   if (result.ok || result.outcome) {
     return result
   }
+  // The error code decides first: SQLite gives a refused (invalid) write the reason "unknown".
+  const failedInIo =
+    result.error.code === 'persistence.io_failed' || result.error.code === 'persistence.unavailable'
   return {
     ...result,
-    // SQLite's validation rejection predates outcome and uses the legacy reason "unknown".
-    // The authoritative error code wins over that transport-agnostic legacy field.
-    outcome:
-      result.error.code !== 'persistence.io_failed' &&
-      result.error.code !== 'persistence.unavailable'
-        ? 'rejected'
-        : result.reason === 'io' ||
-            /* @compat remote-persistence-legacy-outcome */ result.reason === 'unknown'
-          ? 'unknown'
-          : 'rejected',
+    // Without proof the outcome stays unknown, also for a reason this version does not know: the
+    // caller then reads the state back. Calling it rejected could drop or repeat a saved write.
+    outcome: failedInIo && !PROVES_NOTHING_COMMITTED[result.reason] ? 'unknown' : 'rejected',
   }
 }
 

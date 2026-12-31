@@ -42,7 +42,6 @@ export function createTaskAgentSessionRecord(
   const shouldMarkStopped =
     target.status === 'running' || target.status === 'standby' || target.status === 'restoring'
   const resumeBinding = isResumeSessionBindingVerified({
-    provider: agent.provider,
     resumeSessionId: agent.resumeSessionId ?? null,
     resumeSessionIdVerified: agent.resumeSessionIdVerified,
   })

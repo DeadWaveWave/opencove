@@ -64,6 +64,23 @@ export function baseRevision({ event, parents = [], mergeBase }) {
   throw new Error(`no changed-spec base for a ${event} run: the repeat does not run there.`)
 }
 
+// The base of the run and the specs that changed since. `git` runs git and returns its output.
+export function readChangedSpecs({ event, git }) {
+  const parents =
+    event === 'pull_request'
+      ? git('rev-list', '--parents', '-n', '1', 'HEAD').trim().split(' ').slice(1)
+      : []
+  if (event === 'workflow_dispatch') {
+    // The checkout of a manual run holds the branch only; the merge base needs main as well.
+    git('fetch', '--no-tags', 'origin', '+main:refs/remotes/origin/main')
+  }
+  const mergeBase =
+    event === 'workflow_dispatch' ? git('merge-base', 'origin/main', 'HEAD').trim() : undefined
+  const base = baseRevision({ event, parents, mergeBase })
+  const diff = git('diff', '--name-status', '-z', '--no-renames', base, 'HEAD')
+  return { base, changed: changedSpecs(parseNameStatus(diff)) }
+}
+
 // The Playwright run of the repeat. Its report goes to its own file and carries no shard plan, so
 // the duration summary, the budget checks and the retried-test judge see only the shard run.
 export function repeatInvocation({ files, os, shard, env }) {
@@ -107,21 +124,7 @@ export function runChangedE2eRepeat({
       'Usage: node scripts/run-changed-e2e-repeat.mjs --os ubuntu --shard <n> [--print]',
     )
   }
-  const event = env.GITHUB_EVENT_NAME
-  const parents =
-    event === 'pull_request'
-      ? git('rev-list', '--parents', '-n', '1', 'HEAD').trim().split(' ').slice(1)
-      : []
-  if (event === 'workflow_dispatch') {
-    // The checkout of a manual run holds the branch only; the merge base needs main as well.
-    git('fetch', '--no-tags', 'origin', '+main:refs/remotes/origin/main')
-  }
-  const mergeBase =
-    event === 'workflow_dispatch' ? git('merge-base', 'origin/main', 'HEAD').trim() : undefined
-  const base = baseRevision({ event, parents, mergeBase })
-  const changed = changedSpecs(
-    parseNameStatus(git('diff', '--name-status', '-z', '--no-renames', base, 'HEAD')),
-  )
+  const { base, changed } = readChangedSpecs({ event: env.GITHUB_EVENT_NAME, git })
   log(
     `[e2e-repeat] ${changed.length} E2E spec file(s) added or changed since ${base.slice(0, 12)}.`,
   )

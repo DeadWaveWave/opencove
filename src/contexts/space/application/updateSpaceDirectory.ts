@@ -1,6 +1,7 @@
 import type { MountDto } from '../../../shared/contracts/dto'
 import type { SpaceBoundary } from '../../../shared/types/spaceBoundary'
 import { EMPTY_SPACE_BOUNDARY } from '../../../shared/types/spaceBoundary'
+import { resolveSpaceDirectory, type RootCanvasDirectory } from './rootCanvasDirectory'
 import { resolveSpaceMountContext } from './resolveSpaceMountContext'
 import { collectSpaceSubtreeIds } from './spaceTree'
 import { replaceBoundaryScopeRoot, resolveSpaceBoundaryScope } from './spaceBoundaryPolicy'
@@ -33,18 +34,19 @@ export interface SpaceDirectoryUpdateResult<TSpace extends SpaceDirectoryRecord>
   archiveSpace: boolean
   markNodeDirectoryMismatch: boolean
   targetNodeIds: Set<string>
-  previousEffectiveDirectory: string
+  /** `null`: the Space had no directory of its own and that of the root canvas is not known. */
+  previousEffectiveDirectory: string | null
   nextDirectoryPath: string
 }
 
 export function computeSpaceDirectoryUpdate<TSpace extends SpaceDirectoryRecord>({
-  workspacePath,
+  rootDirectory,
   spaces,
   spaceId,
   directoryPath,
   options,
 }: {
-  workspacePath: string
+  rootDirectory: RootCanvasDirectory | null
   spaces: TSpace[]
   spaceId: string
   directoryPath: string
@@ -55,8 +57,7 @@ export function computeSpaceDirectoryUpdate<TSpace extends SpaceDirectoryRecord>
     return null
   }
 
-  const previousEffectiveDirectory =
-    targetSpace.directoryPath.trim().length > 0 ? targetSpace.directoryPath : workspacePath
+  const previousEffectiveDirectory = resolveSpaceDirectory(targetSpace, rootDirectory)
 
   const archiveSpace = options?.archiveSpace === true
   const markNodeDirectoryMismatch = options?.markNodeDirectoryMismatch === true
@@ -66,7 +67,7 @@ export function computeSpaceDirectoryUpdate<TSpace extends SpaceDirectoryRecord>
     : options?.mounts &&
         resolveSpaceMountContext({
           space: { ...targetSpace, directoryPath },
-          workspacePath,
+          workspacePath: rootDirectory ?? '',
           mounts: options.mounts,
         }).repair?.targetMountId === null
       ? null
@@ -118,10 +119,10 @@ function collectInheritedDirectoryDescendantIds<TSpace extends SpaceDirectoryRec
 }: {
   spaces: TSpace[]
   parentSpaceId: string
-  previousDirectoryPath: string
+  previousDirectoryPath: string | null
 }): Set<string> {
   const result = new Set<string>()
-  const previous = previousDirectoryPath.trim()
+  const previous = previousDirectoryPath?.trim()
   if (!previous) {
     return result
   }

@@ -5,6 +5,7 @@ import {
   baseRevision,
   changedSpecs,
   parseNameStatus,
+  readChangedSpecs,
   repeatInvocation,
   runChangedE2eRepeat,
   selectRepeatSpecs,
@@ -143,6 +144,27 @@ describe('baseRevision', () => {
 
   it('has no base for a push run: the repeat never runs there', () => {
     expect(() => baseRevision({ event: 'push', parents: ['a', 'b'] })).toThrow(/push/)
+  })
+})
+
+describe('readChangedSpecs', () => {
+  it('diffs a pull request against the first parent of its merge commit', () => {
+    const calls: string[][] = []
+    const git = (...args: string[]) => {
+      calls.push(args)
+      return args[0] === 'rev-list' ? 'merge base head\n' : diff(`A\t${spec('a')}`, 'M\tREADME.md')
+    }
+    expect(readChangedSpecs({ event: 'pull_request', git })).toEqual({
+      base: 'base',
+      changed: [spec('a')],
+    })
+    expect(calls.at(-1)?.slice(-2)).toEqual(['base', 'HEAD'])
+  })
+
+  it('refuses a checkout without the base instead of finding nothing', () => {
+    expect(() => readChangedSpecs({ event: 'pull_request', git: () => 'merge\n' })).toThrow(
+      /merge commit/,
+    )
   })
 })
 

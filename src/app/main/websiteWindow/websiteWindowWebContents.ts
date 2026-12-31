@@ -58,6 +58,7 @@ export function registerWebsiteWebContentsRuntimeListeners({
   emit,
   flushPendingSnapshot,
   recordHistoryVisit,
+  onDocumentEnd,
 }: {
   runtime: WebsiteWindowRuntime
   contents: WebContents
@@ -65,6 +66,8 @@ export function registerWebsiteWebContentsRuntimeListeners({
   emit: (payload: WebsiteWindowEventPayload) => void
   flushPendingSnapshot: (runtime: WebsiteWindowRuntime) => void
   recordHistoryVisit?: (runtime: WebsiteWindowRuntime) => void
+  /** The page these contents showed is gone: replaced, crashed, or the view is given up. */
+  onDocumentEnd: () => void
 }): () => void {
   const nodeId = runtime.nodeId
 
@@ -123,6 +126,7 @@ export function registerWebsiteWebContentsRuntimeListeners({
 
   const handleDidNavigate = (_event: Electron.Event, url: string) => {
     runtime.url = url
+    onDocumentEnd()
     publishState()
     recordHistoryVisit?.(runtime)
   }
@@ -172,6 +176,20 @@ export function registerWebsiteWebContentsRuntimeListeners({
     })
   }
 
+  // An error page replaces the document without a `did-navigate`. `did-fail-load` is no sign of
+  // that: it also reports a document that stays but did not load to its end.
+  const handleErrorPage = (
+    _event: Electron.Event,
+    _errorCode: number,
+    _errorDescription: string,
+    _validatedUrl: string,
+    isMainFrame: boolean,
+  ) => {
+    if (isMainFrame) {
+      onDocumentEnd()
+    }
+  }
+
   const handleFailLoad = (_event: Electron.Event, _errorCode: number, errorDescription: string) => {
     runtime.snapshotDocumentReady = false
     emit({ type: 'error', nodeId, message: errorDescription || 'Page load failed' })
@@ -194,8 +212,11 @@ export function registerWebsiteWebContentsRuntimeListeners({
   contents.on('page-favicon-updated', handleFaviconUpdated)
   contents.on('found-in-page', handleFoundInPage)
   contents.on('before-input-event', handleBeforeInputEvent)
+  contents.on('did-fail-provisional-load', handleErrorPage)
   contents.on('did-fail-load', handleFailLoad)
   contents.on('zoom-changed', handleZoomChanged)
+  contents.on('render-process-gone', onDocumentEnd)
+  contents.on('destroyed', onDocumentEnd)
 
   publishState()
 
@@ -208,7 +229,11 @@ export function registerWebsiteWebContentsRuntimeListeners({
     contents.removeListener('page-favicon-updated', handleFaviconUpdated)
     contents.removeListener('found-in-page', handleFoundInPage)
     contents.removeListener('before-input-event', handleBeforeInputEvent)
+    contents.removeListener('did-fail-provisional-load', handleErrorPage)
     contents.removeListener('did-fail-load', handleFailLoad)
     contents.removeListener('zoom-changed', handleZoomChanged)
+    contents.removeListener('render-process-gone', onDocumentEnd)
+    contents.removeListener('destroyed', onDocumentEnd)
+    onDocumentEnd()
   }
 }

@@ -4,10 +4,10 @@ export async function readResolvedCanvasInputMode(window: Page): Promise<string 
   return await window.locator('.workspace-canvas').getAttribute('data-canvas-input-mode')
 }
 
-export async function dispatchCanvasWheel(
-  window: Page,
-  eventInit: Partial<WheelEventInit>,
-): Promise<void> {
+// Not all of WheelEventInit: its `view` reaches every type of the DOM, too deep for `evaluate`.
+type CanvasWheelInit = Pick<WheelEventInit, 'deltaX' | 'deltaY' | 'deltaMode' | 'ctrlKey'>
+
+export async function dispatchCanvasWheel(window: Page, eventInit: CanvasWheelInit): Promise<void> {
   await window.evaluate(event => {
     const paneElement = document.querySelector('.workspace-canvas .react-flow__pane')
     if (!(paneElement instanceof HTMLElement)) {

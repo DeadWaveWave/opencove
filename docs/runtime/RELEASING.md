@@ -205,7 +205,7 @@ Windows E2E 与 release standalone smoke 覆盖实际原生运行时。
 
 流程建议：
 
-1) 用脚本准备版本与 changelog 段落（脚本把 `## [Unreleased]` 下已积累的条目变成新版本段落，并在其上保留一个空的 `## [Unreleased]`；没有未发布条目时插入 Added / Changed / Fixed 骨架）
+1) 用脚本准备版本与 changelog 段落（脚本把 `changelog.d/` 里的碎片和 `## [Unreleased]` 下已积累的条目变成新版本段落，从加入碎片的 squash 提交标题补上 PR 编号，删除碎片，并在其上保留一个空的 `## [Unreleased]`；没有未发布条目时插入 Added / Changed / Fixed 骨架）
 
 ```bash
 pnpm release:patch

@@ -21,11 +21,10 @@ function enclosingFunctionName(node) {
   return undefined
 }
 
-export function sqliteTransactionViolations(file, source, rules) {
+export function sqliteTransactionViolations(file, ast, rules) {
   if (!rules) {
     return []
   }
-  const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
   const findings = []
   function visit(node) {
     if (propertyName(node) === 'transaction') {

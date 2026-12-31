@@ -6,7 +6,7 @@ import {
   nodeWorkerBindingForMount,
   type NodeWorkerBinding,
 } from '../../../../shared/types/nodeWorkerBinding'
-import { toFileUri } from '../../../filesystem/domain'
+import { fromFileUri, toFileUri } from '../../../filesystem/domain'
 import {
   filesystemEntryOf,
   isDirectoryWindowKind,
@@ -91,13 +91,18 @@ export async function resolveFilesystemCreateData(options: {
       },
     })
   }
-  const checked = { data, workerBinding }
+  // The node keeps the entry as its mount spells it, so the canvas finds this window again when the
+  // same file is opened in the app.
+  const { uri } = entry
+  const spelled: FilesystemCreateData =
+    uri === data.uri ? data : { ...data, uri, path: fromFileUri(uri) ?? data.path }
+  const checked = { data: spelled, workerBinding }
   if (data.kind !== 'folder') {
     return checked
   }
   const spaceRoot = toFileUri(target.workingDirectory)
   return {
-    data: { ...data, rootUri: isFileUriWithinRoot(spaceRoot, data.uri) ? spaceRoot : data.uri },
+    data: { ...spelled, rootUri: isFileUriWithinRoot(spaceRoot, uri) ? spaceRoot : uri },
     workerBinding,
   }
 }

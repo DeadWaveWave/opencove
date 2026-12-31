@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest'
 import { drawWorkingPixels } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/view/pixelLayer/workingRenderer'
 import { projectPixelNodes } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/view/pixelLayer/model'

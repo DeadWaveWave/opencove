@@ -98,6 +98,29 @@ the earlier run's passing observations despite its overall failed conclusion:
   `43482735517`, `43482739612`, `43483819403` had no duration artifacts yet; they are excluded.
   Only complete artifact sets enter the refresh. Missing or unfinished work is never zero.
 
+The 2026-12-30 (UTC) refresh is for Ubuntu only. Its shards have run two Playwright workers since
+2026-12-09, which makes single cases slower and by different amounts, so the plan from one-worker
+timings left one shard with up to twice the work of another. It uses the five Ubuntu artifacts of
+the three newest `main` push runs; the macOS baseline is unchanged:
+
+| Run | Ubuntu passed / skipped / failed |
+| --- | ---: |
+| [50607493541](https://github.com/DeadWaveWave/opencove/actions/runs/50607493541) | 650 / 101 / 0 |
+| [50665595872](https://github.com/DeadWaveWave/opencove/actions/runs/50665595872) | 650 / 101 / 0 |
+| [51019088235](https://github.com/DeadWaveWave/opencove/actions/runs/51019088235) | 650 / 101 / 0 |
+
+- 1,950 passed observations across 650 IDs (3 samples per ID), plus 303 skipped observations
+  establishing 101 zero entries. No retries and no failed, timed-out, interrupted or not-started
+  observations. The third run is not green only because a macOS job never got a runner.
+- The baseline covers all 751 current IDs, 29 of which had no Ubuntu timing before. Every ID has a
+  recent observation, so no older value is kept as a fallback, and the 36 entries of retired IDs
+  are dropped.
+- Serial minutes of the longest and shortest shard, replaying each run under the plan before and
+  after: 16.5 / 13.6 to 15.2 / 14.5, 22.5 / 11.9 to 18.7 / 17.9, and 21.7 / 13.7 to 18.5 / 17.7.
+
+For a refresh of one OS, pass its shard count as the second argument of `readShardReports`
+(`{ ubuntu: 5 }`) and write only that OS's baseline: the result for the other OS is empty.
+
 ### Refresh procedure
 
 Review recent runs with `gh run list --repo DeadWaveWave/opencove --workflow CI` and

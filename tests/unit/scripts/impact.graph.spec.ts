@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { isRelatedTestPath } from '../../../scripts/lib/file-read-dependents.mjs'
 import { areaOf } from '../../../scripts/lib/impact/areas.mjs'
 import {
   createImportGraph,
@@ -9,7 +10,6 @@ import {
   findImportLink,
   findImporters,
   groupImportersByArea,
-  isRelatedTestPath,
 } from '../../../scripts/lib/impact/graph.mjs'
 
 const FILES: Record<string, string> = {

@@ -1,6 +1,7 @@
 import type { Node } from '@xyflow/react'
 import { describe, expect, it } from 'vitest'
 import type { TranslateFn } from '../../../src/app/renderer/i18n'
+import { resolveRootCanvasDirectory } from '../../../src/contexts/space/application/rootCanvasDirectory'
 import { validateSpaceTransfer } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/helpers'
 import type {
   TerminalNodeData,
@@ -8,6 +9,11 @@ import type {
 } from '../../../src/contexts/workspace/presentation/renderer/types'
 
 const workspacePath = '/tmp/repo'
+const rootDirectory = resolveRootCanvasDirectory({
+  projectId: 'workspace-1',
+  workspacePath: workspacePath,
+  mounts: null,
+})
 const worktreePath = `${workspacePath}/.opencove/worktrees/demo`
 
 function createNode(
@@ -88,7 +94,7 @@ describe('workspaceCanvas space move guard', () => {
       },
     })
 
-    expect(validateSpaceTransfer(['agent-1'], [agentNode], worktreeSpace, workspacePath, t)).toBe(
+    expect(validateSpaceTransfer(['agent-1'], [agentNode], worktreeSpace, rootDirectory, t)).toBe(
       'Agent windows cannot enter or leave a space with a different directory.',
     )
   })
@@ -116,7 +122,7 @@ describe('workspaceCanvas space move guard', () => {
     })
 
     expect(
-      validateSpaceTransfer(['agent-1'], [agentNode], worktreeSpace, workspacePath, t, {
+      validateSpaceTransfer(['agent-1'], [agentNode], worktreeSpace, rootDirectory, t, {
         allowDirectoryMismatch: true,
       }),
     ).toBeNull()
@@ -131,7 +137,7 @@ describe('workspaceCanvas space move guard', () => {
       expectedDirectory: worktreePath,
     })
 
-    expect(validateSpaceTransfer(['terminal-1'], [terminalNode], rootSpace, workspacePath, t)).toBe(
+    expect(validateSpaceTransfer(['terminal-1'], [terminalNode], rootSpace, rootDirectory, t)).toBe(
       'Terminal windows cannot enter or leave a space with a different directory.',
     )
   })
@@ -146,7 +152,7 @@ describe('workspaceCanvas space move guard', () => {
     })
 
     expect(
-      validateSpaceTransfer(['terminal-1'], [terminalNode], rootSpace, workspacePath, t, {
+      validateSpaceTransfer(['terminal-1'], [terminalNode], rootSpace, rootDirectory, t, {
         allowDirectoryMismatch: true,
       }),
     ).toBeNull()
@@ -192,7 +198,7 @@ describe('workspaceCanvas space move guard', () => {
     })
 
     expect(
-      validateSpaceTransfer(['task-1'], [taskNode, inactiveAgent], worktreeSpace, workspacePath, t),
+      validateSpaceTransfer(['task-1'], [taskNode, inactiveAgent], worktreeSpace, rootDirectory, t),
     ).toBeNull()
   })
 
@@ -236,7 +242,7 @@ describe('workspaceCanvas space move guard', () => {
     })
 
     expect(
-      validateSpaceTransfer(['task-1'], [taskNode, activeAgent], worktreeSpace, workspacePath, t),
+      validateSpaceTransfer(['task-1'], [taskNode, activeAgent], worktreeSpace, rootDirectory, t),
     ).toBe('Tasks with active agents cannot be moved between spaces.')
   })
 })

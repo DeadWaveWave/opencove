@@ -21,7 +21,14 @@ import { normalizeTerminalAgentReexecResult } from '../../../../shared/runtime/t
 export type RemotePtyEndpointAttachedSessionState = {
   lastSeq: number
   role: 'viewer' | 'controller'
+  /** Null until the remote Worker has answered the attach of the current connection. */
   authorityEpoch: number | null
+  /** How the session ended, from the moment the remote Worker said so until it has ended here. */
+  announcedExit?: { exitCode: number; seq: number }
+  /** Output is missing here that the remote Worker can no longer send. */
+  outputIncomplete?: boolean
+  /** Where an overflow recovery last found a gap behind its snapshot and attached again. */
+  resyncedAtSeq?: number
 }
 
 export function createRemotePtyEndpointAttachedSessionState(): RemotePtyEndpointAttachedSessionState {
@@ -53,7 +60,7 @@ export function createRemotePtyEndpointProxyMessageHandler(options: {
     serverWindowsPty: TerminalWindowsPty | null | undefined
   }) => void
   onAgentReexecResult: (result: TerminalAgentReexecResult) => void
-  onError: (input: { sessionId: string | null; message: string }) => void
+  onError: (input: { sessionId: string | null; code: string | null; message: string }) => void
   onResizeResult: (result: TerminalGeometryCommitResult) => void
   onData: (sessionId: string, data: string, seq: number) => void
   onExit: (sessionId: string, exitCode: number, seq: number) => void
@@ -94,6 +101,7 @@ export function createRemotePtyEndpointProxyMessageHandler(options: {
     if (parsed.type === 'error') {
       options.onError({
         sessionId: normalizeOptionalRawString(parsed.sessionId),
+        code: normalizeOptionalRawString(parsed.code),
         message: normalizeOptionalRawString(parsed.message) ?? 'PTY error',
       })
       return
@@ -105,9 +113,7 @@ export function createRemotePtyEndpointProxyMessageHandler(options: {
     }
 
     if (parsed.type === 'attached') {
-      if (!options.attachedSessions.has(sessionId)) {
-        options.attachedSessions.set(sessionId, createRemotePtyEndpointAttachedSessionState())
-      }
+      // A session that has ended here in the meantime stays forgotten.
       const state = options.attachedSessions.get(sessionId)
       if (state) {
         state.role = parsed.role === 'controller' ? 'controller' : 'viewer'

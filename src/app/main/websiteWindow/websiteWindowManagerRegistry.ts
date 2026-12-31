@@ -1,3 +1,4 @@
+import type { WebContents } from 'electron'
 import type { WebsiteWindowManager } from './WebsiteWindowManager'
 import type { RespondBrowserPermissionInput } from '../../../shared/contracts/dto'
 
@@ -8,6 +9,17 @@ export function registerWebsiteWindowManager(manager: WebsiteWindowManager): () 
   return () => {
     managers.delete(manager)
   }
+}
+
+/** The node whose page `contents` is, or null when it is no website window's page. */
+export function findWebsiteWindowNodeIdAcrossManagers(contents: WebContents): string | null {
+  for (const manager of managers) {
+    const nodeId = manager.findNodeIdByContents(contents)
+    if (nodeId) {
+      return nodeId
+    }
+  }
+  return null
 }
 
 export async function closeWebsiteWindowNodeAcrossManagers(nodeId: string): Promise<void> {

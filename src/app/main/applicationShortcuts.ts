@@ -1,12 +1,23 @@
 import { app, BrowserWindow, webContents, type WebContents } from 'electron'
 import { IPC_CHANNELS } from '../../shared/contracts/ipc'
-import type { ApplicationShortcutEvent } from '../../shared/contracts/applicationShortcut'
+import type {
+  ApplicationShortcutEvent,
+  CloseNodeTarget,
+} from '../../shared/contracts/applicationShortcut'
 import {
   createApplicationShortcutPolicy,
   QUIT_CONFIRMATION_INTERVAL_MS,
 } from './applicationShortcutPolicy'
 
-export function registerApplicationShortcuts(window: BrowserWindow): () => void {
+export function registerApplicationShortcuts(
+  window: BrowserWindow,
+  {
+    resolveWebsiteNodeId,
+  }: {
+    /** The website window whose page these contents are, or null. */
+    resolveWebsiteNodeId: (contents: WebContents) => string | null
+  },
+): () => void {
   const hostContents = window.webContents
   const policy = createApplicationShortcutPolicy(process.platform)
   const disposables = new Map<WebContents, () => void>()
@@ -22,8 +33,15 @@ export function registerApplicationShortcuts(window: BrowserWindow): () => void 
     timer = undefined
     policy.reset()
     if (hadPendingQuit) {
-      send('quit-cancelled')
+      send({ type: 'quit-cancelled' })
     }
+  }
+  const resolveCloseTarget = (contents: WebContents): CloseNodeTarget | null => {
+    if (contents === hostContents) {
+      return { kind: 'canvas-focus' }
+    }
+    const nodeId = resolveWebsiteNodeId(contents)
+    return nodeId ? { kind: 'node', nodeId } : null
   }
   const attach = (contents: WebContents): void => {
     const onInput = (event: Electron.Event, input: Electron.Input): void => {
@@ -38,7 +56,7 @@ export function registerApplicationShortcuts(window: BrowserWindow): () => void 
       if (result.cancelled) {
         clearTimeout(timer)
         timer = undefined
-        send('quit-cancelled')
+        send({ type: 'quit-cancelled' })
       }
       if (result.action === 'quit') {
         clearTimeout(timer)
@@ -46,10 +64,14 @@ export function registerApplicationShortcuts(window: BrowserWindow): () => void 
       } else if (result.action === 'quit-armed') {
         clearTimeout(timer)
         timer = setTimeout(reset, QUIT_CONFIRMATION_INTERVAL_MS)
-        send('quit-armed')
-      } else if (result.action === 'close-selected-node') {
+        send({ type: 'quit-armed' })
+      } else if (result.action === 'close-node') {
         reset()
-        send('close-selected-node')
+        // Contents that are no window of the canvas, such as DevTools, have nothing to close.
+        const target = resolveCloseTarget(contents)
+        if (target) {
+          send({ type: 'close-node', target })
+        }
       }
     }
     const onNavigate = (): void => {

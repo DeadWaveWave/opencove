@@ -3,7 +3,10 @@ import {
   commitNodeMutation,
   type NodeControlAppStateStore,
 } from '../../../../contexts/workspace/application'
-import { computeSpaceDirectoryUpdate } from '../../../../contexts/space/application'
+import {
+  computeSpaceDirectoryUpdate,
+  resolveRootCanvasDirectory,
+} from '../../../../contexts/space/application'
 import type {
   GitWorktreeInfo,
   MountDto,
@@ -96,7 +99,11 @@ export async function bindSpaceToWorktree(options: {
         }
         const spaceName = options.renameTo ?? space.name
         const update = computeSpaceDirectoryUpdate({
-          workspacePath: workspace.path,
+          rootDirectory: resolveRootCanvasDirectory({
+            projectId,
+            workspacePath: workspace.path,
+            mounts: options.mounts,
+          }),
           spaces: workspace.spaces,
           spaceId: space.id,
           directoryPath: worktree.path,
@@ -193,7 +200,8 @@ export async function unbindSpaceFromWorktree(options: {
           throw fail(`Space "${space.name}" was bound to ${directory} meanwhile and keeps it.`)
         }
         const update = computeSpaceDirectoryUpdate({
-          workspacePath: workspace.path,
+          // The Space has a directory of its own here, so that of the root canvas is not asked for.
+          rootDirectory: null,
           spaces: workspace.spaces,
           spaceId: space.id,
           directoryPath: workspace.path,

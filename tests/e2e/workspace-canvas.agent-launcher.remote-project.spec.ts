@@ -7,17 +7,13 @@ import type { RegisterWorkerEndpointResult } from '../../src/shared/contracts/dt
 import { createTestUserDataDir, launchApp, removePathWithRetry } from './workspace-canvas.helpers'
 import { createRemoteOnlyProjectViaWizard } from './m6.endpoints-mounts.addProjectWizard.steps'
 import { verifyRemoteOnlyProjectDefaultMount } from './m6.endpoints-mounts.remoteOnly.steps'
+import { verifyRemoteRootCanvasDirectory } from './workspace-canvas.root-canvas-directory.steps'
 import { verifyRemoteSpaceDefaultTarget } from './workspace-canvas.space-target-default.steps'
-import {
-  reserveLoopbackPort,
-  startRemoteWorker,
-  stopRemoteWorker,
-} from './m6.endpoints-mounts.integration.helpers'
+import { startRemoteWorker, stopRemoteWorker } from './m6.endpoints-mounts.integration.helpers'
 
 test('remote project context menu launches terminal and agents in its default remote mount', async () => {
   test.setTimeout(120_000)
   const remoteToken = `m6-e2e-${randomUUID()}`
-  const remotePort = await reserveLoopbackPort()
   const remoteHost = '127.0.0.1'
   const remoteBaseDir = await mkdtemp(path.join(tmpdir(), 'opencove-e2e-m6-remote-'))
   const remoteOnlyDir = path.join(remoteBaseDir, 'remote-only')
@@ -34,7 +30,6 @@ test('remote project context menu launches terminal and agents in its default re
   const remoteWorkerHomeDir = remoteBaseDir
   const remoteWorker = await startRemoteWorker({
     hostname: remoteHost,
-    port: remotePort,
     token: remoteToken,
     userDataDir: remoteWorkerUserDataDir,
     homeDir: remoteWorkerHomeDir,
@@ -72,7 +67,7 @@ test('remote project context menu launches terminal and agents in its default re
             })
           return result.endpoint.endpointId
         },
-        { hostname: remoteHost, port: remotePort, token: remoteToken },
+        { hostname: remoteHost, port: remoteWorker.port, token: remoteToken },
       )
       const projectName = 'Remote Agent Project'
       await createRemoteOnlyProjectViaWizard({
@@ -94,6 +89,7 @@ test('remote project context menu launches terminal and agents in its default re
         endpointId: remoteEndpointId,
         rootPath: remoteOnlyDir,
       })
+      await verifyRemoteRootCanvasDirectory({ window, rootPath: remoteOnlyDir })
       await test.info().attach('remote-project-agent-launch', {
         body: await window.screenshot(),
         contentType: 'image/png',

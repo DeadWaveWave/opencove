@@ -6,6 +6,7 @@ import { selectDragSurfaceMode } from '../../store/canvasStore.selection'
 import { useCanvasSelection } from '../../store/canvasStoreContext'
 import { selectViewportInteractionActive, selectViewportZoom } from './reactFlowState'
 import { setTerminalViewportInteractionActive } from './effectiveDevicePixelRatio'
+import { setTerminalRasterViewportInteractionActive } from './terminalRasterScaleController'
 import { applyTerminalViewportZoom } from './terminalViewportZoom'
 import { VIEWPORT_INTERACTION_SETTLE_MS } from '../workspaceCanvas/constants'
 
@@ -32,6 +33,7 @@ export function useTerminalViewportState({
       isViewportInteractionActiveRef.current = next
       outputSchedulerRef.current?.onViewportInteractionActiveChange(next)
       setTerminalViewportInteractionActive(terminalRef.current, next)
+      setTerminalRasterViewportInteractionActive(terminalRef.current, next)
     }
     const sync = () => {
       if (disposed) {

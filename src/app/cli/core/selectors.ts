@@ -677,16 +677,6 @@ export async function resolveSelectors(
       })) as ListSpacesResult | ListNodesResult
       const candidates =
         kind === 'space' ? (result as ListSpacesResult).spaces : (result as ListNodesResult).nodes
-      // @compat cli-legacy-input-handling
-      // Legacy IDs need the same global exact-ID precedence as UUIDs. Only probe
-      // when the list has no exact ID, before accepting a name or a prefix.
-      if (!uuidPattern.test(selector) && !candidates.some(candidate => candidate.id === selector)) {
-        const target = await exactTarget(kind, selector, invoke)
-        if (target) {
-          checkResolvedProject(selector, target.projectId)
-          return selector
-        }
-      }
       return scopedMatch(kind, key, selector, candidates, {
         projectId: project ?? result.projectId ?? undefined,
         spaceId: lookupSpace !== undefined ? String(lookupSpace) : undefined,

@@ -100,6 +100,47 @@ describe('Remote PTY overflow recovery coordinator', () => {
     expect(emitData).not.toHaveBeenCalled()
   })
 
+  it('attaches again behind a gap once, then ends the session as incomplete', async () => {
+    const attachedSessions = new Map([
+      ['remote-session', { lastSeq: 5, role: 'controller' as const, authorityEpoch: 1 }],
+    ])
+    const emitData = vi.fn()
+    const emitExit = vi.fn()
+    const onPresentationResetSettled = vi.fn()
+    const reconnect = vi.fn()
+    const coordinator = createRemotePtyOverflowRecoveryCoordinator({
+      attachedSessions,
+      // A remote Worker whose screen stays behind its output.
+      fetchPresentationSnapshot: async () => snapshot(6),
+      applyPresentationReset: async () => undefined,
+      onPresentationResetSettled,
+      emitData,
+      emitExit,
+      reconnectFromLastAppliedCursor: reconnect,
+    })
+    const recover = async (times: number): Promise<void> => {
+      coordinator.begin('remote-session')
+      coordinator.handleData('remote-session', 'behind-the-gap', 8)
+      coordinator.handleExit('remote-session', 3, 8)
+      await vi.waitFor(() => expect(onPresentationResetSettled).toHaveBeenCalledTimes(times))
+    }
+
+    await recover(1)
+    expect(reconnect).toHaveBeenCalledTimes(1)
+    expect(attachedSessions.get('remote-session')?.lastSeq).toBe(6)
+    expect(emitData).not.toHaveBeenCalled()
+    expect(emitExit).not.toHaveBeenCalled()
+
+    await recover(2)
+    expect(reconnect).toHaveBeenCalledTimes(1)
+    expect(attachedSessions.get('remote-session')).toMatchObject({
+      lastSeq: 8,
+      outputIncomplete: true,
+    })
+    expect(emitData).toHaveBeenCalledExactlyOnceWith('remote-session', 'behind-the-gap')
+    expect(emitExit).toHaveBeenCalledExactlyOnceWith('remote-session', 3)
+  })
+
   it('ignores a late snapshot after forget or dispose', async () => {
     const attachedSessions = new Map([
       ['remote-session', { lastSeq: 5, role: 'controller' as const, authorityEpoch: 1 }],

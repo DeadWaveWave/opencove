@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest'
 import type { WorkspaceSpaceState } from '@contexts/workspace/presentation/renderer/types'
 import { planNodeExpansion } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/planNodeExpansion'

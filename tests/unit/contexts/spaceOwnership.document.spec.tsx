@@ -1,12 +1,7 @@
 import { act } from '@testing-library/react'
-import type { Node } from '@xyflow/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TERMINAL_LAYOUT_SYNC_EVENT } from '../../../src/contexts/workspace/presentation/renderer/components/terminalNode/constants'
 import { readWorkspaceDocument } from '../../../src/contexts/workspace/presentation/renderer/store/workspaceDocumentCommands'
-import type {
-  TerminalNodeData,
-  WorkspaceSpaceState,
-} from '../../../src/contexts/workspace/presentation/renderer/types'
 import { useReadCanvasUi } from '../../../src/contexts/workspace/presentation/renderer/store/canvasStoreContext'
 import { useAppStore } from '../../../src/app/renderer/shell/store/useAppStore'
 import { useWorkspaceCanvasSpaceOwnership } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useSpaceOwnership'
@@ -14,58 +9,35 @@ import {
   createCanvasDocumentHarness,
   renderInCanvasDocument,
 } from '../../support/canvasDocumentHarness'
-import { createRowNodes, createSpace } from '../../support/canvasSelectionFixtures'
+import { createSpace } from '../../support/canvasSelectionFixtures'
 import { releaseSession } from '../../support/changePathCallbacks'
-import { renderSpaceOwnershipInDocument } from '../../support/spaceOwnershipHarness'
-import { pixelNode } from './workspacePixelLayer.fixtures'
+import {
+  C_RECT,
+  A_RECT,
+  DROP_INTO_C,
+  FREE_AT,
+  FREE_DROP,
+  NODE_IN_C,
+  OTHER,
+  REPO,
+  keepSelection,
+  note,
+  releaseAt,
+  setup,
+  spaceA,
+  spaceC,
+  startDrag,
+  stopAt,
+  taskDoing,
+  terminal,
+  type View,
+} from './spaceOwnershipDrag.fixtures'
 import { replaceSpacesInStore } from '../../support/workspaceCanvasStoreHarness'
 import { setDocumentNodes } from '../../support/documentNodes'
 
 // The drop and the warning of a node drag read the committed document when they run, write the
 // nodes and the Spaces of a drop in one store update, and flush once, after the last synchronous
 // write of the drop (#702, PR 3).
-
-const A_RECT = { x: 0, y: 0, width: 600, height: 400 }
-const C_RECT = { x: 700, y: 0, width: 500, height: 400 }
-const REPO = '/tmp/repo'
-const OTHER = '/tmp/other'
-const DROP_INTO_C = { x: 950, y: 200 }
-const NODE_IN_C = { x: 800, y: 100 }
-
-// The nodes carry the initial size that the node store would otherwise add with its first write.
-function sized(node: Node<TerminalNodeData>): Node<TerminalNodeData> {
-  return { ...node, initialWidth: node.data.width, initialHeight: node.data.height }
-}
-
-function note(id: string, x: number, y: number): Node<TerminalNodeData> {
-  return sized({ ...createRowNodes([id])[0], position: { x, y } })
-}
-
-function terminal(
-  id: string,
-  x: number,
-  y: number,
-  directories: { execution: string; expected: string | null },
-): Node<TerminalNodeData> {
-  return sized({
-    ...pixelNode({
-      kind: 'terminal',
-      sessionId: `${id}-session`,
-      executionDirectory: directories.execution,
-      expectedDirectory: directories.expected,
-    }),
-    id,
-    position: { x, y },
-  })
-}
-
-function spaceA(nodeIds = ['n1']): WorkspaceSpaceState {
-  return createSpace('space-a', A_RECT, nodeIds)
-}
-
-function spaceC(directoryPath = REPO): WorkspaceSpaceState {
-  return { ...createSpace('space-c', C_RECT, []), directoryPath }
-}
 
 const frames: FrameRequestCallback[] = []
 
@@ -87,57 +59,6 @@ function runFrames() {
       frames.shift()?.(0)
     }
   })
-}
-
-type View = ReturnType<typeof renderSpaceOwnershipInDocument>
-const keepSelection = { clientX: 10, clientY: 10, shiftKey: true } as React.MouseEvent
-
-function startDrag(
-  view: View,
-  harness: ReturnType<typeof createCanvasDocumentHarness>,
-  id: string,
-) {
-  const node = harness.readStoreDocument().nodes.find(item => item.id === id)!
-  act(() => view.result.current.ownership.handleNodeDragStart({ ...keepSelection }, node, [node]))
-  return node
-}
-
-/** What the release commit of React Flow leaves behind: the node at its dropped position. */
-function releaseAt(
-  harness: ReturnType<typeof createCanvasDocumentHarness>,
-  id: string,
-  position: { x: number; y: number },
-) {
-  act(() => {
-    setDocumentNodes(
-      harness.workspaceId,
-      harness
-        .readStoreDocument()
-        .nodes.map(node => (node.id === id ? { ...node, position } : node)),
-    )
-  })
-  return harness.readStoreDocument().nodes.find(item => item.id === id)!
-}
-
-function stopAt(view: View, node: Node<TerminalNodeData>, point: { x: number; y: number }) {
-  const { ownership } = view.result.current
-  act(() =>
-    ownership.handleNodeDragStop(
-      { clientX: point.x, clientY: point.y, shiftKey: true } as React.MouseEvent,
-      node,
-      [node],
-    ),
-  )
-}
-
-function setup(
-  nodes: Node<TerminalNodeData>[],
-  spaces: WorkspaceSpaceState[] = [spaceA(), spaceC()],
-  options: Parameters<typeof renderSpaceOwnershipInDocument>[1] = {},
-) {
-  const harness = createCanvasDocumentHarness({ nodes, spaces })
-  const view = renderSpaceOwnershipInDocument(harness, options)
-  return { harness, view }
 }
 
 function dropN1IntoC(
@@ -281,9 +202,7 @@ describe('a node drop into a Space', () => {
     const { harness, view } = setup([note('n1', 50, 60)], [spaceA(), spaceC()], {
       reactFlowNodes: () => [ghost],
     })
-    act(() =>
-      view.result.current.ownership.handleNodeDragStart({ ...keepSelection }, ghost, [ghost]),
-    )
+    act(() => view.result.current.ownership.handleNodeDragStart(keepSelection, ghost, [ghost]))
     const before = harness.readStoreDocument()
     harness.notifications.mockClear()
     harness.flush.mockClear()
@@ -309,26 +228,6 @@ describe('a node drop into a Space', () => {
     expect(stored.dragging).toBeUndefined()
   })
 })
-
-function taskDoing(id: string, x: number, y: number): Node<TerminalNodeData> {
-  return sized({
-    ...pixelNode({
-      kind: 'task',
-      sessionId: '',
-      task: {
-        requirement: 'r',
-        status: 'doing',
-        linkedAgentNodeId: null,
-      } as never,
-    }),
-    id,
-    position: { x, y },
-  })
-}
-
-// Off the 24-unit grid, so that a snap to a Space edge (1 unit) beats a snap to the grid (2 units).
-const FREE_AT = { x: 1418, y: 816 }
-const FREE_DROP = { x: 1500, y: 900 }
 
 describe('a node drop that fails the transfer check', () => {
   it('reverts the nodes, writes no Spaces, shows the message and does not flush', () => {
@@ -791,7 +690,7 @@ describe('a node drag that pushes a Space frame', () => {
     const nodes = harness.readStoreDocument().nodes
     const n1 = nodes[0]
     const { nodeDragSession, ownership, publishers } = view.result.current
-    act(() => ownership.handleNodeDragStart({ ...keepSelection }, { ...n1, selected: true }, [n1]))
+    act(() => ownership.handleNodeDragStart(keepSelection, { ...n1, selected: true }, [n1]))
     expect(nodeDragSession.getDragStartSpaceSelection()).toEqual(['space-a'])
     act(() => nodeDragSession.beginNodeDragSession(nodes))
     act(() => {
@@ -948,7 +847,7 @@ describe('the workspace of a node drop', () => {
     view.rerender()
     const documentOfA = readWorkspaceDocument('workspace-a')
     const handlers = view.result.current
-    act(() => handlers.handleNodeDragStart({ ...keepSelection }, task, [task]))
+    act(() => handlers.handleNodeDragStart(keepSelection, task, [task]))
     act(() => {
       setDocumentNodes('workspace-b', [{ ...task, position: NODE_IN_C }])
     })

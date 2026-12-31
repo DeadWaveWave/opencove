@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { createAppError } from '../../../src/shared/errors/appError'
 import { afterEach, expect, it, vi } from 'vitest'
 import { launchAgentRuntime } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useAgentNodeLifecycle.support'

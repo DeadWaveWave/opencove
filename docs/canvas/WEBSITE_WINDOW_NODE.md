@@ -27,6 +27,7 @@ Main owns real website runtime through `WebsiteWindowManager`:
 - handles lifecycle transitions
 - emits state/snapshot/error/open-url events
 - enforces active budget
+- knows which page has the keyboard: it names the node of a page's close shortcut, and gives the keyboard back to the canvas when the focused page closes
 
 Renderer owns:
 
@@ -34,6 +35,7 @@ Renderer owns:
 - user intent controls
 - durable node data edits
 - start page and placeholder display
+- page bounds: the page rect clipped to the rect of `.workspace-main`, the only source of the canvas area (its grid cell already excludes the header and the sidebar)
 
 Renderer never owns `webContents` or Electron view lifecycle.
 
@@ -69,9 +71,28 @@ Events:
 - `open-url`
 - `find-result`
 - `download`
-- `permission-request`
+
+`state` carries the full current state of a node, including `permissionPrompts`.
 
 Browser profile operations are exposed separately through `browserProfile.*` preload APIs. Those APIs own history, bookmarks, downloads and permission decisions as client-local data. Website nodes now treat Home as a local start page projection rather than a remote homepage URL.
+
+## DOM And The Live Page
+
+A live page is a native view and covers any DOM of the renderer. Whatever belongs to the window and must be seen while the page is live (the permission bar, the lists of bookmarks, history and downloads) takes its own place between the toolbar and the page, and the page gives way. Playwright clicks DOM that lies behind the native view without complaint, so a test compares the element with `hostBounds`.
+
+A page far from the middle of the canvas is released and shown as a picture. `resolveViewportFocusRatio` measures that distance with the place of an open list or bar counted as page: opening one is not a move of the window.
+
+## Permission Prompts
+
+Main owns every question (`websiteWindowPermissionPrompts.ts`, one registry per app window); the
+renderer shows the first entry of `permissionPrompts` and keeps no state of its own about it.
+
+- A prompt is `waiting -> allowed | denied | cancelled`, once. It exists only while the page now loaded in the node waits for the answer.
+- The prompt is a bar between the toolbar and the page, which moves down while a question is open.
+- Repeated requests of one page for the same origin and permission share one prompt. Each request is denied after 30 seconds.
+- A prompt is cancelled (denied) when its page navigates, reloads, is replaced by an error page, crashes, or its view is given up (session change, discard, close). In-page navigation keeps it.
+- A remembered answer is stored first and then settles every waiting request with the same Electron session, origin and permission, in all nodes. It is stored even when its request has just ended.
+- Private sessions store nothing, so their next request asks again.
 
 ## Durable State
 
@@ -129,6 +150,8 @@ Pinned nodes and `keepAliveHosts` influence discard behavior but do not make bro
 
 - `tests/e2e/workspace-canvas.website-window.spec.ts`
 - `tests/e2e/workspace-canvas.website-window.freeze.spec.ts`
+- `tests/e2e/workspace-canvas.website-window.project-switch.spec.ts` (also the remembered permission answer)
+- `tests/unit/contexts/websiteWindowPermissionPrompts.spec.ts`
 - `tests/e2e/workspace-canvas.website-window.device-pixel-ratio.spec.ts`
 - `tests/e2e/workspace-canvas.website-window.iframe.spec.ts`
 - `tests/e2e/workspace-canvas.website-window.cli.spec.ts` (CLI navigate and reload reach the live page; see `docs/cli/WEBSITE.md`)

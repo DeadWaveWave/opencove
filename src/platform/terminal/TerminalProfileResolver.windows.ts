@@ -96,8 +96,8 @@ export function convertWindowsPathToWslPath(cwd: string, distro: string): string
   return null
 }
 
-// @compat terminal-profile-legacy-runtime-kind
-export function inferLegacyRuntimeKind(
+/** A caller that names a shell (`terminal create --shell`) picks no profile, so the path decides. */
+export function inferRuntimeKindFromShell(
   shell: string,
   platform: NodeJS.Platform,
 ): TerminalRuntimeKind {

@@ -5,6 +5,7 @@ import { classifyAttempt } from '../../../scripts/lib/ci-job-classes.mjs'
 import {
   decideRerun,
   dryRunFrom,
+  MAX_RERUN_ATTEMPT,
   runCapacityRerun,
 } from '../../../scripts/lib/ci-capacity-rerun.mjs'
 
@@ -56,6 +57,25 @@ describe('decideRerun', () => {
     expect(decide()).toMatchObject({ rerun: true, stoppedBy: null })
   })
 
+  // A re-run macOS job misses a runner too, so one re-run left main unverified for days.
+  it.each([1, 2, 3, 4, 5, 6])('re-runs a capacity-only attempt %i', attempt => {
+    expect(
+      decide({ run: pushRun({ run_attempt: attempt }), latestAttempt: attempt }),
+    ).toMatchObject({
+      rerun: true,
+      stoppedBy: null,
+    })
+  })
+
+  it('stops for good after the last attempt that may be re-run, so a shortage cannot loop', () => {
+    expect(MAX_RERUN_ATTEMPT).toBe(6)
+    for (const attempt of [7, 8, 50]) {
+      expect(
+        decide({ run: pushRun({ run_attempt: attempt }), latestAttempt: attempt }),
+      ).toMatchObject({ rerun: false, stoppedBy: 'attempts-left' })
+    }
+  })
+
   it('re-runs a capacity-only pull request run whose pull request is open at the same head', () => {
     expect(decide({ run: pullRun(), current: openPull }).rerun).toBe(true)
   })
@@ -68,8 +88,21 @@ describe('decideRerun', () => {
       { run: pushRun({ conclusion: 'action_required' }) },
       'not-action-required',
     ],
-    ['it is attempt 2', { run: pushRun({ run_attempt: 2 }), latestAttempt: 2 }, 'first-attempt'],
-    ['it is attempt 3', { run: pushRun({ run_attempt: 3 }), latestAttempt: 3 }, 'first-attempt'],
+    ['it is attempt 7', { run: pushRun({ run_attempt: 7 }), latestAttempt: 7 }, 'attempts-left'],
+    [
+      'a job really failed on a later attempt',
+      { run: pushRun({ run_attempt: 3 }), latestAttempt: 3, classification: mixed },
+      'capacity-only',
+    ],
+    [
+      'main has moved on since a later attempt',
+      {
+        run: pushRun({ run_attempt: 3 }),
+        latestAttempt: 3,
+        current: { mainTip: 'b'.repeat(40) },
+      },
+      'still-current',
+    ],
     ['a newer attempt exists', { latestAttempt: 2 }, 'no-newer-attempt'],
     ['a job really failed', { classification: mixed }, 'capacity-only'],
     [
@@ -113,14 +146,14 @@ describe('decideRerun', () => {
 
   it('names the first condition that stops it, and still lists the others', () => {
     const decision = decide({
-      run: pushRun({ run_attempt: 2 }),
-      latestAttempt: 2,
+      run: pushRun({ run_attempt: 7 }),
+      latestAttempt: 7,
       classification: mixed,
     })
-    expect(decision.stoppedBy).toBe('first-attempt')
+    expect(decision.stoppedBy).toBe('attempts-left')
     expect(
       decision.conditions.filter(condition => condition.ok === false).map(c => c.code),
-    ).toEqual(['first-attempt', 'capacity-only'])
+    ).toEqual(['attempts-left', 'capacity-only'])
   })
 
   it('lets a replay ignore the conditions that only age changes', () => {
@@ -228,10 +261,35 @@ describe('runCapacityRerun', () => {
     expect(summary).toContain('capacity-only')
   })
 
-  it('does not re-run attempt 2 of a run', async () => {
-    const { posts, result } = await rerun(responsesFor('capacity-only-855', {}, { run_attempt: 2 }))
+  it('re-runs attempt 2, and judges it by its own jobs', async () => {
+    const { jobs } = fixture('capacity-only-855')
+    const { posts, calls } = await rerun(
+      responsesFor(
+        'capacity-only-855',
+        { [`GET ${RUN}/attempts/2/jobs`]: { jobs } },
+        { run_attempt: 2 },
+      ),
+    )
+    expect(posts).toEqual([`POST ${RUN}/rerun-failed-jobs`])
+    expect(calls).not.toContain(`GET ${RUN}/attempts/1/jobs`)
+  })
+
+  it('does not re-run a job that really failed on attempt 2', async () => {
+    const { posts, result } = await rerun(
+      responsesFor(
+        'mixed-851-flaky-unit-test',
+        { [`GET ${RUN}/attempts/2/jobs`]: { jobs: fixture('mixed-851-flaky-unit-test').jobs } },
+        { run_attempt: 2 },
+      ),
+    )
     expect(posts).toEqual([])
-    expect(result.decision.stoppedBy).toBe('first-attempt')
+    expect(result.decision.stoppedBy).toBe('capacity-only')
+  })
+
+  it('does not re-run attempt 7 of a run', async () => {
+    const { posts, result } = await rerun(responsesFor('capacity-only-855', {}, { run_attempt: 7 }))
+    expect(posts).toEqual([])
+    expect(result.decision.stoppedBy).toBe('attempts-left')
   })
 
   it('does not re-run a run whose head is no longer the tip of main', async () => {
@@ -340,8 +398,8 @@ describe('runCapacityRerun', () => {
     expect(result.decision.stoppedBy).toBe('capacity-only')
   })
 
-  it('reads the run and nothing else for attempt 2', async () => {
-    const { calls } = await rerun(responsesFor('capacity-only-855', {}, { run_attempt: 2 }))
+  it('reads the run and nothing else once no attempt is left', async () => {
+    const { calls } = await rerun(responsesFor('capacity-only-855', {}, { run_attempt: 7 }))
     expect(calls).toEqual([`GET ${RUN}`])
   })
 

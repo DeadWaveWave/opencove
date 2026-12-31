@@ -145,7 +145,8 @@ describe('CI E2E budget wiring', () => {
     expect(job('ci-ubuntu')).toContain('run: pnpm e2e:budget')
     expect(job('ci-ubuntu')).toContain('run: node scripts/plan-e2e-shards.mjs --check')
     const scripts = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')).scripts
-    expect(scripts['verify:checks']).toContain('node scripts/check-e2e-budget.mjs --staged')
+    expect(scripts['e2e:budget:staged']).toBe('node scripts/check-e2e-budget.mjs --staged')
+    expect(scripts['verify:checks']).toContain(' e2e:budget:staged')
     const config = readFileSync(resolve(root, 'playwright.config.ts'), 'utf8')
     expect(config).toContain("['list']")
     expect(config).toMatch(/\[\s*'json',/)

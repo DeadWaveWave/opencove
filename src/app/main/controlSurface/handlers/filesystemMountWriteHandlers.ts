@@ -27,11 +27,7 @@ import type {
 } from '../../../../shared/contracts/dto'
 import type { ControlSurface } from '../controlSurface'
 import type { WorkerTopologyStore } from '../topology/topologyStore'
-import {
-  assertFileUriWithinMountRoot,
-  invokeRemoteValue,
-  resolveMountTargetOrThrow,
-} from './filesystemMountSupport'
+import { fencedMountHandler, invokeRemoteValue } from './filesystemMountSupport'
 export function registerFilesystemMountWriteHandlers(
   controlSurface: ControlSurface,
   deps: {
@@ -48,292 +44,175 @@ export function registerFilesystemMountWriteHandlers(
     })
 
   registerOperation(controlSurface, filesystemWriteFileTextInMountOperation, {
-    handle: async (ctx, payload): Promise<void> => {
-      const target = await resolveMountTargetOrThrow({
-        topology: deps.topology,
-        mountId: payload.mountId,
-      })
+    handle: fencedMountHandler(
+      deps,
+      filesystemWriteFileTextInMountOperation.id,
+      async (ctx, { target, input }): Promise<void> => {
+        if (target.endpointId === 'local') {
+          ctx.assertActive?.()
+          await writeFileTextUseCase(deps.port, input satisfies WriteFileTextInput)
+          return
+        }
 
-      if (target.endpointId === 'local') {
+        if (input.overwrite !== undefined) {
+          await assertRemoteMutationCapabilities(deps.topology, target.endpointId)
+        }
         ctx.assertActive?.()
-        await deps.assertApprovedUri(
-          payload.uri,
-          'filesystem.writeFileTextInMount uri is outside approved roots',
-        )
-      }
-
-      assertFileUriWithinMountRoot({
-        target,
-        uri: payload.uri,
-        debugMessage: 'filesystem.writeFileTextInMount uri is outside mount root',
-      })
-
-      if (target.endpointId === 'local') {
-        ctx.assertActive?.()
-        await writeFileTextUseCase(deps.port, payload satisfies WriteFileTextInput)
-        return
-      }
-
-      if (payload.overwrite !== undefined) {
-        await assertRemoteMutationCapabilities(deps.topology, target.endpointId)
-      }
-      ctx.assertActive?.()
-      await invokeRemoteValue<void>({
-        assertActive: ctx.assertActive,
-        topology: deps.topology,
-        endpointId: target.endpointId,
-        kind: 'command',
-        id: 'filesystem.writeFileText',
-        payload: {
-          uri: payload.uri,
-          content: payload.content,
-          overwrite: payload.overwrite,
-        } satisfies WriteFileTextInput,
-      })
-    },
+        await invokeRemoteValue<void>({
+          assertActive: ctx.assertActive,
+          topology: deps.topology,
+          endpointId: target.endpointId,
+          kind: 'command',
+          id: 'filesystem.writeFileText',
+          payload: {
+            uri: input.uri,
+            content: input.content,
+            overwrite: input.overwrite,
+          } satisfies WriteFileTextInput,
+        })
+      },
+    ),
     defaultErrorCode: 'common.unexpected',
   })
 
   registerOperation(controlSurface, filesystemCreateDirectoryInMountOperation, {
-    handle: async (ctx, payload): Promise<void> => {
-      const target = await resolveMountTargetOrThrow({
-        topology: deps.topology,
-        mountId: payload.mountId,
-      })
+    handle: fencedMountHandler(
+      deps,
+      filesystemCreateDirectoryInMountOperation.id,
+      async (ctx, { target, input }): Promise<void> => {
+        if (target.endpointId === 'local') {
+          ctx.assertActive?.()
+          await createDirectoryUseCase(deps.port, input satisfies CreateDirectoryInput)
+          return
+        }
 
-      if (target.endpointId === 'local') {
         ctx.assertActive?.()
-        await deps.assertApprovedUri(
-          payload.uri,
-          'filesystem.createDirectoryInMount uri is outside approved roots',
-        )
-      }
-
-      assertFileUriWithinMountRoot({
-        target,
-        uri: payload.uri,
-        debugMessage: 'filesystem.createDirectoryInMount uri is outside mount root',
-      })
-
-      if (target.endpointId === 'local') {
-        ctx.assertActive?.()
-        await createDirectoryUseCase(deps.port, payload satisfies CreateDirectoryInput)
-        return
-      }
-
-      ctx.assertActive?.()
-      await invokeRemoteValue<void>({
-        assertActive: ctx.assertActive,
-        topology: deps.topology,
-        endpointId: target.endpointId,
-        kind: 'command',
-        id: 'filesystem.createDirectory',
-        payload: { uri: payload.uri } satisfies CreateDirectoryInput,
-      })
-    },
+        await invokeRemoteValue<void>({
+          assertActive: ctx.assertActive,
+          topology: deps.topology,
+          endpointId: target.endpointId,
+          kind: 'command',
+          id: 'filesystem.createDirectory',
+          payload: { uri: input.uri } satisfies CreateDirectoryInput,
+        })
+      },
+    ),
     defaultErrorCode: 'common.unexpected',
   })
 
   registerOperation(controlSurface, filesystemDeleteEntryInMountOperation, {
-    handle: async (ctx, payload): Promise<void> => {
-      const target = await resolveMountTargetOrThrow({
-        topology: deps.topology,
-        mountId: payload.mountId,
-      })
-
-      if (target.endpointId === 'local') {
-        ctx.assertActive?.()
-        await deps.assertApprovedUri(
-          payload.uri,
-          'filesystem.deleteEntryInMount uri is outside approved roots',
-        )
-      }
-
-      assertFileUriWithinMountRoot({
-        target,
-        uri: payload.uri,
-        debugMessage: 'filesystem.deleteEntryInMount uri is outside mount root',
-      })
-
-      if (target.endpointId === 'local') {
-        ctx.assertActive?.()
-        if (payload.recursive !== undefined) {
-          await deleteEntryUseCase(deps.port, payload)
-        } else {
-          await deleteEntry(payload.uri)
+    handle: fencedMountHandler(
+      deps,
+      filesystemDeleteEntryInMountOperation.id,
+      async (ctx, { target, input }): Promise<void> => {
+        if (target.endpointId === 'local') {
+          ctx.assertActive?.()
+          if (input.recursive !== undefined) {
+            await deleteEntryUseCase(deps.port, input)
+          } else {
+            await deleteEntry(input.uri)
+          }
+          return
         }
-        return
-      }
 
-      if (payload.recursive !== undefined) {
-        await assertRemoteMutationCapabilities(deps.topology, target.endpointId)
-      }
-      ctx.assertActive?.()
-      await invokeRemoteValue<void>({
-        assertActive: ctx.assertActive,
-        topology: deps.topology,
-        endpointId: target.endpointId,
-        kind: 'command',
-        id: 'filesystem.deleteEntry',
-        payload: { uri: payload.uri, recursive: payload.recursive } satisfies DeleteEntryInput,
-      })
-    },
+        if (input.recursive !== undefined) {
+          await assertRemoteMutationCapabilities(deps.topology, target.endpointId)
+        }
+        ctx.assertActive?.()
+        await invokeRemoteValue<void>({
+          assertActive: ctx.assertActive,
+          topology: deps.topology,
+          endpointId: target.endpointId,
+          kind: 'command',
+          id: 'filesystem.deleteEntry',
+          payload: { uri: input.uri, recursive: input.recursive } satisfies DeleteEntryInput,
+        })
+      },
+    ),
     defaultErrorCode: 'common.unexpected',
   })
 
   registerOperation(controlSurface, filesystemCopyEntryInMountOperation, {
-    handle: async (ctx, payload): Promise<void> => {
-      const target = await resolveMountTargetOrThrow({
-        topology: deps.topology,
-        mountId: payload.mountId,
-      })
+    handle: fencedMountHandler(
+      deps,
+      filesystemCopyEntryInMountOperation.id,
+      async (ctx, { target, input }): Promise<void> => {
+        if (target.endpointId === 'local') {
+          ctx.assertActive?.()
+          await copyEntryUseCase(deps.port, input satisfies CopyEntryInput)
+          return
+        }
 
-      if (target.endpointId === 'local') {
         ctx.assertActive?.()
-        await deps.assertApprovedUri(
-          payload.sourceUri,
-          'filesystem.copyEntryInMount source is outside approved roots',
-        )
-        await deps.assertApprovedUri(
-          payload.targetUri,
-          'filesystem.copyEntryInMount target is outside approved roots',
-        )
-      }
-
-      assertFileUriWithinMountRoot({
-        target,
-        uri: payload.sourceUri,
-        debugMessage: 'filesystem.copyEntryInMount source is outside mount root',
-      })
-      assertFileUriWithinMountRoot({
-        target,
-        uri: payload.targetUri,
-        debugMessage: 'filesystem.copyEntryInMount target is outside mount root',
-      })
-
-      if (target.endpointId === 'local') {
-        ctx.assertActive?.()
-        await copyEntryUseCase(deps.port, payload satisfies CopyEntryInput)
-        return
-      }
-
-      ctx.assertActive?.()
-      await invokeRemoteValue<void>({
-        assertActive: ctx.assertActive,
-        topology: deps.topology,
-        endpointId: target.endpointId,
-        kind: 'command',
-        id: 'filesystem.copyEntry',
-        payload: {
-          sourceUri: payload.sourceUri,
-          targetUri: payload.targetUri,
-        } satisfies CopyEntryInput,
-      })
-    },
+        await invokeRemoteValue<void>({
+          assertActive: ctx.assertActive,
+          topology: deps.topology,
+          endpointId: target.endpointId,
+          kind: 'command',
+          id: 'filesystem.copyEntry',
+          payload: {
+            sourceUri: input.sourceUri,
+            targetUri: input.targetUri,
+          } satisfies CopyEntryInput,
+        })
+      },
+    ),
     defaultErrorCode: 'common.unexpected',
   })
 
   registerOperation(controlSurface, filesystemMoveEntryInMountOperation, {
-    handle: async (ctx, payload): Promise<void> => {
-      const target = await resolveMountTargetOrThrow({
-        topology: deps.topology,
-        mountId: payload.mountId,
-      })
+    handle: fencedMountHandler(
+      deps,
+      filesystemMoveEntryInMountOperation.id,
+      async (ctx, { target, input }): Promise<void> => {
+        if (target.endpointId === 'local') {
+          ctx.assertActive?.()
+          await moveEntryUseCase(deps.port, input satisfies MoveEntryInput)
+          return
+        }
 
-      if (target.endpointId === 'local') {
         ctx.assertActive?.()
-        await deps.assertApprovedUri(
-          payload.sourceUri,
-          'filesystem.moveEntryInMount source is outside approved roots',
-        )
-        await deps.assertApprovedUri(
-          payload.targetUri,
-          'filesystem.moveEntryInMount target is outside approved roots',
-        )
-      }
-
-      assertFileUriWithinMountRoot({
-        target,
-        uri: payload.sourceUri,
-        debugMessage: 'filesystem.moveEntryInMount source is outside mount root',
-      })
-      assertFileUriWithinMountRoot({
-        target,
-        uri: payload.targetUri,
-        debugMessage: 'filesystem.moveEntryInMount target is outside mount root',
-      })
-
-      if (target.endpointId === 'local') {
-        ctx.assertActive?.()
-        await moveEntryUseCase(deps.port, payload satisfies MoveEntryInput)
-        return
-      }
-
-      ctx.assertActive?.()
-      await invokeRemoteValue<void>({
-        assertActive: ctx.assertActive,
-        topology: deps.topology,
-        endpointId: target.endpointId,
-        kind: 'command',
-        id: 'filesystem.moveEntry',
-        payload: {
-          sourceUri: payload.sourceUri,
-          targetUri: payload.targetUri,
-        } satisfies MoveEntryInput,
-      })
-    },
+        await invokeRemoteValue<void>({
+          assertActive: ctx.assertActive,
+          topology: deps.topology,
+          endpointId: target.endpointId,
+          kind: 'command',
+          id: 'filesystem.moveEntry',
+          payload: {
+            sourceUri: input.sourceUri,
+            targetUri: input.targetUri,
+          } satisfies MoveEntryInput,
+        })
+      },
+    ),
     defaultErrorCode: 'common.unexpected',
   })
 
   registerOperation(controlSurface, filesystemRenameEntryInMountOperation, {
-    handle: async (ctx, payload): Promise<void> => {
-      const target = await resolveMountTargetOrThrow({
-        topology: deps.topology,
-        mountId: payload.mountId,
-      })
+    handle: fencedMountHandler(
+      deps,
+      filesystemRenameEntryInMountOperation.id,
+      async (ctx, { target, input }): Promise<void> => {
+        if (target.endpointId === 'local') {
+          ctx.assertActive?.()
+          await renameEntryUseCase(deps.port, input satisfies RenameEntryInput)
+          return
+        }
 
-      if (target.endpointId === 'local') {
         ctx.assertActive?.()
-        await deps.assertApprovedUri(
-          payload.sourceUri,
-          'filesystem.renameEntryInMount source is outside approved roots',
-        )
-        await deps.assertApprovedUri(
-          payload.targetUri,
-          'filesystem.renameEntryInMount target is outside approved roots',
-        )
-      }
-
-      assertFileUriWithinMountRoot({
-        target,
-        uri: payload.sourceUri,
-        debugMessage: 'filesystem.renameEntryInMount source is outside mount root',
-      })
-      assertFileUriWithinMountRoot({
-        target,
-        uri: payload.targetUri,
-        debugMessage: 'filesystem.renameEntryInMount target is outside mount root',
-      })
-
-      if (target.endpointId === 'local') {
-        ctx.assertActive?.()
-        await renameEntryUseCase(deps.port, payload satisfies RenameEntryInput)
-        return
-      }
-
-      ctx.assertActive?.()
-      await invokeRemoteValue<void>({
-        assertActive: ctx.assertActive,
-        topology: deps.topology,
-        endpointId: target.endpointId,
-        kind: 'command',
-        id: 'filesystem.renameEntry',
-        payload: {
-          sourceUri: payload.sourceUri,
-          targetUri: payload.targetUri,
-        } satisfies RenameEntryInput,
-      })
-    },
+        await invokeRemoteValue<void>({
+          assertActive: ctx.assertActive,
+          topology: deps.topology,
+          endpointId: target.endpointId,
+          kind: 'command',
+          id: 'filesystem.renameEntry',
+          payload: {
+            sourceUri: input.sourceUri,
+            targetUri: input.targetUri,
+          } satisfies RenameEntryInput,
+        })
+      },
+    ),
     defaultErrorCode: 'common.unexpected',
   })
 }

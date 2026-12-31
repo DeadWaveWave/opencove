@@ -1,4 +1,5 @@
-import { normalizeReadFileBytesResult, type WorkspaceDirectory } from '@shared/contracts/dto'
+import type { WorkspaceDirectory } from '@shared/contracts/dto'
+import { normalizeReadFileBytesResult } from '@shared/contracts/dto/filesystemBytes'
 import { BrowserPtyClient } from './BrowserPtyClient'
 import { invokeBrowserControlSurface } from './browserControlSurface'
 import type { ControlSurfaceInvokeRequest } from '@shared/contracts/controlSurface'

@@ -1,5 +1,6 @@
+// @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from 'vitest'
-import { assertFileUriWithinRootUri } from '@app/main/controlSurface/topology/fileUriScope'
+import { fenceMountUriOrThrow } from '@app/main/controlSurface/handlers/filesystemMountSupport'
 import { createControlSurface } from '@app/main/controlSurface/controlSurface'
 import type { ControlSurfaceContext } from '@app/main/controlSurface/types'
 import { registerControlSurfaceIpcHandlers } from '@app/main/ipc/registerControlSurfaceIpcHandlers'
@@ -36,7 +37,12 @@ it.each(['file:///other/a.ts', 'file://other-host/repo/a.ts'])(
       defaultErrorCode: 'filesystem.stat_failed',
       validate: value => value,
       handle: async () =>
-        assertFileUriWithinRootUri({ rootUri: 'file:///repo', uri, debugMessage: 'Outside mount' }),
+        await fenceMountUriOrThrow({
+          topology: { checkMountCanonicalRoot: async () => null } as never,
+          target: { rootPath: '/repo', rootUri: 'file:///repo' } as never,
+          uri,
+          label: 'filesystem.statInMount uri',
+        }),
     })
     vi.stubGlobal(
       'fetch',

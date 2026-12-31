@@ -6,7 +6,6 @@ import { toAppErrorDescriptor } from '@shared/errors/appError'
 import { invokeBrowserControlSurface } from './browserControlSurface'
 import {
   mergePersistedAppStates,
-  normalizeCanonicalPersistedAppStateForMerge,
   normalizePersistedAppStateForMerge,
   type BrowserPersistedAppState,
 } from './browserOpenCoveApi.helpers'
@@ -90,7 +89,7 @@ export function createBrowserPersistenceApi(): PersistenceApi {
             })
             return written
           },
-          normalize: normalizeCanonicalPersistedAppStateForMerge,
+          normalize: normalizePersistedAppStateForMerge,
           merge: mergePersistedAppStates,
           isConflict: error => {
             const descriptor = toAppErrorDescriptor(error, 'persistence.invalid_state')

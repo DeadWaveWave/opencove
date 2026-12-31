@@ -11,7 +11,7 @@ import type {
   StatInput,
   WriteFileTextInput,
 } from '@shared/contracts/dto'
-import { normalizeReadFileBytesResult } from '@shared/contracts/dto'
+import { normalizeReadFileBytesResult } from '@shared/contracts/dto/filesystemBytes'
 
 export interface MountAwareFilesystemApi {
   copyEntry: (payload: CopyEntryInput) => Promise<void>

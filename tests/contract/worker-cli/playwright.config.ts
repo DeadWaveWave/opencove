@@ -2,6 +2,7 @@ import '../../../scripts/lib/isolateHostEnvironment.mjs'
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { defineConfig } from '@playwright/test'
+import { resolveWorkerCliContractWorkers } from '../../../scripts/lib/e2e-workers.mjs'
 
 for (const file of ['out/main/worker.js', 'out/cli/opencove.mjs']) {
   if (!existsSync(resolve(file))) throw new Error(`Run pnpm build first: missing ${file}`)
@@ -14,7 +15,7 @@ export default defineConfig({
   testMatch: '**/*.spec.ts',
   timeout: 120_000,
   expect: { timeout: 15_000 },
-  workers: 1,
+  workers: resolveWorkerCliContractWorkers(process.platform),
   // A stray test.only would silently shrink a CI run to one test.
   forbidOnly: !!process.env.CI,
   retries: 0,

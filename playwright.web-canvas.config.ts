@@ -1,6 +1,7 @@
 import './scripts/lib/isolateHostEnvironment.mjs'
 import { defineConfig } from '@playwright/test'
 import { resolveE2ERetries } from './scripts/lib/e2e-retries.mjs'
+import { resolveChromiumLaunchOptions } from './tests/e2e/headless-chromium'
 
 const baseURL = process.env['OPENCOVE_WEB_CANVAS_BASE_URL']
 // Playwright clears outputDir and rewrites the report when a run starts. A second run of this
@@ -20,7 +21,10 @@ export default defineConfig({
   retries: resolveE2ERetries(process.env.OPENCOVE_E2E_RETRIES),
   workers: 1,
   projects: [
-    { name: 'chromium', use: { browserName: 'chromium' } },
+    {
+      name: 'chromium',
+      use: { browserName: 'chromium', launchOptions: resolveChromiumLaunchOptions() },
+    },
     { name: 'webkit', use: { browserName: 'webkit' } },
   ],
   reporter: [

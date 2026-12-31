@@ -3,6 +3,7 @@ import type { PushedBystander } from '../../../../shared/contracts/dto/workspace
 import { shellWord } from '../../../../shared/utils/shellWord'
 import { planCreateSpacePushAway } from '../../domain/spaceCreatePushAway'
 import { computeSpaceRectFromNodes, SPACE_NODE_PADDING } from '../../domain/workspaceSpaceLayout'
+import type { RootCanvasDirectory } from '../../../space/application'
 import { planNodeMove } from './nodeControlMove'
 import { pushedBystanders } from './nodePlacementPushAway'
 import {
@@ -36,6 +37,7 @@ export function planSpaceGroup(options: {
   /** The new Space, already placed automatically, without members. */
   space: NodeControlSpace
   nodeIds: string[]
+  rootDirectory: RootCanvasDirectory | null
   allowOverlap?: boolean
   /**
    * The Space was placed beside an anchor (`near`) and sized for the nodes: every node is moved
@@ -44,7 +46,7 @@ export function planSpaceGroup(options: {
    */
   placedNear?: boolean
 }): SpaceGroupPlan {
-  const { workspace, nodeIds } = options
+  const { workspace, nodeIds, rootDirectory } = options
   for (const nodeId of nodeIds) {
     if (!workspace.nodes.some(node => node.id === nodeId)) {
       throw createAppError('node.not_found', {
@@ -78,15 +80,18 @@ export function planSpaceGroup(options: {
       x: Math.min(...frames.map(frame => frame.x)),
       y: Math.min(...frames.map(frame => frame.y)),
     }
-    state = planNodeMove(state, {
-      nodeIds: wrappedNodeIds,
-      to,
-      placement: { kind: 'at', ...origin },
-      allowOverlap: true,
-    }).state
+    state = planNodeMove(
+      state,
+      { nodeIds: wrappedNodeIds, to, placement: { kind: 'at', ...origin }, allowOverlap: true },
+      rootDirectory,
+    ).state
   }
   if (movedNodeIds.length) {
-    state = planNodeMove(state, { nodeIds: movedNodeIds, to, allowOverlap: true }).state
+    state = planNodeMove(
+      state,
+      { nodeIds: movedNodeIds, to, allowOverlap: true },
+      rootDirectory,
+    ).state
   }
   const grouped = state.workspaces.find(candidate => candidate.id === workspace.id)!
   // Like Create Space in OpenCove: the new Space stays where it was drawn and pushes every
@@ -137,6 +142,7 @@ function planNearGroup(options: {
   workspace: NodeControlWorkspace
   space: NodeControlSpace
   nodeIds: string[]
+  rootDirectory: RootCanvasDirectory | null
 }): SpaceGroupPlan {
   const { workspace, nodeIds, space } = options
   const moving = new Set(nodeIds)
@@ -148,16 +154,20 @@ function planNearGroup(options: {
   let state = replaceNodeControlWorkspace(options.state, pushedAway)
   const rect = space.rect!
   if (nodeIds.length) {
-    state = planNodeMove(state, {
-      nodeIds,
-      to: { kind: 'space', spaceId: space.id },
-      placement: {
-        kind: 'at',
-        x: rect.x + SPACE_NODE_PADDING,
-        y: rect.y + SPACE_NODE_PADDING,
+    state = planNodeMove(
+      state,
+      {
+        nodeIds,
+        to: { kind: 'space', spaceId: space.id },
+        placement: {
+          kind: 'at',
+          x: rect.x + SPACE_NODE_PADDING,
+          y: rect.y + SPACE_NODE_PADDING,
+        },
+        allowOverlap: true,
       },
-      allowOverlap: true,
-    }).state
+      options.rootDirectory,
+    ).state
   }
   const grouped = state.workspaces.find(candidate => candidate.id === workspace.id)!
   const after = pushAwayFromNewSpace(grouped, space.id)

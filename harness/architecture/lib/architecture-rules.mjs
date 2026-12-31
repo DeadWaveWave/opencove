@@ -14,6 +14,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { dirname, extname, join, resolve, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readImportEdgesFromSource } from './import-edges.mjs'
+import { parseSourceFile } from './source-file.mjs'
 
 export const defaultArchitectureRulesPath = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -53,8 +54,16 @@ function globToRegExp(pattern) {
   return new RegExp(`^${source}$`)
 }
 
+// The rules name a few hundred patterns and ask about each of them for every file and edge.
+const regExpByPattern = new Map()
+
 function matchesPattern(pathname, pattern) {
-  return globToRegExp(pattern).test(normalizePath(pathname))
+  let regExp = regExpByPattern.get(pattern)
+  if (!regExp) {
+    regExp = globToRegExp(pattern)
+    regExpByPattern.set(pattern, regExp)
+  }
+  return regExp.test(normalizePath(pathname))
 }
 
 function matchesAnyPattern(pathname, patterns = []) {
@@ -267,50 +276,47 @@ function findRuntimeCycleViolations(edgesByFile, relativeByAbsolute, severity) {
     })
 }
 
-function findTextViolations(sourceByFile, relativeByAbsolute, config) {
+function findTextViolations({ relativePath, source, sourceFile, config }) {
   const violations = []
+  let code = null
   for (const rule of config.checks?.forbiddenText ?? []) {
-    const pattern = new RegExp(rule.pattern)
-    const globalPattern = new RegExp(rule.pattern, 'g')
-    for (const [filePath, source] of sourceByFile) {
-      const relativePath = relativeByAbsolute.get(filePath)
-      if (matchesAnyPattern(relativePath, rule.allowedPatterns ?? [])) {
-        continue
-      }
-      const violation = (line, found) =>
-        createViolation({
-          ruleId: rule.id,
-          severity: rule.severity,
-          file: relativePath,
-          line,
-          found,
-          expected:
-            'Route this access through an explicit boundary adapter or add a documented allowlist path.',
-          message: 'Forbidden boundary global usage detected.',
-          doc: rule.doc,
-        })
-      if (rule.codeOnly === true) {
-        // On code only: comments and strings are blanked, and the pattern may span lines.
-        // One finding per line, like the line-based rules, so the counts stay comparable.
-        const code = blankNonCode(source, relativePath)
-        const lines = source.split(/\r?\n/)
-        const reportedLines = new Set()
-        for (const match of code.matchAll(globalPattern)) {
-          const line = code.slice(0, match.index).split(/\r?\n/).length
-          if (reportedLines.has(line)) {
-            continue
-          }
-          reportedLines.add(line)
-          violations.push(violation(line, lines[line - 1].trim()))
-        }
-        continue
-      }
-      source.split(/\r?\n/).forEach((line, index) => {
-        if (pattern.test(line)) {
-          violations.push(violation(index + 1, line.trim()))
-        }
-      })
+    if (matchesAnyPattern(relativePath, rule.allowedPatterns ?? [])) {
+      continue
     }
+    const violation = (line, found) =>
+      createViolation({
+        ruleId: rule.id,
+        severity: rule.severity,
+        file: relativePath,
+        line,
+        found,
+        expected:
+          'Route this access through an explicit boundary adapter or add a documented allowlist path.',
+        message: 'Forbidden boundary global usage detected.',
+        doc: rule.doc,
+      })
+    if (rule.codeOnly === true) {
+      // On code only: comments and strings are blanked, and the pattern may span lines.
+      // One finding per line, like the line-based rules, so the counts stay comparable.
+      code ??= blankNonCode(source, sourceFile)
+      const lines = source.split(/\r?\n/)
+      const reportedLines = new Set()
+      for (const match of code.matchAll(new RegExp(rule.pattern, 'g'))) {
+        const line = code.slice(0, match.index).split(/\r?\n/).length
+        if (reportedLines.has(line)) {
+          continue
+        }
+        reportedLines.add(line)
+        violations.push(violation(line, lines[line - 1].trim()))
+      }
+      continue
+    }
+    const pattern = new RegExp(rule.pattern)
+    source.split(/\r?\n/).forEach((line, index) => {
+      if (pattern.test(line)) {
+        violations.push(violation(index + 1, line.trim()))
+      }
+    })
   }
   return violations
 }
@@ -328,7 +334,6 @@ export async function runArchitectureAudit(options = {}) {
   const config = options.config ?? (await loadArchitectureConfig(options.configPath))
   const files = await collectSourceFiles(root, config)
   const relativeByAbsolute = new Map(files.map(file => [file, toRelativeProjectPath(root, file)]))
-  const sourceByFile = new Map()
   const edgesByFile = new Map()
   const allowedLayers = buildAllowedLayerMap(config)
   const variants = await loadVariantSets({ root, config })
@@ -337,9 +342,11 @@ export async function runArchitectureAudit(options = {}) {
   const fileAnalyses = await Promise.all(
     files.map(async filePath => {
       const source = await readFile(filePath, 'utf8')
+      // Shared by every rule below and dropped with this callback: no audit holds all the trees.
+      const sourceFile = parseSourceFile(filePath, source)
       const relativePath = relativeByAbsolute.get(filePath)
       const fromLayer = classifyLayer(relativePath, config)
-      const edges = readImportEdgesFromSource(filePath, source).map(edge => {
+      const edges = readImportEdgesFromSource(filePath, source, sourceFile).map(edge => {
         const toFile = resolveInternalSpecifier(root, filePath, edge.specifier, config)
         const toRelativePath = toFile ? toRelativeProjectPath(root, toFile) : null
         return {
@@ -356,10 +363,12 @@ export async function runArchitectureAudit(options = {}) {
         relativePath,
         source,
         config.checks?.rendererBridge,
+        sourceFile,
       )
 
       fileViolations.push(
-        ...sqliteTransactionViolations(relativePath, source, config.checks?.sqliteTransactions),
+        ...sqliteTransactionViolations(relativePath, sourceFile, config.checks?.sqliteTransactions),
+        ...findTextViolations({ relativePath, source, sourceFile, config }),
       )
 
       for (const rule of config.checks?.forbiddenImportSpecifiers ?? []) {
@@ -424,8 +433,7 @@ export async function runArchitectureAudit(options = {}) {
       fileViolations.push(
         ...findContextViolations({
           relativePath,
-          filePath,
-          source,
+          sourceFile,
           edges,
           config,
           resolveTarget: specifier => {
@@ -438,8 +446,8 @@ export async function runArchitectureAudit(options = {}) {
       fileViolations.push(
         ...findVariantViolations({
           relativePath,
-          filePath,
           source,
+          sourceFile,
           config,
           variants,
           matches: matchesAnyPattern,
@@ -452,7 +460,6 @@ export async function runArchitectureAudit(options = {}) {
 
       return {
         filePath,
-        source,
         edges,
         violations: fileViolations,
       }
@@ -460,7 +467,6 @@ export async function runArchitectureAudit(options = {}) {
   )
 
   for (const analysis of fileAnalyses) {
-    sourceByFile.set(analysis.filePath, analysis.source)
     edgesByFile.set(analysis.filePath, analysis.edges)
     violations.push(...analysis.violations)
   }
@@ -471,7 +477,6 @@ export async function runArchitectureAudit(options = {}) {
       relativeByAbsolute,
       config.checks?.fileRuntimeCycles?.severity ?? 'error',
     ),
-    ...findTextViolations(sourceByFile, relativeByAbsolute, config),
     ...findCanvasHookChannelViolations({ root, config, files, relativeByAbsolute }),
   )
 

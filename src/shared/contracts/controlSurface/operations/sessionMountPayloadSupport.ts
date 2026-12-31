@@ -1,4 +1,5 @@
-import { AGENT_PROVIDER_IDS, type AgentProviderId } from '../../dto'
+import type { AgentProviderId } from '../../dto'
+import { AGENT_PROVIDER_IDS } from '../../dto/agent'
 import { createAppError } from '../../../errors/appError'
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value)

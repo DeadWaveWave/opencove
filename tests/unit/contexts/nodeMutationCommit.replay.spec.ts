@@ -47,6 +47,7 @@ describe('commitNodeMutation replay after an identical concurrent write', () => 
     const result = await moveNodesForNodeControl({
       store,
       input: { nodeIds: ['n1'], to: { kind: 'space', spaceId: 'other' } },
+      listMounts: async () => [],
     })
     expect(writes).toEqual(['other'])
     expect(result).toMatchObject({ changed: false, dryRun: false })

@@ -61,6 +61,26 @@ function normalizeIdPayload(payload: BrowserDownloadIdInput): BrowserDownloadIdI
   return { id: payload.id.trim() }
 }
 
+function normalizePermissionResponse(
+  payload: RespondBrowserPermissionInput,
+): RespondBrowserPermissionInput {
+  if (
+    !payload ||
+    typeof payload.promptId !== 'string' ||
+    payload.promptId.trim().length === 0 ||
+    (payload.decision !== 'allow' && payload.decision !== 'deny') ||
+    typeof payload.remember !== 'boolean'
+  ) {
+    throw new Error('Invalid permission response')
+  }
+
+  return {
+    promptId: payload.promptId.trim(),
+    decision: payload.decision,
+    remember: payload.remember,
+  }
+}
+
 export function registerBrowserProfileIpcHandlers(
   getStore: StoreResolver,
   websiteWindows: BrowserWebsiteWindowControls,
@@ -160,15 +180,9 @@ export function registerBrowserProfileIpcHandlers(
   })
 
   registerBrowserProfileHandler(IPC_CHANNELS.browserProfileRespondPermission, payload => {
-    const input = payload as RespondBrowserPermissionInput
-    if (
-      !input ||
-      typeof input.requestId !== 'string' ||
-      (input.decision !== 'allow' && input.decision !== 'deny')
-    ) {
-      throw new Error('Invalid permission response')
-    }
-    websiteWindows.respondPermission(input)
+    websiteWindows.respondPermission(
+      normalizePermissionResponse(payload as RespondBrowserPermissionInput),
+    )
   })
 
   return {

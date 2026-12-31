@@ -4,7 +4,6 @@ import {
   normalizeNodeCreateInput,
   nodeSpaceLocator,
 } from './nodeInputs'
-import { withStrictInput } from './nodeInputValidation'
 import {
   normalizeGetPayload,
   normalizeListPayload,
@@ -33,8 +32,6 @@ export const nodeCreateOperation = defineOperation({
   summary: 'Create a canvas node, launching an agent or terminal when requested',
   input: nodeCreateInput,
   normalize: normalizeNodeCreateInput,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: withStrictInput(nodeCreateInput, normalizeNodeCreateInput),
   errors: [
     'node.not_found',
     'space.not_found',
@@ -64,8 +61,6 @@ export const nodeDeleteOperation = defineOperation({
   summary: 'Delete canvas nodes and clean up their runtime',
   input: nodeDeleteInput,
   normalize: normalizeNodeDeleteInput,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: withStrictInput(nodeDeleteInput, normalizeNodeDeleteInput),
   errors: [
     'node.not_found',
     'node.unsupported_operation',
@@ -82,8 +77,6 @@ export const nodeGetOperation = defineOperation({
   summary: 'Get a canvas node with its owning project and space',
   input: nodeIdInput,
   normalize: normalizeGetPayload,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: withStrictInput(nodeIdInput, normalizeGetPayload),
   errors: [
     'node.not_found',
     'persistence.unavailable',
@@ -110,8 +103,6 @@ export const nodeListOperation = defineOperation({
   summary: 'List canvas nodes filtered by project, space or kind',
   input: nodeListInput,
   normalize: normalizeListPayload,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: withStrictInput(nodeListInput, normalizeListPayload),
   errors: [
     'space.not_found',
     'space.ambiguous',
@@ -132,8 +123,6 @@ export const nodeUpdateOperation = defineOperation({
   summary: 'Rename or resize a canvas node, or edit note, task or website content',
   input: nodeUpdateInput,
   normalize: normalizeUpdatePayload,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: withStrictInput(nodeUpdateInput, normalizeUpdatePayload),
   errors: [
     'node.not_found',
     'node.unsupported_operation',

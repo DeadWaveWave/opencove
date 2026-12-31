@@ -475,7 +475,8 @@ The goal is stable visual parity without letting multiple renderers fight for te
 26. A Desktop relay reconnects from the minimum active renderer cursor; one subscriber's newer snapshot
     cannot advance another subscriber's replay boundary.
 27. xterm owns its shared glyph atlas. Mount, reuse and layout refresh may repaint a terminal, but
-    must not clear that atlas: sibling renderers retain texture coordinates into the shared pages.
+    must not clear that atlas: every sibling would have to draw all its glyphs again. The patched
+    addon bounds the atlas itself (`TUI_RENDERING_BASELINE.md`, items 18 and 19).
 
 ## Verification Anchors
 

@@ -1,4 +1,4 @@
-import { normalizeBoolean, normalizeTextValue } from './settingsNormalization'
+import { normalizeBoolean, normalizeLimitedText, normalizeTextValue } from './settingsNormalization'
 
 export type QuickPhrase = {
   id: string
@@ -21,8 +21,8 @@ function normalizeQuickPhrase(value: unknown): QuickPhrase | null {
   }
 
   const id = normalizeTextValue(value.id)
-  const title = normalizeTextValue(value.title).slice(0, MAX_QUICK_PHRASE_TITLE_LENGTH)
-  const content = normalizeTextValue(value.content).slice(0, MAX_QUICK_PHRASE_CONTENT_LENGTH)
+  const title = normalizeLimitedText(value.title, MAX_QUICK_PHRASE_TITLE_LENGTH)
+  const content = normalizeLimitedText(value.content, MAX_QUICK_PHRASE_CONTENT_LENGTH)
   const enabled = normalizeBoolean(value.enabled) ?? true
 
   if (id.length === 0 || title.length === 0 || content.length === 0) {

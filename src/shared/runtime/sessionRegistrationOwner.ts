@@ -14,6 +14,16 @@ export class SessionRegistrationRejectedError extends Error {
   }
 }
 
+/**
+ * The session of a spawn whose process ran and ended before its registration, or null for any
+ * other failure. Its output and exit were published; no state may be installed for it.
+ */
+export function sessionCompletedBeforeRegistration(error: unknown): string | null {
+  return error instanceof SessionRegistrationRejectedError && error.disposition === 'completed'
+    ? error.sessionId
+    : null
+}
+
 export interface SessionRegistrationAttempt {
   complete: (sessionId: string) => SessionRegistrationDisposition
   cancel: () => void

@@ -4,14 +4,14 @@ import { ownerFixture as fixture } from './agentWaitOwners.helpers'
 
 const tick = () => new Promise(resolve => setImmediate(resolve))
 it.each([
-  { exact: false, legacy: false },
-  { exact: true, legacy: false },
-  { exact: false, legacy: true },
-  { exact: true, legacy: true },
+  { exact: false, staleBindings: false },
+  { exact: true, staleBindings: false },
+  { exact: false, staleBindings: true },
+  { exact: true, staleBindings: true },
 ])(
-  'selects the current owner from displaced live entries (exact=$exact, legacy=$legacy)',
-  async ({ exact, legacy }) => {
-    const f = fixture(legacy)
+  'selects the current owner from displaced live entries (exact=$exact, staleBindings=$staleBindings)',
+  async ({ exact, staleBindings }) => {
+    const f = fixture(staleBindings)
     f.observe('working', 'start')
     f.observe('idle', 'completed')
     f.register('r')
@@ -115,9 +115,9 @@ it('re-resolves rebinding and ignores a displaced session completion after the b
 })
 
 it.each([false, true])(
-  'retains an owner completion during provisional replay before newer turns evict it (legacy=%s)',
-  async legacy => {
-    const f = fixture(legacy)
+  'retains an owner completion during provisional replay before newer turns evict it (staleBindings=%s)',
+  async staleBindings => {
+    const f = fixture(staleBindings)
     f.observe('working', 'start')
     f.observe('idle', 'completed')
     f.register('r')
@@ -149,9 +149,9 @@ it.each([false, true])(
 )
 
 it.each([false, true])(
-  'returns the reconciled owner state after retaining an earlier end (legacy=%s)',
-  async legacy => {
-    const f = fixture(legacy)
+  'returns the reconciled owner state after retaining an earlier end (staleBindings=%s)',
+  async staleBindings => {
+    const f = fixture(staleBindings)
     f.observe('working', 'start')
     f.observe('idle', 'completed')
     f.register('r')

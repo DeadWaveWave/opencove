@@ -1,5 +1,5 @@
-// Parsing for the compatibility registry check: `@compat` markers, typed `compat:` anchors and
-// the unmarked compatibility signals that the ratchet counts. Pure functions over source text.
+// Parsing for the compatibility registry check: `@compat` markers and the unmarked compatibility
+// signals that the ratchet counts. Pure functions over source text.
 import ts from 'typescript6'
 
 export const SIGNAL_RULES = ['keyword', 'storage-prefix', 'client-features']
@@ -74,51 +74,6 @@ function skipTrivia(text, position) {
       return index
     }
   }
-}
-
-const ANCHOR_CALLEES = new Set(['defineOperation', 'defineLegacyOperation'])
-
-// Typed anchors: `compat: '<id>'` in the object passed to `defineOperation` or
-// `defineLegacyOperation`. They cover only what is compatibility code there: the `compat`
-// property, the `legacyNormalize` property next to it, and the callee name of a legacy
-// operation. Any other `compat` property is an ordinary property and hides nothing.
-function collectAnchors(sourceFile) {
-  const anchors = []
-  const visit = node => {
-    if (
-      ts.isPropertyAssignment(node) &&
-      ts.isIdentifier(node.name) &&
-      node.name.text === 'compat' &&
-      (ts.isStringLiteral(node.initializer) ||
-        ts.isNoSubstitutionTemplateLiteral(node.initializer)) &&
-      ts.isObjectLiteralExpression(node.parent) &&
-      ts.isCallExpression(node.parent.parent) &&
-      node.parent.parent.arguments[0] === node.parent &&
-      ts.isIdentifier(node.parent.parent.expression) &&
-      ANCHOR_CALLEES.has(node.parent.parent.expression.text)
-    ) {
-      const call = node.parent.parent
-      const id = node.initializer.text
-      const line = lineOf(sourceFile, node.getStart(sourceFile))
-      const covered = [node]
-      for (const sibling of node.parent.properties) {
-        if (ts.isPropertyAssignment(sibling) || ts.isShorthandPropertyAssignment(sibling)) {
-          if (sibling.name.getText(sourceFile) === 'legacyNormalize') {
-            covered.push(sibling)
-          }
-        }
-      }
-      if (call.expression.text === 'defineLegacyOperation') {
-        covered.push(call.expression)
-      }
-      for (const entry of covered) {
-        anchors.push({ id, line, start: entry.getStart(sourceFile), end: entry.getEnd() })
-      }
-    }
-    ts.forEachChild(node, visit)
-  }
-  visit(sourceFile)
-  return anchors
 }
 
 // A leading `|` or `&` of a union or intersection member is not part of the member's node.
@@ -227,8 +182,7 @@ export function scanCompatSource(path, text) {
   )
   const problems = []
   const { markers, markerRanges } = collectMarkers(sourceFile, text, problems)
-  const anchors = collectAnchors(sourceFile)
-  const covered = [...markers, ...anchors].map(entry => [entry.start, entry.end])
+  const covered = markers.map(entry => [entry.start, entry.end])
   const ignored = [...covered, ...collectImportRanges(sourceFile)]
 
   const signals = []
@@ -246,7 +200,7 @@ export function scanCompatSource(path, text) {
     }
   }
   signals.sort((left, right) => left.line - right.line)
-  return { markers, anchors, problems, signals }
+  return { markers, problems, signals }
 }
 
 export function hasFileMarker(scan) {

@@ -78,9 +78,9 @@ updates:
       - dependency-name: '@xyflow/react'
         update-types:
           - 'version-update:semver-major'
+    # Only labels that exist in this repository: Dependabot comments an error for any other.
     labels:
-      - 'dependencies'
-      - 'npm'
+      - 'engineering'
 
   # GitHub Actions 检查（同样按月集中，并合并成单个 PR）
   - package-ecosystem: 'github-actions'
@@ -100,5 +100,4 @@ updates:
         patterns:
           - '*'
     labels:
-      - 'dependencies'
-      - 'github-actions'
+      - 'engineering'

@@ -1,4 +1,11 @@
-import { CANVAS_IMAGE_MIME_TYPES, isAgentProviderId } from '@shared/contracts/dto'
+import type {
+  AgentLaunchMode,
+  CanvasImageMimeType,
+  TaskPriority,
+  TerminalRuntimeKind,
+} from '@shared/contracts/dto'
+import { isAgentProviderId } from '@shared/contracts/dto/agent'
+import { CANVAS_IMAGE_MIME_TYPES } from '@shared/contracts/dto/workspace'
 import {
   PERSISTED_WORKSPACE_NODE_KINDS,
   type PersistedAgentRuntimeStatus,
@@ -82,11 +89,11 @@ export function isTaskRuntimeStatus(value: unknown): value is PersistedTaskRunti
   return typeof value === 'string' && TASK_RUNTIME_STATUSES.has(value as PersistedTaskRuntimeStatus)
 }
 
-export function isTaskPriority(value: unknown): boolean {
+export function isTaskPriority(value: unknown): value is TaskPriority {
   return value === 'low' || value === 'medium' || value === 'high' || value === 'urgent'
 }
 
-export function isLaunchMode(value: unknown): boolean {
+export function isLaunchMode(value: unknown): value is AgentLaunchMode {
   return value === 'new' || value === 'resume'
 }
 
@@ -102,7 +109,7 @@ export function isNullableExecutionDirectoryMode(value: unknown): boolean {
   return value === null || isExecutionDirectoryMode(value)
 }
 
-export function isTerminalRuntimeKind(value: unknown): boolean {
+export function isTerminalRuntimeKind(value: unknown): value is TerminalRuntimeKind {
   return value === 'windows' || value === 'wsl' || value === 'posix'
 }
 
@@ -183,6 +190,6 @@ export function isSpaceBoundary(value: unknown): value is SpaceBoundary {
   )
 }
 
-export function isCanvasImageMimeType(value: unknown): boolean {
+export function isCanvasImageMimeType(value: unknown): value is CanvasImageMimeType {
   return typeof value === 'string' && (CANVAS_IMAGE_MIME_TYPES as readonly string[]).includes(value)
 }

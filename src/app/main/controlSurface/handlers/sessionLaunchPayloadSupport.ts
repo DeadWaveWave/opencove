@@ -1,10 +1,10 @@
 import type {
   AgentLaunchMode,
+  AgentProviderId,
   LaunchAgentSessionInMountInput,
   LaunchAgentSessionInput,
 } from '../../../../shared/contracts/dto'
-import { fromFileUri } from '../../../../contexts/filesystem/domain'
-import { AGENT_PROVIDER_IDS, type AgentProviderId } from '../../../../shared/contracts/dto'
+import { AGENT_PROVIDER_IDS } from '../../../../shared/contracts/dto/agent'
 import { createAppError } from '../../../../shared/errors/appError'
 import type { RequestAuth } from '../http/requestAuth'
 
@@ -86,17 +86,6 @@ export function normalizeFileSystemUri(uri: unknown, operationId: string): strin
   }
 
   return normalized
-}
-
-export function resolvePathFromFileSystemUriOrThrow(uri: string, operationId: string): string {
-  const resolved = fromFileUri(uri)
-  if (!resolved) {
-    throw createAppError('common.invalid_input', {
-      debugMessage: `Invalid payload for ${operationId}.`,
-    })
-  }
-
-  return resolved
 }
 
 /** Preserve the launch allowlist when forwarding a mounted request to its executing Worker. */

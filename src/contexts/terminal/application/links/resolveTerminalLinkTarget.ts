@@ -14,7 +14,8 @@ export type { TerminalLinkSourceContext, TerminalLinkTargetInput, TerminalLinkTa
 export type { TerminalResolvedFileTarget } from '../../domain/links/terminalLinkTarget'
 
 export type TerminalLinkStatResult =
-  | { kind: 'file' | 'directory' | 'unknown' }
+  // `uri`: the entry as its mount spells it; a program may have printed another spelling.
+  | { kind: 'file' | 'directory' | 'unknown'; uri?: string }
   | { reason: 'not_found' | 'forbidden' | 'unavailable' | 'outside_mount' | 'not_approved' }
   | null
 
@@ -75,6 +76,7 @@ async function resolveSingleTarget(
     ...(source.mountId ? { mountId: source.mountId } : {}),
     ...(source.endpointId ? { endpointId: source.endpointId } : {}),
   }
+  const isLocalSource = (source.endpointId ?? 'local') === 'local'
   let entry: TerminalLinkStatResult
   try {
     entry = await stat(reference)
@@ -83,7 +85,7 @@ async function resolveSingleTarget(
       'reason' in entry &&
       entry.reason === 'outside_mount' &&
       reference.mountId &&
-      (source.endpointId ?? 'local') === 'local'
+      isLocalSource
     ) {
       reference = { uri: reference.uri, endpointId: 'local' }
       entry = await stat(reference)
@@ -100,10 +102,16 @@ async function resolveSingleTarget(
   if (entry.kind === 'unknown') {
     return { status: 'unresolved', reason: 'unsupported_entry' }
   }
+  // A window is found again by its URI, so the target takes the mount's spelling and only `path`
+  // keeps what was printed.
   const target: TerminalResolvedFileTarget = {
     ...reference,
+    uri: entry.uri ?? reference.uri,
     kind: entry.kind,
     path: prepared.path,
+  }
+  if (isLocalSource && reference.mountId && target.uri !== reference.uri) {
+    target.unmountedUri = reference.uri
   }
   for (const key of ['line', 'column', 'lineEnd', 'columnEnd'] as const) {
     const value = input[key]

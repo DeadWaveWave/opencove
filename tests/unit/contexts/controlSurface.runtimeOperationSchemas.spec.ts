@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import * as z from 'zod'
 import { getControlSurfaceOperation } from '../../../src/shared/contracts/controlSurface/operations'
 
-// Independent expected wire contract, including permissive fields normalized by legacy rules.
+// Independent expected wire contract, including the fields that take any value.
 const expected: Record<
   string,
   { fields: string[]; required: string[]; types: Record<string, string> }
@@ -134,19 +134,7 @@ for (const [id, contract] of Object.entries(expected)) {
     if (operation?.contract !== 'schema') {
       throw new Error('Expected schema operation')
     }
-    const exported = z.toJSONSchema(operation.input, { io: 'input', unrepresentable: 'throw' })
-    const arrayCompatible = [
-      'filesystem.readDirectory',
-      'filesystem.readFileText',
-      'filesystem.stat',
-    ].includes(id)
-    const schema = arrayCompatible ? exported.anyOf?.[0] : exported
-    if (!schema || typeof schema === 'boolean') {
-      throw new Error('Expected object schema')
-    }
-    if (arrayCompatible) {
-      expect(exported.anyOf?.[1]).toMatchObject({ type: 'array' })
-    }
+    const schema = z.toJSONSchema(operation.input, { io: 'input', unrepresentable: 'throw' })
     expect(schema.type).toBe('object')
     expect(Object.keys(schema.properties ?? {}).sort()).toEqual([...contract.fields].sort())
     expect([...(schema.required ?? [])].sort()).toEqual([...contract.required].sort())
@@ -160,15 +148,25 @@ for (const [id, contract] of Object.entries(expected)) {
     }
   })
 }
-for (const id of ['endpoint.list', 'system.ping', 'system.capabilities']) {
-  it(id + ' intentionally accepts arbitrary legacy payloads', () => {
-    const operation = getControlSurfaceOperation(id)
-    if (operation?.contract !== 'schema') {
-      throw new Error('Expected schema operation')
-    }
-    for (const payload of [undefined, null, false, 42, 'text', [], {}]) {
-      expect(operation.input.safeParse(payload).success).toBe(true)
-      expect(operation.normalize(payload)).toEqual(payload ?? null)
-    }
+it.each([
+  'endpoint.list',
+  'endpoint.overview.list',
+  'filesystem.mutationCapabilities',
+  'plugin.list',
+  'project.list',
+  'pty.debugCrashHost',
+  'pty.listProfiles',
+  'session.list',
+  'system.capabilities',
+  'system.homeDirectory',
+  'system.ping',
+  'worker.maintenance.status',
+])('%s takes any payload, as callers have always sent it', id => {
+  const operation = getControlSurfaceOperation(id)!
+  for (const payload of [undefined, null, false, 42, NaN, 'text', [], {}, { extra: true }]) {
+    expect(operation.input.safeParse(payload).success).toBe(true)
+  }
+  expect(z.toJSONSchema(operation.input, { io: 'input', unrepresentable: 'throw' })).toMatchObject({
+    description: expect.stringMatching(/^Takes no input/),
   })
-}
+})

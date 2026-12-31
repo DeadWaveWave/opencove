@@ -12,6 +12,7 @@ function restartFixture(options: {
   rebinds?: boolean
 }) {
   const f = identityFixture()
+  f.values['node.list'] = { nodes: [agent] }
   let reloaded = false
   const original = f.io.fetch
   f.io.fetch = async (url, init) => {

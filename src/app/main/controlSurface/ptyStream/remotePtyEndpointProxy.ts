@@ -128,7 +128,10 @@ export class RemotePtyEndpointProxy {
         this.socketHandshakeResolve = null
         this.socketHandshakeReject = null
       },
-      onError: ({ sessionId, message }) => {
+      onError: ({ sessionId, code, message }) => {
+        if (sessionId && code === 'session.not_found') {
+          this.overflowRecovery.handleSessionNotFound(sessionId)
+        }
         if (sessionId && this.geometryCommitAckSupported !== true) {
           this.geometryAcks.rejectSession(sessionId, new Error(message))
           return
@@ -213,15 +216,17 @@ export class RemotePtyEndpointProxy {
     if (this.socket === socket) {
       this.closeSocket()
     }
+    this.scheduleReconnect()
+  }
+
+  private scheduleReconnect(): void {
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer)
-    }
-
-    if (this.disposed || this.presentationRecoveryStopping || this.attachedSessions.size === 0) {
       this.reconnectTimer = null
+    }
+    if (this.disposed || this.presentationRecoveryStopping || this.attachedSessions.size === 0) {
       return
     }
-
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null
       void this.ensureSocket().catch(() => undefined)
@@ -333,6 +338,11 @@ export class RemotePtyEndpointProxy {
       return await this.socketReadyPromise
     }
 
+    if (this.socket) {
+      // It is closing already. What it attached, the next connection has to attach again.
+      this.closeSocket()
+    }
+
     const attempt = this.socketAttempts.begin()
     const readyPromise = this.connectSocket(attempt)
     this.socketReadyPromise = readyPromise
@@ -343,6 +353,8 @@ export class RemotePtyEndpointProxy {
       if (this.socketReadyPromise === readyPromise && this.socketAttempts.isCurrent(attempt)) {
         this.closeSocket()
       }
+      // Without an address there was no socket, whose close would have asked for the next attempt.
+      this.scheduleReconnect()
       throw error
     } finally {
       if (this.socketReadyPromise === readyPromise) {
@@ -374,10 +386,10 @@ export class RemotePtyEndpointProxy {
           return
         }
 
-        const state =
-          this.attachedSessions.get(remoteSessionId) ??
-          createRemotePtyEndpointAttachedSessionState()
-        this.attachedSessions.set(remoteSessionId, state)
+        const state = this.attachedSessions.get(remoteSessionId)
+        if (!state) {
+          return
+        }
 
         trySendRemotePtyWs(ws, {
           type: 'attach',
@@ -392,6 +404,11 @@ export class RemotePtyEndpointProxy {
   /** Sequence already applied by the downstream consumer for this Remote Hub session. */
   public getReplayCursor(remoteSessionId: string): number | null {
     return this.attachedSessions.get(remoteSessionId)?.lastSeq ?? null
+  }
+
+  /** Whether output of this session is missing here that the remote Worker can no longer send. */
+  public isOutputIncomplete(remoteSessionId: string): boolean {
+    return this.attachedSessions.get(remoteSessionId)?.outputIncomplete === true
   }
 
   public async findSession(

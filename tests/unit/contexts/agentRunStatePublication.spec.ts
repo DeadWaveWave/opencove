@@ -46,11 +46,8 @@ it.each([false, true])(
       ).toEqual(finishB ? ['t1', 't2'] : ['t1'])
       expect(await pending).toMatchObject({ turnId: 't1', outcome: 'completed' })
       expect(
-        await endedSelectedTurn(
-          a.snapshot,
-          't1',
-          payload => f.query('agent.finalMessage', payload),
-          a,
+        await endedSelectedTurn(a.snapshot, 't1', payload =>
+          f.query('agent.finalMessage', payload),
         ),
       ).toMatchObject({ outcome: 'completed' })
     } finally {
@@ -59,28 +56,16 @@ it.each([false, true])(
     }
   },
 )
-it('does not use B outcome from an explicitly mismatched snapshot to classify A', async () => {
+it('does not use B outcome from a snapshot that moved on to classify A', async () => {
   const f = registryWaitFixture()
   f.observe('working', 'start')
   f.observe('idle', 'completed')
   f.observe('working', 'start')
   f.observe('idle', 'failed')
   const snapshot = f.registry.get({ nodeId: 'n' })!
-  const event: AgentRunEvent = {
-    type: 'agent.turn_completed',
-    epoch: 'e',
-    seq: 10,
-    snapshot,
-    endedTurn: { id: 't1', startedAt: 101, start: 'observed' },
-  }
   try {
     expect(
-      await endedSelectedTurn(
-        snapshot,
-        't1',
-        payload => f.query('agent.finalMessage', payload),
-        event,
-      ),
+      await endedSelectedTurn(snapshot, 't1', payload => f.query('agent.finalMessage', payload)),
     ).toMatchObject({ outcome: 'completed' })
   } finally {
     f.registry.dispose()

@@ -75,7 +75,7 @@ test('collapses all window kinds without remounting editors or resizing a live P
     const sessionId = original.sessionId!
     await window.evaluate(
       async ({ id, command }) => {
-        await window.opencoveApi.pty.write({ sessionId: id, data: `${command}\r` })
+        await globalThis.window.opencoveApi.pty.write({ sessionId: id, data: `${command}\r` })
       },
       {
         id: sessionId,
@@ -92,14 +92,17 @@ test('collapses all window kinds without remounting editors or resizing a live P
       .poll(() =>
         window.evaluate(
           async id =>
-            (await window.opencoveApi.pty.presentationSnapshot({ sessionId: id })).serializedScreen,
+            (await globalThis.window.opencoveApi.pty.presentationSnapshot({ sessionId: id }))
+              .serializedScreen,
           sessionId,
         ),
       )
       .toContain('COLLAPSED_SESSION_CONTINUES')
     expect(
       await window.evaluate(async id => {
-        const snapshot = await window.opencoveApi.pty.presentationSnapshot({ sessionId: id })
+        const snapshot = await globalThis.window.opencoveApi.pty.presentationSnapshot({
+          sessionId: id,
+        })
         return { cols: snapshot.cols, rows: snapshot.rows }
       }, sessionId),
     ).toEqual(original.size)
@@ -169,6 +172,35 @@ test('collapses all window kinds without remounting editors or resizing a live P
     await expect(
       window.locator(`[data-id="${MATERIAL_TERMINAL}"] .terminal-node__terminal`),
     ).toBeVisible()
+
+    // #982: a finished task moves behind the other cards on the next press, and the undo still
+    // goes back to the layout from before the first one.
+    const roleCard = window.getByTestId('collapsed-node-pixel-material-role')
+    const roleNode = window.locator('[data-id="pixel-material-role"]')
+    const arrangeReview = window.getByTestId('workspace-space-collapse-arrange-pixel-review-space')
+    await roleCard.getByTestId('node-expand').click()
+    await expect.poll(() => roleNode.evaluate(element => element.clientWidth)).toBe(420)
+    const beforeReview = await readNodePositions()
+    // By keyboard: the action bar can lie over the corner of the Space the button is in.
+    await arrangeReview.press('Enter')
+    await expect(roleCard).toBeVisible()
+    const arrangedOnce = await readNodePositions()
+    await window.evaluate(async () => {
+      await globalThis.window.opencoveApi.controlSurface.invoke({
+        kind: 'command',
+        id: 'node.update',
+        payload: { kind: 'task', nodeId: 'pixel-material-task', data: { status: 'done' } },
+      })
+    })
+    await expect
+      .poll(async () => {
+        await arrangeReview.press('Enter')
+        return await readNodePositions()
+      })
+      .not.toEqual(arrangedOnce)
+    await window.getByTestId('workspace-space-menu-pixel-review-space').click()
+    await window.getByTestId('workspace-space-undo-arrange-pixel-review-space').click()
+    await expect.poll(readNodePositions).toEqual(beforeReview)
 
     await openPixelAppearance(window)
     await selectCoveOption(window, 'settings-ui-theme', 'light')

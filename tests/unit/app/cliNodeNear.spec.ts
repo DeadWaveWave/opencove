@@ -3,6 +3,7 @@ import { expect, it } from 'vitest'
 import { run } from '../../../src/app/cli/core/run'
 import { identityFixture, who } from './cliIdentity.helpers'
 import { nodeCreateOperation } from '../../../src/shared/contracts/controlSurface/operations/domains/node'
+import { validateOperationInput } from '../../support/validateOperationInput'
 
 function fixture(inside = true) {
   const f = identityFixture(inside)
@@ -116,13 +117,13 @@ it.each([
   { nodeId: 'n', target: 'other' },
   { nodeId: 'n', target: 'root-canvas', extra: 1 },
 ])('rejects malformed near API shape %j', near => {
-  expect(() => nodeCreateOperation.legacyNormalize!({ kind: 'note', near })).toThrow()
+  expect(() => validateOperationInput(nodeCreateOperation, { kind: 'note', near })).toThrow()
 })
 it.each([{ x: 1 }, { y: 2 }, { x: null }, { x: 1, y: 2 }])(
   'rejects API near/frame conflicts %j',
   frame => {
     expect(() =>
-      nodeCreateOperation.legacyNormalize!({
+      validateOperationInput(nodeCreateOperation, {
         kind: 'note',
         near: { nodeId: 'n', target: 'reference-container' },
         frame,
@@ -132,7 +133,7 @@ it.each([{ x: 1 }, { y: 2 }, { x: null }, { x: 1, y: 2 }])(
 )
 it('normalizes reference intent', () => {
   expect(
-    nodeCreateOperation.legacyNormalize!({
+    validateOperationInput(nodeCreateOperation, {
       kind: 'note',
       near: { nodeId: ' n ', target: 'root-canvas' },
     }),
@@ -179,7 +180,7 @@ it.each([{}, { width: 520 }, { height: 420 }, { width: 520, height: 420 }])(
     ).toBe(0)
     expect(f.requests.find(r => r.id === 'node.create')!.payload.frame).toEqual(frame)
     expect(
-      nodeCreateOperation.legacyNormalize!({
+      validateOperationInput(nodeCreateOperation, {
         kind: 'terminal',
         near: { nodeId: who.nodeId, target: 'reference-container' },
         frame,

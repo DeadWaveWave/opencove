@@ -14,7 +14,7 @@ const templatePath = resolve(
   '.github/pull_request_template.md',
 )
 
-const NO_PARTNERS = 'None: this change leaves no co-change partner untouched.'
+const NO_PARTNERS = 'None: this change leaves no strong co-change partner untouched.'
 
 function buildSmallPrBody(
   summary = 'Fixes the CI gap for PR template validation.',
@@ -96,6 +96,9 @@ ${coChange}
 `
 }
 
+const withoutLargeChangeSection = (body: string) =>
+  body.replace(/^## 🏗️ Large Change Spec[\s\S]*?(?=^## )/m, '')
+
 describe('PR template validator', () => {
   it('keeps the validator contract aligned with the repository PR template', () => {
     const templateMarkdown = readFileSync(templatePath, 'utf8')
@@ -125,6 +128,31 @@ describe('PR template validator', () => {
     )
   })
 
+  // 13 pull requests in 2026-12 were red for a section that says "Required if Large Change".
+  it('does not ask a Small Change for the Large Change section', () => {
+    const body = withoutLargeChangeSection(buildSmallPrBody())
+
+    expect(body).not.toContain('Large Change Spec')
+    expect(validatePullRequestBody(body)).toEqual([])
+  })
+
+  it('requires the Large Change section, and each part of it, when Large Change is selected', () => {
+    expect(validatePullRequestBody(withoutLargeChangeSection(buildLargePrBody()))).toEqual([
+      'Pull request description is missing required section: ## 🏗️ Large Change Spec (Required if "Large Change" is checked)',
+      'Large Change Spec requires content for **1. Context & Business Logic**.',
+      'Large Change Spec requires content for **2. State Ownership & Invariants**.',
+      'Large Change Spec requires content for **3. Verification Plan & Regression Layer**.',
+    ])
+  })
+
+  it('still wants the section in the repository template', () => {
+    const template = readFileSync(templatePath, 'utf8')
+
+    expect(validateTemplateStructure(withoutLargeChangeSection(template))).toContain(
+      'Template is missing required heading: ## 🏗️ Large Change Spec (Required if "Large Change" is checked)',
+    )
+  })
+
   it('requires all Large Change spec subsections when Large Change is selected', () => {
     const body = buildLargePrBody().replace(
       'Hydration should reuse the durable session snapshot instead of the transient renderer cache.',
@@ -151,11 +179,11 @@ describe('PR template validator', () => {
 
   describe('co-change partners', () => {
     const missingPartners = [
-      { file: 'src/a.ts', partner: 'src/b.ts', together: 8, fileChanges: 9, confidence: 0.889 },
-      { file: 'src/a.ts', partner: 'docs/c.md', together: 5, fileChanges: 9, confidence: 0.556 },
+      { file: 'src/a.ts', partner: 'src/b.ts', together: 18, fileChanges: 19, confidence: 0.947 },
+      { file: 'src/a.ts', partner: 'docs/c.md', together: 15, fileChanges: 19, confidence: 0.789 },
     ]
     const section = (reasonB: string, reasonC: string) =>
-      `- \`src/b.ts\` (with \`src/a.ts\`, 8/9): ${reasonB}\n- \`docs/c.md\` (with \`src/a.ts\`, 5/9): ${reasonC}`
+      `- \`src/b.ts\` (with \`src/a.ts\`, 18/19): ${reasonB}\n- \`docs/c.md\` (with \`src/a.ts\`, 15/19): ${reasonC}`
 
     it('passes when every partner is named with a reason', () => {
       const body = buildSmallPrBody('Summary.', section('generated from a.ts', 'not affected'))
@@ -175,6 +203,11 @@ describe('PR template validator', () => {
         'Co-change partner `docs/c.md` has no reason.',
         'Co-change partner `src/b.ts` has no reason.',
       ])
+    })
+
+    it('asks for no reason for a weak pair, which `pnpm impact` still lists', () => {
+      const weak = [{ ...missingPartners[0], together: 9, fileChanges: 9, confidence: 1 }]
+      expect(validatePullRequestBody(buildSmallPrBody(), { missingPartners: weak })).toEqual([])
     })
 
     it('passes with no partners as long as the section says so', () => {
@@ -251,11 +284,11 @@ describe('PR template validator', () => {
 
     it('fails a commented-out co-change section like a missing one', () => {
       const partners = [
-        { partner: 'a.ts', file: 'b.ts', together: 5, fileChanges: 6, confidence: 0.8 },
+        { partner: 'a.ts', file: 'b.ts', together: 15, fileChanges: 16, confidence: 0.938 },
       ]
       const body = buildSmallPrBody().replace(
         /## 🔗 Co-change partners left untouched[\s\S]*?---\n/,
-        '<!--\n## 🔗 Co-change partners left untouched\n\n- `a.ts` (with `b.ts`, 5/6): because\n-->\n---\n',
+        '<!--\n## 🔗 Co-change partners left untouched\n\n- `a.ts` (with `b.ts`, 15/16): because\n-->\n---\n',
       )
       const errors = validatePullRequestBody(body, { missingPartners: partners })
       expect(errors).toEqual([

@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Terminal, type ILink, type ILinkProvider } from '@xterm/xterm'
 import { UrlLinkProvider } from '../../src/contexts/workspace/presentation/renderer/components/terminalNode/linkProviders/url-link-provider'

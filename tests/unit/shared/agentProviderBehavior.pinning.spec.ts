@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AGENT_PROVIDER_IDS } from '../../../src/shared/contracts/dto'
+import { AGENT_PROVIDER_IDS } from '../../../src/shared/contracts/dto/agent'
 import { normalizeProvider } from '../../../src/shared/contracts/normalizeAgentProvider'
 import { isAgentProvider } from '../../../src/shared/sync/persistedStateValidationPrimitives'
 import {

@@ -11,7 +11,8 @@
 - `architecture/PERSISTENCE.md`：SQLite、拓扑文件和迁移规则。
 - `architecture/RECOVERY_MODEL.md`：恢复语义、状态所有权与不变量。
 - `architecture/WORKSPACE_CAPABILITY_ARCHITECTURE.md`：当前 Project / Space / Endpoint / Mount / Session 能力链路。
-- `architecture/CANVAS_STATE_HISTORY.md`：画布状态规则的历史、切片与历史棘轮数值（规则本身在 `DEVELOPMENT.md`）。
+- `architecture/CANVAS_STATE_RULES.md`：画布与应用壳状态的 owner、写入口、订阅者和守卫；改动相关代码前必读。
+- `architecture/CANVAS_STATE_HISTORY.md`：上述规则的历史、切片与历史棘轮数值。
 
 ## CLI
 
@@ -62,7 +63,7 @@
 
 - `development/DEBUGGING.md`：调试工作流。
 - `development/REFERENCE_RESEARCH_METHOD.md`：外部参考调研方法。
-- `development/CI_AND_E2E_NOTES.md`：CI 与 E2E 的背景、实测数据与分片分配规则细节。
+- `development/CI_AND_E2E_NOTES.md`：CI 运行规则，以及 CI 与 E2E 的背景和实测数据。
 
 ## Recovery
 

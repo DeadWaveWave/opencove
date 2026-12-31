@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Terminal } from '@xterm/xterm'
 import { createMountedXtermSession } from '../../../src/contexts/workspace/presentation/renderer/components/terminalNode/xtermSession'

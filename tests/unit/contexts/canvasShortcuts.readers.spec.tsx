@@ -201,7 +201,8 @@ describe('the shortcut actions', () => {
       navigateNodeRight: () => press('ArrowRight', { altKey: true }),
       navigateSpaceRight: () => press('ArrowRight', { altKey: true, shiftKey: true }),
       cycleIdleForward: () => press('BracketRight', { shiftKey: true }),
-      closeSelected: () => act(() => listener('close-selected-node')),
+      closeSelected: () =>
+        act(() => listener({ type: 'close-node', target: { kind: 'canvas-focus' } })),
     }
   }
 

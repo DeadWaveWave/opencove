@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest'
 import type { Node } from '@xyflow/react'
 import type {
@@ -14,6 +15,7 @@ import { isPersistedNode } from '@shared/sync/persistedNodeValidation'
 import { isNodeEquivalent } from '@app/renderer/shell/hooks/workerSync/mergeWorkspaceStateForSync.equality'
 import { toShellWorkspaceStateForSync } from '@app/renderer/shell/hooks/workerSync/mergeWorkspaceStateForSync'
 import { requiresRuntimeHydration } from '@app/renderer/shell/hooks/useHydrateAppState.helpers'
+import { resolveRootCanvasDirectory } from '@contexts/space/application/rootCanvasDirectory'
 import { applyDirectoryExpectationForDrop } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useSpaceOwnership.helpers'
 
 function folderNode(folder: Partial<FolderNodeData> = {}): Node<TerminalNodeData> {
@@ -197,7 +199,11 @@ describe('folder node durable browser state', () => {
         nodeIds: [],
         rect: null,
       },
-      workspacePath: '/local/repo',
+      rootDirectory: resolveRootCanvasDirectory({
+        projectId: 'workspace-1',
+        workspacePath: '/local/repo',
+        mounts: null,
+      }),
       updateNodes: updater => {
         nodes = updater(nodes)
       },

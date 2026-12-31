@@ -17,7 +17,7 @@ import type {
   BrowserProfileScopeInput,
   WebsiteWindowDownloadEvent,
   WebsiteWindowFindResultEvent,
-  WebsiteWindowPermissionRequestEvent,
+  WebsiteWindowPermissionPrompt,
   WebsiteWindowSessionMode,
 } from '@shared/contracts/dto'
 import {
@@ -41,7 +41,8 @@ export interface WebsiteNodeBrowserToolsProps {
   findResult: WebsiteWindowFindResultEvent | null
   findRequestId: number
   downloads: WebsiteWindowDownloadEvent[]
-  permissionRequests: WebsiteWindowPermissionRequestEvent[]
+  /** The open questions of the page as main reports them, the oldest first. */
+  permissionPrompts: WebsiteWindowPermissionPrompt[]
   onNavigate: (url: string) => void
   onInteractionStart?: () => void
   /** Navigation and the address field, at the start of the toolbar row. */
@@ -82,7 +83,7 @@ export function WebsiteNodeBrowserTools({
   findResult,
   findRequestId,
   downloads,
-  permissionRequests,
+  permissionPrompts,
   onNavigate,
   onInteractionStart,
   leading,
@@ -102,7 +103,6 @@ export function WebsiteNodeBrowserTools({
   const [findQuery, setFindQuery] = useState('')
   const findInputRef = useRef<HTMLInputElement | null>(null)
   const [rememberPermission, setRememberPermission] = useState(true)
-  const [dismissedPermissionIds, setDismissedPermissionIds] = useState<Set<string>>(() => new Set())
 
   const loadPanel = useCallback(
     async (panel: BrowserPanel) => {
@@ -242,21 +242,19 @@ export function WebsiteNodeBrowserTools({
   }, [findOpen])
 
   const respondPermission = useCallback(
-    (requestId: string, decision: 'allow' | 'deny') => {
+    (promptId: string, decision: 'allow' | 'deny') => {
       if (!browserApi) {
         return
       }
 
-      setDismissedPermissionIds(previous => new Set(previous).add(requestId))
       void browserApi
-        .respondPermission({ requestId, decision, remember: rememberPermission })
+        .respondPermission({ promptId, decision, remember: rememberPermission })
         .catch(() => undefined)
     },
     [browserApi, rememberPermission],
   )
 
-  const pendingPermission =
-    permissionRequests.find(item => !dismissedPermissionIds.has(item.requestId)) ?? null
+  const permissionPrompt = permissionPrompts[0] ?? null
   const visibleDownloads = useMemo(
     () => mergeBrowserDownloadRecords(downloadRecords, downloads),
     [downloadRecords, downloads],
@@ -408,11 +406,16 @@ export function WebsiteNodeBrowserTools({
         />
       ) : null}
 
-      {pendingPermission ? (
-        <div className="website-node__permission nodrag" role="dialog" aria-modal="false">
+      {permissionPrompt ? (
+        <div
+          key={permissionPrompt.promptId}
+          className="website-node__permission nodrag"
+          role="dialog"
+          aria-modal="false"
+        >
           <div className="website-node__permission-title">{t('websiteNode.permissionRequest')}</div>
           <div className="website-node__permission-detail">
-            {pendingPermission.origin} · {pendingPermission.permission}
+            {permissionPrompt.origin} · {permissionPrompt.permission}
           </div>
           <Checkbox
             className="website-node__permission-remember"
@@ -425,14 +428,14 @@ export function WebsiteNodeBrowserTools({
             <button
               type="button"
               className="website-node__panel-action"
-              onClick={() => respondPermission(pendingPermission.requestId, 'deny')}
+              onClick={() => respondPermission(permissionPrompt.promptId, 'deny')}
             >
               {t('websiteNode.denyPermission')}
             </button>
             <button
               type="button"
               className="website-node__panel-action website-node__panel-action--primary"
-              onClick={() => respondPermission(pendingPermission.requestId, 'allow')}
+              onClick={() => respondPermission(permissionPrompt.promptId, 'allow')}
             >
               {t('websiteNode.allowPermission')}
             </button>

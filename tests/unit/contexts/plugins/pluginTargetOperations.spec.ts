@@ -4,6 +4,7 @@ import {
   PluginTargetOperations,
   type PluginOperationPort,
 } from '../../../../src/contexts/plugins/application/PluginTargetOperations'
+import { createAppError } from '../../../../src/shared/errors/appError'
 import type { PluginResolvedTarget } from '../../../../src/contexts/plugins/domain/pluginHostTypes'
 const target: PluginResolvedTarget = {
   projectId: 'p',
@@ -75,6 +76,22 @@ describe('target job lifecycle', () => {
       error: expect.stringContaining('did not confirm'),
     })
     await f.owner.retire('a')
+  })
+  it.each([
+    [createAppError('terminal.spawn_failed'), 'terminal.spawn_failed'],
+    [new Error('Plugin target changed before dispatch; resolve it again.'), null],
+  ])('keeps the code of a failed start beside its message: %s', async (error, errorCode) => {
+    const f = fixture()
+    f.port.spawn = vi.fn(async () => await Promise.reject(error))
+    const op = f.owner.start(f.authority, target, 'tool', [], 30_000)
+    expect(op).toMatchObject({ error: null, errorCode: null })
+    await vi.advanceTimersByTimeAsync(1)
+    expect(f.owner.get('a', op.operationId)).toMatchObject({
+      status: 'failed',
+      error: error.message,
+      errorCode,
+    })
+    expect(vi.getTimerCount()).toBe(0)
   })
   it('kills late spawns after the view is closed without reactivating a retired job', async () => {
     const f = fixture()

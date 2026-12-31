@@ -1,4 +1,4 @@
-import { NumberInput } from '@app/renderer/components/ui/NumberInput'
+import { BoundedNumberInput } from '@app/renderer/components/ui/BoundedNumberInput'
 import { SettingRow } from '@app/renderer/components/ui/SettingRow'
 import { useTranslation } from '@app/renderer/i18n'
 import {
@@ -50,13 +50,13 @@ export function TerminalAppearanceSection(props: TerminalAppearanceSectionProps)
             label={t('settingsPanel.general.terminalFontSize')}
             description={t('settingsPanel.appearance.terminalFontSizeHelp')}
             control={
-              <NumberInput
+              <BoundedNumberInput
                 id="settings-terminal-font-size"
                 data-testid="settings-terminal-font-size"
                 min={MIN_TERMINAL_FONT_SIZE}
                 max={MAX_TERMINAL_FONT_SIZE}
                 value={props.terminalFontSize}
-                onChange={event => props.onChangeTerminalFontSize(Number(event.target.value))}
+                onCommit={props.onChangeTerminalFontSize}
                 unit={t('common.pixelUnit')}
               />
             }

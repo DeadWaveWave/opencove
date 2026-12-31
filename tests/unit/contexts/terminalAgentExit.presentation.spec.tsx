@@ -1,7 +1,7 @@
 import React from 'react'
 import { fireEvent, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { AGENT_PROVIDER_IDS } from '../../../src/shared/contracts/dto'
+import { AGENT_PROVIDER_IDS } from '../../../src/shared/contracts/dto/agent'
 import { WorkspaceCanvasTerminalNodeType } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/nodeTypes.terminal'
 import type { TerminalNodeData } from '../../../src/contexts/workspace/presentation/renderer/types'
 import { buildSidebarAgentItems } from '../../../src/app/renderer/shell/utils/sidebarAgents'

@@ -53,7 +53,7 @@ interface TaskNodeProps {
     startedAt: string | null
   } | null
   agentSessions: TaskAgentSessionRecord[]
-  currentDirectory: string
+  currentDirectory: string | null
   position: Point
   width: number
   height: number

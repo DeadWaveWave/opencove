@@ -13,14 +13,21 @@ terminal-focused canvas-shortcut preference.
 | Linux | Ctrl+W | No new mapping; preserve existing exit commands |
 
 Close never closes the host BrowserWindow or quits the application, including an empty
-canvas, no target node, a disabled canvas, or an unavailable renderer. Actual DOM focus
-inside a node of the active canvas takes priority, including terminal and editor input
-without canvas selection or with a stale selection elsewhere. Without node focus, a
-single selected node is the target; multiple selected nodes require the user to focus
-the window to close. Selection array order does not imply focus. Focus outside the
-active canvas never identifies a node in that canvas, and hidden nodes cannot close.
-Bulk deletion remains a separate command with its existing confirmation semantics.
-Document nodes use their existing save-before-close and conflict handling.
+canvas, no target node, a disabled canvas, or an unavailable renderer.
+
+A shortcut pressed in the page of a website window closes that website window, whatever
+the canvas has focused or selected, and the keyboard returns to the canvas. Contents that
+are neither the canvas nor a website page, such as DevTools, consume the shortcut and
+close nothing.
+
+Pressed in the canvas, actual DOM focus inside a node of the active canvas takes
+priority, including terminal and editor input without canvas selection or with a stale
+selection elsewhere. Without node focus, a single selected node is the target; multiple
+selected nodes require the user to focus the window to close. Selection array order does
+not imply focus. Focus outside the active canvas never identifies a node in that canvas,
+and hidden nodes cannot close. Bulk deletion remains a separate command with its existing
+confirmation semantics. Document nodes use their existing save-before-close and conflict
+handling.
 
 On macOS the first Cmd+Q displays a localized warning. Autorepeat never confirms quitting.
 The second non-repeat keydown within 1.5 seconds confirms quitting. Electron's macOS
@@ -35,6 +42,7 @@ XON and other existing consumers.
 | State | Owner | Write entry | Restart source |
 | --- | --- | --- | --- |
 | Quit confirmation | Main window input policy | Keyboard input and lifecycle cancellation | None; transient |
+| Contents that had the keyboard | Main | `before-input-event` source | None; transient |
 | Selected nodes and focused target | Workspace Renderer | Existing selection and DOM focus | Existing workspace/view state |
 | Close in flight | Workspace Renderer shortcut subscription | Existing node close operation | None; transient |
 | Warning | App shell Renderer | Validated Main event | None; derived UI |
@@ -43,11 +51,15 @@ XON and other existing consumers.
 1. A close shortcut cannot become host-window close or application quit.
 2. Unconfirmed keyboard quit cannot begin persistence/Worker shutdown; confirmation
    enters the existing quit coordinator exactly once.
-3. Node closure uses the focused or selected target and existing node/document owners. No selection
-   snapshot, quit confirmation or additional durable truth is mirrored into Main.
+3. Every close event names its target: `canvas-focus` for the canvas, or the node whose
+   website page received the key. A key pressed in a page can only close that page's own window.
+4. Node closure uses that target and existing node/document owners. No selection snapshot, quit
+   confirmation or additional durable truth is mirrored into Main.
 
 Main consumes `before-input-event` before page events and native menu accelerators,
-then sends a fixed semantic event through Preload. Preload validates the event union,
+then sends a fixed semantic event through Preload. A website page is a native view, so the
+canvas DOM cannot see that it took the keyboard: `document.activeElement` still names the
+window used before it. Only Main can tell the sources apart. Preload validates the event union,
 exposes only subscription/unsubscription and never exposes a renderer-callable quit API.
 Each host owns its policy and cancels its timer/listeners on disposal. Async node-close
 requests suppress duplicates and only publish failures while their subscription is live.
@@ -64,6 +76,8 @@ Chrome's Windows shortcut differs from macOS; Ctrl+Q is intentionally not genera
 - [Electron before-input-event](https://www.electronjs.org/docs/latest/api/web-contents#event-before-input-event)
 
 Regression coverage: `applicationShortcutPolicy.spec.ts`, `applicationShortcuts.spec.ts`,
-`closeSelectedNodeShortcut.spec.tsx`, and `application-shortcuts.mac/windows.spec.ts`.
+`applicationShortcutEvent.spec.ts`, `closeSelectedNodeShortcut.spec.tsx`,
+`websiteWindowManager.keyboard.spec.ts`, `application-shortcuts.mac/windows.spec.ts`, and the
+close-shortcut journey in `workspace-canvas.website-window.spec.ts` (every platform).
 The platform E2E files run on their corresponding CI runners. Policy tests exercise
 macOS, Windows and Linux modifier semantics on every host.

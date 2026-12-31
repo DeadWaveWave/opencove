@@ -3,28 +3,16 @@ import { randomUUID } from 'node:crypto'
 import type {
   BrowserDownloadState,
   BrowserProfileScopeInput,
-  RespondBrowserPermissionInput,
   WebsiteWindowEventPayload,
 } from '../../../shared/contracts/dto'
 import type { BrowserProfileStore } from '../../../contexts/browser/infrastructure/main/BrowserProfileStore'
 import type { WebsiteWindowRuntime } from './websiteWindowRuntime'
-import { resolveWebsiteWindowRuntimeWebContents } from './websiteWindowNavigationOps'
+import { findWebsiteWindowRuntimeByContents } from './websiteWindowNavigationOps'
 
 export type BrowserProfileStoreResolver = () => Promise<BrowserProfileStore>
 
-interface PendingPermissionRequest {
-  nodeId: string
-  origin: string
-  permission: string
-  sessionMode: WebsiteWindowRuntime['sessionMode']
-  profileId: string | null
-  callback: (granted: boolean) => void
-  timer: ReturnType<typeof setTimeout>
-}
-
 export class WebsiteWindowBrowserIntegration {
   private downloadItemById = new Map<string, DownloadItem>()
-  private pendingPermissionById = new Map<string, PendingPermissionRequest>()
 
   public constructor(
     private readonly options: {
@@ -36,11 +24,6 @@ export class WebsiteWindowBrowserIntegration {
 
   public dispose(): void {
     this.downloadItemById.clear()
-    for (const pending of this.pendingPermissionById.values()) {
-      clearTimeout(pending.timer)
-      pending.callback(false)
-    }
-    this.pendingPermissionById.clear()
   }
 
   public cancelDownload(downloadId: string): void {
@@ -50,49 +33,6 @@ export class WebsiteWindowBrowserIntegration {
     }
 
     this.downloadItemById.get(normalized)?.cancel()
-  }
-
-  public respondPermissionRequest(response: RespondBrowserPermissionInput): void {
-    const requestId = response.requestId.trim()
-    const pending = this.pendingPermissionById.get(requestId)
-    if (!pending) {
-      return
-    }
-
-    this.pendingPermissionById.delete(requestId)
-    clearTimeout(pending.timer)
-    const granted = response.decision === 'allow'
-    if (response.remember === true && this.options.getBrowserProfileStore) {
-      void this.options
-        .getBrowserProfileStore()
-        .then(store => {
-          store.setPermissionDecision(
-            { sessionMode: pending.sessionMode, profileId: pending.profileId },
-            pending.origin,
-            pending.permission,
-            granted ? 'allow' : 'deny',
-          )
-        })
-        .catch(() => undefined)
-    }
-    pending.callback(granted)
-  }
-
-  public cancelPermissionRequestsForNode(nodeId: string): void {
-    const normalizedNodeId = nodeId.trim()
-    if (normalizedNodeId.length === 0) {
-      return
-    }
-
-    for (const [requestId, pending] of this.pendingPermissionById) {
-      if (pending.nodeId !== normalizedNodeId) {
-        continue
-      }
-
-      this.pendingPermissionById.delete(requestId)
-      clearTimeout(pending.timer)
-      pending.callback(false)
-    }
   }
 
   public recordHistoryVisit(runtime: WebsiteWindowRuntime): void {
@@ -124,71 +64,8 @@ export class WebsiteWindowBrowserIntegration {
     return false
   }
 
-  public handlePermissionRequest(
-    contents: WebContents,
-    permission: string,
-    origin: string,
-    callback: (granted: boolean) => void,
-  ): void {
-    const runtime = this.findRuntimeByContents(contents)
-    if (!runtime) {
-      callback(false)
-      return
-    }
-
-    const normalizedOrigin = normalizePermissionOrigin(origin || runtime.url || '')
-    if (!normalizedOrigin || !this.options.getBrowserProfileStore) {
-      callback(false)
-      return
-    }
-
-    void this.options
-      .getBrowserProfileStore()
-      .then(store => {
-        const decision = store.getPermissionDecision(
-          { sessionMode: runtime.sessionMode, profileId: runtime.profileId },
-          normalizedOrigin,
-          permission,
-        )
-        if (decision) {
-          callback(decision === 'allow')
-          return
-        }
-
-        const requestId = randomUUID()
-        const timer = setTimeout(() => {
-          const pending = this.pendingPermissionById.get(requestId)
-          if (!pending) {
-            return
-          }
-
-          this.pendingPermissionById.delete(requestId)
-          pending.callback(false)
-        }, 30_000)
-        this.pendingPermissionById.set(requestId, {
-          nodeId: runtime.nodeId,
-          origin: normalizedOrigin,
-          permission,
-          sessionMode: runtime.sessionMode,
-          profileId: runtime.profileId,
-          callback,
-          timer,
-        })
-        this.options.emit({
-          type: 'permission-request',
-          nodeId: runtime.nodeId,
-          requestId,
-          origin: normalizedOrigin,
-          permission,
-        })
-      })
-      .catch(() => {
-        callback(false)
-      })
-  }
-
   public handleDownload(contents: WebContents, item: DownloadItem): void {
-    const runtime = this.findRuntimeByContents(contents)
+    const runtime = findWebsiteWindowRuntimeByContents(this.options.getRuntimes(), contents)
     const downloadId = randomUUID()
     const url = item.getURL()
     const filename = item.getFilename()
@@ -269,28 +146,5 @@ export class WebsiteWindowBrowserIntegration {
         })
       })
       .catch(() => undefined)
-  }
-
-  private findRuntimeByContents(contents: WebContents | null): WebsiteWindowRuntime | null {
-    if (!contents) {
-      return null
-    }
-
-    for (const runtime of this.options.getRuntimes()) {
-      const candidate = resolveWebsiteWindowRuntimeWebContents(runtime)
-      if (candidate === contents) {
-        return runtime
-      }
-    }
-
-    return null
-  }
-}
-
-function normalizePermissionOrigin(value: string): string {
-  try {
-    return new URL(value).origin
-  } catch {
-    return value.trim()
   }
 }

@@ -94,19 +94,14 @@
 }
 
 .website-node__panel {
-  position: absolute;
-  top: 72px;
-  right: 10px;
-  width: min(360px, calc(100% - 20px));
-  max-height: min(360px, calc(100% - 92px));
-  z-index: 5;
+  /* Above the page, never over it: a live page is a native view and covers any DOM. */
+  flex: 0 0 auto;
+  max-height: min(360px, 60%);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid var(--cove-border-subtle);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--cove-node-surface) 94%, transparent);
-  box-shadow: 0 16px 36px var(--cove-shadow-color-elevated);
+  border-bottom: 1px solid var(--cove-node-header-border);
+  background: color-mix(in srgb, var(--cove-node-header-surface) 78%, var(--cove-node-surface));
 }
 
 .website-node__panel-header {
@@ -189,19 +184,15 @@
 }
 
 .website-node__permission {
-  position: absolute;
-  left: 12px;
-  bottom: 12px;
-  z-index: 6;
-  width: min(360px, calc(100% - 24px));
+  /* A bar above the page, for the same reason as the panel. */
+  flex: 0 0 auto;
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px;
-  border: 1px solid var(--cove-border-subtle);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--cove-node-surface) 95%, transparent);
-  box-shadow: 0 16px 36px var(--cove-shadow-color-elevated);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--cove-node-header-border);
+  background: color-mix(in srgb, var(--cove-node-header-surface) 78%, var(--cove-node-surface));
 }
 
 .website-node__permission-title {
@@ -217,10 +208,15 @@
   font-size: var(--cove-font-size-caption);
 }
 
+.website-node__permission-detail {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .website-node__permission-actions {
   display: flex;
-  justify-content: flex-end;
   gap: 6px;
+  margin-left: auto;
 }
 
 .website-node__native-placeholder {

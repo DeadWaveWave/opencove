@@ -41,8 +41,9 @@ function isResumeIdValue(value: unknown): boolean {
   return value === null || value === undefined || typeof value === 'string'
 }
 
+/** The bytes of a file are one value, not a record with one field per byte. */
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value)
+  return !!value && typeof value === 'object' && !Array.isArray(value) && !ArrayBuffer.isView(value)
 }
 
 /** Only results that (somewhere below) hold a resume id are copied. */

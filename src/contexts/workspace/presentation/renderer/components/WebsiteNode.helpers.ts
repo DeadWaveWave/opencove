@@ -40,64 +40,18 @@ function resolveViewportBounds(element: Element | null): WebsiteWindowBounds | n
   }
 }
 
+/**
+ * The canvas area a website page may cover. `.workspace-main` is its own grid cell, so its rect
+ * already ends where the header and the sidebar begin in every shell layout.
+ */
 export function resolveWebsiteWorkspaceBounds(
   element: HTMLDivElement | null,
 ): WebsiteWindowBounds | null {
-  const workspaceMain = document.querySelector('.workspace-main')
-  const clipElement =
-    workspaceMain instanceof HTMLElement ? workspaceMain : element?.closest('.workspace-main')
-  let clipRect =
-    clipElement instanceof HTMLElement
-      ? clipElement.getBoundingClientRect()
-      : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight }
-
-  const appHeader = document.querySelector('.app-header')
-  if (appHeader instanceof HTMLElement) {
-    const headerRect = appHeader.getBoundingClientRect()
-    const bottom = clipRect.top + clipRect.height
-    const headerBottom = headerRect.top + headerRect.height
-    if (Number.isFinite(headerBottom) && headerBottom > clipRect.top) {
-      clipRect = {
-        ...clipRect,
-        top: headerBottom,
-        height: bottom - headerBottom,
-      }
-    }
-  }
-
-  const workspaceSidebar = document.querySelector('.workspace-sidebar')
-  if (workspaceSidebar instanceof HTMLElement) {
-    const sidebarRect = workspaceSidebar.getBoundingClientRect()
-    const right = clipRect.left + clipRect.width
-    const sidebarRight = sidebarRect.left + sidebarRect.width
-    if (Number.isFinite(sidebarRight) && sidebarRight > clipRect.left) {
-      clipRect = {
-        ...clipRect,
-        left: sidebarRight,
-        width: right - sidebarRight,
-      }
-    }
-  }
-
-  if (
-    !Number.isFinite(clipRect.left) ||
-    !Number.isFinite(clipRect.top) ||
-    !Number.isFinite(clipRect.width) ||
-    !Number.isFinite(clipRect.height)
-  ) {
-    return null
-  }
-
-  if (clipRect.width <= 0 || clipRect.height <= 0) {
-    return null
-  }
-
-  return {
-    x: clipRect.left,
-    y: clipRect.top,
-    width: clipRect.width,
-    height: clipRect.height,
-  }
+  const workspaceMain =
+    element?.closest('.workspace-main') ?? document.querySelector('.workspace-main')
+  return workspaceMain
+    ? resolveViewportBounds(workspaceMain)
+    : { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight }
 }
 
 function intersectBounds(
@@ -219,8 +173,26 @@ export function resolveViewportState(
   }
 }
 
+/**
+ * The page with the place that an open list or question takes above it. That place comes and goes
+ * while the window stays where it is, so it must not count as a move of the page.
+ */
+function resolvePageAreaBounds(element: HTMLDivElement | null): WebsiteWindowBounds | null {
+  const page = resolveViewportBounds(element)
+  const toolbar = resolveViewportBounds(
+    element?.closest('.website-node__surface')?.querySelector('.website-node__browser-tools') ??
+      null,
+  )
+  if (!page || !toolbar) {
+    return page
+  }
+  const top = toolbar.y + toolbar.height
+  return { ...page, y: top, height: page.y + page.height - top }
+}
+
+/** How far the page lies from the middle of the canvas: 0 in the middle, 1 at the edge. */
 export function resolveViewportFocusRatio(element: HTMLDivElement | null): number | null {
-  const viewportBounds = resolveViewportBounds(element)
+  const viewportBounds = resolvePageAreaBounds(element)
   if (!viewportBounds) {
     return null
   }

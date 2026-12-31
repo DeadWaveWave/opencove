@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readTerminalFitBox } from '../../e2e/terminal-binding-recovery.helpers'
 

@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from 'vitest'
 import type { Page } from '@playwright/test'
 import * as diagnostics from '../../e2e/managedClaudeContinuityDiagnostics'

@@ -2,8 +2,10 @@ import type { ReactElement } from 'react'
 import { useStore, type Node } from '@xyflow/react'
 import { TaskNode } from '../TaskNode'
 import { resolveTaskExecutionContext } from '@contexts/session/application/resolveTaskExecutionContext'
+import type { RootCanvasDirectory } from '@contexts/space/application'
 import type { TerminalNodeData } from '../../types'
 import { useCanvasDocument } from '../../store/canvasStoreContext'
+import { useRootCanvasDirectory } from '../../store/useProjectMountsStore'
 import type { WorkspaceDocument } from '../../store/workspaceDocument'
 import type { LabelColor } from '@shared/types/labelColor'
 import { resolveAgentDisplayTitle } from '../../utils/agentTitle'
@@ -12,16 +14,18 @@ import { useCanvasNodeCommands } from './nodeTypes.context'
 function resolveTaskWorkingDirectory(
   spaces: WorkspaceDocument['spaces'],
   taskNodeId: string,
-  workspacePath: string,
-): string {
-  return resolveTaskExecutionContext({ spaces, taskNodeId, workspacePath }).workingDirectory
+  rootDirectory: RootCanvasDirectory | null,
+): string | null {
+  return (
+    resolveTaskExecutionContext({ spaces, taskNodeId, rootDirectory })?.workingDirectory ?? null
+  )
 }
 
 const selectTaskWorkingDirectory = (
   document: WorkspaceDocument,
   taskNodeId: string,
-  workspacePath: string,
-) => resolveTaskWorkingDirectory(document.spaces, taskNodeId, workspacePath)
+  rootDirectory: RootCanvasDirectory | null,
+) => resolveTaskWorkingDirectory(document.spaces, taskNodeId, rootDirectory)
 
 export function WorkspaceCanvasTaskNodeType({
   data,
@@ -36,7 +40,8 @@ export function WorkspaceCanvasTaskNodeType({
 }): ReactElement | null {
   // The directory this window resolves to, subscribed: a Space write that moves it renders the
   // window, and one that leaves it alone does not.
-  const currentDirectory = useCanvasDocument(selectTaskWorkingDirectory, id, workspacePath)
+  const rootDirectory = useRootCanvasDirectory(workspacePath)
+  const currentDirectory = useCanvasDocument(selectTaskWorkingDirectory, id, rootDirectory)
   const commands = useCanvasNodeCommands()
   const windowCommands = commands.window
   const taskCommands = commands.task

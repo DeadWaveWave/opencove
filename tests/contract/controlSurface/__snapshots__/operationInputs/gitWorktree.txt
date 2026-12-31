@@ -1,0 +1,257 @@
+gitWorktree.create
+  {branchMode:{kind:"new",name:"feature/test",startPoint:"main"},repoPath:"/tmp/repo",worktreesRoot:"/tmp/worktrees"}
+  = {branchMode:{kind:"new",name:"feature/test",startPoint:"main"},repoPath:"/tmp/repo",worktreesRoot:"/tmp/worktrees"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (root) | extra field | own __proto__ -> same
+    repoPath | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    worktreesRoot | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    branchMode | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    branchMode | extra field | own __proto__ -> same
+    branchMode.kind | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    branchMode.name | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    branchMode.name | "-flag" -> branchMode: {kind:"new",name:"-flag",startPoint:"main"}
+    branchMode.name | " hello " -> branchMode: {kind:"new",name:"hello",startPoint:"main"}
+    branchMode.name | long -> branchMode: {kind:"new",name:"xxxxxxxxxxxxxxxxxxxxxx… 100038 chars, sha256 bb34873f96b8
+    branchMode.startPoint | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    branchMode.startPoint | "-flag" -> branchMode: {kind:"new",name:"feature/test",startPoint:"-flag"}
+    branchMode.startPoint | " hello " -> branchMode: {kind:"new",name:"feature/test",startPoint:"hello"}
+    branchMode.startPoint | long -> branchMode: {kind:"new",name:"feature/test",startPoi… 100046 chars, sha256 5e81cb84eec2
+    (also) | existing branch -> {branchMode:{kind:"existing",name:"main"},repoPath:"/tmp/repo",worktreesRoot:"/tmp/worktrees"}
+
+gitWorktree.createInMount
+  {branchMode:{kind:"new",name:"feature/test",startPoint:"main"},mountId:"mount-1",worktreesRootUri:"file:///tmp/repo/worktrees"}
+  = {branchMode:{kind:"new",name:"feature/test",startPoint:"main"},mountId:"mount-1",worktreesRootUri:"file:///tmp/repo/worktrees"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (root) | extra field | own __proto__ -> same
+    mountId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    mountId | "-flag" -> mountId: "-flag"
+    mountId | " hello " -> mountId: "hello"
+    mountId | long -> mountId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    worktreesRootUri | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
+    worktreesRootUri | " file:///tmp/a " -> worktreesRootUri: "file:///tmp/a"
+    worktreesRootUri | "file:relative" -> worktreesRootUri: "file:relative"
+    worktreesRootUri | "FILE:///tmp/a" -> worktreesRootUri: "FILE:///tmp/a"
+    worktreesRootUri | "file://host/a" -> worktreesRootUri: "file://host/a"
+    worktreesRootUri | "file:///a%ZZ" -> worktreesRootUri: "file:///a%ZZ"
+    branchMode | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    branchMode | extra field | own __proto__ -> same
+    branchMode.kind | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    branchMode.name | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    branchMode.name | "-flag" -> branchMode: {kind:"new",name:"-flag",startPoint:"main"}
+    branchMode.name | " hello " -> branchMode: {kind:"new",name:"hello",startPoint:"main"}
+    branchMode.name | long -> branchMode: {kind:"new",name:"xxxxxxxxxxxxxxxxxxxxxx… 100038 chars, sha256 bb34873f96b8
+    branchMode.startPoint | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    branchMode.startPoint | "-flag" -> branchMode: {kind:"new",name:"feature/test",startPoint:"-flag"}
+    branchMode.startPoint | " hello " -> branchMode: {kind:"new",name:"feature/test",startPoint:"hello"}
+    branchMode.startPoint | long -> branchMode: {kind:"new",name:"feature/test",startPoi… 100046 chars, sha256 5e81cb84eec2
+    (also) | existing branch -> {branchMode:{kind:"existing",name:"feature-a"},mountId:"mount-1",worktreesRootUri:"file:///repo/.opencove/worktrees"}
+
+gitWorktree.getDefaultBranch
+  {repoPath:"/tmp/repo"}
+  = {repoPath:"/tmp/repo"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (root) | extra field | own __proto__ -> same
+    repoPath | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+
+gitWorktree.getDefaultBranchInMount
+  {mountId:"mount-1"}
+  = {mountId:"mount-1"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (root) | extra field | own __proto__ -> same
+    mountId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    mountId | "-flag" -> mountId: "-flag"
+    mountId | " hello " -> mountId: "hello"
+    mountId | long -> mountId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+
+gitWorktree.graph
+  {limit:50,repoPath:"/tmp/repo"}
+  = {limit:50,repoPath:"/tmp/repo"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (root) | extra field | own __proto__ -> same
+    repoPath | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    repoPath | "-flag" -> repoPath: "-flag"
+    repoPath | " hello " -> repoPath: "hello"
+    repoPath | long -> repoPath: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    limit | missing | undefined | null | false | true | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> limit: undefined
+    limit | 0 -> limit: 0
+    limit | -1 -> limit: -1
+    limit | 1.5 -> limit: 1.5
+    limit | 1e300 -> limit: 1e+300
+    limit | NaN -> limit: NaN
+    limit | 1e400 -> limit: Infinity
+
+gitWorktree.graphInMount
+  {limit:50,mountId:"mount-1",uri:"file:///tmp/repo/a.txt"}
+  = {limit:50,mountId:"mount-1",uri:"file:///tmp/repo/a.txt"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (root) | extra field | own __proto__ -> same
+    mountId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    mountId | "-flag" -> mountId: "-flag"
+    mountId | " hello " -> mountId: "hello"
+    mountId | long -> mountId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    uri | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
+    uri | " file:///tmp/a " -> uri: "file:///tmp/a"
+    uri | "file:relative" -> uri: "file:relative"
+    uri | "FILE:///tmp/a" -> uri: "FILE:///tmp/a"
+    uri | "file://host/a" -> uri: "file://host/a"
+    uri | "file:///a%ZZ" -> uri: "file:///a%ZZ"
+    limit | missing | undefined | null | false | true | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> limit: undefined
+    limit | 0 -> limit: 0
+    limit | -1 -> limit: -1
+    limit | 1.5 -> limit: 1.5
+    limit | 1e300 -> limit: 1e+300
+    limit | NaN -> limit: NaN
+    limit | 1e400 -> limit: Infinity
+
+gitWorktree.listBranches
+  {repoPath:"/tmp/repo"}
+  = {repoPath:"/tmp/repo"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (root) | extra field | own __proto__ -> same
+    repoPath | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+
+gitWorktree.listBranchesInMount
+  {mountId:"mount-1"}
+  = {mountId:"mount-1"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (root) | extra field | own __proto__ -> same
+    mountId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    mountId | "-flag" -> mountId: "-flag"
+    mountId | " hello " -> mountId: "hello"
+    mountId | long -> mountId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+
+gitWorktree.listWorktrees
+  {repoPath:"/tmp/repo"}
+  = {repoPath:"/tmp/repo"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (root) | extra field | own __proto__ -> same
+    repoPath | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+
+gitWorktree.listWorktreesInMount
+  {mountId:"mount-1"}
+  = {mountId:"mount-1"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (root) | extra field | own __proto__ -> same
+    mountId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    mountId | "-flag" -> mountId: "-flag"
+    mountId | " hello " -> mountId: "hello"
+    mountId | long -> mountId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+
+gitWorktree.remove
+  {deleteBranch:true,force:false,repoPath:"/tmp/repo",worktreePath:"/tmp/worktrees/feature"}
+  = {deleteBranch:true,force:false,repoPath:"/tmp/repo",worktreePath:"/tmp/worktrees/feature"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (root) | extra field | own __proto__ -> same
+    repoPath | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    worktreePath | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    force | missing | undefined | null | false | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> same
+    force | true -> force: true
+    deleteBranch | missing | undefined | null | false | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> deleteBranch: false
+    deleteBranch | true -> same
+
+gitWorktree.removeInMount
+  {deleteBranch:true,force:false,mountId:"mount-1",worktreeUri:"file:///tmp/repo/worktrees/feature"}
+  = {deleteBranch:true,force:false,mountId:"mount-1",worktreeUri:"file:///tmp/repo/worktrees/feature"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (root) | extra field | own __proto__ -> same
+    mountId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    mountId | "-flag" -> mountId: "-flag"
+    mountId | " hello " -> mountId: "hello"
+    mountId | long -> mountId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    worktreeUri | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
+    worktreeUri | " file:///tmp/a " -> worktreeUri: "file:///tmp/a"
+    worktreeUri | "file:relative" -> worktreeUri: "file:relative"
+    worktreeUri | "FILE:///tmp/a" -> worktreeUri: "FILE:///tmp/a"
+    worktreeUri | "file://host/a" -> worktreeUri: "file://host/a"
+    worktreeUri | "file:///a%ZZ" -> worktreeUri: "file:///a%ZZ"
+    force | missing | undefined | null | false | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> same
+    force | true -> force: true
+    deleteBranch | missing | undefined | null | false | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> deleteBranch: false
+    deleteBranch | true -> same
+
+gitWorktree.renameBranch
+  {currentName:"feature/old",nextName:"feature/new",repoPath:"/tmp/repo",worktreePath:"/tmp/worktrees/feature"}
+  = {currentName:"feature/old",nextName:"feature/new",repoPath:"/tmp/repo",worktreePath:"/tmp/worktrees/feature"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (root) | extra field | own __proto__ -> same
+    repoPath | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    worktreePath | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    currentName | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> currentName: ""
+    currentName | "-flag" -> currentName: "-flag"
+    currentName | " hello " -> currentName: "hello"
+    currentName | long -> currentName: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    nextName | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> nextName: ""
+    nextName | "-flag" -> nextName: "-flag"
+    nextName | " hello " -> nextName: "hello"
+    nextName | long -> nextName: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+
+gitWorktree.renameBranchInMount
+  {currentName:"feature/old",mountId:"mount-1",nextName:"feature/new",worktreeUri:"file:///tmp/repo/worktrees/feature"}
+  = {currentName:"feature/old",mountId:"mount-1",nextName:"feature/new",worktreeUri:"file:///tmp/repo/worktrees/feature"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (root) | extra field | own __proto__ -> same
+    mountId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    mountId | "-flag" -> mountId: "-flag"
+    mountId | " hello " -> mountId: "hello"
+    mountId | long -> mountId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    worktreeUri | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
+    worktreeUri | " file:///tmp/a " -> worktreeUri: "file:///tmp/a"
+    worktreeUri | "file:relative" -> worktreeUri: "file:relative"
+    worktreeUri | "FILE:///tmp/a" -> worktreeUri: "FILE:///tmp/a"
+    worktreeUri | "file://host/a" -> worktreeUri: "file://host/a"
+    worktreeUri | "file:///a%ZZ" -> worktreeUri: "file:///a%ZZ"
+    currentName | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    currentName | "-flag" -> currentName: "-flag"
+    currentName | " hello " -> currentName: "hello"
+    currentName | long -> currentName: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    nextName | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    nextName | "-flag" -> nextName: "-flag"
+    nextName | " hello " -> nextName: "hello"
+    nextName | long -> nextName: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+
+gitWorktree.statusSummary
+  {repoPath:"/tmp/repo"}
+  = {repoPath:"/tmp/repo"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (root) | extra field | own __proto__ -> same
+    repoPath | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+
+gitWorktree.statusSummaryInMount
+  {mountId:"mount-1",uri:"file:///tmp/repo/a.txt"}
+  = {mountId:"mount-1",uri:"file:///tmp/repo/a.txt"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (root) | extra field | own __proto__ -> same
+    mountId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    mountId | "-flag" -> mountId: "-flag"
+    mountId | " hello " -> mountId: "hello"
+    mountId | long -> mountId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    uri | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
+    uri | " file:///tmp/a " -> uri: "file:///tmp/a"
+    uri | "file:relative" -> uri: "file:relative"
+    uri | "FILE:///tmp/a" -> uri: "FILE:///tmp/a"
+    uri | "file://host/a" -> uri: "file://host/a"
+    uri | "file:///a%ZZ" -> uri: "file:///a%ZZ"
+
+gitWorktree.suggestNames
+  {cwd:"/tmp/repo",model:"",provider:"codex",spaceName:"Feature",spaceNotes:"Implement feature",tasks:[{requirement:"Add coverage",title:"Task"}]}
+  = {cwd:"/tmp/repo",model:null,provider:"codex",spaceName:"Feature",spaceNotes:"Implement feature",tasks:[{requirement:"Add coverage",title:"Task"}]}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (root) | extra field | own __proto__ -> same
+    provider | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "opencode" | "gemini" | "pi" | "kimi" | " codex " | "unknown" -> refused: common.invalid_input
+    provider | "claude-code" -> provider: "claude-code"
+    cwd | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    spaceName | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    spaceName | "-flag" -> spaceName: "-flag"
+    spaceName | " hello " -> spaceName: "hello"
+    spaceName | long -> spaceName: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    spaceNotes | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> spaceNotes: null
+    spaceNotes | "-flag" -> spaceNotes: "-flag"
+    spaceNotes | " hello " -> spaceNotes: "hello"
+    spaceNotes | long -> spaceNotes: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    model | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> same
+    model | "-flag" -> model: "-flag"
+    model | " hello " -> model: "hello"
+    model | long -> model: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    tasks | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> tasks: []
+    tasks.0 | null | 0 | "" | " " | " hello " | {} -> tasks: []
+    (also) | ignored task fields -> {cwd:"/tmp/repo",model:null,provider:"codex",spaceName:"Feature",spaceNotes:null,tasks:[{requirement:"",title:"keep"}]}

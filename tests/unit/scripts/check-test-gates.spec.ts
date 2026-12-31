@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { runTestGatesCheck } from '../../../scripts/check-test-gates.mjs'
 import {
+  evaluateTestGates,
   isTestGateSourcePath,
   platformSuffixOf,
   scanTestSource,
@@ -496,11 +497,41 @@ describe('check-test-gates: unconditional-skip ratchet', () => {
 })
 
 describe('check-test-gates: this repository', () => {
+  // It parses every spec of the repository: 2.6 s in a full local run, 6.5 and 9.2 s measured while
+  // seven agents shared the four cores.
   it('has no hard-rule finding and matches its baseline', () => {
     const result = spawnSync(process.execPath, [SCRIPT], { encoding: 'utf8' })
     expect(result.stderr).toBe('')
     expect(result.status).toBe(0)
     expect(result.stdout).toContain('focused tests 0')
+  }, 30_000)
+})
+
+describe('check-test-gates: renderer-bound-text', () => {
+  const ROWS = "await expect(page.locator('.xterm-rows')).toContainText('done')\n"
+  const findings = (path: string, content: string) =>
+    evaluateTestGates([{ path, content }]).findings.map(({ line, rule }) => ({ line, rule }))
+
+  it('refuses the rows of a terminal in an E2E file that never asks which renderer draws them', () => {
+    expect(findings('tests/e2e/foo.spec.ts', `\n${ROWS}`)).toEqual([
+      { line: 2, rule: 'renderer-bound-text' },
+    ])
+    expect(findings('tests/e2e/foo.helpers.ts', 'const s = `${node} .xterm-rows > div`')).toEqual([
+      { line: 1, rule: 'renderer-bound-text' },
+    ])
+  })
+
+  it.each([
+    "expect(surface).toHaveAttribute('data-cove-terminal-renderer', 'dom')\n",
+    "if (surface.dataset.coveTerminalRenderer !== 'dom') throw new Error('not DOM')\n",
+  ])('accepts them behind %s', check => {
+    expect(findings('tests/e2e/foo.spec.ts', check + ROWS)).toEqual([])
+  })
+
+  it('leaves comments and suites without the Electron app alone', () => {
+    expect(findings('tests/e2e/foo.spec.ts', '// .xterm-rows\n')).toEqual([])
+    expect(findings('tests/unit/foo.spec.ts', ROWS)).toEqual([])
+    expect(findings('tests/e2e-web-canvas/foo.spec.ts', ROWS)).toEqual([])
   })
 })
 

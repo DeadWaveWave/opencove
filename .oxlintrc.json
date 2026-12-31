@@ -17,8 +17,40 @@
       "error",
       { "ts-expect-error": true, "ts-ignore": true, "ts-nocheck": true, "ts-check": false }
     ],
+    "typescript/no-misused-spread": ["error", { "allow": ["string"] }],
+    "typescript/no-floating-promises": [
+      "error",
+      {
+        // React Flow answers its camera calls with a promise that only reports the end of the
+        // animation and never rejects.
+        "allowForKnownSafeCalls": [
+          { "from": "package", "package": "@xyflow/react", "name": "FitView" },
+          { "from": "package", "package": "@xyflow/system", "name": ["SetViewport", "SetCenter"] }
+        ]
+      }
+    ],
     "react/react-in-jsx-scope": "off",
-    "no-await-in-loop": "off"
+    "no-await-in-loop": "off",
+    // `pnpm lint` runs with --type-aware, which also turns on every type-aware rule of the
+    // categories above. These have findings that nobody has judged yet: adopt them one by one.
+    "typescript/await-thenable": "off",
+    "typescript/consistent-return": "off",
+    "typescript/no-base-to-string": "off",
+    "typescript/no-duplicate-type-constituents": "off",
+    "typescript/no-meaningless-void-operator": "off",
+    "typescript/no-redundant-type-constituents": "off",
+    "typescript/no-unnecessary-boolean-literal-compare": "off",
+    "typescript/no-unnecessary-template-expression": "off",
+    "typescript/no-unnecessary-type-arguments": "off",
+    "typescript/no-unnecessary-type-assertion": "off",
+    "typescript/no-unnecessary-type-conversion": "off",
+    "typescript/no-unnecessary-type-parameters": "off",
+    "typescript/no-unsafe-enum-comparison": "off",
+    "typescript/no-unsafe-type-assertion": "off",
+    "typescript/no-useless-default-assignment": "off",
+    "typescript/require-array-sort-compare": "off",
+    "typescript/restrict-template-expressions": "off",
+    "typescript/unbound-method": "off"
   },
   "overrides": [
     {
@@ -31,6 +63,8 @@
     {
       "files": ["tests/**", "**/*.spec.ts", "**/*.spec.tsx"],
       "rules": {
+        // Tests have findings that nobody has judged yet.
+        "typescript/no-floating-promises": "off",
         "typescript/ban-ts-comment": [
           "error",
           {

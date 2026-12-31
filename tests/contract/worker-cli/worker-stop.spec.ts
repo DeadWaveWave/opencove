@@ -59,7 +59,6 @@ test('a managed runtime does not run worker.shutdown for the owner bearer and ke
   const worker = await startRemoteWorker({
     deploymentId: 'deployment-1',
     hostname: '127.0.0.1',
-    port: 0,
     token,
     userDataDir: path.join(root, 'profile'),
     homeDir: path.join(root, 'home'),

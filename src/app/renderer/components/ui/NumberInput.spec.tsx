@@ -10,7 +10,7 @@ describe('NumberInput', () => {
       <SettingRow
         label="Interface font size"
         description="Text size across the app."
-        control={<NumberInput value={13} min={11} max={18} unit="px" onChange={onChange} />}
+        control={<NumberInput value="13" min={11} max={18} unit="px" onChange={onChange} />}
       />,
     )
 
@@ -24,7 +24,7 @@ describe('NumberInput', () => {
   })
 
   it('renders a bare field without a unit', () => {
-    render(<NumberInput aria-label="Zoom" value={1} onChange={vi.fn()} />)
+    render(<NumberInput aria-label="Zoom" value="1" onChange={vi.fn()} />)
     const input = screen.getByRole('spinbutton', { name: 'Zoom' })
     expect(input.getAttribute('aria-describedby')).toBeNull()
     expect(input.parentElement?.classList.contains('cove-number-input')).toBe(false)

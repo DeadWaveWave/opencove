@@ -2,7 +2,7 @@ import { createTestAgentLaunchArtifactRoot } from '../../support/agentLaunchArti
 import { assertProviderInitialPrompt } from '../../../src/contexts/agent/domain/providerInitialPromptPolicy'
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { AGENT_PROVIDER_IDS } from '../../../src/shared/contracts/dto'
+import { AGENT_PROVIDER_IDS } from '../../../src/shared/contracts/dto/agent'
 import { createBuiltinAgentProviderContributions } from '../../../src/contexts/agent/infrastructure/providers/catalog/BuiltinAgentProviderCatalog'
 import { createManagedAgentLaunchPlan } from '../../../src/contexts/agent/application/use-cases/createManagedAgentLaunchPlan'
 import { describeAgentLaunchCommand } from '../../../src/shared/diagnostics/agentLaunchRuntimeDiagnostics'

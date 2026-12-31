@@ -1,3 +1,4 @@
+import { COMPLETED_SPAWN_CLIENT_FEATURES } from '../../../../shared/contracts/controlSurface/clientFeatures'
 import { physicalSpawnLifecycle } from '../../../../shared/runtime/physicalSpawnLifecycle'
 import type {
   AgentSpawnAdmissionOwner,
@@ -226,6 +227,9 @@ export function createRuntimeDeps(
     spawnTerminal: async (resolved, data, geometry) => {
       const spawnContext = {
         ...ctx,
+        // The node keeps a session that has already ended: its command ran, so "not started,
+        // retry" would run it twice.
+        clientFeatures: { ...ctx.clientFeatures, ...COMPLETED_SPAWN_CLIENT_FEATURES },
         agentSpawnPermit: permit,
         spawnIdentity: resolved.canvasNodeId
           ? {

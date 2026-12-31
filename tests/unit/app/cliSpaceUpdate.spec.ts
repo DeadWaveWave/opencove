@@ -10,7 +10,6 @@ const value = {
   parentSpaceId: null,
   directoryPath: '/repo',
   rect: { x: 10, y: 20, width: 420, height: 300 },
-  movedNodeIds: [],
 }
 function fixture() {
   const f = identityFixture()
@@ -39,7 +38,6 @@ it('projects declared boundary fields and reports adjustments without member mov
     ...value,
     appliedFrame: value.rect,
     frameAdjusted: true,
-    movedNodeIds: [],
   }
   expect(
     await run(
@@ -51,7 +49,7 @@ it('projects declared boundary fields and reports adjustments without member mov
         '--frame',
         '{"width":1}',
         '--fields',
-        'id,appliedFrame.width,frameAdjusted,movedNodeIds',
+        'id,appliedFrame.width,frameAdjusted',
       ],
       f.io,
     ),
@@ -64,9 +62,14 @@ it('projects declared boundary fields and reports adjustments without member mov
     id: space.id,
     appliedFrame: { width: 420 },
     frameAdjusted: true,
-    movedNodeIds: [],
   })
   expect(errors.join('')).toContain('Notice: space frame adjusted; applied frame:')
+})
+it('offers no movedNodeIds field: a boundary update moves nothing', async () => {
+  const f = fixture()
+  const args = ['space', 'update', '--space', '@self', '--name', 'Review']
+  expect(await run([...args, '--fields', 'id,movedNodeIds'], f.io)).toBe(2)
+  expect(f.requests.some(r => r.id === 'space.update')).toBe(false)
 })
 it.each([
   ['--space', '@self'],

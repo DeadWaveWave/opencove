@@ -21,20 +21,28 @@ import {
   normalizeFilesystemStatInMount,
 } from '../filesystemMountReadHandlersNormalize'
 import { normalizeFilesystemWriteFileTextInMount } from '../filesystemMountWriteHandlersNormalize'
-import { defineLegacyOperation, defineOperation } from '../defineOperation'
+import { codeFrom, defineOperation } from '../defineOperation'
+import { noInput } from '../noInput'
 import * as z from 'zod'
 import { normalizeWriteFileTextPayload } from '../filesystemNormalize'
+export const filesystemCanonicalPathOperation = defineOperation({
+  input: z.object({
+    path: z.string().trim().min(1).describe('Absolute path of an approved directory'),
+  }),
+  normalize: (input): { path: string } => input,
+  errors: ['common.approved_path_required'],
+  id: 'filesystem.canonicalPath',
+  kind: 'query',
+  scope: 'read',
+  availability: 'always',
+  summary: 'Get the real path of an approved directory, with symlinks resolved',
+})
 export const filesystemCopyEntryOperation = defineOperation({
-  input: z.union([
-    z.object({
-      sourceUri: z.string().describe('Source file URI within approved roots'),
-      targetUri: z.string().describe('Destination file URI within approved roots'),
-    }),
-    z.array(z.unknown()),
-  ]),
+  input: z.object({
+    sourceUri: z.string().describe('Source file URI within approved roots'),
+    targetUri: z.string().describe('Destination file URI within approved roots'),
+  }),
   normalize: normalizeFilesystemCopyEntry,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeFilesystemCopyEntry,
   errors: ['filesystem.copy_entry_failed'],
   id: 'filesystem.copyEntry',
   kind: 'command',
@@ -51,9 +59,7 @@ export const filesystemCopyEntryInMountOperation = defineOperation({
     targetUri: z.string().describe('Destination file URI within approved roots'),
   }),
   normalize: normalizeFilesystemCopyEntryInMount,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeFilesystemCopyEntryInMount,
-  errors: ['filesystem.copy_entry_failed', 'worker.unavailable'],
+  errors: ['filesystem.copy_entry_failed', 'worker.unavailable', 'worker.request_timeout'],
   id: 'filesystem.copyEntryInMount',
   kind: 'command',
   scope: 'interact',
@@ -61,13 +67,8 @@ export const filesystemCopyEntryInMountOperation = defineOperation({
   summary: 'Copy a file or directory between URIs within one mount root',
 })
 export const filesystemCreateDirectoryOperation = defineOperation({
-  input: z.union([
-    z.object({ uri: z.string().describe('File URI within approved roots') }),
-    z.array(z.unknown()),
-  ]),
+  input: z.object({ uri: z.string().describe('File URI within approved roots') }),
   normalize: normalizeFilesystemCreateDirectory,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeFilesystemCreateDirectory,
   errors: ['filesystem.create_directory_failed'],
   id: 'filesystem.createDirectory',
   kind: 'command',
@@ -83,9 +84,7 @@ export const filesystemCreateDirectoryInMountOperation = defineOperation({
     uri: z.string().describe('File URI within approved roots'),
   }),
   normalize: normalizeFilesystemCreateDirectoryInMount,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeFilesystemCreateDirectoryInMount,
-  errors: ['filesystem.create_directory_failed', 'worker.unavailable'],
+  errors: ['filesystem.create_directory_failed', 'worker.unavailable', 'worker.request_timeout'],
   id: 'filesystem.createDirectoryInMount',
   kind: 'command',
   scope: 'interact',
@@ -93,22 +92,16 @@ export const filesystemCreateDirectoryInMountOperation = defineOperation({
   summary: 'Create a directory within a local or remote mount root',
 })
 export const filesystemDeleteEntryOperation = defineOperation({
-  input: z.union([
-    z.object({
-      uri: z.string().describe('File URI within approved roots'),
-      // @compat control-surface-legacy-validation
-      recursive: z
-        .boolean()
-        .optional()
-        .describe(
-          'Whether to delete directories recursively; omit to retain legacy deletion behavior',
-        ),
-    }),
-    z.array(z.unknown()),
-  ]),
+  input: z.object({
+    uri: z.string().describe('File URI within approved roots'),
+    recursive: z
+      .boolean()
+      .optional()
+      .describe(
+        'False deletes only an empty directory, true its contents too; omit to use the trash where there is one',
+      ),
+  }),
   normalize: normalizeFilesystemDeleteEntry,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeFilesystemDeleteEntry,
   errors: ['filesystem.delete_entry_failed'],
   id: 'filesystem.deleteEntry',
   kind: 'command',
@@ -122,18 +115,15 @@ export const filesystemDeleteEntryInMountOperation = defineOperation({
       .string()
       .describe('Mount identifier to resolve before accessing the repository or file'),
     uri: z.string().describe('File URI within approved roots'),
-    // @compat control-surface-legacy-validation
     recursive: z
       .boolean()
       .optional()
       .describe(
-        'Whether to delete directories recursively; omit to retain legacy deletion behavior',
+        'False deletes only an empty directory, true its contents too; omit to use the trash where there is one',
       ),
   }),
   normalize: normalizeFilesystemDeleteEntryInMount,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeFilesystemDeleteEntryInMount,
-  errors: ['filesystem.delete_entry_failed', 'worker.unavailable'],
+  errors: ['filesystem.delete_entry_failed', 'worker.unavailable', 'worker.request_timeout'],
   id: 'filesystem.deleteEntryInMount',
   kind: 'command',
   scope: 'interact',
@@ -141,16 +131,11 @@ export const filesystemDeleteEntryInMountOperation = defineOperation({
   summary: 'Delete a file or directory within a local or remote mount root',
 })
 export const filesystemMoveEntryOperation = defineOperation({
-  input: z.union([
-    z.object({
-      sourceUri: z.string().describe('Source file URI within approved roots'),
-      targetUri: z.string().describe('Destination file URI within approved roots'),
-    }),
-    z.array(z.unknown()),
-  ]),
+  input: z.object({
+    sourceUri: z.string().describe('Source file URI within approved roots'),
+    targetUri: z.string().describe('Destination file URI within approved roots'),
+  }),
   normalize: normalizeFilesystemMoveEntry,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeFilesystemMoveEntry,
   errors: ['filesystem.move_entry_failed'],
   id: 'filesystem.moveEntry',
   kind: 'command',
@@ -167,17 +152,17 @@ export const filesystemMoveEntryInMountOperation = defineOperation({
     targetUri: z.string().describe('Destination file URI within approved roots'),
   }),
   normalize: normalizeFilesystemMoveEntryInMount,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeFilesystemMoveEntryInMount,
-  errors: ['filesystem.move_entry_failed', 'worker.unavailable'],
+  errors: ['filesystem.move_entry_failed', 'worker.unavailable', 'worker.request_timeout'],
   id: 'filesystem.moveEntryInMount',
   kind: 'command',
   scope: 'interact',
   availability: 'always',
   summary: 'Move a file or directory between URIs within one mount root',
 })
-export const filesystemMutationCapabilitiesOperation = defineLegacyOperation({
-  compat: 'control-surface-legacy-validation',
+export const filesystemMutationCapabilitiesOperation = defineOperation({
+  input: noInput,
+  normalize: () => undefined,
+  errors: [],
   id: 'filesystem.mutationCapabilities',
   kind: 'query',
   scope: 'read',
@@ -185,18 +170,12 @@ export const filesystemMutationCapabilitiesOperation = defineLegacyOperation({
   summary: 'List supported file mutation options and protocol capabilities',
 })
 export const filesystemReadDirectoryOperation = defineOperation({
-  // @compat control-surface-legacy-validation
-  // Legacy isRecord accepts arrays with named uri/limit properties in-process.
-  input: z.union([
-    z.object({
-      uri: z.string(),
-      maxEntries: z.number().optional(),
-    }),
-    z.array(z.unknown()),
-  ]),
+  input: z.object({
+    uri: z.string(),
+    maxEntries: z.number().optional(),
+  }),
   normalize: normalizeFilesystemReadDirectory,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeFilesystemReadDirectory,
+  invalidInputCode: codeFrom(normalizeFilesystemReadDirectory, 'common.unexpected'),
   errors: ['filesystem.read_directory_failed'],
   id: 'filesystem.readDirectory',
   kind: 'query',
@@ -211,9 +190,8 @@ export const filesystemReadDirectoryInMountOperation = defineOperation({
     maxEntries: z.number().optional(),
   }),
   normalize: normalizeFilesystemReadDirectoryInMount,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeFilesystemReadDirectoryInMount,
-  errors: ['worker.unavailable', 'filesystem.read_directory_failed'],
+  invalidInputCode: codeFrom(normalizeFilesystemReadDirectoryInMount, 'common.unexpected'),
+  errors: ['worker.unavailable', 'worker.request_timeout', 'filesystem.read_directory_failed'],
   id: 'filesystem.readDirectoryInMount',
   kind: 'query',
   scope: 'read',
@@ -221,13 +199,8 @@ export const filesystemReadDirectoryInMountOperation = defineOperation({
   summary: 'List directory entries within a local or remote mount root',
 })
 export const filesystemReadFileBytesOperation = defineOperation({
-  input: z.union([
-    z.object({ uri: z.string().describe('File URI within approved roots') }),
-    z.array(z.unknown()),
-  ]),
+  input: z.object({ uri: z.string().describe('File URI within approved roots') }),
   normalize: normalizeFilesystemReadFileBytes,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeFilesystemReadFileBytes,
   errors: ['filesystem.read_file_bytes_failed'],
   id: 'filesystem.readFileBytes',
   kind: 'query',
@@ -243,9 +216,7 @@ export const filesystemReadFileBytesInMountOperation = defineOperation({
     uri: z.string().describe('File URI within approved roots'),
   }),
   normalize: normalizeFilesystemReadFileBytesInMount,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeFilesystemReadFileBytesInMount,
-  errors: ['filesystem.read_file_bytes_failed', 'worker.unavailable'],
+  errors: ['filesystem.read_file_bytes_failed', 'worker.unavailable', 'worker.request_timeout'],
   id: 'filesystem.readFileBytesInMount',
   kind: 'query',
   scope: 'read',
@@ -253,18 +224,12 @@ export const filesystemReadFileBytesInMountOperation = defineOperation({
   summary: 'Read binary file contents within a local or remote mount root',
 })
 export const filesystemReadFileTextOperation = defineOperation({
-  // @compat control-surface-legacy-validation
-  // Legacy isRecord accepts arrays with named uri/limit properties in-process.
-  input: z.union([
-    z.object({
-      uri: z.string(),
-      maxBytes: z.number().optional(),
-    }),
-    z.array(z.unknown()),
-  ]),
+  input: z.object({
+    uri: z.string(),
+    maxBytes: z.number().optional(),
+  }),
   normalize: normalizeFilesystemReadFileText,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeFilesystemReadFileText,
+  invalidInputCode: codeFrom(normalizeFilesystemReadFileText, 'common.unexpected'),
   errors: ['filesystem.read_file_text_failed'],
   id: 'filesystem.readFileText',
   kind: 'query',
@@ -279,9 +244,8 @@ export const filesystemReadFileTextInMountOperation = defineOperation({
     maxBytes: z.number().optional(),
   }),
   normalize: normalizeFilesystemReadFileTextInMount,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeFilesystemReadFileTextInMount,
-  errors: ['worker.unavailable', 'filesystem.read_file_text_failed'],
+  invalidInputCode: codeFrom(normalizeFilesystemReadFileTextInMount, 'common.unexpected'),
+  errors: ['worker.unavailable', 'worker.request_timeout', 'filesystem.read_file_text_failed'],
   id: 'filesystem.readFileTextInMount',
   kind: 'query',
   scope: 'read',
@@ -289,16 +253,11 @@ export const filesystemReadFileTextInMountOperation = defineOperation({
   summary: 'Read file text within a local or remote mount root',
 })
 export const filesystemRenameEntryOperation = defineOperation({
-  input: z.union([
-    z.object({
-      sourceUri: z.string().describe('Source file URI within approved roots'),
-      targetUri: z.string().describe('Destination file URI within approved roots'),
-    }),
-    z.array(z.unknown()),
-  ]),
+  input: z.object({
+    sourceUri: z.string().describe('Source file URI within approved roots'),
+    targetUri: z.string().describe('Destination file URI within approved roots'),
+  }),
   normalize: normalizeFilesystemRenameEntry,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeFilesystemRenameEntry,
   errors: ['filesystem.rename_entry_failed'],
   id: 'filesystem.renameEntry',
   kind: 'command',
@@ -315,9 +274,7 @@ export const filesystemRenameEntryInMountOperation = defineOperation({
     targetUri: z.string().describe('Destination file URI within approved roots'),
   }),
   normalize: normalizeFilesystemRenameEntryInMount,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeFilesystemRenameEntryInMount,
-  errors: ['filesystem.rename_entry_failed', 'worker.unavailable'],
+  errors: ['filesystem.rename_entry_failed', 'worker.unavailable', 'worker.request_timeout'],
   id: 'filesystem.renameEntryInMount',
   kind: 'command',
   scope: 'interact',
@@ -325,17 +282,10 @@ export const filesystemRenameEntryInMountOperation = defineOperation({
   summary: 'Rename a file or directory within a local or remote mount root',
 })
 export const filesystemStatOperation = defineOperation({
-  // @compat control-surface-legacy-validation
-  // Legacy isRecord accepts arrays with named uri/limit properties in-process.
-  input: z.union([
-    z.object({
-      uri: z.string(),
-    }),
-    z.array(z.unknown()),
-  ]),
+  input: z.object({
+    uri: z.string(),
+  }),
   normalize: normalizeFilesystemStat,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeFilesystemStat,
   errors: ['filesystem.stat_failed'],
   id: 'filesystem.stat',
   kind: 'query',
@@ -349,9 +299,7 @@ export const filesystemStatInMountOperation = defineOperation({
     mountId: z.string(),
   }),
   normalize: normalizeFilesystemStatInMount,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeFilesystemStatInMount,
-  errors: ['worker.unavailable', 'filesystem.stat_failed'],
+  errors: ['worker.unavailable', 'worker.request_timeout', 'filesystem.stat_failed'],
   id: 'filesystem.statInMount',
   kind: 'query',
   scope: 'read',
@@ -364,12 +312,11 @@ export const filesystemWriteFileTextOperation = defineOperation({
   scope: 'interact',
   availability: 'always',
   summary: 'Write text to a file URI',
-  // @compat control-surface-legacy-validation
-  input: z
-    .unknown()
-    .describe(
-      'Legacy file write payload: uri string, content string, optional overwrite boolean; normalized separately to preserve named array properties for in-process callers.',
-    ),
+  input: z.object({
+    uri: z.string().describe('File URI within approved roots'),
+    content: z.string().describe('Complete new file contents'),
+    overwrite: z.boolean().optional().describe('Whether an existing file may be replaced'),
+  }),
   normalize: normalizeWriteFileTextPayload,
   errors: ['filesystem.write_file_text_failed'],
 })
@@ -381,9 +328,7 @@ export const filesystemWriteFileTextInMountOperation = defineOperation({
     overwrite: z.boolean().optional(),
   }),
   normalize: normalizeFilesystemWriteFileTextInMount,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeFilesystemWriteFileTextInMount,
-  errors: ['worker.unavailable', 'filesystem.write_file_text_failed'],
+  errors: ['worker.unavailable', 'worker.request_timeout', 'filesystem.write_file_text_failed'],
   id: 'filesystem.writeFileTextInMount',
   kind: 'command',
   scope: 'interact',
@@ -391,6 +336,7 @@ export const filesystemWriteFileTextInMountOperation = defineOperation({
   summary: 'Write file text within a local or remote mount root',
 })
 export const filesystemOperations = [
+  filesystemCanonicalPathOperation,
   filesystemCopyEntryOperation,
   filesystemCopyEntryInMountOperation,
   filesystemCreateDirectoryOperation,

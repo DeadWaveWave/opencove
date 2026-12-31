@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 import { validatePullRequestBody, validateTemplateStructure } from './lib/pr-template-check.mjs'
 import { resolveBaseChanges } from './lib/impact/changes.mjs'
 import { findMissingPartners, loadIndex } from './lib/impact/cochange.mjs'
-import { formatPrSection } from './lib/impact/partner-section.mjs'
+import { formatPrSection, sectionPartners } from './lib/impact/partner-section.mjs'
 import { RATCHET_RISES_HEADING, formatRiseSection } from './lib/ratchet.mjs'
 import { WORKING_TREE, collectRatchetRises, resolveMergeBase } from './lib/ratchet-git.mjs'
 
@@ -144,7 +144,7 @@ process.stderr.write('PR description does not satisfy .github/pull_request_templ
 for (const error of validationErrors) {
   process.stderr.write(`- ${error}\n`)
 }
-if (missingPartners && missingPartners.length > 0) {
+if (missingPartners && sectionPartners(missingPartners).length > 0) {
   process.stderr.write(
     '\nPaste this section into the PR body and replace each <reason> with one line saying why the\n' +
       'partner needs no change here (or "should be extracted, follow-up #N"):\n\n' +

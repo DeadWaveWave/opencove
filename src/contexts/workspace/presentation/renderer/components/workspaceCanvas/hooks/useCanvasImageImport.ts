@@ -7,11 +7,8 @@ import {
 import type { Edge, Node, ReactFlowInstance } from '@xyflow/react'
 import type { StandardWindowSizeBucket } from '@contexts/settings/domain/agentSettings'
 import { useTranslation } from '@app/renderer/i18n'
-import {
-  CANVAS_IMAGE_MIME_TYPES,
-  MAX_CANVAS_IMAGE_BYTES,
-  type CanvasImageMimeType,
-} from '@shared/contracts/dto'
+import type { CanvasImageMimeType } from '@shared/contracts/dto'
+import { CANVAS_IMAGE_MIME_TYPES, MAX_CANVAS_IMAGE_BYTES } from '@shared/contracts/dto/workspace'
 import type { ImageNodeData, Point, TerminalNodeData } from '../../../types'
 import { resolveDefaultImageWindowSize } from '../constants'
 import type { NodeCreationPlacementOptions } from '../types'

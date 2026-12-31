@@ -6,6 +6,8 @@ import {
 } from '@contexts/space/application/updateSpaceDirectory'
 import type { TerminalNodeData, WorkspaceSpaceState } from '../../../types'
 import { useReadCanvasDocument } from '../../../store/canvasStoreContext'
+import { useReadRootCanvasDirectory } from '../../../store/useProjectMountsStore'
+import { expectDirectoryForNodes } from '../windowDirectory'
 import { useCanvasNodeWriter } from './useCanvasNodeWriter'
 
 type UpdateSpaceDirectoryOptions = {
@@ -34,60 +36,11 @@ function applyDirectoryUpdateToNodes(
     return prevNodes
   }
 
-  let hasChanged = false
-
-  const nextNodes = prevNodes.map(node => {
-    if (!result.targetNodeIds.has(node.id)) {
-      return node
-    }
-
-    if (node.data.kind === 'agent' && node.data.agent) {
-      if (node.data.agent.expectedDirectory === result.nextDirectoryPath) {
-        return node
-      }
-
-      hasChanged = true
-      return {
-        ...node,
-        data: {
-          ...node.data,
-          agent: {
-            ...node.data.agent,
-            expectedDirectory: result.nextDirectoryPath,
-          },
-        },
-      }
-    }
-
-    if (node.data.kind === 'terminal') {
-      const executionDirectory =
-        typeof node.data.executionDirectory === 'string' &&
-        node.data.executionDirectory.trim().length > 0
-          ? node.data.executionDirectory
-          : result.previousEffectiveDirectory
-
-      if (
-        node.data.executionDirectory === executionDirectory &&
-        node.data.expectedDirectory === result.nextDirectoryPath
-      ) {
-        return node
-      }
-
-      hasChanged = true
-      return {
-        ...node,
-        data: {
-          ...node.data,
-          executionDirectory,
-          expectedDirectory: result.nextDirectoryPath,
-        },
-      }
-    }
-
-    return node
+  return expectDirectoryForNodes(prevNodes, {
+    nodeIds: result.targetNodeIds,
+    expectedDirectory: result.nextDirectoryPath,
+    fallbackExecutionDirectory: result.previousEffectiveDirectory,
   })
-
-  return hasChanged ? nextNodes : prevNodes
 }
 
 export function useWorkspaceCanvasSpaceDirectoryOps({
@@ -106,12 +59,14 @@ export function useWorkspaceCanvasSpaceDirectoryOps({
   closeNodesById: (nodeIds: string[]) => Promise<void>
 } {
   const readDocument = useReadCanvasDocument()
+  const readRootDirectory = useReadRootCanvasDirectory(workspacePath)
   const { updateCanvasDocument } = useCanvasNodeWriter()
 
   const updateSpaceDirectory = useCallback(
     (spaceId: string, directoryPath: string, options?: UpdateSpaceDirectoryOptions) => {
+      const rootDirectory = readRootDirectory()
       const plan = (spaces: WorkspaceSpaceState[]) =>
-        computeSpaceDirectoryUpdate({ workspacePath, spaces, spaceId, directoryPath, options })
+        computeSpaceDirectoryUpdate({ rootDirectory, spaces, spaceId, directoryPath, options })
 
       // A Space that is not there changes nothing: no write and no flush.
       if (!plan(readDocument().spaces)) {
@@ -130,7 +85,7 @@ export function useWorkspaceCanvasSpaceDirectoryOps({
         { syncLayout: options?.archiveSpace === true, flush: true },
       )
     },
-    [readDocument, updateCanvasDocument, workspacePath],
+    [readDocument, readRootDirectory, updateCanvasDocument],
   )
 
   const getSpaceBlockingNodes = useCallback(

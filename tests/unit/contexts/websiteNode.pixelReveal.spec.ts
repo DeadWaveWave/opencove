@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { resolveViewportState } from '../../../src/contexts/workspace/presentation/renderer/components/WebsiteNode.helpers'
 

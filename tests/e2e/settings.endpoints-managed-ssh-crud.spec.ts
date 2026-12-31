@@ -2,11 +2,11 @@ import { mkdir, mkdtemp, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test'
+import { createDeferredLoopbackForwarder } from './deferred-loopback-forwarder'
 import { createFakeManagedSshInstallDir } from './fake-managed-ssh'
 import {
   openSettings,
   pollFor,
-  reserveLoopbackPort,
   startRemoteWorker,
   stopRemoteWorker,
   switchSettingsPage,
@@ -51,7 +51,6 @@ test.describe('Settings managed SSH endpoint CRUD', () => {
   test('edits, validates, and confirms removal impact in both themes', async ({
     browserName,
   }, testInfo) => {
-    const remoteWorkerPort = await reserveLoopbackPort()
     const remoteBaseDir = await mkdtemp(
       path.join(tmpdir(), `opencove-e2e-ssh-crud-${browserName}-remote-`),
     )
@@ -61,6 +60,8 @@ test.describe('Settings managed SSH endpoint CRUD', () => {
     )
     const appUserDataDir = await mkdtemp(path.join(tmpdir(), 'opencove-e2e-ssh-crud-app-'))
     const fakeSshInstallDir = await createFakeManagedSshInstallDir()
+    // The endpoint is registered before its Worker can start: the app creates the token.
+    const remoteAddress = await createDeferredLoopbackForwarder()
     await mkdir(remoteProjectDir, { recursive: true })
 
     let remoteWorker: RemoteWorkerHandle | null = null
@@ -104,7 +105,7 @@ test.describe('Settings managed SSH endpoint CRUD', () => {
       await window.locator('[data-testid="settings-endpoints-register-ssh-port"]').fill('2222')
       await window
         .locator('[data-testid="settings-endpoints-register-remote-port"]')
-        .fill(String(remoteWorkerPort))
+        .fill(String(remoteAddress.port))
       await window.locator('[data-testid="settings-endpoints-register-submit"]').click()
       await expect(
         window.locator('[data-testid="settings-endpoints-register-window"]'),
@@ -125,13 +126,13 @@ test.describe('Settings managed SSH endpoint CRUD', () => {
       )
       remoteWorker = await startRemoteWorker({
         hostname: '127.0.0.1',
-        port: remoteWorkerPort,
         token: await readEndpointToken(appUserDataDir, endpointId),
         userDataDir: remoteWorkerUserDataDir,
         homeDir: remoteBaseDir,
         approveRoot: remoteBaseDir,
         agentSessionScenario: 'codex-standby-only',
       })
+      remoteAddress.forwardTo(remoteWorker.port)
 
       const endpointCard = window.locator('.settings-panel__endpoint-card', {
         hasText: 'Build box',
@@ -262,6 +263,7 @@ test.describe('Settings managed SSH endpoint CRUD', () => {
       if (remoteWorker) {
         await stopRemoteWorker(remoteWorker.child).catch(() => undefined)
       }
+      await remoteAddress.dispose()
       await removePathWithRetry(fakeSshInstallDir)
       await removePathWithRetry(remoteWorkerUserDataDir)
       await removePathWithRetry(remoteBaseDir)

@@ -4,13 +4,13 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { expect, test } from '@playwright/test'
 import { removePathWithRetry, launchApp } from './workspace-canvas.helpers'
+import { createDeferredLoopbackForwarder } from './deferred-loopback-forwarder'
 import { createFakeManagedSshInstallDir } from './fake-managed-ssh'
 import { createRemoteOnlyProjectViaWizard } from './m6.endpoints-mounts.addProjectWizard.steps'
 import {
   closeSettings,
   openSettings,
   pollFor,
-  reserveLoopbackPort,
   startRemoteWorker,
   stopRemoteWorker,
   switchSettingsPage,
@@ -43,7 +43,6 @@ test.describe('M6 - Managed SSH remote endpoint integration', () => {
   test('connects through managed SSH and creates a remote-only project via browse', async () => {
     const remoteHost = '127.0.0.1'
     const remoteSshPort = 2222
-    const remoteWorkerPort = await reserveLoopbackPort()
 
     const remoteBaseDir = await mkdtemp(path.join(tmpdir(), 'opencove-e2e-managed-ssh-remote-'))
     const remoteProjectDir = path.join(remoteBaseDir, 'Managed SSH Project')
@@ -55,6 +54,8 @@ test.describe('M6 - Managed SSH remote endpoint integration', () => {
     )
     const appUserDataDir = await mkdtemp(path.join(tmpdir(), 'opencove-e2e-managed-ssh-app-'))
     const fakeSshInstallDir = await createFakeManagedSshInstallDir()
+    // The endpoint is registered before its Worker can start: the app creates the token.
+    const remoteAddress = await createDeferredLoopbackForwarder()
 
     let remoteWorker: RemoteWorkerHandle | null = null
     const { electronApp, window } = await launchApp({
@@ -125,7 +126,7 @@ test.describe('M6 - Managed SSH remote endpoint integration', () => {
         .fill(String(remoteSshPort))
       await window
         .locator('[data-testid="settings-endpoints-register-remote-port"]')
-        .fill(String(remoteWorkerPort))
+        .fill(String(remoteAddress.port))
       await window.locator('[data-testid="settings-endpoints-register-submit"]').click()
       await expect(
         window.locator('[data-testid="settings-endpoints-register-window"]'),
@@ -162,13 +163,13 @@ test.describe('M6 - Managed SSH remote endpoint integration', () => {
       remoteWorker = await startRemoteWorker({
         deploymentId: remoteEndpointId,
         hostname: remoteHost,
-        port: remoteWorkerPort,
         token: endpointToken,
         userDataDir: remoteWorkerUserDataDir,
         homeDir: remoteBaseDir,
         approveRoot: remoteBaseDir,
         agentSessionScenario: 'codex-standby-only',
       })
+      remoteAddress.forwardTo(remoteWorker.port)
 
       await endpointRow.getByRole('button', { name: 'Connect', exact: true }).click()
       await expect(endpointRow).toContainText('Connected')
@@ -250,6 +251,7 @@ test.describe('M6 - Managed SSH remote endpoint integration', () => {
       if (remoteWorker) {
         await stopRemoteWorker(remoteWorker.child).catch(() => undefined)
       }
+      await remoteAddress.dispose()
       await removePathWithRetry(fakeSshInstallDir)
       await removePathWithRetry(remoteWorkerUserDataDir)
       await removePathWithRetry(remoteBaseDir)

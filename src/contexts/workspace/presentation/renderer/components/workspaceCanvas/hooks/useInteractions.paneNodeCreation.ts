@@ -4,7 +4,7 @@ import {
   DEFAULT_AGENT_SETTINGS,
   type StandardWindowSizeBucket,
 } from '@contexts/settings/domain/agentSettings'
-import { isAllocateProjectPlaceholderPath } from '@app/renderer/shell/utils/projectPlaceholderPath'
+import { isAllocateProjectPlaceholderPath } from '@shared/utils/projectPlaceholderPath'
 import {
   resolveTerminalPtyGeometryForNodeFrame,
   type TerminalPtyGeometryDisplayMetrics,

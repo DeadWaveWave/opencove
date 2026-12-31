@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { normalizeScrollback } from '../utils/persistence/normalize'
+import { normalizeScrollback } from '@shared/sync/durableFields'
 
 export interface ScrollbackStoreState {
   scrollbackByNodeId: Record<string, string>

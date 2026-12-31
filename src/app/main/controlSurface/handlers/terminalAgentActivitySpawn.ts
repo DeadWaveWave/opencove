@@ -5,8 +5,9 @@ import type { TerminalAgentActivityEnvironmentService } from '../../../../contex
 import type { ControlSurfacePtyRuntime } from './sessionPtyRuntime'
 import type { TerminalRuntimeKind } from '../../../../shared/contracts/dto'
 import { publicTerminalSpawnError } from '../../../../shared/errors/terminalSpawnError'
-import { toAppErrorDescriptor } from '../../../../shared/errors/appError'
+import { createAppError, toAppErrorDescriptor } from '../../../../shared/errors/appError'
 import type { ControlSurfaceContext } from '../types'
+import { sessionCompletedBeforeRegistration } from '../../../../shared/runtime/sessionRegistrationOwner'
 import { logTerminalSpawnFailure } from './terminalSpawnFailureLog'
 
 /** Preserve both authorities across activity setup until the physical spawn boundary. */
@@ -83,13 +84,17 @@ export async function prepareTerminalAgentActivitySpawn(options: {
 
 export async function spawnTerminalWithActivity(
   runtime: Pick<ControlSurfacePtyRuntime, 'spawnSession'>,
-  options: Parameters<typeof prepareTerminalAgentActivitySpawn>[0],
+  options: Parameters<typeof prepareTerminalAgentActivitySpawn>[0] & {
+    /** The caller reads the result of a session that has already ended (`completedSpawnV1`). */
+    acceptCompleted?: boolean
+  },
 ): Promise<{ sessionId: string }> {
   const prepared = await prepareTerminalAgentActivitySpawn(options).catch(error => {
-    if (toAppErrorDescriptor(error, 'terminal.spawn_failed').code === 'terminal.spawn_failed') {
+    const descriptor = toAppErrorDescriptor(error, 'terminal.spawn_failed')
+    if (descriptor.code === 'terminal.spawn_failed') {
       logTerminalSpawnFailure('prepare', error)
     }
-    throw error
+    throw createAppError(descriptor)
   })
   try {
     options.assertActive?.()
@@ -97,18 +102,25 @@ export async function spawnTerminalWithActivity(
     await prepared.launchArtifacts?.dispose()
     throw error
   }
-  const spawned = await runtime
-    .spawnSession({
+  let spawned: { sessionId: string }
+  try {
+    spawned = await runtime.spawnSession({
       ...prepared.spawn,
       ...(prepared.launchArtifacts ? { launchArtifacts: prepared.launchArtifacts } : {}),
     })
-    .catch(error => {
-      const publicError = publicTerminalSpawnError(error, 'terminal.spawn_failed')
-      if (publicError.code === 'terminal.spawn_failed') {
-        logTerminalSpawnFailure('spawn', error)
-      }
-      throw publicError
-    })
+  } catch (error) {
+    const completed = options.acceptCompleted ? sessionCompletedBeforeRegistration(error) : null
+    if (completed !== null) {
+      // The runtime has already disposed the launch artifacts, so there is nothing to commit.
+      options.onSpawned?.(completed)
+      return { sessionId: completed }
+    }
+    const publicError = publicTerminalSpawnError(error, 'terminal.spawn_failed')
+    if (publicError.code === 'terminal.spawn_failed') {
+      logTerminalSpawnFailure('spawn', error)
+    }
+    throw publicError
+  }
   options.onSpawned?.(spawned.sessionId)
   prepared.commit(spawned.sessionId)
   return spawned

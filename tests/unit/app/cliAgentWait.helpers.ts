@@ -68,17 +68,30 @@ export function fixture(states = [snapshot()]) {
       signal: controller.signal,
       query,
     })
+  /** `turnEnd`: the turn that ended, or `true` for one with the ID `turn`. */
   const event = (
     nodeId = 'a',
     state: AgentRunSnapshot['state'] = 'idle',
-    turnEnd = false,
+    turnEnd: boolean | NonNullable<AgentRunEvent['endedTurn']> = false,
     eventSeq = ++seq,
-  ): AgentRunEvent => ({
-    type: turnEnd ? 'agent.turn_completed' : 'agent.state_changed',
-    epoch: 'epoch',
-    seq: eventSeq,
-    snapshot: { ...snapshot(nodeId, state), turnOutcome: turnEnd ? 'failed' : null },
-    ...(turnEnd ? { endedTurn: { id: 'turn', startedAt: 2, start: 'observed' } } : {}),
-  })
+  ): AgentRunEvent => {
+    const base = { epoch: 'epoch', seq: eventSeq }
+    if (!turnEnd) {
+      return { type: 'agent.state_changed', ...base, snapshot: snapshot(nodeId, state) }
+    }
+    const endedTurn =
+      turnEnd === true ? { id: 'turn', startedAt: 2, start: 'observed' as const } : turnEnd
+    // A Worker always retains the turn it reports as ended.
+    return {
+      type: 'agent.turn_completed',
+      ...base,
+      snapshot: {
+        ...snapshot(nodeId, state),
+        turnOutcome: 'failed',
+        lastEndedTurn: { id: endedTurn.id, outcome: 'failed', endedAt: 3 },
+      },
+      endedTurn,
+    }
+  }
   return { wait, streams, controller, query, event, states, fetch }
 }

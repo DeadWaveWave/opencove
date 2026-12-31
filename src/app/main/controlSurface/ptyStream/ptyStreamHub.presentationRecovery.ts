@@ -35,7 +35,8 @@ export async function replacePtyStreamPresentationCurrent(options: {
     session.presentationBaselineSeq = session.seq
     session.chunks = []
     session.totalBytes = 0
-    session.truncated = false
+    // The replacement is a screen, not output: from here on the scrollback misses what it covers.
+    session.truncated = true
     session.pendingChunks = []
     session.pendingChars = 0
 

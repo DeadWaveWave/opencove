@@ -4,7 +4,7 @@ import type {
   WebsiteWindowEventPayload,
   WebsiteWindowFindResultEvent,
   WebsiteWindowLifecycle,
-  WebsiteWindowPermissionRequestEvent,
+  WebsiteWindowPermissionPrompt,
 } from '@shared/contracts/dto'
 
 export type WebsiteWindowRuntimeState = {
@@ -21,7 +21,7 @@ export type WebsiteWindowRuntimeState = {
   findResult: WebsiteWindowFindResultEvent | null
   findRequestId: number
   downloads: WebsiteWindowDownloadEvent[]
-  permissionRequests: WebsiteWindowPermissionRequestEvent[]
+  permissionPrompts: WebsiteWindowPermissionPrompt[]
 }
 
 type WebsiteWindowStoreState = {
@@ -49,8 +49,19 @@ function resolveDefaultRuntime(): WebsiteWindowRuntimeState {
     findResult: null,
     findRequestId: 0,
     downloads: [],
-    permissionRequests: [],
+    permissionPrompts: [],
   }
+}
+
+/**
+ * State events are frequent and carry the full list. An unchanged list keeps its identity, so the
+ * window does not render for it. A prompt never changes, so its id stands for its content.
+ */
+function isSamePromptList(
+  a: readonly WebsiteWindowPermissionPrompt[],
+  b: readonly WebsiteWindowPermissionPrompt[],
+): boolean {
+  return a.length === b.length && a.every((prompt, index) => prompt.promptId === b[index].promptId)
 }
 
 export const useWebsiteWindowStore = create<WebsiteWindowStoreState>(set => ({
@@ -102,6 +113,12 @@ export const useWebsiteWindowStore = create<WebsiteWindowStoreState>(set => ({
               canGoBack: event.canGoBack,
               canGoForward: event.canGoForward,
               faviconUrl: event.faviconUrl,
+              permissionPrompts: isSamePromptList(
+                previous.permissionPrompts,
+                event.permissionPrompts,
+              )
+                ? previous.permissionPrompts
+                : event.permissionPrompts,
               snapshotDataUrl: previous.snapshotDataUrl,
               errorMessage: null,
             }
@@ -129,17 +146,7 @@ export const useWebsiteWindowStore = create<WebsiteWindowStoreState>(set => ({
                           ),
                         ].slice(0, 5),
                       }
-                    : event.type === 'permission-request'
-                      ? {
-                          ...previous,
-                          permissionRequests: [
-                            event,
-                            ...previous.permissionRequests.filter(
-                              item => item.requestId !== event.requestId,
-                            ),
-                          ],
-                        }
-                      : previous
+                    : previous
 
       runtimeByNodeId[event.nodeId] = next
       return { runtimeByNodeId }

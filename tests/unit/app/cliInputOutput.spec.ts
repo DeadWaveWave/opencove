@@ -389,7 +389,7 @@ it.each([
 })
 
 it.each([
-  [{ provider: 'unknown', spaceId: 's' }, 'prompt: Invalid input: expected string'],
+  [{ provider: 'unknown', spaceId: 's' }, 'prompt: expected string'],
   [{ provider: ' codex ', prompt: 'Review' }, 'requires either spaceId or cwd'],
 ])('preserves unrelated real validation errors: %j', async (payload, message) => {
   const descriptor = await registeredError('session.launchAgent', payload)

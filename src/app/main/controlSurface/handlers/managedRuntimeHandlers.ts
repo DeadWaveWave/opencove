@@ -3,6 +3,7 @@ import {
   workerMaintenanceAcquireOperation,
   workerMaintenanceActivateOperation,
   workerMaintenanceReleaseOperation,
+  workerMaintenanceStatusOperation,
   workerMaintenanceStopOperation,
 } from '../../../../shared/contracts/controlSurface/operations/domains/worker'
 import { normalizeMaintenancePayload } from '../../../../shared/contracts/controlSurface/operations/managedRuntimeNormalize'
@@ -17,9 +18,7 @@ export function registerManagedRuntimeHandlers(
     requestShutdown: () => void
   },
 ): void {
-  surface.register('worker.maintenance.status', {
-    kind: 'query',
-    validate: () => null,
+  registerOperation(surface, workerMaintenanceStatusOperation, {
     handle: () => ({
       phase: options.maintenance.phase,
       instanceId: options.instanceId,
@@ -37,8 +36,7 @@ export function registerManagedRuntimeHandlers(
     const normalize = (payload: unknown) => normalizeMaintenancePayload(payload, options.instanceId)
     registerOperation(
       surface,
-      // @compat control-surface-legacy-validation
-      { ...operations[action], normalize, legacyNormalize: normalize },
+      { ...operations[action], normalize },
       {
         handle: (_ctx, { lease }) => {
           if (action === 'acquire') {

@@ -349,6 +349,71 @@ describe('node control application use cases', () => {
       ).rejects.toMatchObject({ code: 'space.not_found' })
     })
 
+    // #995: what `pwd` or a tool prints on the Worker is the root's real path.
+    it('finds a Space by the real path of its mount root, only when nothing is there as written', async () => {
+      const mount: MountDto = {
+        mountId: 'mount-1',
+        projectId: 'project-1',
+        name: 'Primary',
+        sortOrder: 0,
+        endpointId: 'endpoint-1',
+        targetId: 'target-1',
+        rootPath: '/home/me/project',
+        rootUri: 'file:///home/me/project',
+        canonicalRootPath: '/data/me/project',
+        createdAt: '2026-04-25T00:00:00.000Z',
+        updatedAt: '2026-04-25T00:00:00.000Z',
+      }
+      const locate = async (path: string, mounts: MountDto[] = [mount]) => {
+        const state = createAppState({
+          workspaces: [
+            {
+              ...createAppState().workspaces[0],
+              spaces: [
+                createSpace({
+                  id: 'root',
+                  directoryPath: '/home/me/project',
+                  targetMountId: 'mount-1',
+                }),
+                createSpace({
+                  id: 'app',
+                  directoryPath: '/home/me/project/app',
+                  targetMountId: 'mount-1',
+                }),
+                createSpace({
+                  id: 'other',
+                  directoryPath: '/data/me/project/tools',
+                  targetMountId: 'mount-2',
+                }),
+              ],
+            },
+          ],
+        })
+        return (
+          await resolveSpaceLocatorForNodeControl(
+            state,
+            createLocatorDeps({
+              listEndpoints: async () => [localEndpoint, remoteEndpoint],
+              listMounts: async () => mounts,
+            }),
+            { kind: 'workerPath', worker: 'endpoint-1', path },
+          )
+        ).space.id
+      }
+
+      expect(await locate('/data/me/project/app/src')).toBe('app')
+      expect(await locate('/data/me/project/docs')).toBe('root')
+      await expect(locate('/data/me/project2')).rejects.toMatchObject({ code: 'space.not_found' })
+      const written: MountDto = {
+        ...mount,
+        mountId: 'mount-2',
+        rootPath: '/data/me/project/tools',
+        rootUri: 'file:///data/me/project/tools',
+        canonicalRootPath: undefined,
+      }
+      expect(await locate('/data/me/project/tools/x', [mount, written])).toBe('other')
+    })
+
     it('matches a worktree path that differs in drive letter case or a trailing separator', async () => {
       const resolved = await resolveSpaceLocatorForNodeControl(
         stateWithSpaces(['C:\\Work\\Repo']),

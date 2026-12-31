@@ -1,11 +1,12 @@
 import type { TerminalClipboardSnapshot } from '@shared/contracts/dto'
 import {
+  formatTerminalPaste,
   isLinuxTerminalPasteShortcut,
   isMacTerminalPasteShortcut,
   isWindowsTerminalPasteShortcut,
-  pasteTextFromClipboard,
   readTextFromClipboard,
 } from './inputBridge'
+import type { TerminalInputOrder } from './terminalInputOrder'
 
 export function resolveTerminalImagePasteSequence(
   provider: string | null,
@@ -25,9 +26,14 @@ export function createTerminalClipboardHandler(options: {
   write: (data: string) => void
   isBracketedPasteMode: () => boolean
   isDisposed: () => boolean
+  inputOrder: Pick<TerminalInputOrder, 'push' | 'reserve'>
 }): (event: KeyboardEvent) => boolean {
-  let pending = Promise.resolve()
-  const platformInfo = { platform: options.platform === 'darwin' ? 'MacIntel' : options.platform }
+  // The web client says `browser` for a platform it has no name for (ChromeOS, Android). The key
+  // handler behind this one then asks the navigator and would paste without a place in the order.
+  const platformInfo =
+    options.platform === 'browser'
+      ? navigator
+      : { platform: options.platform === 'darwin' ? 'MacIntel' : options.platform }
   const readClipboard =
     options.readClipboard ??
     (async () => {
@@ -64,38 +70,35 @@ export function createTerminalClipboardHandler(options: {
     event.stopPropagation()
     if (isNativeAlias) {
       if (!options.isDisposed()) {
-        options.write(resolveTerminalImagePasteSequence(provider, options.platform))
+        options.inputOrder.push(() =>
+          options.write(resolveTerminalImagePasteSequence(provider, options.platform)),
+        )
       }
       return true
     }
-    // Start reading at the gesture; serialize only delivery so repeated pastes keep order.
-    const snapshot = Promise.resolve()
+    // Start reading at the gesture and keep its place: neither a later paste nor the keys typed
+    // meanwhile may reach the PTY first.
+    const deliverInPlace = options.inputOrder.reserve()
+    void Promise.resolve()
       .then(readClipboard)
-      .catch(() => null)
-    pending = pending
-      .then(async () => {
-        const clipboard = await snapshot
-        if (!clipboard || options.isDisposed()) {
-          return
-        }
-        if (clipboard.hasImage) {
-          if (options.getProvider && options.getProvider() !== provider) {
-            return
-          }
-          options.write(resolveTerminalImagePasteSequence(provider, options.platform))
-          return
-        }
-        await pasteTextFromClipboard({
-          readClipboardText: () => clipboard.text,
-          writePastePayload: data => {
-            if (!options.isDisposed()) {
-              options.write(data)
+      .then(
+        clipboard =>
+          deliverInPlace(() => {
+            if (options.isDisposed()) {
+              return
             }
-          },
-          isBracketedPasteMode: options.isBracketedPasteMode,
-        })
-      })
-      .catch(() => undefined)
+            if (clipboard.hasImage) {
+              if (!options.getProvider || options.getProvider() === provider) {
+                options.write(resolveTerminalImagePasteSequence(provider, options.platform))
+              }
+              return
+            }
+            if (clipboard.text.length > 0) {
+              options.write(formatTerminalPaste(clipboard.text, options.isBracketedPasteMode()))
+            }
+          }),
+        () => deliverInPlace(),
+      )
     return true
   }
 }

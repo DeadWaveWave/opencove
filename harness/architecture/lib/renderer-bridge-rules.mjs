@@ -1,11 +1,11 @@
 import ts from 'typescript6'
+import { parseSourceFile } from './source-file.mjs'
 
 /** Deliberately bounded syntax rule: property names, aliases and literal exposure seams. */
-export function rendererBridgeViolations(file, source, rules) {
+export function rendererBridgeViolations(file, source, rules, ast = parseSourceFile(file, source)) {
   if (!rules) {
     return []
   }
-  const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
   const findings = []
   const client = rules.clients.includes(file)
   const preload = file.startsWith('src/app/preload/')

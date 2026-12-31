@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 async function loadApi() {
@@ -7,7 +8,6 @@ async function loadApi() {
 
 function stubInvoke(invoke: (request: unknown) => Promise<unknown>): void {
   vi.stubGlobal('window', {
-    ...globalThis.window,
     opencoveApi: { controlSurface: { invoke: vi.fn(invoke) } },
   })
 }

@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { Page } from '@playwright/test'
 import { holdPrepare, releasePrepare } from '../../e2e/managedClaudePreparationHold'

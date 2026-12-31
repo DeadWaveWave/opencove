@@ -1,6 +1,6 @@
 import { resolveLaunchedAgentResumeBinding } from '../../../agent/domain/agentResumeBinding'
 import { randomUUID } from 'node:crypto'
-import { AGENT_PROVIDER_IDS } from '../../../../shared/contracts/dto'
+import { AGENT_PROVIDER_IDS } from '../../../../shared/contracts/dto/agent'
 import type {
   AgentProviderId,
   CanvasNodeFrameDto,
@@ -168,7 +168,9 @@ function normalizeFilesystemPath(
   kind: FilesystemNodeKind,
   value: unknown,
 ): { path: string; uri: string } {
-  const raw = typeof value === 'string' ? value.trim() : ''
+  // Taken as written: a space at either end of the last segment is part of the name, so
+  // '/repo/notes.md ' and '/repo/notes.md' are two files. Only an empty value is refused.
+  const raw = typeof value === 'string' ? value : ''
   // Windows: a drive (`C:\`, `C:/`) or a backslash root (`\\server\share`, `\dir`).
   const windows = /^[a-zA-Z]:[\\/]/.test(raw) || raw.startsWith('\\')
   if (!raw || !(windows || posix.isAbsolute(raw))) {

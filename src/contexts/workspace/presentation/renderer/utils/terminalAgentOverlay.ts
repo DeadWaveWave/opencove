@@ -1,8 +1,8 @@
 import type { Node } from '@xyflow/react'
-import { isValidProvider, type AgentProvider } from '@contexts/settings/domain/agentSettings'
+import type { AgentProvider } from '@contexts/settings/domain/agentSettings'
 import { isResumeSessionBindingVerified } from '@contexts/agent/domain/agentResumeBinding'
 import type { TerminalAgentActivityFence } from '@shared/contracts/dto'
-import type { TerminalAgentSessionBinding, TerminalNodeData } from '../types'
+import type { TerminalNodeData } from '../types'
 
 export interface AgentTreatedActionContext {
   provider: AgentProvider
@@ -10,20 +10,6 @@ export interface AgentTreatedActionContext {
   startedAt: string
   resumeSessionId: string | null
   resumeSessionIdVerified: boolean
-}
-
-export function isTerminalAgentBinding(value: unknown): value is TerminalAgentSessionBinding {
-  if (!value || typeof value !== 'object') {
-    return false
-  }
-
-  const binding = value as Partial<TerminalAgentSessionBinding>
-  return (
-    isValidProvider(binding.provider) &&
-    (binding.resumeSessionId === null || typeof binding.resumeSessionId === 'string') &&
-    (binding.resumeSessionIdVerified === undefined ||
-      typeof binding.resumeSessionIdVerified === 'boolean')
-  )
 }
 
 /** Includes retained recovery capability. Use resolveAgentPresentation for visible Agent UI. */

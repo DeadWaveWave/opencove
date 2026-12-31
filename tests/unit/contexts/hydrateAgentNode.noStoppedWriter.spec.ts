@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import type { Node } from '@xyflow/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { hydrateAgentNode } from '../../../src/contexts/agent/presentation/renderer/hydrateAgentNode'

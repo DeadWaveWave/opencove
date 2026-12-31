@@ -3,7 +3,10 @@ import {
   createCanvasInputModalityState,
   type WheelInputSample,
 } from '../../../src/contexts/workspace/presentation/renderer/utils/inputModality'
-import { resolveCanvasWheelGesture } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/wheelGestures'
+import {
+  resolveCanvasWheelGesture,
+  resolveWheelPanViewport,
+} from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/wheelGestures'
 
 function sample(overrides: Partial<WheelInputSample> = {}): WheelInputSample {
   return {
@@ -340,6 +343,46 @@ describe('canvas wheel gesture decisions', () => {
       action: 'pinch',
       owner: 'canvas',
       phase: 'active',
+    })
+  })
+})
+
+// #988: a viewport's x and y are screen pixels, as wheel deltas are.
+describe('canvas wheel pan', () => {
+  const wheel = { deltaX: 240, deltaY: 80, deltaMode: 0, shiftKey: false }
+
+  it.each([0.1, 0.5, 1, 2])('moves by the same distance on screen at zoom %s', zoom => {
+    expect(resolveWheelPanViewport({ x: 30, y: -20, zoom }, wheel, { isMac: true })).toEqual({
+      x: 30 - 120,
+      y: -20 - 40,
+      zoom,
+    })
+  })
+
+  it('counts a line of a line-mode wheel as 20 pixels', () => {
+    const viewport = { x: 0, y: 0, zoom: 2 }
+    const lines = { ...wheel, deltaX: 3, deltaY: 1, deltaMode: 1 }
+
+    expect(resolveWheelPanViewport(viewport, lines, { isMac: false })).toEqual({
+      x: -30,
+      y: -10,
+      zoom: 2,
+    })
+  })
+
+  it('turns a Shift wheel sideways except on macOS, which does so itself', () => {
+    const viewport = { x: 0, y: 0, zoom: 0.5 }
+    const shifted = { ...wheel, deltaX: 0, shiftKey: true }
+
+    expect(resolveWheelPanViewport(viewport, shifted, { isMac: false })).toEqual({
+      x: -40,
+      y: 0,
+      zoom: 0.5,
+    })
+    expect(resolveWheelPanViewport(viewport, shifted, { isMac: true })).toEqual({
+      x: 0,
+      y: -40,
+      zoom: 0.5,
     })
   })
 })

@@ -36,7 +36,8 @@ function cloneTopologyState(state: TopologyState): TopologyState {
 }
 
 export interface TopologyMutationQueue {
-  enqueue: <T>(mutation: TopologyMutation<T>) => Promise<T>
+  /** `recordFailure: false` is for a value that is worked out again, not for a person's change. */
+  enqueue: <T>(mutation: TopologyMutation<T>, options?: { recordFailure?: boolean }) => Promise<T>
   getPersistenceIssue: () => TopologyPersistenceIssue | null
   retryPersistence: () => Promise<void>
 }

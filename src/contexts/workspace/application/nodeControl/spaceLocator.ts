@@ -13,6 +13,7 @@ import {
 import {
   isPathWithinRoot,
   isSameScopePath,
+  rebaseAliasOntoRoot,
   scopePathKey,
 } from '../../../../shared/utils/mountPathScope'
 import type {
@@ -260,11 +261,19 @@ async function resolveByWorkerPath(
   }
 
   const endpoint = resolveWorkerEndpoint(locator.worker, await deps.listEndpoints())
-  const matches = (await enumerateResolvedSpaces(state, deps, locator.projectId)).filter(
-    item =>
-      item.endpoint.endpointId === endpoint.endpointId &&
-      isPathWithinRoot(item.workingDirectory, inputPath),
+  const spaces = (await enumerateResolvedSpaces(state, deps, locator.projectId)).filter(
+    item => item.endpoint.endpointId === endpoint.endpointId,
   )
+  const written = spaces.filter(item => isPathWithinRoot(item.workingDirectory, inputPath))
+  // A program prints the real path of a mount root that is a symlink (#995). It only says which
+  // Space is meant when no Space holds the path as it is written.
+  const matches =
+    written.length > 0
+      ? written
+      : spaces.filter(item => {
+          const spelled = item.mount ? rebaseAliasOntoRoot(item.mount, inputPath) : null
+          return spelled !== null && isPathWithinRoot(item.workingDirectory, spelled)
+        })
 
   if (matches.length === 0) {
     throwNotFound()

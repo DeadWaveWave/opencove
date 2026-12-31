@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from 'vitest'
 import { resolveWorkspacesForWorkerSync } from '@app/renderer/shell/hooks/workerSync/refreshState'
 import { ensurePersistedWorkspace } from '@contexts/workspace/presentation/renderer/utils/persistence/ensure'

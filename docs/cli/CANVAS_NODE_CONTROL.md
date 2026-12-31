@@ -483,7 +483,8 @@ only when the canvas is already arranged. `spaces` lists Spaces whose boundary c
   and app-restart recovery); omitted, the agent follows Settings. `node update` cannot change it.
 - Terminal: create spawns through `pty.spawn` or `pty.spawnInMount`; `command` runs in the given
   or default shell; a failed spawn persists nothing (`terminal.spawn_failed`, "…could not be
-  started; nothing was created.", retryable).
+  started; nothing was created.", retryable). A `command` that ends at once did start: the node is
+  created and reads as exited with its exit code.
 - Names: a nonblank `--title` on create fixes the name; omitted or blank keeps automatic titles.
   A rename needs a nonblank title, is trimmed and shown literally (a provider prefix you type is
   kept), and can come with a frame; a frame-only update keeps the name. Fixed names are stored by

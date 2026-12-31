@@ -566,18 +566,18 @@ it.each(targets)(
   },
 )
 
-it.each(['node', 'space'])(
-  'prefers an exact legacy %s ID in another project over a local name',
-  async kind => {
-    const f = identityFixture(false)
-    const legacyId = 'legacy-id'
-    f.values[`${kind}.get`] = { [kind]: { id: legacyId }, projectId: 'another-project' }
-    f.values[`${kind}.list`] = {
-      [kind === 'space' ? 'spaces' : 'nodes']: [{ id: 'local', title: legacyId, name: legacyId }],
-    }
-    expect(await run([kind, 'get', `--${kind}`, legacyId], f.io)).toBe(0)
-    expect(JSON.parse(f.out())[kind].id).toBe(legacyId)
-    expect(f.requests.filter(request => request.id === `${kind}.list`)).toHaveLength(1)
-    expect(f.requests.filter(request => request.id === `${kind}.get`)).toHaveLength(1)
-  },
-)
+it.each([
+  ['node', node.title, node.id],
+  ['space', space.name, space.id],
+])('looks a %s name up with one list and never probes it as an ID', async (kind, name, id) => {
+  const f = identityFixture(false)
+  expect(await run([kind, 'get', `--${kind}`, name], f.io)).toBe(0)
+  expect(
+    f.requests
+      .filter(request => request.id.startsWith(`${kind}.`))
+      .map(request => [request.id, request.payload]),
+  ).toEqual([
+    [`${kind}.list`, expect.anything()],
+    [`${kind}.get`, { [`${kind}Id`]: id }],
+  ])
+})

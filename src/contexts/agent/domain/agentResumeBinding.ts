@@ -2,6 +2,12 @@ import type { AgentProvider } from '@contexts/settings/domain/agentSettings'
 import { isValidProvider } from '@contexts/settings/domain/agentSettings'
 import type { TerminalSessionMetadataEvent } from '../../../shared/contracts/dto'
 import { normalizePiAgentSnapshot } from '../../../shared/runtime/piAgentSnapshot'
+import {
+  clearResumeSessionBinding,
+  hasResumeSessionId,
+  isResumeSessionBindingVerified,
+} from '../../../shared/sync/resumeSessionBinding'
+export { clearResumeSessionBinding, hasResumeSessionId, isResumeSessionBindingVerified }
 
 export interface ResumeSessionBindingLike {
   provider: AgentProvider
@@ -42,28 +48,6 @@ export function normalizeResumeSessionBinding(value: unknown): ResumeSessionBind
     resumeSessionId:
       typeof binding.resumeSessionId === 'string' ? binding.resumeSessionId.trim() || null : null,
     ...(resumeSessionIdVerified === undefined ? {} : { resumeSessionIdVerified }),
-  }
-}
-
-export function hasResumeSessionId(value: string | null | undefined): value is string {
-  return typeof value === 'string' && value.trim().length > 0
-}
-
-export function isResumeSessionBindingVerified(binding: ResumeSessionBindingLike): boolean {
-  if (!hasResumeSessionId(binding.resumeSessionId)) {
-    return false
-  }
-
-  return binding.resumeSessionIdVerified === true
-}
-
-export function clearResumeSessionBinding(): {
-  resumeSessionId: null
-  resumeSessionIdVerified: false
-} {
-  return {
-    resumeSessionId: null,
-    resumeSessionIdVerified: false,
   }
 }
 

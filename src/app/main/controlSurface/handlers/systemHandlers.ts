@@ -3,6 +3,7 @@ import { managedClaudeWritesEnabled } from '../managedClaudeCompatibility'
 import { registerOperationIntrospectionHandlers } from './operationIntrospectionHandlers'
 import {
   systemCapabilitiesOperation,
+  systemHomeDirectoryOperation,
   systemPingOperation,
   systemWhoamiOperation,
 } from '../../../../shared/contracts/controlSurface/operations/domains/system'
@@ -79,9 +80,7 @@ export function registerSystemHandlers(
     defaultErrorCode: 'common.unexpected',
   })
 
-  controlSurface.register('system.homeDirectory', {
-    kind: 'query',
-    validate: payload => payload ?? null,
+  registerOperation(controlSurface, systemHomeDirectoryOperation, {
     handle: ctx =>
       ({
         ok: true,

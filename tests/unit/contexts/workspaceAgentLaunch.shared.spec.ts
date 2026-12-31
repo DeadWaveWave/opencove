@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { reviveRendererAppError } from '@shared/errors/rendererAppError'
 import { createAppError } from '@shared/errors/appError'
 import { act } from '@testing-library/react'

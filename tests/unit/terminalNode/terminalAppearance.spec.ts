@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest'
 import { UI_THEME_DESCRIPTORS } from '@/contexts/settings/domain/uiSettings'
 import {

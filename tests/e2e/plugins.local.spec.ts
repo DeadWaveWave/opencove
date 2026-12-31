@@ -1,4 +1,5 @@
-import { chromium, expect, test } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import { launchHeadlessChromium } from './headless-chromium'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
@@ -307,7 +308,7 @@ test.describe('Independently installed plugins', () => {
       }),
     )
     const { electronApp, window: desktop } = await launchApp({ userDataDir })
-    const browser = await chromium.launch({ headless: true })
+    const browser = await launchHeadlessChromium()
     try {
       await clearAndSeedWorkspace(desktop, [], { settings })
       await installPlugin(desktop, source)

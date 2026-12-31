@@ -1,4 +1,8 @@
-import { describe, expect, it } from 'vitest'
+// @vitest-environment node
+import { describe, expect, it, vi } from 'vitest'
+import { createControlSurface } from '../../../src/app/main/controlSurface/controlSurface'
+import type { ControlSurface } from '../../../src/app/main/controlSurface/controlSurface'
+import { registerManagedRuntimeHandlers } from '../../../src/app/main/controlSurface/handlers/managedRuntimeHandlers'
 import { ManagedRuntimeMaintenance } from '../../../src/contexts/topology/application/ManagedRuntimeMaintenance'
 
 describe('managed runtime maintenance admission', () => {
@@ -36,3 +40,39 @@ describe('managed runtime maintenance admission', () => {
     expect(owner.enter()).toBeTypeOf('function')
   })
 })
+
+it.each(['acquire', 'release', 'activate', 'stop'])(
+  'rejects wrong maintenance identity before %s side effects',
+  async action => {
+    const actual = createControlSurface()
+    const mutation = vi.fn()
+    const requestShutdown = vi.fn()
+    registerManagedRuntimeHandlers(actual, {
+      instanceId: 'instance-1',
+      requestShutdown,
+      maintenance: {
+        acquire: mutation,
+        release: mutation,
+        activate: mutation,
+        commitStop: mutation,
+      } as unknown as Parameters<typeof registerManagedRuntimeHandlers>[1]['maintenance'],
+    })
+    const response = await actual.invoke(
+      { now: () => new Date() } as Parameters<ControlSurface['invoke']>[0],
+      {
+        id: 'worker.maintenance.' + action,
+        kind: 'command',
+        payload: { instanceId: 'wrong', lease: 'lease-1' },
+      },
+    )
+    expect(response).toMatchObject({
+      ok: false,
+      error: {
+        code: 'common.unavailable',
+        debugMessage: 'Error: Invalid maintenance target or lease.',
+      },
+    })
+    expect(mutation).not.toHaveBeenCalled()
+    expect(requestShutdown).not.toHaveBeenCalled()
+  },
+)

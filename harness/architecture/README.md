@@ -77,7 +77,7 @@ DEFERRED 只读例外按文件与最近的具名函数登记，每项须说明�
 
 ## 类型感知规则
 
-本目录的分析器（以及 `scripts/lib/` 与读源码的 spec）通过别名 `typescript6`（`npm:@typescript/typescript6@6.0.2`）使用 TypeScript 6 编译器 API：仓库的 `typescript` 是 7.x，只用于 `tsc`，主入口不导出 `createProgram`、`createSourceFile` 等。新规则请 `import ts from 'typescript6'`。
+本目录的分析器（以及 `scripts/lib/` 与读源码的 spec）通过别名 `typescript6`（`npm:@typescript/typescript6@6.0.2`）使用 TypeScript 6 编译器 API：仓库的 `typescript` 是 7.x，只用于 `tsc`，主入口不导出 `createProgram`、`createSourceFile` 等。新规则请 `import ts from 'typescript6'`。每个源文件只由 `lib/source-file.mjs` 的 `parseSourceFile` 解析一次：`runArchitectureAudit` 把同一棵语法树传给所有逐文件规则，处理完该文件即丢弃。新的逐文件规则接收 `sourceFile` 参数，不要自己调用 `ts.createSourceFile`；`tests/parseOnce.spec.ts` 会检查这一点。
 
 `checks.canvasHookChannels` 是第一条读取 TypeScript checker 的规则（共用的程序构建在 `lib/type-program.mjs`，分析器在 `lib/canvas-hook-channels.mjs`）。
 它用 `tsconfig` 指定的编译选项，以 `scope` 匹配到的文件为根建一个 program，只查询 checker，不请求诊断；`runArchitectureAudit` 在逐文件检查之后运行一次。

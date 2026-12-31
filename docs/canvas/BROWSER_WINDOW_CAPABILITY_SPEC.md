@@ -10,7 +10,7 @@ Status: Implemented and verified for the full browser capability slice, includin
 - Done: client-local `BrowserProfileStore` and IPC/preload surface for local start-page projection, history, bookmarks, downloads and permission responses.
 - Done: Website node data normalization for `browserMode`, `isFullscreen` and `previousFrame`.
 - Done: default browser window size is the same footprint as four canonical terminal windows, with normal-window clamp at `90%` of the available canvas viewport plus explicit canvas fullscreen and restore.
-- Done: native runtime support for navigation history fallback, stop, find-in-page, favicon state, download events and permission request events.
+- Done: native runtime support for navigation history fallback, stop, find-in-page, favicon state, download events and permission prompts (owned by Main, mirrored by the renderer).
 - Done: Renderer browser chrome for back/forward, reload/stop, home/start page, bookmark star, bookmarks/history/download panels, Ctrl/Cmd+F find bar and fullscreen.
 - Done: Settings controls for default browser mode and default search engine.
 - Done: Safari-style local start page with search, bookmarks/favorites and recent history.

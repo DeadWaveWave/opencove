@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, expect, it } from 'vitest'
 import { resolveWorkspacesForWorkerSync } from '@app/renderer/shell/hooks/useWorkerSyncStateUpdates'
 import {

@@ -10,7 +10,6 @@ import {
   openSettings,
   pathExists,
   pollFor,
-  reserveLoopbackPort,
   startRemoteWorker,
   stopRemoteWorker,
   switchSettingsPage,
@@ -22,7 +21,6 @@ test.describe('M6 - Legacy mount/space repair integration (remote)', () => {
 
   test('repairs remote workspace space mount binding', async () => {
     const remoteToken = `m6-legacy-remote-${randomUUID()}`
-    const remotePort = await reserveLoopbackPort()
     const remoteHost = '127.0.0.1'
 
     const remoteBaseDir = await mkdtemp(path.join(tmpdir(), 'opencove-e2e-m6-legacy-remote-'))
@@ -35,7 +33,6 @@ test.describe('M6 - Legacy mount/space repair integration (remote)', () => {
 
     const remoteWorker = await startRemoteWorker({
       hostname: remoteHost,
-      port: remotePort,
       token: remoteToken,
       userDataDir: remoteWorkerUserDataDir,
       homeDir: remoteBaseDir,
@@ -88,7 +85,7 @@ test.describe('M6 - Legacy mount/space repair integration (remote)', () => {
         .fill(remoteHost)
       await window
         .locator('[data-testid="settings-endpoints-register-port"]')
-        .fill(String(remotePort))
+        .fill(String(remoteWorker.port))
       await window.locator('[data-testid="settings-endpoints-register-token"]').fill(remoteToken)
       await window.locator('[data-testid="settings-endpoints-register-submit"]').click()
 

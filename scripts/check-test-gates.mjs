@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-// Guard for tests that run less than they look like they run (issue #683). Two hard-zero rules and
+// Guard for tests that run less than they look like they run (issue #683). Three hard-zero rules and
 // one ratchet, all over tracked `tests/**/*.ts(x)` and `src/**/*.spec.ts(x)`:
 //
 //   platform-gate-suffix  a test gated to one non-Linux platform lives in a file named for it
@@ -9,6 +9,8 @@
 //                         Gates are `skipIf`, `runIf`, `test.skip(cond)`, `cond ? it : it.skip`
 //                         and an early `if (cond) return` at the top of a test body
 //   focused-test          no `test.only`, `it.only`, `describe.only` or `test.describe.only`
+//   renderer-bound-text   no `.xterm-rows` in an Electron test that does not name the renderer:
+//                         only the DOM renderer of a Linux runner has it
 //   unconditional-skip    ratchet: skipped tests (`test.skip('title', fn)`, `test.describe.skip`,
 //                         `test.skip()`) are counted per file against
 //                         `scripts/test-gates-ratchet.json`, and the count may only fall

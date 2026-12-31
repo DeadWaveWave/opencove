@@ -1,8 +1,5 @@
-import {
-  AGENT_PROVIDER_IDS,
-  type AgentProviderId,
-  type TerminalRuntimeKind,
-} from '../../../../shared/contracts/dto'
+import type { AgentProviderId, TerminalRuntimeKind } from '../../../../shared/contracts/dto'
+import { AGENT_PROVIDER_IDS } from '../../../../shared/contracts/dto/agent'
 import { createAppError } from '../../../../shared/errors/appError'
 
 export function managedAgentProvider(value: unknown): AgentProviderId {

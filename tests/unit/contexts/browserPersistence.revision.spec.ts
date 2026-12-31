@@ -77,6 +77,54 @@ it('reports exhausted conflict retries as a typed conflict, not an I/O failure',
   expect(invoke.mock.calls.filter(([call]) => call.id === 'sync.writeState')).toHaveLength(3)
 })
 
+it('normalizes a Settings value that is being typed and merges the save on a conflict', async () => {
+  const { withVersion, conflict } = conflictFixture()
+  const typed = withVersion('local')
+  typed.settings = { ...typed.settings, terminalFontSize: 30, taskTitleModel: 'opus ' }
+  const invoke = vi.mocked(invokeBrowserControlSurface)
+  invoke.mockReset()
+  invoke
+    .mockResolvedValueOnce({ state: withVersion('base'), revision: 1 })
+    .mockRejectedValueOnce(conflict())
+    .mockResolvedValueOnce({ state: withVersion('base'), revision: 2 })
+    .mockResolvedValueOnce({ revision: 3, corrected: false })
+  const api = createBrowserPersistenceApi()
+  await api.readAppState()
+  expect(await api.writeAppState({ state: typed, baseRevision: 1 })).toMatchObject({
+    ok: true,
+    revision: 3,
+    merged: true,
+  })
+  expect(invoke.mock.calls.at(-1)![0]).toMatchObject({
+    payload: {
+      baseRevision: 2,
+      state: {
+        settings: {
+          releaseNotesSeenVersion: 'local',
+          terminalFontSize: 22,
+          taskTitleModel: 'opus',
+        },
+      },
+    },
+  })
+})
+
+it('does not ask for a refresh after an unconflicted save of a value that has a normal form', async () => {
+  const { withVersion } = conflictFixture()
+  const typed = withVersion('local')
+  typed.settings = { ...typed.settings, taskTitleModel: 'opus ' }
+  const invoke = vi.mocked(invokeBrowserControlSurface)
+  invoke.mockReset()
+  invoke
+    .mockResolvedValueOnce({ state: withVersion('base'), revision: 1 })
+    .mockResolvedValueOnce({ revision: 2, corrected: false })
+  const api = createBrowserPersistenceApi()
+  await api.readAppState()
+  const result = await api.writeAppState({ state: typed, baseRevision: 1 })
+  expect(result).toMatchObject({ ok: true, revision: 2 })
+  expect(result.ok && result.merged).toBeUndefined()
+})
+
 it('still succeeds when the third attempt is accepted after two conflicts', async () => {
   const { withVersion, conflict } = conflictFixture()
   const invoke = vi.mocked(invokeBrowserControlSurface)

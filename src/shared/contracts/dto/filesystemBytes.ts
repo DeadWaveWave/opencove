@@ -21,6 +21,12 @@ function normalizeBytes(value: unknown, operationId: string): Uint8Array {
     throw new Error(`Invalid payload for ${operationId} bytes.`)
   }
 
+  return bytesFromIndexedObject(value, operationId)
+}
+
+/** What JSON.stringify makes of a Uint8Array: `{"0":137,"1":80,…}`. */
+// @compat file-content-without-feature
+function bytesFromIndexedObject(value: object, operationId: string): Uint8Array {
   const entries = Object.entries(value)
   if (entries.length === 0) {
     return new Uint8Array(0)

@@ -1,9 +1,43 @@
 import type * as z from 'zod'
 import type { SchemaOperation } from '../../../shared/contracts/controlSurface/operations/defineOperation'
+import {
+  describeInputIssues,
+  inputIssuesText,
+} from '../../../shared/contracts/controlSurface/operations/inputIssues'
 import type { ControlSurfaceOperationKind } from '../../../shared/contracts/controlSurface'
+import type { FileBytesOperationId } from '../../../shared/contracts/controlSurface/fileContent'
+import type { ReadFileBytesResult } from '../../../shared/contracts/dto'
 import { createAppError } from '../../../shared/errors/appError'
 import type { ControlSurface } from './controlSurface'
 import type { ControlSurfaceHandler } from './types'
+
+/** Whether a result holds raw bytes anywhere. `unknown` says nothing about its content. */
+export type HoldsRawBytes<T, Depth extends unknown[] = []> = Depth['length'] extends 12
+  ? false
+  : unknown extends T
+    ? false
+    : T extends ArrayBufferView | ArrayBufferLike | Blob
+      ? true
+      : T extends (...args: never[]) => unknown
+        ? false
+        : T extends readonly (infer Item)[]
+          ? HoldsRawBytes<Item, [...Depth, unknown]>
+          : T extends object
+            ? HoldsRawBytes<T[keyof T], [...Depth, unknown]>
+            : false
+
+/**
+ * JSON.stringify writes bytes as one key per byte (#999). Only the transports' encoder may write
+ * them, and it reads `bytes` in the results of FILE_BYTES_OPERATIONS: anything else is refused here.
+ */
+export type RawBytesNeedTheEncoder<Id extends string, Result> =
+  true extends HoldsRawBytes<Result>
+    ? [Id, Result] extends [FileBytesOperationId, ReadFileBytesResult]
+      ? unknown
+      : {
+          rawBytesInResult: 'List the operation in FILE_BYTES_OPERATIONS and return ReadFileBytesResult'
+        }
+    : unknown
 
 export function registerOperation<
   Id extends string,
@@ -14,7 +48,8 @@ export function registerOperation<
 >(
   controlSurface: ControlSurface,
   operation: SchemaOperation<Id, Kind, Wire, Input>,
-  handler: Pick<ControlSurfaceHandler<Input, Result>, 'handle' | 'defaultErrorCode'>,
+  handler: Pick<ControlSurfaceHandler<Input, Result>, 'handle' | 'defaultErrorCode'> &
+    RawBytesNeedTheEncoder<Id, Result>,
 ): void {
   controlSurface.register(operation.id, {
     ...handler,
@@ -22,26 +57,17 @@ export function registerOperation<
     validate: payload => {
       const result = operation.input.safeParse(payload)
       if (!result.success) {
-        // @compat control-surface-legacy-validation
-        // Replay only for the legacy error descriptor. A returning hook must never
-        // admit a payload rejected by the wire schema.
-        operation.legacyNormalize?.(payload)
-        const issues = result.error.issues.map(({ path, code, message }) => ({
-          path,
-          code,
-          message,
-        }))
-        const first = issues[0]
-        throw createAppError('common.invalid_input', {
-          debugMessage: `Invalid payload for ${operation.id}: ${first.path.join('.')}: ${first.message}`,
-          details: { issues },
-        })
+        const issues = describeInputIssues(operation.input, payload, result.error)
+        const { invalidInputCode = 'common.invalid_input' } = operation
+        throw createAppError(
+          typeof invalidInputCode === 'function' ? invalidInputCode(payload) : invalidInputCode,
+          {
+            debugMessage: `Invalid payload for ${operation.id}: ${inputIssuesText(issues)}`,
+            details: { issues },
+          },
+        )
       }
-      // Object parsers may discard own __proto__ keys; compatibility checks must
-      // inspect the original payload, after schema admission has succeeded.
-      return /* @compat control-surface-legacy-validation */ operation.legacyNormalize
-        ? /* @compat control-surface-legacy-validation */ operation.legacyNormalize(payload)
-        : operation.normalize(result.data)
+      return operation.normalize(result.data)
     },
   })
 }

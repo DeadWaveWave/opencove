@@ -149,8 +149,7 @@ The result also carries `{id, name, projectId, parentSpaceId, rect, directoryPat
 in those queries describes access scope. `space get` also lists the direct child Spaces as
 `childSpaces: [{id, name}]`. Frame updates also return `appliedFrame`
 and `frameAdjusted`; the latter compares only explicitly requested components.
-An adjustment prints one notice to stderr. `movedNodeIds` is retained for
-compatibility and is always empty. Use `--fields` or `--pretty`; table output is
+An adjustment prints one notice to stderr. Use `--fields` or `--pretty`; table output is
 unavailable. The name and affected boundaries are saved together. On a conflict,
 inspect the Space again before deciding whether to repeat the update.
 Session grants may rename Spaces and adjust their boundaries. Directory and

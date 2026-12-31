@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events'
 import { vi } from 'vitest'
-import type { BrowserWindow } from 'electron'
+import type { BrowserWindow, WebContents } from 'electron'
 
 export const mocks = { quit: vi.fn(), owner: vi.fn(), all: vi.fn() }
 
@@ -14,7 +14,12 @@ export async function electronMock() {
   }
 }
 
-export function createFixture(register: (window: BrowserWindow) => () => void) {
+type Register = (
+  window: BrowserWindow,
+  options: { resolveWebsiteNodeId: (contents: WebContents) => string | null },
+) => () => void
+
+export function createFixture(register: Register) {
   vi.useFakeTimers()
   const contents = Object.assign(new EventEmitter(), { isDestroyed: () => false, send: vi.fn() })
   const window = Object.assign(new EventEmitter(), {
@@ -23,10 +28,13 @@ export function createFixture(register: (window: BrowserWindow) => () => void) {
   })
   mocks.owner.mockReturnValue(window)
   mocks.all.mockReturnValue([contents])
-  const dispose = register(window as unknown as BrowserWindow)
-  const key = (type: string, value = 'q') => {
+  const websiteNodeIds = new Map<unknown, string>()
+  const dispose = register(window as unknown as BrowserWindow, {
+    resolveWebsiteNodeId: child => websiteNodeIds.get(child) ?? null,
+  })
+  const key = (type: string, value = 'q', target: EventEmitter = contents) => {
     const preventDefault = vi.fn()
-    contents.emit(
+    target.emit(
       'before-input-event',
       { preventDefault },
       {
@@ -41,5 +49,5 @@ export function createFixture(register: (window: BrowserWindow) => () => void) {
     )
     return preventDefault
   }
-  return { contents, window, key, dispose }
+  return { contents, window, websiteNodeIds, key, dispose }
 }

@@ -20,6 +20,13 @@ import type { AgentLaunchArtifactScope } from '../../../../contexts/agent/applic
 
 export type TerminalAgentReexecRuntimeInput = TerminalAgentReexecInput & { operationId: string }
 
+export type PtyRuntimeExitEvent = {
+  sessionId: string
+  exitCode: number
+  /** Output is missing that nobody can deliver any more. Only a remote session can end this way. */
+  outputIncomplete?: boolean
+}
+
 export interface ControlSurfacePtyRuntime extends ClaudeTranscriptPort {
   isIdle?: () => boolean
   listProfiles?: () => Promise<ListTerminalProfilesResult>
@@ -45,7 +52,7 @@ export interface ControlSurfacePtyRuntime extends ClaudeTranscriptPort {
   kill: (sessionId: string) => void
   onData: (listener: (event: { sessionId: string; data: string }) => void) => () => void
   /** Completion boundary: all runtime data for the session is delivered before this event. */
-  onExit: (listener: (event: { sessionId: string; exitCode: number }) => void) => () => void
+  onExit: (listener: (event: PtyRuntimeExitEvent) => void) => () => void
   onForeground?: (listener: (event: TerminalForegroundEvent) => void) => () => void
   onState?: (listener: (event: TerminalSessionStateEvent) => void) => () => void
   onMetadata?: (listener: (event: TerminalSessionMetadataEvent) => void) => () => void

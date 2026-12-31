@@ -23,6 +23,10 @@ export const zhCNMessages = {
   invalidSpawnArguments: '启动设置中包含空字符。请删除空字符后重试。',
   wslArgumentsUnsupported:
     'WSL 无法使用这些启动设置。请选择名称不含空格或引号的发行版，并使用不含引号的路径。',
+  workerRequestTimedOut: 'Worker 未在规定时间内响应。请重试，或检查与它的连接。',
+  workerRequestOutcomeUnknown:
+    'Worker 未在规定时间内响应。更改可能已经生效：请先确认，再决定是否重复操作。',
+  fileTooLargeToRead: '此文件过大，无法在此打开。',
   spaceOutsideWorkerMount:
     '此 Space 的文件夹不在 Worker 的挂载目录内，无法在其中启动终端或 Agent。请在 Worker 上为它添加挂载，或把 Space 移到已挂载的文件夹内。',
   invalidSpawnEnvironment: '启动环境中包含空字符。请删除环境变量名称和值中的空字符后重试。',

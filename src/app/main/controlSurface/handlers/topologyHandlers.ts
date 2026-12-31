@@ -6,6 +6,7 @@ import { resolveHomeDirectory } from '../../../../platform/os/HomeDirectory'
 import {
   endpointHomeDirectoryOperation,
   endpointListOperation,
+  endpointOverviewListOperation,
   endpointPingOperation,
   endpointPrepareOperation,
   endpointReadDirectoryOperation,
@@ -90,9 +91,7 @@ export function registerTopologyHandlers(
     defaultErrorCode: 'common.unexpected',
   })
 
-  controlSurface.register('endpoint.overview.list', {
-    kind: 'query',
-    validate: payload => payload ?? null,
+  registerOperation(controlSurface, endpointOverviewListOperation, {
     handle: async (): Promise<ListWorkerEndpointOverviewsResult> =>
       await deps.endpointHealth.listOverviews(),
     defaultErrorCode: 'common.unexpected',
@@ -355,38 +354,33 @@ export function registerTopologyHandlers(
 
   registerOperation(controlSurface, mountCreateOperation, {
     handle: async (_ctx, payload) => {
+      let approved: Promise<unknown> = Promise.resolve()
       if (payload.approve === false) {
         // Automatic mount repair: re-create the mount, approve nothing (#889).
       } else if (payload.endpointId === 'local') {
         await deps.approvedWorkspaces.registerRoot(payload.rootPath)
       } else {
-        void deps.topology
+        approved = deps.topology
           .resolveRemoteEndpointConnection(payload.endpointId)
-          .then(endpoint => {
-            if (!endpoint) {
-              return
-            }
-
-            return invokeControlSurface(endpoint, {
-              kind: 'command',
-              id: 'workspace.approveRoot',
-              payload: { path: payload.rootPath },
-            })
-          })
-          .then(resultEnvelope => {
-            const result = resultEnvelope?.result
-            if (!result) {
-              return
-            }
-
-            if (result.ok === false) {
-              return
-            }
-          })
+          .then(endpoint =>
+            endpoint
+              ? invokeControlSurface(endpoint, {
+                  kind: 'command',
+                  id: 'workspace.approveRoot',
+                  payload: { path: payload.rootPath },
+                })
+              : undefined,
+          )
           .catch(() => undefined)
       }
 
-      return await deps.topology.createMount(payload)
+      const created = await deps.topology.createMount(payload)
+      // Creating the mount never waits for the root's real path: another Worker may be away, and
+      // reading approvals waits for the start of the app. Without an answer it is asked when needed.
+      void approved
+        .then(() => deps.topology.checkMountCanonicalRoot(created.mount))
+        .catch(() => undefined)
+      return created
     },
     defaultErrorCode: 'common.unexpected',
   })

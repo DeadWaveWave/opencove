@@ -10,8 +10,8 @@
 import ts from 'typescript6'
 import { compareRatchet, formatRatchetIssues, serializeRatchet } from './ratchet.mjs'
 
-// Ratchet rule: skipped tests, frozen per file in `scripts/test-gates-ratchet.json`. The two hard
-// rules (`platform-gate-suffix`, `focused-test`) have no baseline, they are 0.
+// Ratchet rule: skipped tests, frozen per file in `scripts/test-gates-ratchet.json`. The hard
+// rules (`platform-gate-suffix`, `focused-test`, `renderer-bound-text`) have no baseline, they are 0.
 export const TEST_GATES_RULES = ['unconditional-skip']
 
 export const PLATFORMS = ['linux', 'darwin', 'win32']
@@ -371,6 +371,29 @@ export function scanTestSource(filePath, source) {
   return result
 }
 
+const DOM_RENDERER_ROWS = '.xterm-rows'
+
+/**
+ * The line where an Electron test reads the rows of a terminal without asking which renderer draws
+ * them, or `null`. Only xterm's DOM renderer has those rows. It is the renderer of a Linux runner;
+ * macOS and Windows draw with WebGL, so such a test passes on a pull request and fails on `main`.
+ */
+export function rendererBoundTextLine(filePath, source) {
+  if (
+    !normalizeRepoPath(filePath).startsWith('tests/e2e/') ||
+    !source.includes(DOM_RENDERER_ROWS) ||
+    /data-cove-terminal-renderer|coveTerminalRenderer/.test(source)
+  ) {
+    return null
+  }
+  const sourceFile = ts.createSourceFile(filePath, source, ts.ScriptTarget.Latest, true)
+  const find = node => {
+    const text = ts.isStringLiteral(node) || ts.isTemplateLiteralToken(node) ? node.text : ''
+    return text.includes(DOM_RENDERER_ROWS) ? lineOf(sourceFile, node) : ts.forEachChild(node, find)
+  }
+  return find(sourceFile) ?? null
+}
+
 /**
  * Applies the hard rules to `files` (`[{ path, content }]`). `findings` are `{ file, line, rule,
  * message }` and fail the check; `counts` are the per-file ratchet counts and `skipLines` the lines
@@ -424,6 +447,16 @@ export function evaluateTestGates(files) {
         line: focus.line,
         rule: 'focused-test',
         message: `\`${focus.text}\` focuses a test: every other test in the run is silently skipped. Remove \`.only\`.`,
+      })
+    }
+    const rendererBound = rendererBoundTextLine(path, file.content ?? '')
+    if (rendererBound !== null) {
+      findings.push({
+        file: path,
+        line: rendererBound,
+        rule: 'renderer-bound-text',
+        message:
+          '`.xterm-rows` exists only while the DOM renderer draws the terminal; macOS and Windows draw with WebGL. Read the text with `readTerminalText` (tests/e2e/terminal-text.helpers.ts), or assert `data-cove-terminal-renderer` first when the DOM renderer is the subject.',
       })
     }
     if (scan.skips.length > 0) {

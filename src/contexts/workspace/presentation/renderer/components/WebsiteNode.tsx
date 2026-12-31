@@ -309,7 +309,7 @@ export function WebsiteNode({
           findResult={runtime?.findResult ?? null}
           findRequestId={effectiveFindRequestId}
           downloads={runtime?.downloads ?? []}
-          permissionRequests={runtime?.permissionRequests ?? []}
+          permissionPrompts={runtime?.permissionPrompts ?? []}
           onNavigate={navigateTo}
           onInteractionStart={() => {
             onInteractionStart?.({ normalizeViewport: false, selectNode: false })

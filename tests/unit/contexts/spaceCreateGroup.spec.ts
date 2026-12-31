@@ -116,6 +116,18 @@ describe('space.create with nodeIds on the root canvas', () => {
     expect(w.nodes.find(node => node.id === 'a')!.position).toEqual({ x: 0, y: 0 })
   })
 
+  // #981: the project's path is an allocated metadata directory. No window ever ran there.
+  it('records the default location for a terminal that recorded no directory', async () => {
+    const f = fixture()
+    f.workspace().path = '/data/projects/p'
+    Object.assign(f.workspace().nodes[0], { kind: 'terminal', task: null })
+    await f.create({ nodeIds: ['a'], directoryPath: '/repo/review' })
+    expect(f.workspace().nodes[0]).toMatchObject({
+      executionDirectory: '/repo',
+      expectedDirectory: '/repo/review',
+    })
+  })
+
   it('pushes a sibling Space the wrap would cover out of the way, members with it', async () => {
     const f = fixture()
     f.workspace().nodes.push(note('d', 1900, 300))

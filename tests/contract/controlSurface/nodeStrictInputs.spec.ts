@@ -4,6 +4,7 @@ import { createControlSurface } from '../../../src/app/main/controlSurface/contr
 import { registerOperation } from '../../../src/app/main/controlSurface/registerOperation'
 import { nodeOperations } from '../../../src/shared/contracts/controlSurface/operations/domains/node'
 import { canvasFocusOperation } from '../../../src/shared/contracts/controlSurface/operations/domains/canvas'
+import { validateOperationInput } from '../../support/validateOperationInput'
 
 const operations = [...nodeOperations, canvasFocusOperation]
 const callers = [
@@ -58,7 +59,7 @@ const callers = [
 it.each(callers)('keeps internal %s caller payload valid: %j', (id, payload) => {
   const op = operations.find(candidate => candidate.id === id)!
   expect(op.input.safeParse(payload).success).toBe(true)
-  expect(() => op.legacyNormalize!(payload)).not.toThrow()
+  expect(() => validateOperationInput(op, payload)).not.toThrow()
 })
 
 it.each(callers)('rejects unknown root keys before handling %s: %j', async (id, payload) => {
@@ -116,7 +117,7 @@ it.each([
 ])('rejects nested unknown keys for %s', (id, input, path, allowedKeys) => {
   const op = operations.find(candidate => candidate.id === id)!
   expect(op.input.safeParse(input).success).toBe(false)
-  expect(() => op.legacyNormalize!(input)).toThrow(
+  expect(() => validateOperationInput(op, input)).toThrow(
     expect.objectContaining({
       code: 'common.invalid_input',
       details: { issues: [expect.objectContaining({ path, allowedKeys })] },
@@ -130,10 +131,10 @@ it.each(['agent', 'terminal'])(
     const op = operations.find(candidate => candidate.id === 'node.update')!
     const input = { kind, nodeId: 'n', title: ' Lead ', frame: { x: 20, width: 400 } }
     expect(op.input.safeParse(input).success).toBe(true)
-    expect(op.legacyNormalize!(input)).toMatchObject({ kind, title: 'Lead' })
+    expect(validateOperationInput(op, input)).toMatchObject({ kind, title: 'Lead' })
     for (const data of [null, {}, { prompt: 'x' }, { command: 'pwd' }, { provider: 'codex' }]) {
       expect(op.input.safeParse({ ...input, data }).success).toBe(false)
-      expect(() => op.legacyNormalize!({ ...input, data })).toThrow()
+      expect(() => validateOperationInput(op, { ...input, data })).toThrow()
     }
     expect(op.input.safeParse({ kind, nodeId: 'n', frame: { x: 20 } }).success).toBe(true)
     for (const title of [null, '', '   ']) {

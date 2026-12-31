@@ -128,7 +128,6 @@ test('a granted terminal renames and adjusts a Space boundary while its members 
       projectId,
       parentSpaceId: parentId,
       directoryPath: workspace,
-      movedNodeIds: [],
     })
     const label = page.getByTestId(`workspace-space-label-${targetId}`)
     await expect(label).toHaveText('Review')
@@ -148,7 +147,6 @@ test('a granted terminal renames and adjusts a Space boundary while its members 
     const resized = jsonOutput(shrunkOutput.replace(notice, ''))
     expect(resized.frameAdjusted).toBe(true)
     expect(resized.appliedFrame).toEqual(JSON.parse(notices[0][1]))
-    expect(resized.movedNodeIds).toEqual([])
     const resizedGet = await readSpace(targetId, 'GET_RESIZED')
     expect(resizedGet.rect).toEqual(resized.rect)
     const beforeGrowth = await readChildSpaceSnapshot(page)
@@ -166,7 +164,6 @@ test('a granted terminal renames and adjusts a Space boundary while its members 
       ),
     )
     expect(grown.frameAdjusted).toBe(false)
-    expect(grown.movedNodeIds).toEqual([])
     expect(grown.appliedFrame).toEqual({ ...rect, width: 2200, height: 1400 })
     await expect
       .poll(async () => (await readChildSpaceSnapshot(page)).spaces[targetId])

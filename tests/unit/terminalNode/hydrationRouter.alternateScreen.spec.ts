@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { Terminal } from '@xterm/xterm'
 import { SerializeAddon } from '@xterm/addon-serialize'
 import { describe, expect, it, vi } from 'vitest'

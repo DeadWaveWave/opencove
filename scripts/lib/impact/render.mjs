@@ -104,10 +104,14 @@ function staleLines(report) {
     : []
 }
 
+const readFirstLines = report =>
+  report.readFirst.map(({ doc, topic }) => `Read first: ${doc} (${topic})`)
+
 export function renderBrief(report) {
   const { missing, noHistory } = report.cochange
   const partners = [...new Set(missing.map(item => item.partner))]
   const lines = [`${describeInput(report)} · ${describeSource(report.cochange)}`]
+  lines.push(...readFirstLines(report))
   lines.push(`Co-change partners missing: ${partners.length}`)
   for (const item of missing.slice(0, BRIEF_PARTNERS_SHOWN)) {
     lines.push(`  ${item.partner}  ${item.together}/${item.fileChanges}  (with ${item.file})`)
@@ -126,6 +130,7 @@ export function renderBrief(report) {
 export function renderHuman(report) {
   const { cochange } = report
   const lines = [`${describeInput(report)} · ${describeSource(cochange)}`]
+  lines.push(...readFirstLines(report))
   lines.push(`Areas and layers   ${describeAreas(report)}`)
 
   const importerFiles = Object.keys(report.importers)

@@ -8,10 +8,10 @@ export function useQuitShortcutHint(): FloatingMessageState {
   useEffect(
     () =>
       window.opencoveApi?.lifecycle?.onApplicationShortcut?.(event => {
-        if (event === 'quit-armed') {
+        if (event.type === 'quit-armed') {
           setArmed(true)
         }
-        if (event === 'quit-cancelled') {
+        if (event.type === 'quit-cancelled') {
           setArmed(false)
         }
       }),

@@ -71,6 +71,7 @@ export interface SeedTaskData {
 
 export type SeedNoteData = { text: string }
 export type SeedWebsiteData = WebsiteNodeData
+export type SeedDocumentData = { uri: string }
 
 export interface SeedNode {
   id: string
@@ -78,7 +79,7 @@ export interface SeedNode {
   position: { x: number; y: number }
   width: number
   height: number
-  kind?: 'terminal' | 'agent' | 'task' | 'note' | 'website'
+  kind?: 'terminal' | 'agent' | 'task' | 'note' | 'website' | 'document'
   status?: 'running' | 'standby' | 'exited' | 'failed' | 'stopped' | 'restoring' | null
   startedAt?: string | null
   endedAt?: string | null
@@ -90,7 +91,7 @@ export interface SeedNode {
   executionDirectory?: string | null
   expectedDirectory?: string | null
   agent?: SeedAgentData | null
-  task?: SeedTaskData | SeedNoteData | SeedWebsiteData | null
+  task?: SeedTaskData | SeedNoteData | SeedWebsiteData | SeedDocumentData | null
 }
 
 export interface SeedWorkspace {

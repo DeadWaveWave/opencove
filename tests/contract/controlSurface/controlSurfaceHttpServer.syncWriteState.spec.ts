@@ -190,12 +190,11 @@ describe('Control Surface HTTP server (sync.writeState)', () => {
       await createSyncWriteStateServer()
     const fetchHttp = globalThis.fetch
     // Use the real browser transport/error projection, pointing its relative URL at this server.
-    vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
-      fetchHttp(new URL(url, baseUrl), {
-        ...init,
-        headers: { ...init?.headers, authorization: 'Bearer test-token' },
-      }),
-    )
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+      const headers = new Headers(init?.headers)
+      headers.set('authorization', 'Bearer test-token')
+      return fetchHttp(new URL(url, baseUrl), { ...init, headers })
+    })
     try {
       await invoke(baseUrl, 'test-token', {
         kind: 'command',

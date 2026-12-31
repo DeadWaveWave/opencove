@@ -3,26 +3,26 @@ import {
   resolveSpaceExecutionTarget,
   type SpaceLike,
 } from '@contexts/space/application/resolveSpaceExecutionTarget'
+import type { RootCanvasDirectory } from '@contexts/space/application'
 import type { TaskExecutionContext } from '../domain/taskExecutionContext'
 
 export function resolveTaskExecutionContext({
   spaces,
   taskNodeId,
-  workspacePath,
+  rootDirectory,
 }: {
   spaces: SpaceLike[]
   taskNodeId: string
-  workspacePath: string
-}): TaskExecutionContext {
-  const endpoint = resolveLocalWorkerEndpointRef()
-  const { workingDirectory, mountTarget } = resolveSpaceExecutionTarget({
-    spaces,
-    nodeId: taskNodeId,
-    workspacePath,
-  })
+  rootDirectory: RootCanvasDirectory | null
+}): TaskExecutionContext | null {
+  const target = resolveSpaceExecutionTarget({ spaces, nodeId: taskNodeId, rootDirectory })
+  if (!target) {
+    return null
+  }
+  const { workingDirectory, mountTarget } = target
 
   return {
-    endpoint,
+    endpoint: resolveLocalWorkerEndpointRef(),
     target: mountTarget,
     scope: {
       rootPath: mountTarget.rootPath,

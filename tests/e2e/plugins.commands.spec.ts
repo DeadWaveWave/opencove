@@ -1,4 +1,5 @@
-import { chromium, expect, test } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import { launchHeadlessChromium } from './headless-chromium'
 import { readFile, writeFile } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 import {
@@ -230,7 +231,7 @@ test.describe('Independent plugin CLI and window ownership', () => {
       userDataDir,
       cleanupUserDataDir: false,
     })
-    const browser = await chromium.launch({ headless: true })
+    const browser = await launchHeadlessChromium()
     try {
       await desktop.setViewportSize({ width: 1450, height: 950 })
       await clearAndSeedWorkspace(desktop, [], { settings })

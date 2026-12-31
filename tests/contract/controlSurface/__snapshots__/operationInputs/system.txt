@@ -1,0 +1,75 @@
+system.capabilities
+  {}
+  = {}
+    (payload) | undefined | null -> null
+    (payload) | false -> false
+    (payload) | true -> true
+    (payload) | 0 -> 0
+    (payload) | -1 -> -1
+    (payload) | 1.5 -> 1.5
+    (payload) | 1e300 -> 1e+300
+    (payload) | NaN -> NaN
+    (payload) | 1e400 -> Infinity
+    (payload) | "" -> ""
+    (payload) | " " -> " "
+    (payload) | "\t\n" -> "\t\n"
+    (payload) | "-flag" -> "-flag"
+    (payload) | " hello " -> " hello "
+    (payload) | long -> "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    (payload) | [] -> []
+    (payload) | ["a",1," b ",""] -> ["a",1," b ",""]
+    (payload) | deep -> [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[… 1001 chars, sha256 bcceb0294795
+    (payload) | {} -> {}
+    (payload) | own __proto__ only -> {__proto__:{nodeId:"node-1"}}
+    (root) | extra field -> extraField: 1
+    (root) | own __proto__ -> __proto__: {nodeId:"node-1"}
+
+system.homeDirectory
+  null
+  = null
+    (payload) | undefined | null -> null
+    (payload) | false -> false
+    (payload) | true -> true
+    (payload) | 0 -> 0
+    (payload) | -1 -> -1
+    (payload) | 1.5 -> 1.5
+    (payload) | 1e300 -> 1e+300
+    (payload) | NaN -> NaN
+    (payload) | 1e400 -> Infinity
+    (payload) | "" -> ""
+    (payload) | " " -> " "
+    (payload) | "\t\n" -> "\t\n"
+    (payload) | "-flag" -> "-flag"
+    (payload) | " hello " -> " hello "
+    (payload) | long -> "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    (payload) | [] -> []
+    (payload) | ["a",1," b ",""] -> ["a",1," b ",""]
+    (payload) | deep -> [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[… 1001 chars, sha256 bcceb0294795
+    (payload) | {} -> {}
+    (payload) | own __proto__ only -> {__proto__:{nodeId:"node-1"}}
+
+system.ping
+  {}
+  = {}
+    (payload) | undefined | null -> null
+    (payload) | false -> false
+    (payload) | true -> true
+    (payload) | 0 -> 0
+    (payload) | -1 -> -1
+    (payload) | 1.5 -> 1.5
+    (payload) | 1e300 -> 1e+300
+    (payload) | NaN -> NaN
+    (payload) | 1e400 -> Infinity
+    (payload) | "" -> ""
+    (payload) | " " -> " "
+    (payload) | "\t\n" -> "\t\n"
+    (payload) | "-flag" -> "-flag"
+    (payload) | " hello " -> " hello "
+    (payload) | long -> "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    (payload) | [] -> []
+    (payload) | ["a",1," b ",""] -> ["a",1," b ",""]
+    (payload) | deep -> [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[… 1001 chars, sha256 bcceb0294795
+    (payload) | {} -> {}
+    (payload) | own __proto__ only -> {__proto__:{nodeId:"node-1"}}
+    (root) | extra field -> extraField: 1
+    (root) | own __proto__ -> __proto__: {nodeId:"node-1"}

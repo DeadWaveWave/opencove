@@ -5,6 +5,7 @@ import { runWithTargetFixtures as run } from './cliTargetFixtures.helpers'
 import type { CliIo } from '../../../src/app/cli/core/io'
 import { nodeListOperation } from '../../../src/shared/contracts/controlSurface/operations/domains/node'
 import { OpenCoveAppError } from '../../../src/shared/errors/appError'
+import { validateOperationInput } from '../../support/validateOperationInput'
 
 function fixture(value: unknown = { nodes: [] }, error?: unknown) {
   let out = '',
@@ -35,7 +36,7 @@ function fixture(value: unknown = { nodes: [] }, error?: unknown) {
 it('reports server unknown keys with a correction, allowed keys and a valid example', async () => {
   let descriptor: unknown
   try {
-    nodeListOperation.legacyNormalize!({ spaceId: 's' })
+    validateOperationInput(nodeListOperation, { spaceId: 's' })
   } catch (error) {
     expect(error).toBeInstanceOf(OpenCoveAppError)
     descriptor = (error as OpenCoveAppError).toDescriptor()
@@ -64,6 +65,18 @@ it('rejects unknown frame keys locally before executing a dedicated mutation', a
     path: ['frame', 'wide'],
     allowedKeys: ['x', 'y', 'width', 'height'],
   })
+})
+it.each([
+  ['common.invalid_input', 'node create note --space s --x 1e300'],
+  ['common.invalid_input', 'node update note --node n --x 1e300'],
+  ['common.invalid_input', 'terminal list --spawned-by= '],
+  ['cli.usage', 'space update --space s --grow 99999999'],
+  ['cli.usage', 'website back --node= '],
+])('keeps the code %s of what it refuses by itself: %s', async (code, line) => {
+  const f = fixture()
+  expect(await run(line.split(/ (?=\S)/), f.io)).toBe(2)
+  expect(f.fetch).not.toHaveBeenCalled()
+  expect(f.error()).toMatchObject({ code, details: { issues: [expect.anything()] } })
 })
 it.each([
   {

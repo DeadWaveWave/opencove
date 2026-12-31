@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_AGENT_SETTINGS,
-  isNormalizedAgentSettings,
   normalizeAgentSettings,
 } from '../../../src/contexts/settings/domain/agentSettings'
+import { isNormalizedAgentSettings } from '../../support/normalizedAgentSettings'
 
 describe('viewport transition settings', () => {
   it.each([undefined, null, {}, { viewportTransition: 'unknown' }, { viewportTransition: 3 }])(

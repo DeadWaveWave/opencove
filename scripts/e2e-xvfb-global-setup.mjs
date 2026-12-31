@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { resolveE2EWorkers } from './lib/e2e-workers.mjs'
+import { countVirtualDisplays } from './lib/e2e-workers.mjs'
 
 export const E2E_DISPLAYS_ENV = 'OPENCOVE_E2E_DISPLAYS'
 const XVFB_START_TIMEOUT_MS = 15_000
@@ -24,7 +24,7 @@ function startXvfb() {
     }, XVFB_START_TIMEOUT_MS)
     child.once('error', error => {
       clearTimeout(timer)
-      reject(new Error(`[e2e] Cannot start Xvfb for OPENCOVE_E2E_WORKERS>1: ${error.message}`))
+      reject(new Error(`[e2e] Cannot start Xvfb: ${error.message}. Install it, or set DISPLAY.`))
     })
     child.once('exit', code => {
       clearTimeout(timer)
@@ -46,13 +46,12 @@ function startXvfb() {
 }
 
 /**
- * With more than one worker, give each worker slot its own X display so that two Electron apps never
- * share focus, clipboard or window stacking. A worker reads its display from
+ * Starts the displays that `countVirtualDisplays` asks for. A worker reads its own from
  * OPENCOVE_E2E_DISPLAYS by TEST_PARALLEL_INDEX (see tests/e2e/workspace-canvas.app.ts).
  */
 export default async function globalSetup() {
-  const workers = resolveE2EWorkers(process.env['OPENCOVE_E2E_WORKERS'])
-  if (workers <= 1) {
+  const displays = countVirtualDisplays()
+  if (displays === 0) {
     return undefined
   }
   if (process.platform !== 'linux') {
@@ -63,7 +62,7 @@ export default async function globalSetup() {
 
   const servers = []
   try {
-    for (let index = 0; index < workers; index += 1) {
+    for (let index = 0; index < displays; index += 1) {
       servers.push(await startXvfb())
     }
   } catch (error) {

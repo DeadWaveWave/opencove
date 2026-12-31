@@ -31,6 +31,7 @@ describe('useWebsiteWindowStore', () => {
       canGoBack: true,
       canGoForward: false,
       faviconUrl: 'https://example.test/favicon.ico',
+      permissionPrompts: [],
     })
 
     expect(useWebsiteWindowStore.getState().runtimeByNodeId['web-1']).toMatchObject({
@@ -42,7 +43,7 @@ describe('useWebsiteWindowStore', () => {
     })
   })
 
-  it('stores find, download and permission request events per node', () => {
+  it('stores find and download events per node', () => {
     const store = useWebsiteWindowStore.getState()
     store.applyEvent({
       type: 'find-result',
@@ -69,20 +70,42 @@ describe('useWebsiteWindowStore', () => {
       savePath: null,
       error: null,
     })
-    store.applyEvent({
-      type: 'permission-request',
-      nodeId: 'web-1',
-      requestId: 'permission-1',
-      origin: 'https://example.test',
-      permission: 'media',
-    })
 
     expect(useWebsiteWindowStore.getState().runtimeByNodeId['web-1']).toMatchObject({
       findResult: { matches: 5, activeMatchOrdinal: 2 },
       findRequestId: 42,
       downloads: [{ downloadId: 'download-1', filename: 'file.zip' }],
-      permissionRequests: [{ requestId: 'permission-1', permission: 'media' }],
     })
+  })
+
+  it('replaces the permission prompts with every state event and keeps an unchanged list', () => {
+    const report = (...promptIds: string[]) => {
+      useWebsiteWindowStore.getState().applyEvent({
+        type: 'state',
+        nodeId: 'web-1',
+        lifecycle: 'active',
+        isOccluded: false,
+        url: null,
+        title: null,
+        isLoading: false,
+        canGoBack: false,
+        canGoForward: false,
+        faviconUrl: null,
+        permissionPrompts: promptIds.map(promptId => ({
+          promptId,
+          origin: 'https://example.test',
+          permission: 'media',
+        })),
+      })
+      return useWebsiteWindowStore.getState().runtimeByNodeId['web-1']?.permissionPrompts
+    }
+
+    const first = report('p1', 'p2')
+    expect(first?.map(prompt => prompt.promptId)).toEqual(['p1', 'p2'])
+    expect(report('p1', 'p2')).toBe(first)
+    expect(report('p2')?.map(prompt => prompt.promptId)).toEqual(['p2'])
+    expect(report('p3')?.map(prompt => prompt.promptId)).toEqual(['p3'])
+    expect(report()).toEqual([])
   })
 
   it('ignores node-less download events and clears closed nodes', () => {
@@ -112,6 +135,7 @@ describe('useWebsiteWindowStore', () => {
       canGoBack: false,
       canGoForward: false,
       faviconUrl: null,
+      permissionPrompts: [],
     })
     store.applyEvent({ type: 'closed', nodeId: 'web-1' })
     expect(useWebsiteWindowStore.getState().runtimeByNodeId).toEqual({})

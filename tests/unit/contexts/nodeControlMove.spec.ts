@@ -188,6 +188,51 @@ describe('node.move', () => {
     expect(f.runtime.killSession).not.toHaveBeenCalled()
   })
 
+  // #981: a project without a local folder has an allocated metadata directory as its path. The
+  // windows on its root canvas run in its default location.
+  describe('to the root canvas of a project without a local folder', () => {
+    async function moveToRoot(
+      mounts: { rootPath: string }[],
+      window: Record<string, unknown> = { executionDirectory: '/srv/work' },
+    ): Promise<{ executionDirectory?: string | null; expectedDirectory?: string | null }> {
+      const f = moveFixture()
+      f.workspace().path = '/data/opencove/projects/project'
+      Object.assign(f.workspace().nodes[0], { kind: 'terminal' }, window)
+      f.listMounts.mockResolvedValue(mounts)
+      await f.move({ to: { kind: 'root' } })
+      expect(f.workspace().spaces[0].nodeIds).toEqual([])
+      const { executionDirectory, expectedDirectory, agent } = f.workspace().nodes[0]
+      return agent ?? { executionDirectory, expectedDirectory }
+    }
+
+    it('expects a terminal and an agent in the default location', async () => {
+      const recorded = { executionDirectory: '/srv/work', expectedDirectory: '/srv/work/review' }
+      const mounts = [{ rootPath: '/srv/work' }, { rootPath: '/srv/other' }]
+      const expected = { executionDirectory: '/srv/work', expectedDirectory: '/srv/work' }
+      expect(await moveToRoot(mounts, recorded)).toEqual(expected)
+      expect(await moveToRoot(mounts, { kind: 'agent', agent: recorded })).toEqual(expected)
+      expect(await moveToRoot(mounts, { executionDirectory: null })).toEqual(expected)
+    })
+
+    it('records nothing when the project has no location', async () => {
+      const recorded = { executionDirectory: '/srv/work', expectedDirectory: '/srv/work/review' }
+      expect(await moveToRoot([], recorded)).toEqual(recorded)
+      expect(await moveToRoot([], { kind: 'agent', agent: recorded })).toEqual(recorded)
+      expect((await moveToRoot([], { executionDirectory: null })).executionDirectory).toBeNull()
+    })
+  })
+
+  it('asks for no locations when the project has a local folder', async () => {
+    const f = moveFixture()
+    Object.assign(f.workspace().nodes[0], { kind: 'terminal', executionDirectory: null })
+    await f.move({ to: { kind: 'space', spaceId: 'other' } })
+    expect(f.listMounts).not.toHaveBeenCalled()
+    expect(f.workspace().nodes[0]).toMatchObject({
+      executionDirectory: '/repo',
+      expectedDirectory: '/repo/review',
+    })
+  })
+
   it('refuses explicit coordinates whose growth would overlap a sibling unless allowed', async () => {
     const f = moveFixture()
     // Inside "space", but within the padding of its right edge: growth reaches "other".

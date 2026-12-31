@@ -1,10 +1,14 @@
 import { CO_CHANGE_HEADING, validatePartnerSection } from './impact/partner-section.mjs'
 import { RATCHET_RISES_HEADING, validateRiseSection } from './ratchet.mjs'
 
+const SCOPE_HEADING = '## 💡 Change Scope'
+const SUMMARY_HEADING = '## 📝 What Does This PR Do?'
+// The template always has this section; a description needs it only for a Large Change.
+const LARGE_CHANGE_HEADING = '## 🏗️ Large Change Spec (Required if "Large Change" is checked)'
 const REQUIRED_TOP_LEVEL_HEADINGS = [
-  '## 💡 Change Scope',
-  '## 📝 What Does This PR Do?',
-  '## 🏗️ Large Change Spec (Required if "Large Change" is checked)',
+  SCOPE_HEADING,
+  SUMMARY_HEADING,
+  LARGE_CHANGE_HEADING,
   CO_CHANGE_HEADING,
   '## ✅ Delivery & Compliance Checklist',
 ]
@@ -181,14 +185,14 @@ export function validateTemplateStructure(templateMarkdown) {
     }
   }
 
-  const changeScopeSection = sections.get(REQUIRED_TOP_LEVEL_HEADINGS[0]) ?? ''
+  const changeScopeSection = sections.get(SCOPE_HEADING) ?? ''
   for (const label of Object.values(CHANGE_SCOPE_LABELS)) {
     if (resolveChecklistState(changeScopeSection, label) === null) {
       errors.push(`Template is missing required scope checkbox: ${label}`)
     }
   }
 
-  const largeChangeSection = sections.get(REQUIRED_TOP_LEVEL_HEADINGS[2]) ?? ''
+  const largeChangeSection = sections.get(LARGE_CHANGE_HEADING) ?? ''
   const largeChangeSubsections = splitNamedSubsections(largeChangeSection, LARGE_CHANGE_SUBSECTIONS)
 
   for (const label of LARGE_CHANGE_SUBSECTIONS) {
@@ -218,15 +222,15 @@ export function validatePullRequestBody(
     return errors
   }
 
+  const changeScopeSection = sections.get(SCOPE_HEADING) ?? ''
+  const isSmallSelected = resolveChecklistState(changeScopeSection, CHANGE_SCOPE_LABELS.small)
+  const isLargeSelected = resolveChecklistState(changeScopeSection, CHANGE_SCOPE_LABELS.large)
+
   for (const heading of REQUIRED_TOP_LEVEL_HEADINGS) {
-    if (!sections.has(heading)) {
+    if (!sections.has(heading) && (heading !== LARGE_CHANGE_HEADING || isLargeSelected)) {
       errors.push(`Pull request description is missing required section: ${heading}`)
     }
   }
-
-  const changeScopeSection = sections.get(REQUIRED_TOP_LEVEL_HEADINGS[0]) ?? ''
-  const isSmallSelected = resolveChecklistState(changeScopeSection, CHANGE_SCOPE_LABELS.small)
-  const isLargeSelected = resolveChecklistState(changeScopeSection, CHANGE_SCOPE_LABELS.large)
 
   if (isSmallSelected === null || isLargeSelected === null) {
     errors.push('Change Scope must include both Small Change and Large Change checkboxes.')
@@ -234,13 +238,13 @@ export function validatePullRequestBody(
     errors.push('Change Scope must select exactly one of Small Change or Large Change.')
   }
 
-  const summarySection = sections.get(REQUIRED_TOP_LEVEL_HEADINGS[1]) ?? ''
+  const summarySection = sections.get(SUMMARY_HEADING) ?? ''
   if (!hasMeaningfulContent(summarySection)) {
     errors.push('What Does This PR Do? must contain a meaningful description.')
   }
 
   if (isLargeSelected) {
-    const largeChangeSection = sections.get(REQUIRED_TOP_LEVEL_HEADINGS[2]) ?? ''
+    const largeChangeSection = sections.get(LARGE_CHANGE_HEADING) ?? ''
     const subsections = splitNamedSubsections(largeChangeSection, LARGE_CHANGE_SUBSECTIONS)
 
     for (const label of LARGE_CHANGE_SUBSECTIONS) {

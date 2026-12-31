@@ -25,22 +25,12 @@ import type {
 } from '../../../../shared/contracts/dto'
 import { createAppError } from '../../../../shared/errors/appError'
 import {
-  assertFileUriWithinMountRoot,
+  fencedMountHandler,
   invokeRemoteValue,
   resolveMountTargetOrThrow,
 } from './filesystemMountSupport'
-import { fromFileUri } from '../../../../contexts/filesystem/domain'
-
-function resolvePathFromUriOrThrow(uri: string, operationId: string): string {
-  const resolved = fromFileUri(uri)
-  if (!resolved) {
-    throw createAppError('common.invalid_input', {
-      debugMessage: `Invalid payload for ${operationId}.`,
-    })
-  }
-
-  return resolved
-}
+import { mountUriPath } from '../topology/fileUriScope'
+import { spellRemoteWorktrees } from './remoteWorktreeSpelling'
 
 export function registerGitWorktreeMountReadHandlers(
   controlSurface: ControlSurface,
@@ -97,54 +87,48 @@ export function registerGitWorktreeMountReadHandlers(
         return await listGitWorktreesUseCase(deps.gitWorktreePort, { repoPath: target.rootPath })
       }
 
-      return await invokeRemoteValue<ListGitWorktreesResult>({
+      const listed = await invokeRemoteValue<ListGitWorktreesResult>({
         topology: deps.topology,
         endpointId: target.endpointId,
         kind: 'query',
         id: 'gitWorktree.listWorktrees',
         payload: { repoPath: target.rootPath },
       })
+      return {
+        ...listed,
+        worktrees: await spellRemoteWorktrees(deps.topology, target, listed.worktrees),
+      }
     },
     defaultErrorCode: 'worktree.list_worktrees_failed',
   })
 
   registerOperation(controlSurface, gitWorktreeStatusSummaryInMountOperation, {
-    handle: async (_ctx, payload): Promise<GetGitStatusSummaryResult> => {
-      const target = await resolveMountTargetOrThrow({
-        topology: deps.topology,
-        mountId: payload.mountId,
-      })
+    handle: fencedMountHandler(
+      { topology: deps.topology },
+      gitWorktreeStatusSummaryInMountOperation.id,
+      async (_ctx, { target, input }): Promise<GetGitStatusSummaryResult> => {
+        const repoPath = mountUriPath(input.uri, 'gitWorktree.statusSummaryInMount uri')
 
-      assertFileUriWithinMountRoot({
-        target,
-        uri: payload.uri,
-        debugMessage: 'gitWorktree.statusSummaryInMount uri is outside mount root',
-      })
+        if (target.endpointId === 'local') {
+          const isApproved = await deps.approvedWorkspaces.isPathApproved(repoPath)
+          if (!isApproved) {
+            throw createAppError('common.approved_path_required', {
+              debugMessage: 'gitWorktree.statusSummaryInMount repoPath is outside approved roots',
+            })
+          }
 
-      const repoPath = resolvePathFromUriOrThrow(
-        payload.uri,
-        'gitWorktree.statusSummaryInMount uri',
-      )
-
-      if (target.endpointId === 'local') {
-        const isApproved = await deps.approvedWorkspaces.isPathApproved(repoPath)
-        if (!isApproved) {
-          throw createAppError('common.approved_path_required', {
-            debugMessage: 'gitWorktree.statusSummaryInMount repoPath is outside approved roots',
-          })
+          return await getGitStatusSummaryUseCase(deps.gitWorktreePort, { repoPath })
         }
 
-        return await getGitStatusSummaryUseCase(deps.gitWorktreePort, { repoPath })
-      }
-
-      return await invokeRemoteValue<GetGitStatusSummaryResult>({
-        topology: deps.topology,
-        endpointId: target.endpointId,
-        kind: 'query',
-        id: 'gitWorktree.statusSummary',
-        payload: { repoPath },
-      })
-    },
+        return await invokeRemoteValue<GetGitStatusSummaryResult>({
+          topology: deps.topology,
+          endpointId: target.endpointId,
+          kind: 'query',
+          id: 'gitWorktree.statusSummary',
+          payload: { repoPath },
+        })
+      },
+    ),
     defaultErrorCode: 'worktree.status_summary_failed',
   })
 
@@ -178,34 +162,29 @@ export function registerGitWorktreeMountReadHandlers(
   })
 
   registerOperation(controlSurface, gitWorktreeGraphInMountOperation, {
-    handle: async (_ctx, payload): Promise<GetGitGraphResult> => {
-      const target = await resolveMountTargetOrThrow({
-        topology: deps.topology,
-        mountId: payload.mountId,
-      })
-      assertFileUriWithinMountRoot({
-        target,
-        uri: payload.uri,
-        debugMessage: 'gitWorktree.graphInMount uri is outside mount root',
-      })
-      const repoPath = resolvePathFromUriOrThrow(payload.uri, 'gitWorktree.graphInMount uri')
-      if (target.endpointId === 'local') {
-        const isApproved = await deps.approvedWorkspaces.isPathApproved(repoPath)
-        if (!isApproved) {
-          throw createAppError('common.approved_path_required', {
-            debugMessage: 'gitWorktree.graphInMount repoPath is outside approved roots',
-          })
+    handle: fencedMountHandler(
+      { topology: deps.topology },
+      gitWorktreeGraphInMountOperation.id,
+      async (_ctx, { target, input }): Promise<GetGitGraphResult> => {
+        const repoPath = mountUriPath(input.uri, 'gitWorktree.graphInMount uri')
+        if (target.endpointId === 'local') {
+          const isApproved = await deps.approvedWorkspaces.isPathApproved(repoPath)
+          if (!isApproved) {
+            throw createAppError('common.approved_path_required', {
+              debugMessage: 'gitWorktree.graphInMount repoPath is outside approved roots',
+            })
+          }
+          return await deps.gitWorktreePort.getGraph({ repoPath, limit: input.limit })
         }
-        return await deps.gitWorktreePort.getGraph({ repoPath, limit: payload.limit })
-      }
-      return await invokeRemoteValue<GetGitGraphResult>({
-        topology: deps.topology,
-        endpointId: target.endpointId,
-        kind: 'query',
-        id: 'gitWorktree.graph',
-        payload: { repoPath, limit: payload.limit },
-      })
-    },
+        return await invokeRemoteValue<GetGitGraphResult>({
+          topology: deps.topology,
+          endpointId: target.endpointId,
+          kind: 'query',
+          id: 'gitWorktree.graph',
+          payload: { repoPath, limit: input.limit },
+        })
+      },
+    ),
     defaultErrorCode: 'worktree.status_summary_failed',
   })
 }

@@ -80,7 +80,7 @@ export function TaskNodeAgentSessions({
   width: number
   linkedAgentNode: LinkedAgentSummary | null
   agentSessions: TaskAgentSessionRecord[]
-  currentDirectory: string
+  currentDirectory: string | null
   onResumeAgentSession: (recordId: string) => void
   onRemoveAgentSessionRecord: (recordId: string) => void
 }): JSX.Element {

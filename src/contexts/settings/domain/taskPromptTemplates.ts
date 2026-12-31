@@ -1,4 +1,4 @@
-import { normalizeTextValue } from './settingsNormalization'
+import { normalizeLimitedText, normalizeTextValue } from './settingsNormalization'
 
 export type TaskPromptTemplate = {
   id: string
@@ -23,11 +23,8 @@ function normalizeTaskPromptTemplate(value: unknown): TaskPromptTemplate | null 
   }
 
   const id = normalizeTextValue(value.id)
-  const name = normalizeTextValue(value.name).slice(0, MAX_TASK_PROMPT_TEMPLATE_NAME_LENGTH)
-  const content = normalizeTextValue(value.content).slice(
-    0,
-    MAX_TASK_PROMPT_TEMPLATE_CONTENT_LENGTH,
-  )
+  const name = normalizeLimitedText(value.name, MAX_TASK_PROMPT_TEMPLATE_NAME_LENGTH)
+  const content = normalizeLimitedText(value.content, MAX_TASK_PROMPT_TEMPLATE_CONTENT_LENGTH)
   const updatedAt = normalizeTextValue(value.updatedAt)
 
   if (id.length === 0 || name.length === 0 || content.length === 0) {

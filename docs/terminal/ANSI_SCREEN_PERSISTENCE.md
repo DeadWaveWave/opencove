@@ -81,7 +81,7 @@ program that asked got its answer when the output first ran and may have exited,
 would be typed into the shell. Each replay that dropped replies logs one
 `terminal-replay:replies-suppressed` line, with sequence shapes only, to `runtime-diagnostics.log`.
 `onTerminalLiveInput` is the only reader of xterm's input channel
-(`tests/unit/terminalNode/terminalReplayGate.channels.spec.ts`); live output, including probes that
+(`tests/unit/terminalNode/terminalReplayGate.channels.guard.spec.ts`); live output, including probes that
 arrive during hydration, is still answered.
 
 1. Worker output path:
@@ -112,6 +112,7 @@ arrive during hydration, is still answered.
    - publish the downstream cursor only after reset commit, dedupe buffered events by sequence, replay
      the uncovered suffix once, and fence stale/cursorless Home clients behind the new baseline
    - on reset failure, reconnect from the unchanged cursor; do not commit a gap
+   - when the buffered events do not continue the snapshot, reconnect from the snapshot's cursor
    - for an exited remote runtime, commit its authoritative final frame on the old generation before a
      replacement may archive it; if that snapshot is unavailable, block destructive replacement
 

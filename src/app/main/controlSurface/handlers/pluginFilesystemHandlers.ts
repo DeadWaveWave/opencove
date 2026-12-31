@@ -17,7 +17,7 @@ import type {
   ReadDirectoryResult,
   ReadFileTextResult,
 } from '../../../../shared/contracts/dto'
-import { assertFileUriWithinRootUri } from '../topology/fileUriScope'
+import { fenceUriWithinRoot, outsideMountError, type MountUri } from '../topology/fileUriScope'
 import { pluginRelativeUri } from './pluginTargetResolution'
 
 interface Dependencies {
@@ -52,13 +52,11 @@ function relativePath(value: unknown): string {
   }
   return value
 }
-function uriFor(target: PluginResolvedTarget, path: unknown, mutation = false): string {
-  const uri = pluginRelativeUri(target, path)
-  assertFileUriWithinRootUri({
-    rootUri: target.rootUri,
-    uri,
-    debugMessage: 'Plugin file path is outside target scope.',
-  })
+function uriFor(target: PluginResolvedTarget, path: unknown, mutation = false): MountUri {
+  const uri = fenceUriWithinRoot(target.rootUri, pluginRelativeUri(target, path))
+  if (uri === null) {
+    throw outsideMountError('Plugin file path is outside target scope.')
+  }
   if (mutation && uri.replace(/\/$/, '') === target.cwdUri.replace(/\/$/, '')) {
     throw new Error('Cannot mutate the target working directory itself.')
   }

@@ -4,7 +4,7 @@ import {
   resolveSpaceMountContext,
 } from '../../../src/contexts/space/application/resolveSpaceMountContext'
 import { toFileUri } from '../../../src/contexts/filesystem/domain'
-import { assertFileUriWithinRootUri } from '../../../src/app/main/controlSurface/topology/fileUriScope'
+import { fenceUriWithinRoot } from '../../../src/app/main/controlSurface/topology/fileUriScope'
 import type { MountDto } from '../../../src/shared/contracts/dto'
 import { MOUNT_PATH_SCOPE_ROWS } from '../shared/mountPathScope.table'
 
@@ -224,13 +224,11 @@ describe('resolveSpaceMountContext', () => {
 
       expect(resolved.scope?.rootPath).toBe('C:\\Work\\Repo\\sub')
       expect(resolved.scope?.rootUri).toBe(toFileUri(resolved.scope?.rootPath as string))
-      const fence = (rootUri: string, uri: string) =>
-        assertFileUriWithinRootUri({ rootUri, uri, debugMessage: 'Outside mount' })
-      expect(() => fence(mount.rootUri, resolved.scope?.rootUri as string)).not.toThrow()
-      expect(() => fence(mount.rootUri, toFileUri(resolved.workingDirectory))).not.toThrow()
-      expect(() =>
-        fence(resolved.scope?.rootUri as string, toFileUri(resolved.workingDirectory)),
-      ).not.toThrow()
+      const scopeUri = resolved.scope?.rootUri as string
+      const directoryUri = toFileUri(resolved.workingDirectory)
+      expect(fenceUriWithinRoot(mount.rootUri, scopeUri)).toBe(scopeUri)
+      expect(fenceUriWithinRoot(mount.rootUri, directoryUri)).toBe(directoryUri)
+      expect(fenceUriWithinRoot(scopeUri, directoryUri)).toBe(directoryUri)
     },
   )
 
@@ -334,13 +332,7 @@ describe('resolveSpaceMountContext follows the shared mount path table', () => {
     expect(resolved.workingDirectory).toBe(
       row.expected === 'exact' ? row.path : (row.rebased ?? resolved.workingDirectory),
     )
-    expect(() =>
-      assertFileUriWithinRootUri({
-        rootUri: row.root,
-        uri: resolved.workingDirectory,
-        debugMessage: 'Outside mount',
-      }),
-    ).not.toThrow()
+    expect(fenceUriWithinRoot(row.root, resolved.workingDirectory)).toBe(resolved.workingDirectory)
   })
 
   it.each(rows)('remote mount: $name', row => {
@@ -357,5 +349,98 @@ describe('resolveSpaceMountContext follows the shared mount path table', () => {
       expect(resolved.repair).toBeNull()
       expect(resolved.workingDirectory).toBe(row.path)
     }
+  })
+})
+
+// #995: the mount root is a symlink on the Worker, and the Space was saved with the real path.
+describe('resolveSpaceMountContext on a root with a second spelling', () => {
+  const symlinked = {
+    rootPath: '/home/me/project',
+    rootUri: 'file:///home/me/project',
+    canonicalRootPath: '/data/me/project',
+  }
+
+  it('repairs a remote Space onto the mount’s spelling', () => {
+    const mount = createMount({ ...symlinked, endpointId: 'worker-1' })
+    const resolved = resolveSpaceMountContext({
+      space: {
+        directoryPath: '/data/me/project/.opencove/worktrees/a',
+        targetMountId: 'mount-1',
+      },
+      workspacePath: '/home/me/project',
+      mounts: [mount],
+    })
+
+    expect(resolved).toMatchObject({
+      withinMount: true,
+      workingDirectory: '/home/me/project/.opencove/worktrees/a',
+      repair: {
+        targetMountId: 'mount-1',
+        directoryPath: '/home/me/project/.opencove/worktrees/a',
+      },
+    })
+  })
+
+  it('writes a remote boundary scope and its URI the same way', () => {
+    const resolved = resolveSpaceMountContext({
+      space: {
+        directoryPath: '/data/me/project/pkg/a',
+        targetMountId: 'mount-1',
+        boundary: {
+          allowedMountIds: ['mount-1'],
+          scopesByMountId: {
+            'mount-1': {
+              rootPath: '/data/me/project/pkg',
+              rootUri: 'file:///data/me/project/pkg',
+            },
+          },
+          allowedPluginIds: null,
+          capabilities: null,
+          trustLevel: null,
+        },
+      },
+      workspacePath: '/home/me/project',
+      mounts: [createMount({ ...symlinked, endpointId: 'worker-1' })],
+    })
+    expect(resolved.scope).toEqual({
+      rootPath: '/home/me/project/pkg',
+      rootUri: 'file:///home/me/project/pkg',
+    })
+  })
+
+  it('still refuses a remote directory outside both spellings', () => {
+    const resolved = resolveSpaceMountContext({
+      space: { directoryPath: '/data/me/project2', targetMountId: 'mount-1' },
+      workspacePath: '/home/me/project',
+      mounts: [createMount({ ...symlinked, endpointId: 'worker-1' })],
+    })
+    expect(resolved).toMatchObject({ withinMount: false, repair: null })
+  })
+
+  it('leaves a local worktree Space on its real path, without a mount', () => {
+    const resolved = resolveSpaceMountContext({
+      space: {
+        directoryPath: '/data/me/project/.opencove/worktrees/a',
+        targetMountId: 'mount-1',
+      },
+      workspacePath: '/home/me/project',
+      mounts: [createMount(symlinked)],
+    })
+    expect(resolved).toMatchObject({
+      mount: null,
+      workingDirectory: '/data/me/project/.opencove/worktrees/a',
+    })
+  })
+
+  it('never guesses a mount by its real path: another Worker may have the same one', () => {
+    const mounts = [createMount({ ...symlinked, endpointId: 'worker-1' })]
+    expect(resolveBestMount(mounts, '/data/me/project/a')).toBeNull()
+    expect(
+      resolveSpaceMountContext({
+        space: { directoryPath: '/data/me/project/a', targetMountId: null },
+        workspacePath: '/home/me/project',
+        mounts,
+      }),
+    ).toMatchObject({ mount: null, repair: null })
   })
 })

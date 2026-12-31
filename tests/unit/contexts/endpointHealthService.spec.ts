@@ -263,6 +263,12 @@ describe('endpointHealthService', () => {
       recommendedAction: 'show_details',
       detail: 'Refusing to replace /usr/local/bin/opencove.',
     },
+    {
+      failureKind: 'runtime_identity_unproven' as const,
+      status: 'update_pending',
+      recommendedAction: 'show_details',
+      detail: 'Existing service cannot prove its managed deployment identity.',
+    },
   ])(
     'projects managed bootstrap diagnosis $failureKind into an actionable endpoint error',
     async ({ failureKind, status, recommendedAction, detail }) => {

@@ -1,3 +1,4 @@
+import { OpenCoveAppError } from '../../../shared/errors/appError'
 import type {
   PluginHostAuthority,
   PluginOperationSnapshot,
@@ -84,6 +85,7 @@ export class PluginTargetOperations {
         truncated: false,
         exitCode: null,
         error: null,
+        errorCode: null,
       },
     }
     this.operations.set(operation.value.operationId, operation)
@@ -124,9 +126,14 @@ export class PluginTargetOperations {
       }
       this.tick(operation)
     } catch (error) {
-      operation.value.error = error instanceof Error ? error.message : String(error)
+      this.recordError(operation, error)
       this.finish(operation, operation.value.status === 'cancelling' ? 'cancelled' : 'failed')
     }
+  }
+
+  private recordError(operation: Operation, error: unknown): void {
+    operation.value.error = error instanceof Error ? error.message : String(error)
+    operation.value.errorCode = error instanceof OpenCoveAppError ? error.code : null
   }
 
   private finish(operation: Operation, status: PluginOperationSnapshot['status']): void {
@@ -178,7 +185,7 @@ export class PluginTargetOperations {
         this.requestCancel(operation)
       }
     } catch (error) {
-      operation.value.error = error instanceof Error ? error.message : String(error)
+      this.recordError(operation, error)
       try {
         if (operation.sessionId) {
           this.port.kill(operation.sessionId)

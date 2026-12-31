@@ -18,10 +18,8 @@ import {
   RevisionedSnapshotCache,
   writeRevisionedSnapshot,
 } from '@shared/sync/revisionedSnapshotCache'
-import {
-  normalizeAgentSettings,
-  isNormalizedAgentSettings,
-} from '@contexts/settings/domain/agentSettings'
+import { normalizeAgentSettings } from '@contexts/settings/domain/agentSettings'
+import { isNormalizedAgentSettings } from '../../support/normalizedAgentSettings'
 import type { SyncEventPayload, WriteAppStateInput } from '@shared/contracts/dto'
 
 const originalState = useAppStore.getState()

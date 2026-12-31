@@ -4,6 +4,13 @@ export type WorkerEndpointKindDto = 'local' | 'remote_worker'
 export type WorkerEndpointAccessKindDto = 'manual' | 'managed_ssh'
 export type WorkerEndpointManagedSshPlatformDto = 'auto' | 'posix' | 'windows'
 
+/**
+ * What the remote runtime prints on stderr, and the Desktop reads over SSH as the failure
+ * `runtime_identity_unproven`: a safety stop for any service of unknown origin, old or not. The
+ * spelling is wire text between two processes, so it stays as it is.
+ */
+export const UNPROVEN_IDENTITY_WIRE_CODE = 'runtime_legacy'
+
 export type ManagedSshStageFailureCode =
   | 'installer_unavailable'
   | 'runtime_corrupt'
@@ -12,8 +19,7 @@ export type ManagedSshStageFailureCode =
   | 'credential_mismatch'
   | 'build_mismatch'
   | 'runtime_busy'
-  // @compat endpoint-runtime-legacy-failure
-  | 'runtime_legacy'
+  | 'runtime_identity_unproven'
   | 'recovery_required'
   | 'client_update_required'
   | 'channel_conflict'
@@ -244,8 +250,14 @@ export interface MountDto {
   sortOrder: number
   endpointId: string
   targetId: string
+  /** The root as the person wrote it: the only spelling that is stored, compared and forwarded. */
   rootPath: string
   rootUri: string
+  /**
+   * The root's real path when `rootPath` goes through a symlink; absent when it does not or is not
+   * known. Only an alias for reading a path in the other spelling: it grants no access.
+   */
+  canonicalRootPath?: string
   createdAt: string
   updatedAt: string
 }
@@ -291,4 +303,5 @@ export interface ResolveMountTargetResult {
   targetId: string
   rootPath: string
   rootUri: string
+  canonicalRootPath?: string
 }

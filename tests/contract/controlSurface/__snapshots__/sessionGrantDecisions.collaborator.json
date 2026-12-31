@@ -138,6 +138,11 @@
     "delegated": "denied",
     "read": "denied"
   },
+  "filesystem.canonicalPath": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "allowed"
+  },
   "filesystem.copyEntry": {
     "local": "allowed",
     "delegated": "allowed",

@@ -1,6 +1,10 @@
 import { toCompactNodeData } from '../../../../contexts/workspace/application/nodeControl/nodeDtos'
 import { updateSpace } from '../../../../contexts/workspace/application/nodeControl/spaceUpdate'
 import { randomUUID } from 'node:crypto'
+import {
+  resolveRootCanvasDirectory,
+  type RootCanvasDirectory,
+} from '../../../../contexts/space/application'
 import { planChildSpaceCreate } from '../../../../contexts/workspace/application/nodeControl/childSpaceCreate'
 import type { PersistenceStore } from '../../../../platform/persistence/sqlite/PersistenceStore'
 import type {
@@ -98,12 +102,12 @@ function applyChildDirectoryExpectationToMovedNodes({
   nodes,
   movedNodeIds,
   nextDirectoryPath,
-  workspacePath,
+  rootDirectory,
 }: {
   nodes: NormalizedPersistedNode[]
   movedNodeIds: string[]
   nextDirectoryPath: string
-  workspacePath: string
+  rootDirectory: RootCanvasDirectory | null
 }): NormalizedPersistedNode[] {
   if (movedNodeIds.length === 0) {
     return nodes
@@ -130,7 +134,7 @@ function applyChildDirectoryExpectationToMovedNodes({
       const executionDirectory =
         typeof node.executionDirectory === 'string' && node.executionDirectory.trim().length > 0
           ? node.executionDirectory
-          : workspacePath
+          : (rootDirectory ?? node.executionDirectory)
 
       return {
         ...node,
@@ -310,7 +314,12 @@ function planChildSpaceCreateState(
     nodes: planned.workspace.nodes,
     movedNodeIds: result.movedNodeIds,
     nextDirectoryPath: result.childSpace.directoryPath,
-    workspacePath: workspace.path,
+    // Only for a terminal that recorded no directory, which then keeps none when this is unknown.
+    rootDirectory: resolveRootCanvasDirectory({
+      projectId: workspace.id,
+      workspacePath: workspace.path,
+      mounts: null,
+    }),
   })
   const nodeById = new Map(nextNodes.map(node => [node.id, node]))
   return {

@@ -2,6 +2,7 @@ import { act } from '@testing-library/react'
 import type { Node } from '@xyflow/react'
 import { describe, expect, it, vi } from 'vitest'
 import { useWorkspaceDocumentNavigation } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useWorkspaceDocumentNavigation'
+import { resolveTerminalLinkTarget } from '../../../src/contexts/terminal/application/links/resolveTerminalLinkTarget'
 import type { WorkspaceDocumentOpeningArgs } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useWorkspaceDocumentOpening'
 import type {
   TerminalNodeData,
@@ -211,6 +212,82 @@ describe('workspace document navigation', () => {
       vi.unstubAllGlobals()
     }
   })
+
+  // #995: the mount answers a printed real path in its own spelling. An agent bound to the mount can
+  // sit in a Space that has another binding: a local worktree of a symlinked project has none. The
+  // link then opens there as it was printed, which is also how that Space's Explorer names the file.
+  it.each([
+    ['of the mount', 'local-mount', { uri: 'file:///repo/main.ts', mountId: 'local-mount' }],
+    ['without a mount', null, { uri: 'file:///data/repo/main.ts', mountId: null }],
+    ['of another mount', 'other-mount', { uri: 'file:///data/repo/main.ts', mountId: null }],
+  ])(
+    'opens a printed real path from a local source in its own Space %s',
+    async (_name, targetMountId, expected) => {
+      const { options, createDocumentNode, terminal } = fixture()
+      terminal.data.workerBinding = { endpointId: 'local', mountId: 'local-mount' }
+      options.nodesRef.current = [terminal]
+      options.spacesRef.current = [
+        { ...options.spacesRef.current[0], targetMountId, nodeIds: ['terminal'] },
+        // The only other Space on the source's mount must not take the file.
+        { ...options.spacesRef.current[1], targetMountId: 'local-mount', nodeIds: [] },
+      ]
+      createDocumentNode.mockImplementation((anchor, document, _placement, binding) => {
+        const created = node('created-document', document.uri)
+        created.data.workerBinding = binding
+        created.position = anchor
+        options.nodesRef.current = [...options.nodesRef.current, created]
+        return created
+      })
+      const invoke = vi.fn(async () => ({
+        endpointId: 'local',
+        mountId: 'local-mount',
+        rootUri: 'file:///repo',
+      }))
+      vi.stubGlobal('opencoveApi', { controlSurface: { invoke } })
+      try {
+        const { result } = renderInCanvasDocument(() => useWorkspaceDocumentNavigation(options), {
+          workspaceId: options.workspaceId,
+        })
+        const resolution = await resolveTerminalLinkTarget(
+          { kind: 'file', rawTarget: '/data/repo/main.ts', line: 3 },
+          { cwdSource: 'unknown', endpointId: 'local', mountId: 'local-mount' },
+          async () => ({ kind: 'file', uri: 'file:///repo/main.ts' }),
+        )
+        if (resolution.status !== 'resolved' || resolution.target.kind === 'url') {
+          throw new Error('The link did not resolve.')
+        }
+        const { target } = resolution
+        for (let click = 0; click < 2; click += 1) {
+          // eslint-disable-next-line no-await-in-loop
+          await act(async () => {
+            expect(
+              await result.current.openFileLink('terminal', {
+                ...target,
+                mountId: target.mountId ?? null,
+              }),
+            ).toBe(true)
+          })
+        }
+
+        expect(createDocumentNode).toHaveBeenCalledOnce()
+        expect(createDocumentNode.mock.calls[0]?.[1]).toEqual({ uri: expected.uri })
+        expect(createDocumentNode.mock.calls[0]?.[3]).toEqual({
+          endpointId: 'local',
+          mountId: expected.mountId,
+        })
+        expect(result.current.navigationByNode.get('created-document')).toMatchObject({
+          ...expected,
+          line: 3,
+        })
+        expect(options.spacesRef.current.map(space => space.nodeIds)).toEqual([
+          ['terminal', 'created-document'],
+          [],
+        ])
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    },
+  )
 
   it('reuses the document in the source mount and preserves line ranges outside node data', async () => {
     const { options, uri, createDocumentNode } = fixture()

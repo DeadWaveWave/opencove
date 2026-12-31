@@ -1,4 +1,4 @@
-import { expect, test, type ElectronApplication } from '@playwright/test'
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { mkdir, mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -8,6 +8,66 @@ import { terminalCommand, jsonOutput } from './cli.terminal.helpers'
 
 const projectId = 'cli-names-project'
 const spaceId = 'cli-names-space'
+
+/**
+ * The stations a session title passes on its way to the window, so that a missing title names the
+ * one it stopped at: the turn in the session file, the catalog entry, the window's bound session.
+ */
+async function readTitleDelivery(page: Page, nodeId: string, cwd: string) {
+  return await page.evaluate(
+    async target => {
+      const api = window.opencoveApi
+      const run = await api.controlSurface.invoke<{
+        state: string
+        source: string | null
+        turnOutcome: string | null
+      }>({ kind: 'query', id: 'agent.get', payload: { nodeId: target.nodeId } })
+      const catalog = await api.agent.listSessions({ provider: 'codex', cwd: target.cwd })
+      const { state } = await api.persistence.readAppState()
+      const saved = (
+        state as {
+          workspaces: Array<{
+            nodes: Array<{
+              id: string
+              title: string
+              agent?: { resumeSessionId?: string | null; resumeSessionIdVerified?: boolean }
+            }>
+          }>
+        }
+      ).workspaces
+        .flatMap(project => project.nodes)
+        .find(node => node.id === target.nodeId)
+      return {
+        turn: { state: run.state, source: run.source, outcome: run.turnOutcome },
+        catalog: catalog.sessions.map(session => ({ id: session.sessionId, title: session.title })),
+        saved: {
+          title: saved?.title,
+          boundSession: saved?.agent?.resumeSessionId,
+          verified: saved?.agent?.resumeSessionIdVerified,
+        },
+      }
+    },
+    { nodeId, cwd },
+  )
+}
+
+/**
+ * The stations are read only after the wait has failed: the window finds the title through the same
+ * session catalog, so reading it during the wait could change the outcome or fail the test itself.
+ */
+async function expectSessionTitle(page: Page, nodeId: string, cwd: string, title: string) {
+  try {
+    await expect(
+      page.locator(`[data-id="${nodeId}"] [data-testid="terminal-node-title-display"]`),
+    ).toHaveText(title, { timeout: 15_000 })
+  } catch (error) {
+    const delivery = await readTitleDelivery(page, nodeId, cwd).catch(String)
+    throw new Error(
+      `${error instanceof Error ? error.message : String(error)}\nTitle delivery: ${JSON.stringify(delivery, null, 2)}`,
+      { cause: error },
+    )
+  }
+}
 
 test('CLI names survive session titles, rename by name and close it with agent stop', async () => {
   test.setTimeout(120_000)
@@ -137,9 +197,7 @@ test('CLI names survive session titles, rename by name and close it with agent s
     )
     const automatic = autoResult.node as { id: string; sessionId: string }
     await submitFirstInput(automatic)
-    await expect(
-      page.locator(`[data-id="${automatic.id}"] [data-testid="terminal-node-title-display"]`),
-    ).toHaveText('Session title arrived', { timeout: 15_000 })
+    await expectSessionTitle(page, automatic.id, workspace, 'Session title arrived')
     // The automatic title proves the title sync ran; the named window still shows its CLI name.
     await expect(
       page.locator(`[data-id="${named.id}"] [data-testid="terminal-node-title-display"]`),

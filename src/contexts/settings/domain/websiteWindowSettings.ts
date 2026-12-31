@@ -6,6 +6,11 @@ import {
   normalizeUniqueStringArray,
 } from './settingsNormalization'
 
+export const MIN_ACTIVE_WEBSITE_WINDOWS = 1
+export const MAX_ACTIVE_WEBSITE_WINDOWS = 6
+export const MIN_WEBSITE_DISCARD_MINUTES = 1
+export const MAX_WEBSITE_DISCARD_MINUTES = 240
+
 export const DEFAULT_WEBSITE_WINDOW_POLICY: WebsiteWindowPolicy = {
   enabled: false,
   maxActiveCount: 1,
@@ -21,12 +26,17 @@ export function normalizeWebsiteWindowPolicy(
 
   return {
     enabled: normalizeBoolean(input.enabled) ?? fallback.enabled,
-    maxActiveCount: normalizeIntegerInRange(input.maxActiveCount, fallback.maxActiveCount, 1, 6),
+    maxActiveCount: normalizeIntegerInRange(
+      input.maxActiveCount,
+      fallback.maxActiveCount,
+      MIN_ACTIVE_WEBSITE_WINDOWS,
+      MAX_ACTIVE_WEBSITE_WINDOWS,
+    ),
     discardAfterMinutes: normalizeIntegerInRange(
       input.discardAfterMinutes,
       fallback.discardAfterMinutes,
-      1,
-      240,
+      MIN_WEBSITE_DISCARD_MINUTES,
+      MAX_WEBSITE_DISCARD_MINUTES,
     ),
     keepAliveHosts: normalizeUniqueStringArray(input.keepAliveHosts).slice(0, 64),
   }

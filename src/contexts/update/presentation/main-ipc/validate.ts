@@ -1,10 +1,9 @@
-import {
-  APP_UPDATE_CHANNELS,
-  APP_UPDATE_POLICIES,
-  type AppUpdateChannel,
-  type AppUpdatePolicy,
-  type ConfigureAppUpdatesInput,
+import type {
+  AppUpdateChannel,
+  AppUpdatePolicy,
+  ConfigureAppUpdatesInput,
 } from '../../../../shared/contracts/dto'
+import { APP_UPDATE_CHANNELS, APP_UPDATE_POLICIES } from '../../../../shared/contracts/dto/update'
 import { createAppError } from '../../../../shared/errors/appError'
 
 function isRecord(value: unknown): value is Record<string, unknown> {

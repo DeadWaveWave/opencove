@@ -64,9 +64,10 @@ it('exit before spawn resolves never activates its grant', async () => {
     return { sessionId: 'early' }
   })
   try {
+    // The caller learns that the command ran and ended; the text carries no spawn environment.
     await expect(
       canvasSpawnIdentity.run(identity, () => f.runtime.spawnSession(input)),
-    ).rejects.toThrow('Canvas PTY spawn failed.')
+    ).rejects.toThrow(/^\[pty\] session early completed before spawn registration$/)
     expect(f.grants.verify(token)).toBeNull()
   } finally {
     f.dispose()

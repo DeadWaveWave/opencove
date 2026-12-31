@@ -43,7 +43,9 @@ import {
 import { createWorkerShutdown } from './workerShutdown'
 import { getRuntimeBuildIdentity } from '../../shared/runtime/runtimeBuildIdentity'
 import { configureWorkerEnvironment } from './environment'
+import { surviveLostOutputReader } from '../../shared/runtime/lostOutputReader'
 
+surviveLostOutputReader()
 configureWorkerEnvironment()
 
 const parentShutdown = createWorkerParentShutdown()

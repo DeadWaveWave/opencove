@@ -1,6 +1,6 @@
 import { terminalEnvironment } from '../../../../shared/runtime/terminalEnvironment.mjs'
 import { posix } from 'node:path'
-import { AGENT_PROVIDER_IDS } from '../../../../shared/contracts/dto'
+import { AGENT_PROVIDER_IDS } from '../../../../shared/contracts/dto/agent'
 import {
   isTerminalAgentShimProvider,
   type TerminalAgentShimProvider,

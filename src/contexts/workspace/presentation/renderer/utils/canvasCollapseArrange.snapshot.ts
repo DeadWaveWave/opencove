@@ -3,6 +3,17 @@ import { mapNodeIdToOwningSpaceId } from '@contexts/space/application/spaceTree'
 import type { Point, TerminalNodeData, WorkspaceSpaceRect, WorkspaceSpaceState } from '../types'
 import { collectSpaceDescendantIds, type CanvasCollapseState } from './canvasCollapse'
 
+/** Canvas lengths that differ by rounding only: the sums of a plan are not associative. */
+export function isSameLength(left: number, right: number): boolean {
+  return Math.abs(left - right) <= 0.001
+}
+
+export interface CollapseArrangement {
+  nodes: Node<TerminalNodeData>[]
+  spaces: WorkspaceSpaceState[]
+  state: CanvasCollapseState
+}
+
 export interface CollapseArrangeSnapshot {
   spaceId: string
   descendantIds: string[]
@@ -32,24 +43,21 @@ export interface CollapseArrangeSnapshot {
   collapsedNodeIds: CanvasCollapseState['collapsedNodeIds']
 }
 
+/** `before` is the layout an undo goes back to, `next*` the one it recognizes as untouched. */
 export function createCollapseArrangeSnapshot({
   spaceId,
-  nodes,
-  spaces,
+  before: { nodes, spaces, state: collapse },
   nextNodes,
   nextSpaces,
-  collapse,
   nextState,
   ids,
   descendants,
   affected,
 }: {
   spaceId: string
-  nodes: Node<TerminalNodeData>[]
-  spaces: WorkspaceSpaceState[]
+  before: CollapseArrangement
   nextNodes: Node<TerminalNodeData>[]
   nextSpaces: WorkspaceSpaceState[]
-  collapse: CanvasCollapseState
   nextState: CanvasCollapseState
   ids: Set<string>
   descendants: Set<string>
@@ -140,8 +148,8 @@ export function canRestoreCollapsedArrangement(
         spaces.filter(child => child.parentSpaceId === id).map(child => child.id),
         frame.childSpaceIds,
       ) ||
-      space.rect.width !== frame.arranged.width ||
-      space.rect.height !== frame.arranged.height
+      !isSameLength(space.rect.width, frame.arranged.width) ||
+      !isSameLength(space.rect.height, frame.arranged.height)
     ) {
       return false
     }
@@ -163,8 +171,8 @@ export function canRestoreCollapsedArrangement(
       node.data.height !== expected.height ||
       node.data.kind !== expected.kind ||
       (state.collapsedNodeIds[id] === true) !== expected.collapsed ||
-      Math.abs(node.position.x - expected.position.x - delta.x) > 0.001 ||
-      Math.abs(node.position.y - expected.position.y - delta.y) > 0.001
+      !isSameLength(node.position.x, expected.position.x + delta.x) ||
+      !isSameLength(node.position.y, expected.position.y + delta.y)
     ) {
       return false
     }

@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest'
 import { createPixelBurst } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/pixelLayer/burst'
 import { readPixelAssemblyTheme } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/view/pixelLayer/assemblyRenderer'
