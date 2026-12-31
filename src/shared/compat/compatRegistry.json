@@ -185,7 +185,7 @@
       "expires": {
         "dataBefore": "0.7.0"
       },
-      "reason": "Reads agent windows of the removed Gemini CLI provider back as plain terminal windows, and drops terminal provider hints naming it, in workspace state written before Gemini support was removed.",
+      "reason": "Reads agent windows of the removed Gemini CLI provider back as plain terminal windows, and drops it from terminal provider hints, terminal conversations and the agent chosen in a role, in workspace state written before Gemini support was removed. Records of past runs keep the name and are not part of this path.",
       "lastProducer": "v0.6.0",
       "decidedIn": "#963"
     }

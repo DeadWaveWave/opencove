@@ -1,9 +1,8 @@
-import { isAgentProviderId } from '../contracts/dto/agent'
+import { isRecordedAgentProviderId } from '../contracts/recordedAgentProvider'
 import { createAppError, type OpenCoveAppError } from '../errors/appError'
 import type { NewerDocumentPart } from '../errors/newerDocumentError'
 import { isArchiveNodeKind } from './persistedArchiveValidation'
 import { isRecord, isWorkspaceNodeKind } from './persistedStateValidationPrimitives'
-import { isRetiredAgentProvider } from './retiredAgentProviders'
 
 /** A name, never a sentence: it comes from a document and goes into messages. */
 const NAME = /^[A-Za-z][\w.-]{0,63}$/
@@ -29,12 +28,7 @@ function agentsOfNode(node: Record<string, unknown>): unknown[] {
 }
 
 function isUnknownAgent(value: unknown): value is string {
-  return (
-    typeof value === 'string' &&
-    NAME.test(value) &&
-    !isAgentProviderId(value) &&
-    !isRetiredAgentProvider(value)
-  )
+  return typeof value === 'string' && NAME.test(value) && !isRecordedAgentProviderId(value)
 }
 
 function findUnknownPart(document: unknown): { part: NewerDocumentPart; name: string } | null {

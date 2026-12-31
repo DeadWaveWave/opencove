@@ -1,4 +1,8 @@
 import { isAgentProviderId } from '../contracts/dto/agent'
+import {
+  isRecordedAgentProviderId,
+  type RecordedAgentProviderId,
+} from '../contracts/recordedAgentProvider'
 import type {
   PersistedAgentRuntimeStatus,
   PersistedExecutionDirectoryMode,
@@ -85,6 +89,11 @@ export function normalizeOptionalSortOrder(value: unknown): number | undefined {
 
 export function normalizeProvider(value: unknown): AgentProviderId | null {
   return isAgentProviderId(value) ? value : null
+}
+
+/** For a record of a past run, which keeps the name of an agent OpenCove no longer has. */
+export function normalizeRecordedProvider(value: unknown): RecordedAgentProviderId | null {
+  return isRecordedAgentProviderId(value) ? value : null
 }
 
 export function normalizeAgentStatus(value: unknown): PersistedAgentRuntimeStatus | null {

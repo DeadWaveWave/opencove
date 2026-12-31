@@ -114,6 +114,15 @@ describe('newerDocumentError', () => {
     })
   })
 
+  it.each(agentPaths.map(label))(
+    'accepts an agent that earlier versions had at %s',
+    (_name, path) => {
+      const document = withValueAt(path, 'gemini')
+      expect(isPersistedAppState(document, isRecord)).toBe(true)
+      expect(newerDocumentError(document)).toBeNull()
+    },
+  )
+
   it.each(kindPaths.map(label))(
     'names the window type the validation refuses at %s',
     (_name, path) => {
@@ -135,7 +144,6 @@ describe('newerDocumentError', () => {
   })
 
   it.each([
-    ['an agent that earlier versions had', agentPaths.at(-1)!, 'gemini'],
     ['a value that is no name', agentPaths[0], 'see <https://example.com>'],
     ['a value of another type', agentPaths[0], 7],
     ['a missing value', kindPaths[0], undefined],

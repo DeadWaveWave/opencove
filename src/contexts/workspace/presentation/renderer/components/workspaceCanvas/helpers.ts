@@ -1,6 +1,6 @@
 import type { Node, ReactFlowInstance } from '@xyflow/react'
 import { translate, type TranslateFn } from '@app/renderer/i18n'
-import { AGENT_PROVIDER_LABEL, type AgentProvider } from '@contexts/settings/domain/agentSettings'
+import type { AgentProvider } from '@contexts/settings/domain/agentSettings'
 import { resolveSpaceDirectory } from '@contexts/space/application'
 import { useAppState } from '@app/renderer/appStatePort/appStatePort'
 import {
@@ -436,10 +436,6 @@ export function toErrorMessage(error: unknown): string {
   }
 
   return translate('common.unknownError')
-}
-
-export function providerLabel(provider: AgentProvider): string {
-  return AGENT_PROVIDER_LABEL[provider]
 }
 
 export function normalizeDirectoryPath(workspacePath: string, customDirectory: string): string {

@@ -5,7 +5,8 @@ Agent nodes launch external AI CLIs through the Worker/session runtime. The publ
 ## Current Capabilities
 
 - Providers: `claude-code`, `codex`, `opencode`, `pi`, `kimi`, `antigravity` (Gemini CLI was
-  removed; its saved agent windows load as plain terminal windows)
+  removed; its saved agent windows load as plain terminal windows, and the history of tasks, roles
+  and archived Spaces keeps its name)
   (the Antigravity CLI, `agy`; experimental).
 - Provider executable discovery uses `AgentExecutableResolver`.
 - Provider model list and session discovery use host executable diagnostics from

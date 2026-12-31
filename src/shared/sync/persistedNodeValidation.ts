@@ -13,6 +13,7 @@ import type {
   PersistedPluginNodeData,
   PersistedWorkspaceNodeKind,
 } from '@shared/contracts/persistedAppState'
+import { isRecordedAgentProviderId } from '@shared/contracts/recordedAgentProvider'
 import { isFolderNodeData } from '@shared/utils/folderNodeData'
 import {
   isAgentProvider,
@@ -24,6 +25,7 @@ import {
   isNodeFrameOrNull,
   isNodeLabelColorOverride,
   isNullableAgentProvider,
+  isNullableRecordedAgentProvider,
   isNullableAgentRuntimeStatus,
   isNullableFiniteNumber,
   isNullableString,
@@ -57,7 +59,7 @@ function isTaskAgentSessionRecord(value: unknown): value is PersistedTaskAgentSe
   return (
     isRecord(value) &&
     typeof value.id === 'string' &&
-    isAgentProvider(value.provider) &&
+    isRecordedAgentProviderId(value.provider) &&
     isOptionalNullableString(value.resumeSessionId) &&
     isOptionalBoolean(value.resumeSessionIdVerified) &&
     typeof value.prompt === 'string' &&
@@ -122,7 +124,7 @@ function isRoleRunRecord(value: unknown): value is PersistedRoleRunRecord {
     (value.input === undefined || typeof value.input === 'string') &&
     (value.prompt === undefined || typeof value.prompt === 'string') &&
     (value.outputFormat === undefined || typeof value.outputFormat === 'string') &&
-    (value.provider === undefined || isNullableAgentProvider(value.provider)) &&
+    (value.provider === undefined || isNullableRecordedAgentProvider(value.provider)) &&
     (value.agentNodeId === undefined || isNullableString(value.agentNodeId)) &&
     (value.sessionId === undefined || isNullableString(value.sessionId)) &&
     typeof value.createdAt === 'string'

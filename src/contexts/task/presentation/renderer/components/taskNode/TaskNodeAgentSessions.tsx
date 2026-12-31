@@ -7,12 +7,15 @@ import { useTranslation } from '@app/renderer/i18n'
 import { ViewportMenuSurface } from '@app/renderer/components/ViewportMenuSurface'
 import { useAppState } from '@app/renderer/appStatePort/appStatePort'
 import type { AgentProvider } from '@contexts/settings/domain/agentSettings'
-import { isResumeSessionBindingVerified } from '@contexts/agent/domain/agentResumeBinding'
+import { isResumableTaskAgentSession } from '@contexts/workspace/domain/taskAgentSessionRecord'
 import type {
   AgentRuntimeStatus,
   TaskAgentSessionRecord,
 } from '@contexts/workspace/presentation/renderer/types'
-import { providerLabel } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/helpers'
+import {
+  recordedAgentProviderLabel,
+  type RecordedAgentProviderId,
+} from '@shared/contracts/recordedAgentProvider'
 import {
   formatTaskTimestamp,
   getAgentRuntimeLabel,
@@ -43,7 +46,7 @@ type SessionEntry =
   | {
       kind: 'record'
       key: string
-      provider: AgentProvider
+      provider: RecordedAgentProviderId
       status: AgentRuntimeStatus | null
       timestamp: string | null
       description: string
@@ -108,7 +111,7 @@ export function TaskNodeAgentSessions({
             description:
               linkedAgentNode.title.trim().length > 0
                 ? linkedAgentNode.title
-                : providerLabel(linkedAgentNode.provider),
+                : recordedAgentProviderLabel(linkedAgentNode.provider),
             nodeId: linkedAgentNode.nodeId,
           },
         ]
@@ -121,7 +124,7 @@ export function TaskNodeAgentSessions({
         provider: record.provider,
         status: record.status,
         timestamp: record.lastRunAt,
-        description: `${providerLabel(record.provider)} · ${record.effectiveModel ?? record.model ?? t('taskNode.defaultModel')}`,
+        description: `${recordedAgentProviderLabel(record.provider)} · ${record.effectiveModel ?? record.model ?? t('taskNode.defaultModel')}`,
         record,
       })),
     ]
@@ -267,7 +270,7 @@ export function TaskNodeAgentSessions({
                 </MenuItem>
               ))
             : null}
-          {menu.kind === 'record' && menuRecord && isResumeSessionBindingVerified(menuRecord) ? (
+          {menu.kind === 'record' && menuRecord && isResumableTaskAgentSession(menuRecord) ? (
             <MenuItem
               data-testid={`task-node-agent-session-menu-resume-${menu.recordId}`}
               icon={<UndoIcon />}

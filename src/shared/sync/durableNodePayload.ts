@@ -24,6 +24,7 @@ import {
   normalizeOptionalNumber,
   normalizeOptionalString,
   normalizeProvider,
+  normalizeRecordedProvider,
   normalizeRecordList,
   normalizeStringList,
   normalizeTaskPriority,
@@ -114,7 +115,7 @@ function normalizeTaskAgentSession(
   record: PayloadRecord,
 ): Complete<PersistedTaskAgentSessionRecord> | null {
   const id = normalizeOptionalString(record.id)
-  const provider = normalizeProvider(record.provider)
+  const provider = normalizeRecordedProvider(record.provider)
   const prompt = normalizeOptionalString(record.prompt)
   const boundDirectory = normalizeDirectory(record.boundDirectory)
   const createdAt = normalizeOptionalString(record.createdAt)
@@ -183,7 +184,7 @@ function normalizeRoleRun(record: PayloadRecord): Complete<PersistedRoleRunRecor
     input: normalizeText(record.input),
     prompt: normalizeText(record.prompt),
     outputFormat: normalizeText(record.outputFormat),
-    provider: normalizeProvider(record.provider),
+    provider: normalizeRecordedProvider(record.provider),
     agentNodeId: normalizeOptionalString(record.agentNodeId),
     sessionId: normalizeOptionalString(record.sessionId),
     createdAt,

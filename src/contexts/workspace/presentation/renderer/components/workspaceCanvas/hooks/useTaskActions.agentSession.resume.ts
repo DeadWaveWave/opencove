@@ -1,4 +1,4 @@
-import { isResumeSessionBindingVerified } from '../../../utils/agentResumeBinding'
+import { isResumableTaskAgentSession } from '@contexts/workspace/domain/taskAgentSessionRecord'
 import { toErrorMessage, toMountBindingFailureMessage } from '../helpers'
 import {
   assignAgentNodeToTaskSpace,
@@ -42,7 +42,7 @@ export async function resumeTaskAgentSessionAction(
     return
   }
 
-  if (!isResumeSessionBindingVerified(record)) {
+  if (!isResumableTaskAgentSession(record)) {
     setTaskLastError({
       taskNodeId,
       message: context.t('messages.taskResumeSessionMissing'),

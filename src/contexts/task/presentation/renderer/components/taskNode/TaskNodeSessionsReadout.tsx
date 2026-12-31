@@ -1,14 +1,14 @@
 import type { JSX } from 'react'
 import { useTranslation } from '@app/renderer/i18n'
 import { AgentProviderIcon } from '@app/renderer/components/AgentProviderIcon'
-import type { AgentProvider } from '@contexts/settings/domain/agentSettings'
+import type { RecordedAgentProviderId } from '@shared/contracts/recordedAgentProvider'
 import type { AgentRuntimeStatus } from '@contexts/workspace/presentation/renderer/types'
 import { NodeKindIcon } from '@contexts/workspace/presentation/renderer/components/shared/NodeKindIcon'
 import { getAgentRuntimeLabel, resolveAgentSessionTone } from './helpers'
 
 export interface TaskNodeSessionSnapshot {
   key: string
-  provider: AgentProvider | null
+  provider: RecordedAgentProviderId | null
   status: AgentRuntimeStatus | null
   description: string
 }

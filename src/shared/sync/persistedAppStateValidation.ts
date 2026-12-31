@@ -16,6 +16,7 @@ import {
   isStringArray,
   isStringRecord,
 } from './persistedStateValidationPrimitives'
+import { retireRemovedAgent } from './retiredAgentProviders'
 
 export type PersistedSettingsValidator<TSettings extends object> = (
   value: unknown,
@@ -57,7 +58,8 @@ function isPersistedWorkspace(value: unknown): value is PersistedWorkspaceContra
     return false
   }
 
-  const nodes = value.nodes.filter(isPersistedNode)
+  // Judged as it will be read: a removed agent is no damage.
+  const nodes = value.nodes.map(retireRemovedAgent).filter(isPersistedNode)
   const spaces = spacesInput.filter(isPersistedSpace)
   if (
     nodes.length !== value.nodes.length ||

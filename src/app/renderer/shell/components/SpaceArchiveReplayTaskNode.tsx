@@ -2,14 +2,16 @@ import React from 'react'
 import type { NodeProps, Node as ReactFlowNode } from '@xyflow/react'
 import { useTranslation } from '@app/renderer/i18n'
 import { KindTile } from '@app/renderer/components/ui/KindTile'
-import type { AgentProvider } from '@contexts/settings/domain/agentSettings'
 import type { LabelColor } from '@shared/types/labelColor'
 import type {
   AgentRuntimeStatus,
   TaskPriority,
   TaskRuntimeStatus,
 } from '@contexts/workspace/presentation/renderer/types'
-import { providerLabel } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/helpers'
+import {
+  recordedAgentProviderLabel,
+  type RecordedAgentProviderId,
+} from '@shared/contracts/recordedAgentProvider'
 import { NodeKindIcon } from '@contexts/workspace/presentation/renderer/components/shared/NodeKindIcon'
 import { WindowPlate } from '@contexts/workspace/presentation/renderer/components/shared/WindowPlate'
 import { TaskNodeLabels } from '@contexts/task/presentation/renderer/components/taskNode/TaskNodeLabels'
@@ -32,7 +34,7 @@ export type TaskNodeData = {
     nodeId: string
     title: string
     status: AgentRuntimeStatus | null
-    provider: AgentProvider | null
+    provider: RecordedAgentProviderId | null
     model: string | null
     effectiveModel: string | null
     resumeSessionId: string | null
@@ -118,7 +120,7 @@ export function ArchivedTaskNode({ data }: NodeProps<ArchivedTaskNodeType>): Rea
                         linkedAgent.title.trim().length > 0
                           ? linkedAgent.title
                           : linkedAgent.provider
-                            ? providerLabel(linkedAgent.provider)
+                            ? recordedAgentProviderLabel(linkedAgent.provider)
                             : t('taskNode.agents'),
                     },
                   ]

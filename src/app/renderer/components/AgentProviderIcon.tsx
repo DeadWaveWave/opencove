@@ -1,10 +1,14 @@
 import type { JSX } from 'react'
-import { AGENT_PROVIDER_LABEL, type AgentProvider } from '@contexts/settings/domain/agentSettings'
+import {
+  recordedAgentProviderLabel,
+  type RecordedAgentProviderId,
+} from '@shared/contracts/recordedAgentProvider'
 import type { LabelColor } from '@shared/types/labelColor'
 import { AgentProviderMark, hasAgentProviderMark } from './AgentProviderMark'
 
 interface AgentProviderIconProps {
-  provider: AgentProvider
+  /** Records of past runs may name an agent that has no mark any more. */
+  provider: RecordedAgentProviderId
   labelColor?: LabelColor | null
   className?: string
 }
@@ -14,7 +18,7 @@ export function AgentProviderIcon({
   labelColor = null,
   className,
 }: AgentProviderIconProps): JSX.Element {
-  const accessibleLabel = AGENT_PROVIDER_LABEL[provider]
+  const accessibleLabel = recordedAgentProviderLabel(provider)
 
   return (
     <span
@@ -31,7 +35,7 @@ export function AgentProviderIcon({
   )
 }
 
-function ProviderGlyph({ provider }: { provider: AgentProvider }): JSX.Element {
+function ProviderGlyph({ provider }: { provider: RecordedAgentProviderId }): JSX.Element {
   if (hasAgentProviderMark(provider)) {
     return <AgentProviderMark provider={provider} className="agent-provider-icon__svg" />
   }

@@ -1,8 +1,20 @@
+import { isAgentProviderId, type AgentProviderId } from '../../../shared/contracts/dto/agent'
 import type {
   PersistedAgentRuntimeStatus,
   PersistedTaskAgentSessionRecord,
 } from '../../../shared/contracts/persistedAppState'
 import { clearResumeSessionBinding, isResumeSessionBindingVerified } from '@contexts/agent/domain'
+
+/** A past session can go on when its conversation is confirmed and OpenCove still has its agent. */
+export function isResumableTaskAgentSession<
+  TRecord extends {
+    provider: PersistedTaskAgentSessionRecord['provider']
+    resumeSessionId: string | null
+    resumeSessionIdVerified?: boolean
+  },
+>(record: TRecord): record is TRecord & { provider: AgentProviderId } {
+  return isResumeSessionBindingVerified(record) && isAgentProviderId(record.provider)
+}
 
 /** What the record needs of a window, in the shape both the renderer and the Worker hold it. */
 export interface TaskAgentSessionRecordTarget {
