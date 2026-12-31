@@ -14,7 +14,7 @@ import {
   useCanvasUiCommands,
   useReadCanvasDocument,
 } from '../../../store/canvasStoreContext'
-import { useReadRootCanvasDirectory } from '../../../store/useProjectMountsStore'
+import { useReadCanvasDirectories } from '../../../store/useProjectMountsStore'
 import { useCanvasNodeWriter } from './useCanvasNodeWriter'
 
 interface SpaceOwnershipDropInput {
@@ -54,7 +54,7 @@ export function useWorkspaceCanvasSpaceOwnershipWorktreeWarning({
   continueSpaceWorktreeMismatchDropWarning: () => void
 } {
   const readDocument = useReadCanvasDocument()
-  const readRootDirectory = useReadRootCanvasDirectory(workspacePath)
+  const readDirectories = useReadCanvasDirectories(workspacePath)
   const { updateNodes } = useCanvasNodeWriter()
   const ui = useCanvasUiCommands()
   const shown = useCanvasShown()
@@ -133,8 +133,8 @@ export function useWorkspaceCanvasSpaceOwnershipWorktreeWarning({
         return false
       }
 
-      const rootDirectory = readRootDirectory()
-      const targetDirectory = resolveSpaceDirectory(targetSpace, rootDirectory)
+      const canvasDirectories = readDirectories()
+      const targetDirectory = resolveSpaceDirectory(targetSpace, canvasDirectories.root)
       const nodeIdsChangingSpace = collectNodeIdsChangingSpace({
         spaces: readDocument().spaces,
         nodeIds: draggedNodeIds,
@@ -145,7 +145,9 @@ export function useWorkspaceCanvasSpaceOwnershipWorktreeWarning({
 
       for (const nodeId of nodeIdsChangingSpace) {
         const node = reactFlow.getNode(nodeId) ?? fallbackNodeById.get(nodeId)
-        const directories = node ? resolveWindowDirectories(node.data, rootDirectory) : null
+        const directories = node
+          ? resolveWindowDirectories(node.data, canvasDirectories.unrecorded)
+          : null
         if (
           !node ||
           !directories ||
@@ -221,7 +223,7 @@ export function useWorkspaceCanvasSpaceOwnershipWorktreeWarning({
       hideWorktreeMismatchDropWarning,
       reactFlow,
       readDocument,
-      readRootDirectory,
+      readDirectories,
       resolveDropTargetSpaceAtPoint,
       t,
       ui,

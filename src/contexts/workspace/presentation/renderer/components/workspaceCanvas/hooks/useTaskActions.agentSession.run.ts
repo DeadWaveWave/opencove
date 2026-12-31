@@ -8,6 +8,7 @@ import {
   clearResumeSessionBinding,
   resolveLaunchedAgentResumeBinding,
 } from '../../../utils/agentResumeBinding'
+import { isSameScopePath } from '@shared/utils/mountPathScope'
 import { toErrorMessage, toMountBindingFailureMessage } from '../helpers'
 import {
   assignAgentNodeToTaskSpace,
@@ -59,11 +60,13 @@ function reuseLinkedAgentForTask({
   })
 
   const now = new Date().toISOString()
+  const previousDirectory = linkedAgentNode.data.agent.executionDirectory
   const agentDirectory = managed
     ? managedDirectory!
     : linkedAgentNode.data.agent.directoryMode === 'workspace'
       ? taskDirectory
-      : linkedAgentNode.data.agent.executionDirectory
+      : previousDirectory
+  const changesDirectory = !managed && !isSameScopePath(agentDirectory, previousDirectory)
 
   // The flush rides on this write: the task and its agent are published together.
   context.updateNodes(
@@ -126,6 +129,8 @@ function reuseLinkedAgentForTask({
     prompt: requirement,
     executionDirectory: agentDirectory,
     expectedDirectory: agentDirectory,
+    // In another folder it starts where the task is, not where this window ran before.
+    ...(changesDirectory ? { workerBinding: null } : {}),
   }
 }
 
@@ -176,11 +181,6 @@ export async function runTaskAgentAction(
   }
 
   const taskSpace = findTaskSpace(taskNodeId, context.readDocument)
-  let mountId = taskSpace?.targetMountId ?? null
-  let taskDirectory =
-    taskSpace && taskSpace.directoryPath.trim().length > 0
-      ? taskSpace.directoryPath.trim()
-      : context.workspacePath
 
   const linkedAgentNodeId = taskNode.data.task.linkedAgentNodeId
   const linked = context.readDocument().nodes.find(node => node.id === linkedAgentNodeId)
@@ -198,16 +198,16 @@ export async function runTaskAgentAction(
     return
   }
 
-  let initialBinding
-  try {
-    initialBinding = await resolveWorkspaceAgentLaunchBinding({
+  const resolveBinding = (updateSpaces: TaskActionContext['updateSpaces'] | undefined) =>
+    resolveWorkspaceAgentLaunchBinding({
       workspaceId: context.workspaceId,
       workspacePath: context.workspacePath,
-      currentMountId: mountId,
-      executionDirectory: taskDirectory,
       targetSpace: taskSpace,
-      updateSpaces: owned ? undefined : context.updateSpaces,
+      updateSpaces,
     })
+  let initialBinding: Awaited<ReturnType<typeof resolveBinding>>
+  try {
+    initialBinding = await resolveBinding(owned ? undefined : context.updateSpaces)
   } catch (error) {
     setTaskLastError({
       taskNodeId,
@@ -216,8 +216,7 @@ export async function runTaskAgentAction(
     })
     return
   }
-  mountId = initialBinding.mountId
-  taskDirectory = initialBinding.executionDirectory
+  const { mountId, executionDirectory: taskDirectory } = initialBinding
   if (linkedAgentNodeId) {
     // Binding resolution awaited above: inspect the current provider again before publication.
     if (!preflight()) {
@@ -287,14 +286,7 @@ export async function runTaskAgentAction(
       agentSettings: context.agentSettings,
       launchGeometry,
       retryResolveMountBinding: async failedMountId => {
-        const nextBinding = await resolveWorkspaceAgentLaunchBinding({
-          workspaceId: context.workspaceId,
-          workspacePath: context.workspacePath,
-          currentMountId: null,
-          executionDirectory: taskDirectory,
-          targetSpace: taskSpace,
-          updateSpaces: context.updateSpaces,
-        })
+        const nextBinding = await resolveBinding(context.updateSpaces)
         return nextBinding.mountId && nextBinding.mountId !== failedMountId ? nextBinding : null
       },
     })

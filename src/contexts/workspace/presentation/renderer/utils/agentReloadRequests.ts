@@ -49,7 +49,8 @@ export function registerAgentReloadExecutor(
 
 /**
  * The reload's outcome as the node shows it afterwards: the header's Reload session reports a
- * failure only on the node (status `failed`, `lastError`), never by throwing.
+ * failure only on the node, never by throwing. A session that started clears `lastError`; one that
+ * was refused before the old session ended sets it and leaves the status of the agent that runs on.
  */
 export function readAgentReloadOutcome(
   node: { data: { status: string | null; lastError: string | null } } | null,
@@ -57,8 +58,9 @@ export function readAgentReloadOutcome(
   if (!node) {
     return { ok: false, message: 'The agent window was closed before it restarted.' }
   }
-  if (node.data.status === 'failed') {
-    return { ok: false, message: node.data.lastError?.trim() || 'The agent could not restart.' }
+  const reason = node.data.lastError?.trim()
+  if (reason || node.data.status === 'failed') {
+    return { ok: false, message: reason || 'The agent could not restart.' }
   }
   return { ok: true }
 }

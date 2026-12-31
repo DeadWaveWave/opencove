@@ -4,9 +4,10 @@ import {
   computeSpaceDirectoryUpdate,
   type SpaceDirectoryUpdateResult,
 } from '@contexts/space/application/updateSpaceDirectory'
+import type { UnrecordedWindowDirectory } from '@contexts/space/application'
 import type { TerminalNodeData, WorkspaceSpaceState } from '../../../types'
 import { useReadCanvasDocument } from '../../../store/canvasStoreContext'
-import { useReadRootCanvasDirectory } from '../../../store/useProjectMountsStore'
+import { useReadCanvasDirectories } from '../../../store/useProjectMountsStore'
 import { expectDirectoryForNodes } from '../windowDirectory'
 import { useCanvasNodeWriter } from './useCanvasNodeWriter'
 
@@ -22,6 +23,7 @@ type UpdateSpaceDirectoryOptions = {
 function applyDirectoryUpdateToNodes(
   prevNodes: Node<TerminalNodeData>[],
   result: SpaceDirectoryUpdateResult<WorkspaceSpaceState>,
+  unrecordedDirectory: UnrecordedWindowDirectory | null,
 ): Node<TerminalNodeData>[] {
   if (result.targetNodeIds.size === 0) {
     return prevNodes
@@ -39,7 +41,7 @@ function applyDirectoryUpdateToNodes(
   return expectDirectoryForNodes(prevNodes, {
     nodeIds: result.targetNodeIds,
     expectedDirectory: result.nextDirectoryPath,
-    fallbackExecutionDirectory: result.previousEffectiveDirectory,
+    fallbackExecutionDirectory: result.previousDirectoryPath ?? unrecordedDirectory,
   })
 }
 
@@ -59,12 +61,12 @@ export function useWorkspaceCanvasSpaceDirectoryOps({
   closeNodesById: (nodeIds: string[]) => Promise<void>
 } {
   const readDocument = useReadCanvasDocument()
-  const readRootDirectory = useReadRootCanvasDirectory(workspacePath)
+  const readDirectories = useReadCanvasDirectories(workspacePath)
   const { updateCanvasDocument } = useCanvasNodeWriter()
 
   const updateSpaceDirectory = useCallback(
     (spaceId: string, directoryPath: string, options?: UpdateSpaceDirectoryOptions) => {
-      const rootDirectory = readRootDirectory()
+      const { root: rootDirectory, unrecorded } = readDirectories()
       const plan = (spaces: WorkspaceSpaceState[]) =>
         computeSpaceDirectoryUpdate({ rootDirectory, spaces, spaceId, directoryPath, options })
 
@@ -79,13 +81,16 @@ export function useWorkspaceCanvasSpaceDirectoryOps({
         ({ nodes, spaces }) => {
           const result = plan(spaces)
           return result
-            ? { nodes: applyDirectoryUpdateToNodes(nodes, result), spaces: result.nextSpaces }
+            ? {
+                nodes: applyDirectoryUpdateToNodes(nodes, result, unrecorded),
+                spaces: result.nextSpaces,
+              }
             : { nodes, spaces }
         },
         { syncLayout: options?.archiveSpace === true, flush: true },
       )
     },
-    [readDocument, readRootDirectory, updateCanvasDocument],
+    [readDirectories, readDocument, updateCanvasDocument],
   )
 
   const getSpaceBlockingNodes = useCallback(

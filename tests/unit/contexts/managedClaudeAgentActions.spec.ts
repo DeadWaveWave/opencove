@@ -375,6 +375,8 @@ describe('managed Claude task and role actions', () => {
           prompt: 'Next task',
           executionDirectory: directory,
           expectedDirectory: directory,
+          // In another folder it starts where the task is, not where the window ran before.
+          ...(directoryMode === 'workspace' ? { workerBinding: null } : {}),
         })
         throw new Error('launch failed')
       })

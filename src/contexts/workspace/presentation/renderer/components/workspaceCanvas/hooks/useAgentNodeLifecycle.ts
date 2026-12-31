@@ -22,8 +22,11 @@ import {
   resolveLaunchedAgentResumeBinding,
 } from '../../../utils/agentResumeBinding'
 import { invalidateCachedTerminalScreenState } from '../../terminalNode/screenStateCache'
-import { toErrorMessage } from '../helpers'
-import { resolveSpaceMountLaunchContext } from './spaceMountLaunchContext'
+import { toErrorMessage, toMountBindingFailureMessage } from '../helpers'
+import {
+  resolveWorkspaceAgentLaunchBinding,
+  type WorkspaceAgentLaunchBinding,
+} from './useWorkspaceAgentLaunch.shared'
 import {
   buildAgentNodeTitle as formatAgentNodeTitle,
   findLinkedTaskTitleForAgent,
@@ -35,11 +38,13 @@ import { useCanvasNodeWriter } from './useCanvasNodeWriter'
 import { resolveTerminalDisplayMetrics } from './useTerminalDisplayMetrics'
 import {
   preflightAgentRelaunch,
+  setAgentRelaunchRefusal,
   findAgentNode,
   launchAgentRuntime,
   normalizeOptionalString,
   resolveAgentRuntimeLaunchFrameSize,
   type AgentNodeLaunchOverrides,
+  type AgentRuntimeNode,
   type RelaunchAgentNodeOptions,
 } from './useAgentNodeLifecycle.support'
 
@@ -107,31 +112,16 @@ export function useWorkspaceCanvasAgentNodeLifecycle({
     [updateNodes],
   )
 
-  const resolveMountId = useCallback(
-    async (nodeId: string): Promise<string | null | undefined> => {
-      const owningSpace =
-        readDocument().spaces.find(space => space.nodeIds.includes(nodeId)) ?? null
-      try {
-        const resolvedMountContext = await resolveSpaceMountLaunchContext({
-          workspaceId,
-          workspacePath,
-          space: owningSpace,
-          commitSpaceRepair: recipe => documentCommands.updateSpaces(recipe, { flush: true }),
-        })
-        if (!resolvedMountContext.withinMount) {
-          setAgentNodeFailure(nodeId, t('messages.spaceOutsideWorkerMount'))
-          return undefined
-        }
-        return resolvedMountContext.mountId
-      } catch (error) {
-        setAgentNodeFailure(
-          nodeId,
-          t('messages.mountListFailed', { message: toErrorMessage(error) }),
-        )
-        return undefined
+  // The relaunch did not begin, so a session that runs goes on: only the reason is new.
+  const refuseRelaunch = useCallback(
+    (node: AgentRuntimeNode, message: string) => {
+      if (node.data.sessionId.length === 0) {
+        setAgentNodeFailure(node.id, message)
+        return
       }
+      setAgentRelaunchRefusal(node.id, message, updateNodes)
     },
-    [documentCommands, readDocument, setAgentNodeFailure, t, workspaceId, workspacePath],
+    [setAgentNodeFailure, updateNodes],
   )
 
   const relaunchAgentNode = useCallback(
@@ -140,6 +130,7 @@ export function useWorkspaceCanvasAgentNodeLifecycle({
       mode,
       executionDirectory,
       expectedDirectory,
+      workerBinding,
       prompt,
       resumeSessionId,
       startedAtOverride,
@@ -172,7 +163,6 @@ export function useWorkspaceCanvasAgentNodeLifecycle({
         nodeId,
         launchData.taskId ?? null,
       )
-      const requestedExecutionDirectory = executionDirectory ?? launchData.executionDirectory
       const requestedExpectedDirectory =
         expectedDirectory === undefined ? launchData.expectedDirectory : expectedDirectory
       const requestedResumeSessionId =
@@ -192,13 +182,26 @@ export function useWorkspaceCanvasAgentNodeLifecycle({
         setAgentNodeFailure(nodeId, t('messages.agentPromptRequired'))
         return undefined
       }
-      const mountId =
-        binding && node.data.workerBinding
-          ? node.data.workerBinding.mountId
-          : await resolveMountId(nodeId)
-      if (mountId === undefined) {
+      const previousRun = {
+        directory: executionDirectory ?? launchData.executionDirectory,
+        workerBinding: workerBinding === undefined ? node.data.workerBinding : workerBinding,
+      }
+      let location: WorkspaceAgentLaunchBinding
+      try {
+        // Decided here, before the running session is ended below.
+        location = await resolveWorkspaceAgentLaunchBinding({
+          workspaceId,
+          workspacePath,
+          targetSpace: readDocument().spaces.find(space => space.nodeIds.includes(nodeId)) ?? null,
+          previousRun,
+          ownedBinding: binding ? node.data.workerBinding : null,
+          updateSpaces: documentCommands.updateSpaces,
+        })
+      } catch (error) {
+        refuseRelaunch(node, toMountBindingFailureMessage(error, t))
         return undefined
       }
+      const { mountId, executionDirectory: requestedExecutionDirectory } = location
       const env = resolveEnabledEnvForAgent({
         rows: settings.agentEnvByProvider[launchData.provider] ?? [],
       })
@@ -419,15 +422,18 @@ export function useWorkspaceCanvasAgentNodeLifecycle({
     [
       buildAgentNodeTitle,
       bumpAgentLaunchToken,
+      documentCommands,
       environmentVariables,
       isAgentLaunchTokenCurrent,
       readAgentSettings,
       readDocument,
-      resolveMountId,
+      refuseRelaunch,
       setAgentNodeFailure,
       t,
       readTerminalDisplayCalibration,
       updateNodes,
+      workspaceId,
+      workspacePath,
     ],
   )
 

@@ -222,14 +222,32 @@ describe('node.move', () => {
     })
   })
 
-  it('asks for no locations when the project has a local folder', async () => {
-    const f = moveFixture()
-    Object.assign(f.workspace().nodes[0], { kind: 'terminal', executionDirectory: null })
-    await f.move({ to: { kind: 'space', spaceId: 'other' } })
-    expect(f.listMounts).not.toHaveBeenCalled()
-    expect(f.workspace().nodes[0]).toMatchObject({
-      executionDirectory: '/repo',
-      expectedDirectory: '/repo/review',
+  // The default location decides on the root canvas, also when it is not the project's own folder.
+  describe('in a project with a local folder', () => {
+    it.each([
+      { name: 'its default location', mounts: [{ rootPath: '/srv/work' }, { rootPath: '/repo' }] },
+      { name: 'its own folder without a location', mounts: [] },
+    ])('expects a window on the root canvas in $name', async ({ mounts }) => {
+      const f = moveFixture()
+      Object.assign(f.workspace().nodes[0], { kind: 'terminal', executionDirectory: '/repo/api' })
+      f.listMounts.mockResolvedValue(mounts)
+      await f.move({ to: { kind: 'root' } })
+      expect(f.workspace().nodes[0]).toMatchObject({
+        executionDirectory: '/repo/api',
+        expectedDirectory: mounts[0]?.rootPath ?? '/repo',
+      })
+    })
+
+    // Such a terminal is older than the default location: it started in the project's folder.
+    it('records the own folder for a terminal that recorded none', async () => {
+      const f = moveFixture()
+      Object.assign(f.workspace().nodes[0], { kind: 'terminal', executionDirectory: null })
+      f.listMounts.mockResolvedValue([{ rootPath: '/srv/work' }, { rootPath: '/repo' }])
+      await f.move({ to: { kind: 'space', spaceId: 'other' } })
+      expect(f.workspace().nodes[0]).toMatchObject({
+        executionDirectory: '/repo',
+        expectedDirectory: '/repo/review',
+      })
     })
   })
 

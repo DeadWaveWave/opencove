@@ -1,7 +1,7 @@
 import type { Node, ReactFlowInstance } from '@xyflow/react'
 import { translate, type TranslateFn } from '@app/renderer/i18n'
 import { AGENT_PROVIDER_LABEL, type AgentProvider } from '@contexts/settings/domain/agentSettings'
-import { resolveSpaceDirectory, type RootCanvasDirectory } from '@contexts/space/application'
+import { resolveSpaceDirectory } from '@contexts/space/application'
 import { useAppState } from '@app/renderer/appStatePort/appStatePort'
 import {
   formatAppErrorMessage,
@@ -13,6 +13,7 @@ import {
   outsideMountMessageKey,
   type OutsideMountMessageKey,
 } from '@shared/errors/terminalSpawnError'
+import type { CanvasDirectories } from '../../store/useProjectMountsStore'
 import type { Point, Size, TaskPriority, TerminalNodeData, WorkspaceSpaceState } from '../../types'
 import { providerTitlePrefix } from '../../utils/agentTitle'
 import { TASK_PRIORITIES } from './constants'
@@ -307,11 +308,11 @@ export function validateSpaceTransfer(
   nodeIds: string[],
   nodes: Array<Node<TerminalNodeData>>,
   targetSpace: Pick<WorkspaceSpaceState, 'directoryPath'> | null,
-  rootDirectory: RootCanvasDirectory | null,
+  canvasDirectories: CanvasDirectories,
   t: TranslateFn,
   options?: {
     allowDirectoryMismatch?: boolean
-    /** A window that runs where the root canvas starts its windows may go there too. */
+    /** A window that runs where the root canvas starts its windows, or did, may go there too. */
     allowRootDirectory?: boolean
   },
 ): string | null {
@@ -321,8 +322,10 @@ export function validateSpaceTransfer(
 
   const nodeById = new Map(nodes.map(node => [node.id, node]))
   const allowedDirectories = [
-    resolveSpaceDirectory(targetSpace, rootDirectory),
-    ...(options?.allowRootDirectory === true ? [rootDirectory] : []),
+    resolveSpaceDirectory(targetSpace, canvasDirectories.root),
+    ...(options?.allowRootDirectory === true
+      ? [canvasDirectories.root, canvasDirectories.unrecorded]
+      : []),
   ]
   const allowDirectoryMismatch = options?.allowDirectoryMismatch === true
 
@@ -332,7 +335,7 @@ export function validateSpaceTransfer(
       continue
     }
 
-    const directories = resolveWindowDirectories(node.data, rootDirectory)
+    const directories = resolveWindowDirectories(node.data, canvasDirectories.unrecorded)
     if (directories) {
       if (
         !allowDirectoryMismatch &&

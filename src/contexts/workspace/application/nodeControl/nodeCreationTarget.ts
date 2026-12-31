@@ -5,7 +5,7 @@ import {
 import type { CreateNodeInput } from '../../../../shared/contracts/dto'
 import { createAppError } from '../../../../shared/errors/appError'
 import { createTerminalSpawnApplicationError } from '../../../../shared/errors/terminalSpawnError'
-import { resolveSpaceMountContext } from '../../../space/application/resolveSpaceMountContext'
+import { resolveLaunchLocation } from '../../../space/application'
 import { findNodeForNodeControl } from './nodeDtos'
 import type { NodeControlNode } from './nodeControlState'
 import type { NodeControlAppState } from './nodeControlState'
@@ -100,27 +100,27 @@ async function resolveTarget(
       debugMessage: 'node.create requires an explicit project or Space.',
     })
   }
-  const context = resolveSpaceMountContext({
-    space: null,
+  const location = resolveLaunchLocation({
+    projectId: workspace.id,
     workspacePath: workspace.path,
     mounts: await deps.listMounts(workspace.id),
-    fallbackToFirstMount: true,
+    space: null,
+    previousRun: null,
   })
-  if (!context.mount) {
+  if (location.status === 'refused') {
     throw createAppError('common.invalid_input', { debugMessage: 'Project has no default mount.' })
   }
-  const endpoint = (await deps.listEndpoints()).find(
-    item => item.endpointId === context.mount!.endpointId,
-  )
+  const endpointId = location.mount?.endpointId ?? 'local'
+  const endpoint = (await deps.listEndpoints()).find(item => item.endpointId === endpointId)
   if (!endpoint) {
     throw createAppError('worker.unavailable')
   }
   return {
     workspace,
     space: null,
-    mount: context.mount,
-    workingDirectory: context.workingDirectory,
+    mount: location.mount,
+    workingDirectory: location.workingDirectory,
     endpoint,
-    withinMount: context.withinMount,
+    withinMount: true,
   }
 }

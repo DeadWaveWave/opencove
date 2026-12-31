@@ -4,7 +4,10 @@ import { translate } from '@app/renderer/i18n'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MountDto } from '@shared/contracts/dto'
 import { createTerminalNodeAtFlowPosition } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useInteractions.paneNodeCreation'
-import { resolveSpaceMountLaunchContext } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/spaceMountLaunchContext'
+import {
+  resolveSpaceMountBinding,
+  resolveWindowLaunchLocation,
+} from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/spaceMountLaunchContext'
 import type { WorkspaceSpaceState } from '../../../src/contexts/workspace/presentation/renderer/types'
 import {
   createCanvasDocumentHarness,
@@ -74,7 +77,7 @@ function lifecycleCommitter(harness: CanvasDocumentHarness) {
     commands.updateSpaces(recipe, { flush: true })
 }
 
-describe('resolveSpaceMountLaunchContext', () => {
+describe('resolveWindowLaunchLocation', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
   })
@@ -86,10 +89,11 @@ describe('resolveSpaceMountLaunchContext', () => {
     const commitSpaceRepair = lifecycleCommitter(harness)
     const { resolveMounts } = stubControlSurface()
 
-    const pending = resolveSpaceMountLaunchContext({
+    const pending = resolveWindowLaunchLocation({
       workspaceId: WORKSPACE_ID,
       workspacePath: ROOT,
       space: target,
+      previousRun: null,
       commitSpaceRepair,
     })
     act(() => {
@@ -113,7 +117,7 @@ describe('resolveSpaceMountLaunchContext', () => {
       targetMountId: 'mount-1',
       directoryPath: WORKTREE,
     })
-    expect(resolved.mountId).toBe('mount-1')
+    expect(resolved.mount?.mountId).toBe('mount-1')
     expect(resolved.workingDirectory).toBe(WORKTREE)
   })
 
@@ -133,10 +137,11 @@ describe('resolveSpaceMountLaunchContext', () => {
         const commitSpaceRepair = lifecycleCommitter(harness)
         const { resolveMounts } = stubControlSurface()
 
-        const pending = resolveSpaceMountLaunchContext({
+        const pending = resolveWindowLaunchLocation({
           workspaceId: WORKSPACE_ID,
           workspacePath: ROOT,
           space: target,
+          previousRun: null,
           commitSpaceRepair,
         })
         act(() => {
@@ -151,7 +156,7 @@ describe('resolveSpaceMountLaunchContext', () => {
           targetMountId: 'mount-1',
           directoryPath: WORKTREE,
         })
-        expect(resolved.mountId).toBe('mount-1')
+        expect(resolved.mount?.mountId).toBe('mount-1')
       },
     )
   })
@@ -163,10 +168,11 @@ describe('resolveSpaceMountLaunchContext', () => {
     const { resolveMounts } = stubControlSurface()
     resolveMounts()
 
-    const resolved = await resolveSpaceMountLaunchContext({
+    const resolved = await resolveWindowLaunchLocation({
       workspaceId: WORKSPACE_ID,
       workspacePath: ROOT,
       space: target,
+      previousRun: null,
       commitSpaceRepair,
     })
 
@@ -198,17 +204,22 @@ describe('resolveSpaceMountLaunchContext', () => {
       } as unknown as typeof window.opencoveApi
     }
 
-    it('keeps the binding, writes nothing and says it is not within the mount', async () => {
+    it('refuses the launch, keeps the binding and writes nothing', async () => {
       stubRemoteMounts()
       const commitSpaceRepair = vi.fn()
-      const resolved = await resolveSpaceMountLaunchContext({
-        workspaceId: WORKSPACE_ID,
-        workspacePath: '/srv/project',
-        space: outside,
-        commitSpaceRepair,
-      })
-      expect(resolved.mountId).toBe('mount-w')
-      expect(resolved.withinMount).toBe(false)
+      const project = { workspaceId: WORKSPACE_ID, workspacePath: '/srv/project' }
+      await expect(
+        resolveWindowLaunchLocation({
+          ...project,
+          space: outside,
+          previousRun: null,
+          commitSpaceRepair,
+        }),
+      ).rejects.toMatchObject({ details: { reason: 'space_outside_worker_mount' } })
+      // Its files are still read through the mount.
+      await expect(
+        resolveSpaceMountBinding({ ...project, space: outside, commitSpaceRepair }),
+      ).resolves.toEqual({ space: outside, mount: remoteMount, mountsListed: true })
       expect(commitSpaceRepair).not.toHaveBeenCalled()
     })
 
@@ -222,14 +233,15 @@ describe('resolveSpaceMountLaunchContext', () => {
         },
       } as unknown as typeof window.opencoveApi
       const commitSpaceRepair = vi.fn()
-      const resolved = await resolveSpaceMountLaunchContext({
+      const resolved = await resolveWindowLaunchLocation({
         workspaceId: WORKSPACE_ID,
         workspacePath: '/srv/project',
         space: outside,
+        previousRun: null,
         commitSpaceRepair,
       })
-      expect(resolved.mountId).toBeNull()
-      expect(resolved.withinMount).toBe(true)
+      expect(resolved.mount).toBeNull()
+      expect(resolved.workingDirectory).toBe('/srv/elsewhere')
       expect(commitSpaceRepair).toHaveBeenCalledTimes(1)
     })
   })
@@ -238,7 +250,7 @@ describe('resolveSpaceMountLaunchContext', () => {
     window.opencoveApi = {
       controlSurface: { invoke: vi.fn(async () => ({ projectId: WORKSPACE_ID, mounts: [mount] })) },
     } as unknown as typeof window.opencoveApi
-    const listed = await resolveSpaceMountLaunchContext({
+    const listed = await resolveSpaceMountBinding({
       workspaceId: WORKSPACE_ID,
       workspacePath: ROOT,
       space: spaceOf('space-1', { targetMountId: 'mount-1' }),
@@ -246,7 +258,7 @@ describe('resolveSpaceMountLaunchContext', () => {
     expect(listed.mountsListed).toBe(true)
 
     window.opencoveApi = {} as unknown as typeof window.opencoveApi
-    const unlisted = await resolveSpaceMountLaunchContext({
+    const unlisted = await resolveSpaceMountBinding({
       workspaceId: WORKSPACE_ID,
       workspacePath: ROOT,
       space: spaceOf('space-1', { targetMountId: 'mount-1' }),
@@ -261,10 +273,11 @@ describe('resolveSpaceMountLaunchContext', () => {
     const { resolveMounts } = stubControlSurface()
     resolveMounts()
 
-    await resolveSpaceMountLaunchContext({
+    await resolveWindowLaunchLocation({
       workspaceId: WORKSPACE_ID,
       workspacePath: ROOT,
       space: target,
+      previousRun: null,
       commitSpaceRepair,
     })
 
@@ -281,10 +294,11 @@ describe('resolveSpaceMountLaunchContext', () => {
     const commitSpaceRepair = lifecycleCommitter(harness)
     const { resolveMounts } = stubControlSurface()
 
-    const pending = resolveSpaceMountLaunchContext({
+    const pending = resolveWindowLaunchLocation({
       workspaceId: WORKSPACE_ID,
       workspacePath: ROOT,
       space: target,
+      previousRun: null,
       commitSpaceRepair,
     })
     act(() => {
@@ -301,7 +315,7 @@ describe('resolveSpaceMountLaunchContext', () => {
       targetMountId: 'mount-1',
       directoryPath: WORKTREE,
     })
-    expect(resolved.mountId).toBe('mount-1')
+    expect(resolved.mount?.mountId).toBe('mount-1')
   })
 
   it('writes nothing without a committer and returns the Space with the repair applied', async () => {
@@ -310,10 +324,11 @@ describe('resolveSpaceMountLaunchContext', () => {
     const { resolveMounts } = stubControlSurface()
     resolveMounts()
 
-    const resolved = await resolveSpaceMountLaunchContext({
+    const resolved = await resolveWindowLaunchLocation({
       workspaceId: WORKSPACE_ID,
       workspacePath: ROOT,
       space: target,
+      previousRun: null,
     })
 
     expect(harness.notifications).not.toHaveBeenCalled()

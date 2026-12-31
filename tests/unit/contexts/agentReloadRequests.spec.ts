@@ -150,6 +150,10 @@ describe('readAgentReloadOutcome', () => {
       ok: false,
       message: 'No binary',
     })
+    // Refused before the running session was ended: the agent runs on, and the caller is told why.
+    expect(
+      readAgentReloadOutcome({ data: { status: 'running', lastError: 'Outside the mount' } }),
+    ).toEqual({ ok: false, message: 'Outside the mount' })
     expect(readAgentReloadOutcome(null)).toMatchObject({ ok: false })
   })
 })

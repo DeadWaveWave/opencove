@@ -1,0 +1,5 @@
+### Fixed
+
+- Agents: Reload session and `opencove agent restart` start an agent outside a Space on its own Worker again. In a project without a local folder they ended the session on the Worker and started the agent on this computer. An agent that was moved here this way returns to its Worker on the next reload.
+- Agents: a folder outside the location where an agent would start is refused with a sentence that says so, in English and Chinese, instead of "The request was invalid.". The refusal comes before the running session is ended, so the agent keeps running, and `opencove agent restart` reports it at once.
+- Canvas: after an app restart, a terminal or agent of an earlier version that is outside a Space, in a project without a local folder, starts in the project's location and not on this computer.

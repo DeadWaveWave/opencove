@@ -96,6 +96,12 @@ vi.mock('../../../src/contexts/workspace/presentation/renderer/components/TaskNo
   }
 })
 
+const EXECUTION_CONTEXT = {
+  workingDirectory: '/tmp',
+  endpoint: { endpointId: 'local' },
+  mountId: 'mount-local',
+}
+
 function createDeferred<T>() {
   let resolve!: (value: T) => void
   let reject!: (error: unknown) => void
@@ -118,6 +124,7 @@ describe('WorkspaceCanvas agent launch guard', () => {
       launchMode: 'new'
       effectiveModel: string | null
       resumeSessionId: string | null
+      executionContext: typeof EXECUTION_CONTEXT
     }>()
 
     const kill = vi.fn(async () => undefined)
@@ -126,6 +133,7 @@ describe('WorkspaceCanvas agent launch guard', () => {
     const controlSurfaceInvoke = createMountAwareAgentControlSurface({
       workspaceId: 'workspace-1',
       rootPath: '/tmp',
+      launchInMount: launch,
     })
 
     Object.defineProperty(window, 'opencoveApi', {
@@ -142,9 +150,6 @@ describe('WorkspaceCanvas agent launch guard', () => {
         },
         controlSurface: {
           invoke: controlSurfaceInvoke,
-        },
-        agent: {
-          launch,
         },
         task: {
           suggestTitle: vi.fn(async () => ({
@@ -265,6 +270,7 @@ describe('WorkspaceCanvas agent launch guard', () => {
       launchMode: 'new',
       effectiveModel: 'model',
       resumeSessionId: null,
+      executionContext: EXECUTION_CONTEXT,
     })
 
     await waitFor(() => {
@@ -284,6 +290,7 @@ describe('WorkspaceCanvas agent launch guard', () => {
       launchMode: 'new'
       effectiveModel: string | null
       resumeSessionId: string | null
+      executionContext: typeof EXECUTION_CONTEXT
     }>()
 
     const kill = vi.fn(async () => undefined)
@@ -292,6 +299,7 @@ describe('WorkspaceCanvas agent launch guard', () => {
     const controlSurfaceInvoke = createMountAwareAgentControlSurface({
       workspaceId: 'workspace-1',
       rootPath: '/tmp',
+      launchInMount: launch,
     })
 
     Object.defineProperty(window, 'opencoveApi', {
@@ -308,9 +316,6 @@ describe('WorkspaceCanvas agent launch guard', () => {
         },
         controlSurface: {
           invoke: controlSurfaceInvoke,
-        },
-        agent: {
-          launch,
         },
         task: {
           suggestTitle: vi.fn(async () => ({
@@ -425,7 +430,9 @@ describe('WorkspaceCanvas agent launch guard', () => {
 
     expect(launch).toHaveBeenCalledWith(
       expect.objectContaining({
-        cwd: '/tmp',
+        // The agent is on the root canvas, in a location of the project: it starts through it.
+        mountId: 'mount-local',
+        cwdUri: 'file:///tmp',
         mode: 'new',
         resumeSessionId: null,
         cols: expect.any(Number),
@@ -447,6 +454,7 @@ describe('WorkspaceCanvas agent launch guard', () => {
       launchMode: 'new',
       effectiveModel: 'model',
       resumeSessionId: null,
+      executionContext: EXECUTION_CONTEXT,
     })
 
     await waitFor(() => {

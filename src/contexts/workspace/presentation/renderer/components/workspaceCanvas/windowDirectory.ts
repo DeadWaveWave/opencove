@@ -1,10 +1,11 @@
 import type { Node } from '@xyflow/react'
 import { isSameScopePath } from '@shared/utils/mountPathScope'
+import { isAllocateProjectPlaceholderPath } from '@shared/utils/projectPlaceholderPath'
 import {
   mapNodeIdToOwningSpaceId,
   resolveRootCanvasDirectory,
   resolveSpaceDirectory,
-  type RootCanvasDirectory,
+  type UnrecordedWindowDirectory,
 } from '@contexts/space/application'
 import type { WorkspaceDocument } from '../../store/workspaceDocument'
 import type { TerminalNodeData } from '../../types'
@@ -49,17 +50,17 @@ const DIRECTORY_RECORD: Partial<Record<TerminalNodeData['kind'], DirectoryRecord
 
 /**
  * Where an agent or terminal window runs, and where the Space it is in expects it to run. One that
- * records neither started on the root canvas. `null` for every other kind of window.
+ * records neither runs in `unrecordedDirectory`. `null` for every other kind of window.
  */
 export function resolveWindowDirectories(
   data: TerminalNodeData,
-  rootDirectory: RootCanvasDirectory | null,
+  unrecordedDirectory: UnrecordedWindowDirectory | null,
 ): { execution: string | null; expected: string | null } | null {
   const recorded = DIRECTORY_RECORD[data.kind]?.read(data)
   if (!recorded) {
     return null
   }
-  const execution = recorded.executionDirectory?.trim() || rootDirectory
+  const execution = recorded.executionDirectory?.trim() || unrecordedDirectory
   return { execution, expected: recorded.expectedDirectory?.trim() || execution }
 }
 
@@ -132,7 +133,10 @@ export function repairPlaceholderExpectations(
   project: Parameters<typeof resolveRootCanvasDirectory>[0],
 ): WorkspaceDocument {
   const rootDirectory = resolveRootCanvasDirectory(project)
-  if (!rootDirectory || isSameScopePath(rootDirectory, project.workspacePath)) {
+  if (
+    !rootDirectory ||
+    !isAllocateProjectPlaceholderPath(project.workspacePath, project.projectId)
+  ) {
     return document
   }
   const spaceIdByNodeId = mapNodeIdToOwningSpaceId(document.spaces)

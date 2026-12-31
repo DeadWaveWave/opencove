@@ -60,7 +60,7 @@ export async function prepareTerminalNode(options: {
       endedAt: null,
       exitCode: null,
       lastError: null,
-      recoveryIssue: 'space_outside_worker_mount',
+      recoveryIssue: launchContext.reason,
       scrollback,
       terminalGeometry: options.node.terminalGeometry,
       workerBinding: options.node.workerBinding,

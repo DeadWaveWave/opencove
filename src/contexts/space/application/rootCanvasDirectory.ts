@@ -12,11 +12,18 @@ declare const rootCanvasDirectoryBrand: unique symbol
  */
 export type RootCanvasDirectory = string & { readonly [rootCanvasDirectoryBrand]: true }
 
+declare const unrecordedWindowDirectoryBrand: unique symbol
+
+/** Only `resolveUnrecordedWindowDirectory` makes one. */
+export type UnrecordedWindowDirectory = string & {
+  readonly [unrecordedWindowDirectoryBrand]: true
+}
+
 /**
- * `null` while it is not known: the mounts of such a project were not listed yet (`mounts: null`),
- * or it has none. What depends on it then asks, refuses and writes nothing. The rule is the one
- * the launches follow: the default mount for an allocated path, else the project's own path, also
- * in a project whose default mount is another one.
+ * The root of the default location, the first mount, also in a project with a local folder. Only
+ * without a known location (the mounts were not listed yet, `mounts: null`, or there is none) it is
+ * the project's own folder, and `null` in a project that has none: what depends on it then asks,
+ * refuses and writes nothing. `resolveLaunchLocation` starts a new window here.
  */
 export function resolveRootCanvasDirectory({
   projectId,
@@ -27,13 +34,13 @@ export function resolveRootCanvasDirectory({
   workspacePath: string
   mounts: readonly Pick<MountDto, 'rootPath'>[] | null
 }): RootCanvasDirectory | null {
-  const directory = isAllocateProjectPlaceholderPath(workspacePath, projectId)
-    ? mounts?.[0]?.rootPath
-    : workspacePath
+  const directory =
+    mounts?.[0]?.rootPath ??
+    (isAllocateProjectPlaceholderPath(workspacePath, projectId) ? null : workspacePath)
   return directory?.trim() ? (directory as RootCanvasDirectory) : null
 }
 
-/** For a caller that can wait. The mounts are asked for only when the directory depends on them. */
+/** For a caller that can wait for the locations. */
 export async function loadRootCanvasDirectory({
   projectId,
   workspacePath,
@@ -46,15 +53,27 @@ export async function loadRootCanvasDirectory({
   return resolveRootCanvasDirectory({
     projectId,
     workspacePath,
-    mounts: isAllocateProjectPlaceholderPath(workspacePath, projectId)
-      ? await listMounts(projectId)
-      : null,
+    mounts: await listMounts(projectId),
   })
 }
 
 /**
+ * Where a window that records no directory runs. Such a window is older than the default location
+ * of a project with a local folder: it started in that folder.
+ */
+export function resolveUnrecordedWindowDirectory(
+  { projectId, workspacePath }: { projectId: string; workspacePath: string },
+  rootDirectory: RootCanvasDirectory | null,
+): UnrecordedWindowDirectory | null {
+  const directory = isAllocateProjectPlaceholderPath(workspacePath, projectId)
+    ? rootDirectory
+    : workspacePath
+  return directory?.trim() ? (directory as UnrecordedWindowDirectory) : null
+}
+
+/**
  * The directory a Space, or the root canvas (`null`), gives its windows, for comparing it with one
- * and recording it. A launch resolves its own with `resolveSpaceWorkingDirectory`.
+ * and recording it. A launch resolves its own with `resolveLaunchLocation`.
  */
 export function resolveSpaceDirectory<TRoot extends RootCanvasDirectory | null>(
   space: SpaceDirectoryLike | null,

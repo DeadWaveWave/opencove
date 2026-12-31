@@ -15,7 +15,6 @@ import { isPersistedNode } from '@shared/sync/persistedNodeValidation'
 import { isNodeEquivalent } from '@app/renderer/shell/hooks/workerSync/mergeWorkspaceStateForSync.equality'
 import { toShellWorkspaceStateForSync } from '@app/renderer/shell/hooks/workerSync/mergeWorkspaceStateForSync'
 import { requiresRuntimeHydration } from '@app/renderer/shell/hooks/useHydrateAppState.helpers'
-import { resolveRootCanvasDirectory } from '@contexts/space/application/rootCanvasDirectory'
 import { applyDirectoryExpectationForDrop } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useSpaceOwnership.helpers'
 
 function folderNode(folder: Partial<FolderNodeData> = {}): Node<TerminalNodeData> {
@@ -199,11 +198,7 @@ describe('folder node durable browser state', () => {
         nodeIds: [],
         rect: null,
       },
-      rootDirectory: resolveRootCanvasDirectory({
-        projectId: 'workspace-1',
-        workspacePath: '/local/repo',
-        mounts: null,
-      }),
+      directories: { root: null, unrecorded: null },
       updateNodes: updater => {
         nodes = updater(nodes)
       },

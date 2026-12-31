@@ -1,0 +1,5 @@
+### Changed
+
+- Canvas: the location marked as default decides where every new terminal and agent outside a Space starts, in the app as in the CLI, also in a project with a local folder. Before, the app started them in the local folder. The badge "other directory" and the question when a window is dropped follow the same location. If the default location cannot be reached, the start fails with the reason and never happens somewhere else. Windows that already run stay where they are.
+- Canvas: this also changes projects where nobody pressed Make default. The first location in the list is the default, and it is not the local folder when that location was removed, or when another one was added first. New windows outside a Space then start in the first location, possibly on another machine. To start them in the local folder again, open Manage locations, add the folder if it is missing, and press Make default.
+- CLI: `node create agent` and `node create terminal` outside a Space work in a project without locations. They start in the project's folder instead of failing.

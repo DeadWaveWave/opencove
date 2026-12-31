@@ -6,7 +6,6 @@ import {
   resolveAgentModel,
   resolveSelectableAgentProvider,
 } from '@contexts/settings/domain/agentSettings'
-import { resolveSpaceWorkingDirectory } from '@contexts/space/application/resolveSpaceWorkingDirectory'
 import type { AgentNodeData, Point, TerminalNodeData } from '../../../types'
 import { resolveLaunchedAgentResumeBinding } from '../../../utils/agentResumeBinding'
 import {
@@ -27,6 +26,7 @@ import {
   resolveWorkspaceAgentLaunchBinding,
 } from './useWorkspaceAgentLaunch.shared'
 import { useCanvasNodeWriter } from './useCanvasNodeWriter'
+import type { NodeWorkerBinding } from '@shared/types/nodeWorkerBinding'
 import {
   useCanvasDocumentCommands,
   useCanvasUiCommands,
@@ -52,6 +52,7 @@ interface UseAgentLauncherParams {
 export interface AgentLaunchSource {
   spaceId: string | null
   executionDirectory: string
+  workerBinding: NodeWorkerBinding | null
   model: string | null
 }
 
@@ -116,19 +117,19 @@ export function useWorkspaceCanvasAgentLauncher({
           ? (readDocument().spaces.find(space => space.id === source.spaceId) ?? null)
           : findContainingSpaceByAnchor(readDocument().spaces, cursorAnchor)
         const mergedEnv = buildMergedAgentLaunchEnv(agentSettings, provider, environmentVariables)
-        let initialBinding: Awaited<ReturnType<typeof resolveWorkspaceAgentLaunchBinding>>
-        try {
-          initialBinding = await resolveWorkspaceAgentLaunchBinding({
+        const resolveBinding = () =>
+          resolveWorkspaceAgentLaunchBinding({
             workspaceId,
             workspacePath,
-            currentMountId: anchorSpace?.targetMountId ?? null,
-            executionDirectory:
-              source?.executionDirectory ??
-              resolveSpaceWorkingDirectory(anchorSpace, workspacePath),
             targetSpace: anchorSpace,
+            previousRun: source
+              ? { directory: source.executionDirectory, workerBinding: source.workerBinding }
+              : null,
             updateSpaces: documentCommands.updateSpaces,
-            mountQueryFailurePolicy: anchorSpace ? 'ignore' : 'throw',
           })
+        let initialBinding: Awaited<ReturnType<typeof resolveBinding>>
+        try {
+          initialBinding = await resolveBinding()
         } catch (error) {
           onShowMessage?.(toMountBindingFailureMessage(error, t), 'error')
           return
@@ -150,15 +151,7 @@ export function useWorkspaceCanvasAgentLauncher({
           agentSettings,
           launchGeometry,
           retryResolveMountBinding: async failedMountId => {
-            const nextBinding = await resolveWorkspaceAgentLaunchBinding({
-              workspaceId,
-              workspacePath,
-              currentMountId: null,
-              executionDirectory: initialBinding.executionDirectory,
-              targetSpace: anchorSpace,
-              updateSpaces: documentCommands.updateSpaces,
-              mountQueryFailurePolicy: anchorSpace ? 'ignore' : 'throw',
-            })
+            const nextBinding = await resolveBinding()
             return nextBinding.mountId && nextBinding.mountId !== failedMountId ? nextBinding : null
           },
         })

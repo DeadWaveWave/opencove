@@ -24,6 +24,8 @@ export type AgentRuntimeNode = Node<TerminalNodeData> & {
 export interface AgentNodeLaunchOverrides {
   executionDirectory?: string
   expectedDirectory?: string | null
+  /** `null`: the folder and the Space say where it starts, not where the window ran before. */
+  workerBinding?: NodeWorkerBinding | null
   prompt?: string
 }
 
@@ -217,15 +219,31 @@ export async function launchAgentRuntime({
   }
 }
 
+type UpdateNodes = (
+  updater: (nodes: Node<TerminalNodeData>[]) => Node<TerminalNodeData>[],
+  options?: { syncLayout?: boolean },
+) => void
+
 /** Refusal is feedback, not a runtime failure: preserve the existing runtime and its state. */
+export function setAgentRelaunchRefusal(
+  nodeId: string,
+  message: string,
+  updateNodes: UpdateNodes,
+): void {
+  updateNodes(
+    previous =>
+      previous.map(item =>
+        item.id === nodeId ? { ...item, data: { ...item.data, lastError: message } } : item,
+      ),
+    { syncLayout: false },
+  )
+}
+
 export function preflightAgentRelaunch(
   nodeId: string,
   mode: 'new' | 'resume',
   launchData: AgentNodeData,
-  updateNodes: (
-    updater: (nodes: Node<TerminalNodeData>[]) => Node<TerminalNodeData>[],
-    options?: { syncLayout?: boolean },
-  ) => void,
+  updateNodes: UpdateNodes,
 ): boolean {
   if (mode === 'resume') {
     return true
@@ -234,15 +252,7 @@ export function preflightAgentRelaunch(
     assertProviderInitialPrompt(launchData.provider, launchData.prompt)
     return true
   } catch (error) {
-    updateNodes(
-      previous =>
-        previous.map(item =>
-          item.id === nodeId
-            ? { ...item, data: { ...item.data, lastError: toErrorMessage(error) } }
-            : item,
-        ),
-      { syncLayout: false },
-    )
+    setAgentRelaunchRefusal(nodeId, toErrorMessage(error), updateNodes)
     return false
   }
 }

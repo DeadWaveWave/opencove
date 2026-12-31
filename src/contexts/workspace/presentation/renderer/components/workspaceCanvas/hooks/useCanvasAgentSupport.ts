@@ -130,6 +130,7 @@ export function useWorkspaceCanvasAgentSupport({
         {
           spaceId: canvasDocument.spaces.find(space => space.nodeIds.includes(nodeId))?.id ?? null,
           executionDirectory: agent.executionDirectory,
+          workerBinding: node.data.workerBinding ?? null,
           model: agent.model,
         },
       )

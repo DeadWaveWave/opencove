@@ -1,6 +1,7 @@
 import { logAgentLaunchInfo } from '../../../../shared/diagnostics/agentLaunchRuntimeDiagnostics'
 import { composeTerminalSpawnGuard } from './terminalAgentActivitySpawn'
 import { toFileUri } from '../../../../contexts/filesystem/domain'
+import { resolveLaunchLocation } from '../../../../contexts/space/application'
 import { resolveSpaceMountContext } from '../../../../contexts/space/application/resolveSpaceMountContext'
 import type { MountDto, SpawnTerminalResult } from '../../../../shared/contracts/dto'
 import {
@@ -8,6 +9,7 @@ import {
   type NodeWorkerBinding,
 } from '../../../../shared/types/nodeWorkerBinding'
 import { createTerminalSpawnApplicationError } from '../../../../shared/errors/terminalSpawnError'
+import { isAllocateProjectPlaceholderPath } from '../../../../shared/utils/projectPlaceholderPath'
 import type { ControlSurface } from '../controlSurface'
 import type { ControlSurfaceContext } from '../types'
 import { invokeCommand } from './sessionPrepareOrReviveShared'
@@ -32,16 +34,15 @@ export type PrepareOrReviveLaunchContext =
       reason: string
     }
   /**
-   * A node with no binding of its own in a Space bound to a Worker whose folder is outside that
-   * Worker's mount. The Worker may be fine, so this is not `unresolved_remote`; it carries no
-   * `workerBinding` because nothing may be written onto the node for it.
+   * A node with no binding of its own whose folder no location holds: in a Space bound to a Worker,
+   * or outside every Space in a project without a local folder. The Worker may be fine, so this is
+   * not `unresolved_remote`; it carries no `workerBinding` because nothing may be written onto the
+   * node for it.
    */
   | {
       resolution: 'outside_mount'
-      mountId: string
-      endpointId: string
       workingDirectory: string
-      reason: 'space_outside_worker_mount'
+      reason: 'space_outside_worker_mount' | 'directory_outside_worker_mount'
     }
 
 async function listWorkspaceMounts(options: {
@@ -169,6 +170,34 @@ export async function resolvePrepareOrReviveLaunchContext(options: {
     })
   }
 
+  if (
+    !options.space &&
+    isAllocateProjectPlaceholderPath(options.workspace.path, options.workspace.id)
+  ) {
+    // It has no folder on this computer to start in: the locations decide, as for a reload.
+    const location = resolveLaunchLocation({
+      projectId: options.workspace.id,
+      workspacePath: options.workspace.path,
+      mounts: (await listWorkspaceMounts({ ...options, workspaceId: options.workspace.id })) ?? [],
+      space: null,
+      previousRun: { directory: options.cwd },
+    })
+    return location.status === 'refused'
+      ? {
+          resolution: 'outside_mount',
+          workingDirectory: options.cwd,
+          reason: 'directory_outside_worker_mount',
+        }
+      : resolvedContext({
+          nodeId: options.node.id,
+          workspaceId: options.workspace.id,
+          mountId: location.mount?.mountId ?? null,
+          endpointId: location.mount?.endpointId ?? 'local',
+          workingDirectory: location.workingDirectory,
+          reason: 'unrecorded_node_in_location',
+        })
+  }
+
   if (!options.space) {
     return resolvedContext({
       nodeId: options.node.id,
@@ -200,8 +229,6 @@ export async function resolvePrepareOrReviveLaunchContext(options: {
   if (resolved.mount && !resolved.withinMount) {
     return {
       resolution: 'outside_mount',
-      mountId: resolved.mount.mountId,
-      endpointId: resolved.mount.endpointId,
       workingDirectory: resolved.workingDirectory,
       reason: 'space_outside_worker_mount',
     }
@@ -226,7 +253,7 @@ export class RemoteWorkerBindingUnresolvedError extends Error {
 
 export function spawnPreparedFallbackTerminal(
   options: Parameters<typeof spawnFallbackTerminal>[0] & {
-    launchContext: PrepareOrReviveLaunchContext
+    launchContext: Exclude<PrepareOrReviveLaunchContext, { resolution: 'outside_mount' }>
   },
 ) {
   const { launchContext } = options
@@ -288,7 +315,7 @@ export async function spawnFallbackTerminal(options: {
     }))
 
   if (launchContext.resolution === 'outside_mount') {
-    throw createTerminalSpawnApplicationError('space_outside_worker_mount')
+    throw createTerminalSpawnApplicationError(launchContext.reason)
   }
   if (launchContext.resolution === 'unresolved_remote') {
     throw new RemoteWorkerBindingUnresolvedError(launchContext)

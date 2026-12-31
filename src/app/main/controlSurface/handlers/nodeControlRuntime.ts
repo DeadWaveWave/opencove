@@ -191,7 +191,10 @@ export function createRuntimeDeps(
               : { agentFullAccess: data.agentFullAccess }),
           }
         : {
-            spaceId: resolved.space?.id,
+            // On the root canvas of a project without a location: its own folder, by its path.
+            ...(resolved.space
+              ? { spaceId: resolved.space.id }
+              : { cwd: resolved.workingDirectory }),
             prompt: data.prompt,
             provider: data.provider,
             model: data.model,

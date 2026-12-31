@@ -64,8 +64,6 @@ describe('workspaceAgentLaunch.shared', () => {
     const binding = await resolveWorkspaceAgentLaunchBinding({
       workspaceId: 'workspace-1',
       workspacePath: '/project',
-      currentMountId: null,
-      executionDirectory: '/project/apps/api',
       targetSpace: apiSpace(),
       updateSpaces,
     })
@@ -94,8 +92,6 @@ describe('workspaceAgentLaunch.shared', () => {
     const binding = await resolveWorkspaceAgentLaunchBinding({
       workspaceId: 'workspace-1',
       workspacePath: '/project',
-      currentMountId: null,
-      executionDirectory: '/external/worktrees/feature-a',
       targetSpace: external,
       updateSpaces,
     })
@@ -121,8 +117,6 @@ describe('workspaceAgentLaunch.shared', () => {
     const binding = resolveWorkspaceAgentLaunchBinding({
       workspaceId: 'workspace-1',
       workspacePath: '/project',
-      currentMountId: null,
-      executionDirectory: '/project/apps/api',
       targetSpace: apiSpace(),
       updateSpaces,
     })
@@ -156,8 +150,6 @@ describe('workspaceAgentLaunch.shared', () => {
     const binding = await resolveWorkspaceAgentLaunchBinding({
       workspaceId: 'workspace-1',
       workspacePath: '/project',
-      currentMountId: 'mount-api',
-      executionDirectory: '/project/apps/api',
       targetSpace: apiSpace({ targetMountId: 'mount-api' }),
       updateSpaces,
     })
@@ -171,8 +163,6 @@ describe('workspaceAgentLaunch.shared', () => {
     await resolveWorkspaceAgentLaunchBinding({
       workspaceId: 'workspace-1',
       workspacePath: '/project',
-      currentMountId: null,
-      executionDirectory: '/project/apps/api',
       targetSpace: apiSpace({ targetMountId: 'mount-api' }),
       updateSpaces,
     })
@@ -190,8 +180,6 @@ describe('workspaceAgentLaunch.shared', () => {
     const binding = await resolveWorkspaceAgentLaunchBinding({
       workspaceId: 'workspace-1',
       workspacePath: '/project',
-      currentMountId: null,
-      executionDirectory: '/project/apps/api',
       targetSpace: apiSpace(),
     })
 
@@ -213,8 +201,6 @@ describe('workspaceAgentLaunch.shared', () => {
     const binding = await resolveWorkspaceAgentLaunchBinding({
       workspaceId: 'workspace-1',
       workspacePath: '/project',
-      currentMountId: null,
-      executionDirectory: '/project/apps/api',
       targetSpace: apiSpace(),
       updateSpaces,
     })
@@ -234,8 +220,6 @@ describe('workspaceAgentLaunch.shared', () => {
     const binding = resolveWorkspaceAgentLaunchBinding({
       workspaceId: 'workspace-1',
       workspacePath: '/project',
-      currentMountId: null,
-      executionDirectory: '/project/apps/api',
       targetSpace: apiSpace(),
       updateSpaces,
     })
@@ -262,8 +246,6 @@ describe('workspaceAgentLaunch.shared', () => {
     await resolveWorkspaceAgentLaunchBinding({
       workspaceId: 'workspace-1',
       workspacePath: '/project',
-      currentMountId: null,
-      executionDirectory: '/project/apps/api',
       targetSpace: null,
       updateSpaces,
     })
@@ -539,8 +521,6 @@ describe('workspaceAgentLaunch.shared', () => {
     const binding = resolveWorkspaceAgentLaunchBinding({
       workspaceId: 'workspace-a',
       workspacePath: '/project',
-      currentMountId: null,
-      executionDirectory: '/project/apps/api',
       targetSpace: spaceOf('space-a', null),
       updateSpaces: updateSpacesOfA,
     })

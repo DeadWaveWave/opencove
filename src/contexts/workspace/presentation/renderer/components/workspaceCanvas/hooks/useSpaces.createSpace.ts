@@ -19,7 +19,7 @@ import {
   useReadCanvasDocument,
   useReadCanvasSelection,
 } from '../../../store/canvasStoreContext'
-import { useReadRootCanvasDirectory } from '../../../store/useProjectMountsStore'
+import { useReadCanvasDirectories } from '../../../store/useProjectMountsStore'
 import { useCanvasNodeWriter } from './useCanvasNodeWriter'
 export function useWorkspaceCanvasCreateSpace({
   workspaceId,
@@ -52,7 +52,7 @@ export function useWorkspaceCanvasCreateSpace({
   const ui = useCanvasUiCommands()
   const readSelection = useReadCanvasSelection()
   const readDocument = useReadCanvasDocument()
-  const readRootDirectory = useReadRootCanvasDirectory(workspacePath)
+  const readDirectories = useReadCanvasDirectories(workspacePath)
   const { updateCanvasDocument } = useCanvasNodeWriter()
 
   const { t } = useTranslation()
@@ -94,7 +94,7 @@ export function useWorkspaceCanvasCreateSpace({
         return
       }
 
-      const rootDirectory = readRootDirectory()
+      const directories = readDirectories()
       const directoryPath =
         payload.directoryPath.trim().length > 0 ? payload.directoryPath.trim() : workspacePath
       // Another location can be picked for windows of the root canvas: they go into the Space, and
@@ -103,7 +103,7 @@ export function useWorkspaceCanvasCreateSpace({
         normalizedNodeIds,
         document.nodes,
         { directoryPath },
-        rootDirectory,
+        directories,
         t,
         { allowRootDirectory: true },
       )
@@ -207,7 +207,7 @@ export function useWorkspaceCanvasCreateSpace({
             nodes: expectDirectoryForNodes(hasChanged ? movedNodes : prevNodes, {
               nodeIds: assignedNodeSet,
               expectedDirectory: directoryPath,
-              fallbackExecutionDirectory: rootDirectory,
+              fallbackExecutionDirectory: directories.unrecorded,
             }),
             spaces: nextSpaces,
           }
@@ -221,7 +221,7 @@ export function useWorkspaceCanvasCreateSpace({
     [
       onShowMessage,
       readDocument,
-      readRootDirectory,
+      readDirectories,
       resolveDefaultSpaceName,
       ui,
       updateCanvasDocument,

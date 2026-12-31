@@ -187,8 +187,10 @@ or of its node when it is outside every Space), avoiding existing nodes and Spac
 caller node in another project, or a caller outside OpenCove, starts the search at the canvas
 origin. A session whose node was deleted gets `node.not_found`. This is a best effort, not a
 visibility guarantee; use `--focus`. A size-only `--frame` still places automatically; explicit
-x/y place the node exactly there. Root creation needs the project's default mount and a reachable
-endpoint. Root nodes have `spaceId: null`.
+x/y place the node exactly there. A root agent or terminal starts in the project's default mount
+(the first one), as in the app; its endpoint has to be reachable, and there is no fallback to
+another. A project without mounts uses its own folder, and needs a mount when it has none. Root
+nodes have `spaceId: null`.
 
 ## Control Surface Contracts
 
@@ -518,6 +520,8 @@ Results and errors:
 - No window claimed it: `agent.restart_unavailable`, exit 1, "Restarting needs the OpenCove window
   that shows this agent. Ask the user to click Reload session in the agent's header. Nothing was
   changed."
+- The window refused or could not start it: the CLI repeats the sentence the window shows. A folder
+  outside the location the agent would start in is refused before the running session is ended.
 - No new session before `--timeout` (default 30 s, 1 s to 10 m): `agent.restart_unconfirmed`,
   exit 124, with "Do not repeat agent restart" and `next: ["opencove node get --node <id> --fields
   sessionId"]`. The CLI never resends the request.

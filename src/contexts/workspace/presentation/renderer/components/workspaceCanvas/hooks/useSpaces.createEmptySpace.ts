@@ -9,7 +9,7 @@ import {
   emptySpaceSize,
 } from '@contexts/workspace/domain/workspaceBootstrap'
 import { resolveNodesPlacement } from './useNodesStore.resolvePlacement'
-import { resolveSpaceMountLaunchContext } from './spaceMountLaunchContext'
+import { resolveWindowLaunchLocation } from './spaceMountLaunchContext'
 import {
   useCanvasDocumentCommands,
   useCanvasUiCommands,
@@ -39,13 +39,13 @@ export function useCreateEmptySpace({
 
   return useCallback(
     async (point: { x: number; y: number }): Promise<string | null> => {
-      let context: Awaited<ReturnType<typeof resolveSpaceMountLaunchContext>>
+      let location: Awaited<ReturnType<typeof resolveWindowLaunchLocation>>
       try {
-        context = await resolveSpaceMountLaunchContext({
+        location = await resolveWindowLaunchLocation({
           workspaceId,
           workspacePath,
           space: null,
-          fallbackToFirstMount: true,
+          previousRun: null,
         })
       } catch (error) {
         if (shown()) {
@@ -57,7 +57,7 @@ export function useCreateEmptySpace({
       if (!shown()) {
         return null
       }
-      if (!context.mountId) {
+      if (!location.mount) {
         onShowMessage?.(t('messages.projectHasNoMounts'), 'warning')
         return null
       }
@@ -101,8 +101,8 @@ export function useCreateEmptySpace({
       const nextSpace: WorkspaceSpaceState = createTopLevelSpaceRecord({
         id: nextSpaceId,
         name: normalizedName,
-        directoryPath: context.workingDirectory,
-        targetMountId: context.mountId,
+        directoryPath: location.workingDirectory,
+        targetMountId: location.mount.mountId,
         rect,
       })
 

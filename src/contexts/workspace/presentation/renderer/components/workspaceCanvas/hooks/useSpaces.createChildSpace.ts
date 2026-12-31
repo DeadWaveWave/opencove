@@ -7,7 +7,7 @@ import type { TerminalNodeData, WorkspaceSpaceState } from '../../../types'
 import type { ShowWorkspaceCanvasMessage } from '../types'
 import { expectDirectoryForNodes } from '../windowDirectory'
 import { useCanvasUiCommands, useReadCanvasDocument } from '../../../store/canvasStoreContext'
-import { useReadRootCanvasDirectory } from '../../../store/useProjectMountsStore'
+import { useReadCanvasDirectories } from '../../../store/useProjectMountsStore'
 import { useCanvasNodeWriter } from './useCanvasNodeWriter'
 
 function resolveNodeCenter(node: Node<TerminalNodeData>): { x: number; y: number } {
@@ -51,7 +51,7 @@ export function useWorkspaceCanvasCreateChildSpace({
 } {
   const ui = useCanvasUiCommands()
   const readDocument = useReadCanvasDocument()
-  const readRootDirectory = useReadRootCanvasDirectory(workspacePath)
+  const readDirectories = useReadCanvasDirectories(workspacePath)
   const { updateCanvasDocument } = useCanvasNodeWriter()
 
   const { t } = useTranslation()
@@ -100,7 +100,7 @@ export function useWorkspaceCanvasCreateChildSpace({
           nodes: expectDirectoryForNodes(nodes, {
             nodeIds: new Set(result.movedNodeIds),
             expectedDirectory: result.childSpace.directoryPath,
-            fallbackExecutionDirectory: readRootDirectory(),
+            fallbackExecutionDirectory: readDirectories().unrecorded,
           }),
           spaces: result.nextSpaces,
         }),
@@ -110,7 +110,7 @@ export function useWorkspaceCanvasCreateChildSpace({
       ui.cancelSpaceRename()
       return result.childSpace.id
     },
-    [onShowMessage, readDocument, readRootDirectory, t, ui, updateCanvasDocument, workspacePath],
+    [onShowMessage, readDirectories, readDocument, t, ui, updateCanvasDocument, workspacePath],
   )
 
   return {

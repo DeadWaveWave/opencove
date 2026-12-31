@@ -143,13 +143,13 @@ describe('createTerminalNodeAtFlowPosition', () => {
     ])
   })
 
-  it('does not guess mount ownership from the workspace id when only a local workspace path is known', async () => {
+  it('starts in the own folder of a project that has no location', async () => {
     const ptySpawn = vi.fn(async () => ({
       sessionId: 'session-2',
       profileId: null,
       runtimeKind: 'posix' as const,
     }))
-    const controlSurfaceInvoke = vi.fn()
+    const controlSurfaceInvoke = vi.fn(async () => ({ mounts: [] }))
     const createNodeForSession = vi.fn(
       async () => ({ id: '00000000-0000-4000-8000-000000000001' }) as never,
     )
@@ -199,7 +199,9 @@ describe('createTerminalNodeAtFlowPosition', () => {
     expect(createNodeForSession).toHaveBeenCalledWith(
       expect.objectContaining({ nodeId: '00000000-0000-4000-8000-000000000001' }),
     )
-    expect(controlSurfaceInvoke).not.toHaveBeenCalled()
+    expect(controlSurfaceInvoke).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: 'mount.list' }),
+    )
     expect(ptySpawn).toHaveBeenCalledWith({
       canvasNodeId: '00000000-0000-4000-8000-000000000001',
       cwd: '/workspace/root',
@@ -347,7 +349,7 @@ describe('createTerminalNodeAtFlowPosition', () => {
           })),
         },
         controlSurface: {
-          invoke: vi.fn(),
+          invoke: vi.fn(async () => ({ mounts: [] })),
         },
       },
     })
@@ -395,5 +397,86 @@ describe('createTerminalNodeAtFlowPosition', () => {
       }),
     )
     expect(harness.notifications).not.toHaveBeenCalled()
+  })
+
+  describe('in a project with a local folder whose default location is a Worker', () => {
+    async function create(answer: (id: string) => Promise<unknown>) {
+      const { readDocument, updateSpaces, updateCanvasDocument } = seedStore('workspace-1')
+      const ptySpawn = vi.fn()
+      const invoke = vi.fn(async (request: { id: string }) => await answer(request.id))
+      const createNodeForSession = vi.fn(
+        async () => ({ id: '00000000-0000-4000-8000-000000000001' }) as never,
+      )
+      const onShowMessage = vi.fn()
+      vi.stubGlobal('window', {
+        opencoveApi: {
+          pty: { spawn: ptySpawn },
+          persistence: { readAppState: vi.fn(async () => ({ state: null, recovery: null })) },
+          controlSurface: { invoke },
+        },
+      })
+      await createTerminalNodeAtFlowPosition({
+        anchor: { x: 320, y: 180 },
+        workspaceId: 'workspace-1',
+        defaultTerminalProfileId: null,
+        standardWindowSizeBucket: 'regular',
+        workspacePath: '/workspace/root',
+        readDocument,
+        updateCanvasDocument,
+        updateSpaces,
+        createNodeForSession,
+        onShowMessage,
+      })
+      return { ptySpawn, invoke, createNodeForSession, onShowMessage }
+    }
+    const mounts = [
+      { mountId: 'mount-remote', endpointId: 'endpoint-1', rootPath: '/remote/root' },
+      { mountId: 'mount-local', endpointId: 'local', rootPath: '/workspace/root' },
+    ]
+
+    it('starts there', async () => {
+      const { ptySpawn, invoke, createNodeForSession } = await create(async id =>
+        id === 'mount.list'
+          ? { mounts }
+          : { sessionId: 'session-remote', profileId: null, runtimeKind: 'posix' },
+      )
+
+      expect(invoke).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          id: 'pty.spawnInMount',
+          payload: expect.objectContaining({
+            mountId: 'mount-remote',
+            cwdUri: 'file:///remote/root',
+          }),
+        }),
+      )
+      expect(ptySpawn).not.toHaveBeenCalled()
+      expect(createNodeForSession).toHaveBeenCalledWith(
+        expect.objectContaining({
+          executionDirectory: '/remote/root',
+          workerBinding: { endpointId: 'endpoint-1', mountId: 'mount-remote' },
+        }),
+      )
+    })
+
+    it.each(['mount.list', 'pty.spawnInMount'])(
+      'says why and starts nothing here when %s fails',
+      async failing => {
+        const { ptySpawn, invoke, createNodeForSession, onShowMessage } = await create(async id => {
+          if (id === failing) {
+            throw new Error('Worker is offline')
+          }
+          return { mounts }
+        })
+
+        expect(invoke).toHaveBeenLastCalledWith(expect.objectContaining({ id: failing }))
+        expect(ptySpawn).not.toHaveBeenCalled()
+        expect(createNodeForSession).not.toHaveBeenCalled()
+        expect(onShowMessage).toHaveBeenCalledExactlyOnceWith(
+          expect.stringContaining('Worker is offline'),
+          'error',
+        )
+      },
+    )
   })
 })

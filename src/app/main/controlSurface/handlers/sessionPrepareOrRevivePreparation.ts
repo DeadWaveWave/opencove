@@ -114,7 +114,7 @@ export async function prepareAgentNode(options: {
       endedAt: null,
       exitCode: node.exitCode,
       lastError: null,
-      recoveryIssue: 'space_outside_worker_mount',
+      recoveryIssue: agentLaunchContext.reason,
       scrollback,
       terminalGeometry: node.terminalGeometry,
       workerBinding: node.workerBinding,

@@ -1,7 +1,12 @@
 import { useCallback } from 'react'
 import { create } from 'zustand'
 import type { MountDto } from '@shared/contracts/dto'
-import { resolveRootCanvasDirectory, type RootCanvasDirectory } from '@contexts/space/application'
+import {
+  resolveRootCanvasDirectory,
+  resolveUnrecordedWindowDirectory,
+  type RootCanvasDirectory,
+  type UnrecordedWindowDirectory,
+} from '@contexts/space/application'
 import { useCanvasWorkspaceId } from './canvasStoreContext'
 
 type ProjectMounts = readonly Pick<MountDto, 'rootPath'>[]
@@ -37,21 +42,34 @@ function selectRootCanvasDirectory(
   })
 }
 
-/**
- * A stable reader for a canvas handler: the directory of the root canvas as it is known when the
- * handler runs. It does not subscribe, and stays bound to the workspace of the render it was made in.
- */
-export function useReadRootCanvasDirectory(
-  workspacePath: string,
-): () => RootCanvasDirectory | null {
-  const workspaceId = useCanvasWorkspaceId()
-  return useCallback(
-    () => selectRootCanvasDirectory(useProjectMountsStore.getState(), workspaceId, workspacePath),
-    [workspaceId, workspacePath],
-  )
+/** What a canvas handler compares and records the directory of a window with. */
+export interface CanvasDirectories {
+  /** Where a new window outside every Space starts. */
+  root: RootCanvasDirectory | null
+  /** Where a window that records no directory runs. */
+  unrecorded: UnrecordedWindowDirectory | null
 }
 
-/** The same directory, subscribed, for a leaf that renders it. */
+/**
+ * A stable reader for a canvas handler: the directories as they are known when the handler runs. It
+ * does not subscribe, and stays bound to the workspace of the render it was made in.
+ */
+export function useReadCanvasDirectories(workspacePath: string): () => CanvasDirectories {
+  const workspaceId = useCanvasWorkspaceId()
+  return useCallback(() => {
+    const root = selectRootCanvasDirectory(
+      useProjectMountsStore.getState(),
+      workspaceId,
+      workspacePath,
+    )
+    return {
+      root,
+      unrecorded: resolveUnrecordedWindowDirectory({ projectId: workspaceId, workspacePath }, root),
+    }
+  }, [workspaceId, workspacePath])
+}
+
+/** The directory of the root canvas, subscribed, for a leaf that renders it. */
 export function useRootCanvasDirectory(workspacePath: string): RootCanvasDirectory | null {
   const workspaceId = useCanvasWorkspaceId()
   return useProjectMountsStore(state =>

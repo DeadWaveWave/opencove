@@ -59,10 +59,17 @@ function renderSpaces(workspacePath: string, parent?: { directoryPath: string })
 
 afterEach(() => useProjectMountsStore.setState({ mountsByProjectId: {} }))
 
-// A terminal stored without a directory started on the root canvas. The write that gives it a Space
+// A terminal stored without a directory started on the root canvas, before a project with a local
+// folder could have another default location. The write that gives it a Space
 // records that directory, and never the allocated metadata directory of a remote project (#981).
 describe.each([
   { project: 'a local project', path: '/repo', mounts: null, startedIn: '/repo' },
+  {
+    project: 'a local project whose default location is another one',
+    path: '/repo',
+    mounts: [{ rootPath: '/srv/work' }, { rootPath: '/repo' }],
+    startedIn: '/repo',
+  },
   {
     project: 'a remote project',
     path: PLACEHOLDER,

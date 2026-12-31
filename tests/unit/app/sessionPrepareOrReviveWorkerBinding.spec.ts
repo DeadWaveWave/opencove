@@ -303,6 +303,70 @@ describe('session prepare/revive node-owned worker binding', () => {
     }
   })
 
+  // The project has no folder on this computer: its path is an allocated metadata directory.
+  describe('a legacy node outside every Space in a project without a local folder', () => {
+    const workspace = { ...createWorkspace(null), path: '/data/projects/workspace-1' }
+
+    async function restore(node: Partial<NormalizedPersistedNode>, mounts: unknown[]) {
+      const requests: Array<{ id: string; payload: unknown }> = []
+      const prepared = await prepareTerminalNode({
+        settings: DEFAULT_AGENT_SETTINGS,
+        controlSurface: {
+          invoke: vi.fn(async (_ctx, request) => {
+            requests.push({ id: request.id, payload: request.payload })
+            return {
+              ok: true,
+              value:
+                request.id === 'mount.list'
+                  ? { projectId: 'workspace-1', mounts }
+                  : { sessionId: 'restored-session', profileId: null, runtimeKind: 'posix' },
+            }
+          }),
+        } as unknown as ControlSurface,
+        ctx,
+        ptyRuntime: { write: vi.fn() } as never,
+        store: { readNodeScrollback: vi.fn(async () => null) } as never,
+        workspace,
+        node: createNode({ workerBinding: null, ...node }),
+        space: null,
+      })
+      return { prepared, requests }
+    }
+    const remote = mount('mount-remote', 'endpoint-remote', '/remote/repo')
+
+    it.each([
+      { name: 'in the folder it recorded', executionDirectory: '/remote/repo/api', at: '/api' },
+      { name: 'in the default location without one', executionDirectory: null, at: '' },
+    ])('restores it on its Worker $name', async ({ executionDirectory, at }) => {
+      const { prepared, requests } = await restore({ executionDirectory }, [remote])
+      expect(requests).toMatchObject([
+        { id: 'mount.list' },
+        {
+          id: 'pty.spawnInMount',
+          payload: { mountId: 'mount-remote', cwdUri: `file:///remote/repo${at}` },
+        },
+      ])
+      expect(prepared).toMatchObject({
+        sessionId: 'restored-session',
+        workerBinding: { endpointId: 'endpoint-remote', mountId: 'mount-remote' },
+      })
+    })
+
+    it.each([
+      ['no location holds its folder', [remote]],
+      ['the project has no location', []],
+    ])('starts nothing when %s, and says so', async (_name, mounts) => {
+      const { prepared, requests } = await restore({ executionDirectory: '/srv/elsewhere' }, mounts)
+      expect(requests.map(({ id }) => id)).toEqual(['mount.list'])
+      expect(prepared).toMatchObject({
+        recoveryState: 'fallback_terminal',
+        sessionId: '',
+        recoveryIssue: 'directory_outside_worker_mount',
+        workerBinding: null,
+      })
+    })
+  })
+
   it('keeps the Space-derived remote route for legacy nodes without a binding', async () => {
     const controlSurface = {
       invoke: vi.fn(async (_ctx, request) => {

@@ -2,8 +2,8 @@ import { toCompactNodeData } from '../../../../contexts/workspace/application/no
 import { updateSpace } from '../../../../contexts/workspace/application/nodeControl/spaceUpdate'
 import { randomUUID } from 'node:crypto'
 import {
-  resolveRootCanvasDirectory,
-  type RootCanvasDirectory,
+  resolveUnrecordedWindowDirectory,
+  type UnrecordedWindowDirectory,
 } from '../../../../contexts/space/application'
 import { planChildSpaceCreate } from '../../../../contexts/workspace/application/nodeControl/childSpaceCreate'
 import type { PersistenceStore } from '../../../../platform/persistence/sqlite/PersistenceStore'
@@ -102,12 +102,12 @@ function applyChildDirectoryExpectationToMovedNodes({
   nodes,
   movedNodeIds,
   nextDirectoryPath,
-  rootDirectory,
+  unrecordedDirectory,
 }: {
   nodes: NormalizedPersistedNode[]
   movedNodeIds: string[]
   nextDirectoryPath: string
-  rootDirectory: RootCanvasDirectory | null
+  unrecordedDirectory: UnrecordedWindowDirectory | null
 }): NormalizedPersistedNode[] {
   if (movedNodeIds.length === 0) {
     return nodes
@@ -134,7 +134,7 @@ function applyChildDirectoryExpectationToMovedNodes({
       const executionDirectory =
         typeof node.executionDirectory === 'string' && node.executionDirectory.trim().length > 0
           ? node.executionDirectory
-          : (rootDirectory ?? node.executionDirectory)
+          : (unrecordedDirectory ?? node.executionDirectory)
 
       return {
         ...node,
@@ -315,11 +315,10 @@ function planChildSpaceCreateState(
     movedNodeIds: result.movedNodeIds,
     nextDirectoryPath: result.childSpace.directoryPath,
     // Only for a terminal that recorded no directory, which then keeps none when this is unknown.
-    rootDirectory: resolveRootCanvasDirectory({
-      projectId: workspace.id,
-      workspacePath: workspace.path,
-      mounts: null,
-    }),
+    unrecordedDirectory: resolveUnrecordedWindowDirectory(
+      { projectId: workspace.id, workspacePath: workspace.path },
+      null,
+    ),
   })
   const nodeById = new Map(nextNodes.map(node => [node.id, node]))
   return {

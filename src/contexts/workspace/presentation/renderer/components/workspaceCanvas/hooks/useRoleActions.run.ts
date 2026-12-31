@@ -1,7 +1,6 @@
 import { assertProviderInitialPrompt } from '@contexts/agent/domain/providerInitialPromptPolicy'
 import type { Node } from '@xyflow/react'
 import type { TranslateFn } from '@app/renderer/i18n'
-import { resolveSpaceWorkingDirectory } from '@contexts/space/application/resolveSpaceWorkingDirectory'
 import {
   resolveAgentModel,
   resolveSelectableAgentProvider,
@@ -158,16 +157,16 @@ export async function runRoleNodeAction(
   }
   const owningSpace =
     context.readDocument().spaces.find(space => space.nodeIds.includes(nodeId)) ?? null
-  let initialBinding
-  try {
-    initialBinding = await resolveWorkspaceAgentLaunchBinding({
+  const resolveBinding = () =>
+    resolveWorkspaceAgentLaunchBinding({
       workspaceId: context.workspaceId,
       workspacePath: context.workspacePath,
-      currentMountId: owningSpace?.targetMountId ?? null,
-      executionDirectory: resolveSpaceWorkingDirectory(owningSpace, context.workspacePath),
       targetSpace: owningSpace,
       updateSpaces: context.updateSpaces,
     })
+  let initialBinding: Awaited<ReturnType<typeof resolveBinding>>
+  try {
+    initialBinding = await resolveBinding()
   } catch (error) {
     setRoleNodeLastError({
       nodeId,
@@ -200,14 +199,7 @@ export async function runRoleNodeAction(
       agentSettings: context.agentSettings,
       launchGeometry,
       retryResolveMountBinding: async failedMountId => {
-        const nextBinding = await resolveWorkspaceAgentLaunchBinding({
-          workspaceId: context.workspaceId,
-          workspacePath: context.workspacePath,
-          currentMountId: null,
-          executionDirectory: initialBinding.executionDirectory,
-          targetSpace: owningSpace,
-          updateSpaces: context.updateSpaces,
-        })
+        const nextBinding = await resolveBinding()
         return nextBinding.mountId && nextBinding.mountId !== failedMountId ? nextBinding : null
       },
     })

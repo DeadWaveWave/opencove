@@ -31,13 +31,24 @@ function stubMounts(endpointId: string, rootPath: string, canonicalRootPath?: st
   } as unknown as typeof window.opencoveApi
 }
 
-function bind(executionDirectory: string, workspacePath = '/srv/project') {
+/** A new session in a Space with this folder, bound to the mount unless another is given. */
+function bind(
+  directoryPath: string,
+  workspacePath = '/srv/project',
+  targetMountId: string | null = 'mount-1',
+) {
   return resolveWorkspaceAgentLaunchBinding({
     workspaceId: 'project-1',
     workspacePath,
-    currentMountId: 'mount-1',
-    executionDirectory,
-    targetSpace: null,
+    targetSpace: {
+      id: 'space-1',
+      name: 'space-1',
+      directoryPath,
+      targetMountId,
+      labelColor: null,
+      nodeIds: [],
+      rect: null,
+    },
   })
 }
 
@@ -62,10 +73,10 @@ describe('resolveWorkspaceAgentLaunchBinding on a remote mount', () => {
     })
   })
 
-  it('leaves a local mount as it was: out-of-root is not refused here', async () => {
+  it('starts a Space with a folder outside a local mount there, without the mount', async () => {
     stubMounts('local', '/srv/project')
     await expect(bind('/srv/elsewhere')).resolves.toEqual({
-      mountId: 'mount-1',
+      mountId: null,
       executionDirectory: '/srv/elsewhere',
     })
   })
@@ -82,10 +93,11 @@ describe('resolveWorkspaceAgentLaunchBinding on a remote mount', () => {
     })
   })
 
+  // As `spellSpaceDirectory` says: a local worktree runs without a mount, as one beside the root.
   it('launches a local worktree in the directory it was saved with', async () => {
     stubMounts('local', '/srv/project', '/data/project')
     await expect(bind('/data/project/pkg')).resolves.toEqual({
-      mountId: 'mount-1',
+      mountId: null,
       executionDirectory: '/data/project/pkg',
     })
   })
@@ -175,13 +187,7 @@ describe('resolveWorkspaceAgentLaunchBinding on a remote mount', () => {
 
     it('is rebased when the mount is inferred from the directory', async () => {
       stubWindowsMount()
-      const binding = await resolveWorkspaceAgentLaunchBinding({
-        workspaceId: 'project-1',
-        workspacePath: root,
-        currentMountId: null,
-        executionDirectory: 'C:\\work\\repo\\x',
-        targetSpace: null,
-      })
+      const binding = await bind('C:\\work\\repo\\x', root, null)
       expect(binding).toEqual({ mountId: 'mount-1', executionDirectory: 'C:\\Work\\Repo\\x' })
       expectFenced(binding.executionDirectory)
     })

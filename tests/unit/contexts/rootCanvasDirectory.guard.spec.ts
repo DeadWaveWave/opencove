@@ -8,10 +8,7 @@ import { expect, it } from 'vitest'
 const LAUNCH_AND_RECOVERY = [
   'src/app/main/controlSurface/handlers/resolveSpaceWorkingDirectoryFromStore.ts',
   'src/contexts/space/application/resolveSpaceWorkingDirectory.ts',
-  'src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/spaceMountLaunchContext.ts',
-  'src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useAgentLauncher.ts',
   'src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useInteractions.paneNodeCreation.terminalLaunch.ts',
-  'src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useRoleActions.run.ts',
 ]
 
 const callersOf = (name: RegExp) =>

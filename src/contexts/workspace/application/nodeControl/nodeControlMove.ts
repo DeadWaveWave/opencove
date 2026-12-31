@@ -7,8 +7,10 @@ import type {
 import {
   loadRootCanvasDirectory,
   resolveSpaceDirectory,
+  resolveUnrecordedWindowDirectory,
   type RectLike,
   type RootCanvasDirectory,
+  type UnrecordedWindowDirectory,
 } from '../../../space/application'
 import { normalizeAgentSettings } from '../../../settings/domain'
 import { commitNodeMutation } from './nodeMutationCommit'
@@ -51,7 +53,7 @@ function boundingBox(rects: RectLike[]): RectLike {
 type DirectoryExpectation = (
   node: NodeControlNode,
   directory: string,
-  rootDirectory: RootCanvasDirectory | null,
+  unrecordedDirectory: UnrecordedWindowDirectory | null,
 ) => Partial<NodeControlNode>
 
 /** Runtime windows record the directory their new Space expects, as a canvas drop does. */
@@ -60,10 +62,10 @@ const DIRECTORY_EXPECTATION: Partial<Record<string, DirectoryExpectation>> = {
     node.agent && typeof node.agent === 'object'
       ? { agent: { ...(node.agent as Record<string, unknown>), expectedDirectory: directory } }
       : {},
-  terminal: (node, directory, rootDirectory) => ({
+  terminal: (node, directory, unrecordedDirectory) => ({
     executionDirectory: node.executionDirectory?.trim()
       ? node.executionDirectory
-      : (rootDirectory ?? node.executionDirectory),
+      : (unrecordedDirectory ?? node.executionDirectory),
     expectedDirectory: directory,
   }),
 }
@@ -85,13 +87,17 @@ function placeNode(
     !workspace.spaces.some(space => space.nodeIds.includes(node.id))
   )
   const directory = resolveSpaceDirectory(destination, rootDirectory)
+  const unrecordedDirectory = resolveUnrecordedWindowDirectory(
+    { projectId: workspace.id, workspacePath: workspace.path },
+    rootDirectory,
+  )
   // Same directory expectation as a canvas drop, which records none that is not known; the running
   // process is never touched.
   const moved: NodeControlNode = {
     ...node,
     position,
     ...(membershipChanges && directory !== null
-      ? DIRECTORY_EXPECTATION[node.kind]?.(node, directory, rootDirectory)
+      ? DIRECTORY_EXPECTATION[node.kind]?.(node, directory, unrecordedDirectory)
       : {}),
   }
   const placed: NodeControlWorkspace = {

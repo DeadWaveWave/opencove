@@ -42,7 +42,7 @@ describe('computeSpaceDirectoryUpdate', () => {
         },
       },
     ])
-    expect(result?.previousEffectiveDirectory).toBe('/repo')
+    expect(result?.previousDirectoryPath).toBeNull()
     expect(result?.targetNodeIds.has('n1')).toBe(true)
   })
 
@@ -263,28 +263,25 @@ describe('computeSpaceDirectoryUpdate', () => {
   // is not taken to have been in the project's allocated metadata directory.
   it('moves no child along when the previous directory is not known', () => {
     const base = { name: 'Space', nodeIds: [], rect: null }
-    const spaces = [
-      { ...base, id: 'parent', directoryPath: '' },
-      {
-        ...base,
-        id: 'child',
-        parentSpaceId: 'parent',
-        directoryPath: '/data/projects/workspace-1',
-      },
-    ]
-    const update = (root: typeof rootDirectory) =>
+    const update = (root: typeof rootDirectory, childDirectory: string) =>
       computeSpaceDirectoryUpdate({
         rootDirectory: root,
-        spaces,
+        spaces: [
+          { ...base, id: 'parent', directoryPath: '' },
+          { ...base, id: 'child', parentSpaceId: 'parent', directoryPath: childDirectory },
+        ],
         spaceId: 'parent',
         directoryPath: '/srv/work',
         options: { markNodeDirectoryMismatch: true },
       })
 
-    expect(update(null)).toMatchObject({
-      previousEffectiveDirectory: null,
+    expect(update(null, '/data/projects/workspace-1')).toMatchObject({
+      previousDirectoryPath: null,
       nextSpaces: [{ directoryPath: '/srv/work' }, { directoryPath: '/data/projects/workspace-1' }],
     })
-    expect(update(rootDirectory)?.previousEffectiveDirectory).toBe('/repo')
+    expect(update(rootDirectory, '/repo')).toMatchObject({
+      previousDirectoryPath: null,
+      nextSpaces: [{ directoryPath: '/srv/work' }, { directoryPath: '/srv/work' }],
+    })
   })
 })

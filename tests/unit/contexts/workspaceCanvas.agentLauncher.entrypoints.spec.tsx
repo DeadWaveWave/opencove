@@ -144,9 +144,8 @@ describe('shared Agent launcher entrypoints', () => {
     expect(resolveWorkspaceAgentLaunchBinding).toHaveBeenCalledWith(
       expect.objectContaining({
         workspaceId: 'project-a',
-        currentMountId: 'mount-a',
-        executionDirectory: '/repo/worktree',
         targetSpace: SPACE,
+        previousRun: null,
       }),
     )
     const bindingOptions = vi.mocked(resolveWorkspaceAgentLaunchBinding).mock.calls[0][0]

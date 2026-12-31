@@ -1,6 +1,4 @@
-import { isAllocateProjectPlaceholderPath } from '@shared/utils/projectPlaceholderPath'
 import { resolveSpaceWorkingDirectory } from '@contexts/space/application/resolveSpaceWorkingDirectory'
-import type { ListMountsResult } from '@shared/contracts/dto'
 import type { PersistedAppState, Point, WorkspaceSpaceState } from '../../../types'
 import { findContainingSpaceByAnchor } from './useInteractions.spaceAssignment'
 
@@ -123,42 +121,5 @@ export async function resolveTerminalLaunchWorkspaceContext(options: {
       targetSpace: options.targetSpace,
       workspaceSpacesSnapshot: null,
     }
-  }
-}
-
-export async function resolveDefaultMountFallback(options: {
-  workspaceId: string
-  workspacePath: string
-}): Promise<{ mountId: string; rootPath: string } | null> {
-  const normalizedWorkspaceId = options.workspaceId.trim()
-  if (
-    normalizedWorkspaceId.length === 0 ||
-    !isAllocateProjectPlaceholderPath(options.workspacePath, normalizedWorkspaceId)
-  ) {
-    return null
-  }
-
-  const controlSurfaceInvoke = (
-    window as unknown as { opencoveApi?: { controlSurface?: { invoke?: unknown } } }
-  ).opencoveApi?.controlSurface?.invoke
-
-  if (typeof controlSurfaceInvoke !== 'function') {
-    throw new Error('Control surface unavailable while resolving default mount.')
-  }
-
-  const mountResult = await window.opencoveApi.controlSurface.invoke<ListMountsResult>({
-    kind: 'query',
-    id: 'mount.list',
-    payload: { projectId: normalizedWorkspaceId },
-  })
-
-  const mount = mountResult.mounts[0] ?? null
-  if (!mount) {
-    throw new Error('No default mount available for this project.')
-  }
-
-  return {
-    mountId: mount.mountId,
-    rootPath: mount.rootPath,
   }
 }

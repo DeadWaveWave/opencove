@@ -105,8 +105,11 @@ Renderer 不拥有恢复判定。它消费 worker result，展示 placeholder/re
 10. 基础启动准入成功后，普通 terminal/agent spawn 不得依赖旧节点恢复完成。扫描失败后的
     恢复例外仅属于当前 workspace 的有效 scope；shutdown 和迟到结果不得重新开放准入。
 11. Node-owned Worker binding 优先于 Space mount 推导；只有旧数据缺少 binding 时才允许使用
-    Space fallback。无法解析 remote binding 时必须 fail closed 为 `fallback_terminal` +
-    `remote_worker_unavailable`，不得把 remote cwd 交给 Home Worker。
+    Space fallback。不在任何 Space、又没有 binding 的节点，若 Project 没有本地文件夹，由
+    `resolveLaunchLocation` 从 Project 的位置推导；没有位置包含其目录时报告
+    `directory_outside_worker_mount`，不启动，也不写 binding。无法解析 remote binding 时必须
+    fail closed 为 `fallback_terminal` + `remote_worker_unavailable`，不得把 remote cwd 交给
+    Home Worker。
 12. Web listener/auth generation 不是 terminal restart source；Web access apply、rollback、drain 或
     revocation 都不得运行 Worker terminal shutdown/recovery sequence。
 13. Agent 的退出事实（`status` 为 `exited`/`failed`、`exitCode`、`endedAt`）只由观察到该 PTY 退出的
@@ -189,7 +192,8 @@ Prepare/revive:
 
 - Reads durable metadata.
 - Resolves a node-owned Worker binding before consulting its owning Space. Binding-absent legacy
-  nodes retain the Space-derived compatibility path.
+  nodes retain the Space-derived compatibility path; outside every Space, in a project without a
+  local folder, the locations of the project decide (`resolveLaunchLocation`).
 - An unresolved remote endpoint/mount reports `fallback_terminal` with
   `remote_worker_unavailable`; recovery does not create a local PTY.
 - Attempts worker-owned runtime restore.
