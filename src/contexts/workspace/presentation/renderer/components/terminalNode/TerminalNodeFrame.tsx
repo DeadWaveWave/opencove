@@ -22,6 +22,7 @@ import { NodeResizeHandles } from '../shared/NodeResizeHandles'
 import { isWindowTitleGesture } from '../shared/windowTitleGesture'
 import { resolveTerminalNodeInteraction } from './interaction'
 import { shouldStopWheelPropagation } from './wheel'
+import { hostsRunningAgent } from '@contexts/workspace/domain/workspaceNodeRuntimeStatus'
 import type { AgentRuntimeStatus, WorkspaceNodeKind } from '../../types'
 import type { LabelColor } from '@shared/types/labelColor'
 import type { TerminalNodeInteractionOptions } from '../TerminalNode.types'
@@ -314,6 +315,7 @@ export function TerminalNodeFrame({
               isAgentNode={isAgentNode}
               t={t}
               sessionId={sessionId}
+              isAgentRunning={hostsRunningAgent({ kind, sessionId, status })}
               lastError={lastError}
               recoveryIssue={recoveryIssue}
               approvalFolder={approvalFolder}

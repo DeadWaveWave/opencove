@@ -380,6 +380,9 @@ export const en = {
   websiteNode: enWebsiteNode,
   terminalNode: {
     agentStartFailedTitle: 'The agent could not start',
+    agentNotReloadedTitle: 'The agent was not reloaded',
+    agentSessionGoesOn: 'Its session goes on.',
+    agentUnconfirmedTitle: 'It is not known whether the agent is running',
     copyError: 'Copy error',
     errorCopied: 'Copied',
     showErrorDetails: 'Show all',

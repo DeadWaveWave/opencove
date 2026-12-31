@@ -27,7 +27,7 @@ export function unansweredRequestMessageKey(
   if (error.code === 'worker.request_timeout') {
     return readUnknownOutcome(error) ? MESSAGE_KEYS.timedOutChange : MESSAGE_KEYS.timedOut
   }
-  if (error.code === 'worker.unavailable') {
+  if (error.code === 'worker.unavailable' || error.code === 'terminal.kill_failed') {
     return readUnknownOutcome(error) ? MESSAGE_KEYS.unknownChange : null
   }
   if (error.code === 'persistence.unavailable') {

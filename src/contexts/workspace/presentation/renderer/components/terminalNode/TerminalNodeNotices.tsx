@@ -8,6 +8,8 @@ interface TerminalNodeNoticesProps {
   /** The frame's translator; the frame owns the i18n dependency. */
   t: (key: string, options?: Record<string, string>) => string
   sessionId: string
+  /** Whether the agent runs in the window now, so an error did not end it. */
+  isAgentRunning: boolean
   lastError: string | null
   recoveryIssue: AgentRecoveryIssue | null
   /** The folder `onApproveFolder` approves; named in the message. */
@@ -57,6 +59,7 @@ export function TerminalNodeNotices({
   isAgentNode,
   t,
   sessionId,
+  isAgentRunning,
   lastError,
   recoveryIssue,
   approvalFolder,
@@ -71,12 +74,24 @@ export function TerminalNodeNotices({
   const showsLaunchFailure =
     !isAgentNode && !showsApprovalPrompt && sessionId.trim().length === 0 && Boolean(lastError)
 
+  const outcome =
+    recoveryIssue === 'session_unconfirmed'
+      ? 'unconfirmed'
+      : isAgentRunning && recoveryIssue === null
+        ? 'not_reloaded'
+        : 'not_started'
+
   return (
     <>
       {isAgentNode && lastError ? (
         <TerminalNodeAgentErrorNotice
           message={lastError}
-          onRetry={recoveryIssue === null ? onReloadSession : undefined}
+          outcome={outcome}
+          onRetry={
+            outcome === 'unconfirmed' || (outcome === 'not_started' && recoveryIssue === null)
+              ? onReloadSession
+              : undefined
+          }
         />
       ) : null}
       {isAgentNode && recoveryIssue === 'codex_writer_locked' ? (

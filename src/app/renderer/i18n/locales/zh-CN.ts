@@ -373,6 +373,9 @@ export const zhCN = {
   websiteNode: zhCNWebsiteNode,
   terminalNode: {
     agentStartFailedTitle: 'Agent 没能启动',
+    agentNotReloadedTitle: 'Agent 没有重载',
+    agentSessionGoesOn: '原会话仍在运行。',
+    agentUnconfirmedTitle: '无法确认 Agent 是否在运行',
     copyError: '复制错误',
     errorCopied: '已复制',
     showErrorDetails: '展开全部',

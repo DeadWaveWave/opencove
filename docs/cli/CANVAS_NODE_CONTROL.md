@@ -521,10 +521,12 @@ Results and errors:
   that shows this agent. Ask the user to click Reload session in the agent's header. Nothing was
   changed."
 - The window refused or could not start it: the CLI repeats the sentence the window shows. A folder
-  outside the location the agent would start in is refused before the running session is ended.
+  outside the location the agent would start in is refused before the running session is ended. After
+  such a refusal the window says "The agent was not reloaded" and that its session goes on.
 - No new session before `--timeout` (default 30 s, 1 s to 10 m): `agent.restart_unconfirmed`,
   exit 124, with "Do not repeat agent restart" and `next: ["opencove node get --node <id> --fields
-  sessionId"]`. The CLI never resends the request.
+  sessionId"]`. The CLI never resends the request. The same answer follows when the window does not know
+  whether the agent restarted, because a request of the reload got no answer.
 - Only `agent` nodes (`node.unsupported_operation`, reason `not_agent`). An older Worker without
   `agent.reload` fails with exit 5 before any request.
 - At most 4 restarts per caller, and 32 in total, wait for a window at once; beyond that

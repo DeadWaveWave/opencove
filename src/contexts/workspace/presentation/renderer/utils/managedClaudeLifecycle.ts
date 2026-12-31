@@ -53,6 +53,23 @@ export async function readManagedClaudeBinding(
   return result.managedClaudeBinding
 }
 
+/** Whether the session `binding` names goes on: the Worker moves the binding before it ends one. */
+export async function isManagedClaudeRuntimeKept(
+  binding: ManagedClaudeBindingObservation,
+  provider: string,
+): Promise<boolean> {
+  try {
+    const current = await readManagedClaudeBinding(binding.nodeId, provider)
+    return (
+      binding.runtimeSessionId !== null &&
+      current?.runtimeSessionId === binding.runtimeSessionId &&
+      current.activationId === binding.activationId
+    )
+  } catch {
+    return false
+  }
+}
+
 export async function killUnownedNodeRuntime(node: {
   id: string
   data: { kind?: string; sessionId: string; agent?: { provider: string } | null }

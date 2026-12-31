@@ -125,7 +125,11 @@ export function toRendererAppErrorDescriptor(
       idField(details, input, 'activationId')
       enumField(details, input, 'outcome', ['unknown', 'notCommitted'])
     }
-    if (code === 'worker.request_timeout' || code === 'worker.unavailable') {
+    if (
+      code === 'worker.request_timeout' ||
+      code === 'worker.unavailable' ||
+      code === 'terminal.kill_failed'
+    ) {
       enumField(details, input, 'outcome', ['unknown'])
     }
     if (code === 'common.protocol_incompatible') {

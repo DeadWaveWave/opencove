@@ -224,16 +224,66 @@ type UpdateNodes = (
   options?: { syncLayout?: boolean },
 ) => void
 
-/** Refusal is feedback, not a runtime failure: preserve the existing runtime and its state. */
+/**
+ * Refusal is feedback, not a runtime failure: preserve the existing runtime and its state.
+ * `before` is that state when the launch, which shows the window as restoring, was sent already.
+ */
 export function setAgentRelaunchRefusal(
   nodeId: string,
   message: string,
+  updateNodes: UpdateNodes,
+  before?: TerminalNodeData,
+): void {
+  updateNodes(
+    previous =>
+      previous.map(item =>
+        item.id === nodeId
+          ? {
+              ...item,
+              data: {
+                ...item.data,
+                ...(before && item.data.status === 'restoring'
+                  ? {
+                      status: before.status,
+                      endedAt: before.endedAt,
+                      exitCode: before.exitCode,
+                      recoveryIssue: before.recoveryIssue ?? null,
+                    }
+                  : {}),
+                lastError: message,
+              },
+            }
+          : item,
+      ),
+    { syncLayout: false },
+  )
+}
+
+/**
+ * A request of the relaunch got no answer. A start that may have happened leaves the window without a
+ * session, as the recovery does (`oldSessionEnded`); nothing starts in its place.
+ */
+export function setAgentSessionUnconfirmed(
+  nodeId: string,
+  message: string,
+  { oldSessionEnded }: { oldSessionEnded: boolean },
   updateNodes: UpdateNodes,
 ): void {
   updateNodes(
     previous =>
       previous.map(item =>
-        item.id === nodeId ? { ...item, data: { ...item.data, lastError: message } } : item,
+        item.id === nodeId
+          ? {
+              ...item,
+              data: {
+                ...item.data,
+                ...(oldSessionEnded ? { sessionId: '' } : {}),
+                status: item.data.status === 'restoring' ? ('standby' as const) : item.data.status,
+                lastError: message,
+                recoveryIssue: 'session_unconfirmed' as const,
+              },
+            }
+          : item,
       ),
     { syncLayout: false },
   )
