@@ -172,6 +172,26 @@ describe('a short session on a remote Worker', () => {
     expect(result).toEqual({ played: 420, wrong: 0, examples: [] })
   }, 120_000)
 
+  it('does so when the remote Worker has no address for a while', async () => {
+    const result = await playEveryOrder(async world => {
+      const short = shortSession(world)
+      return {
+        sequences: [
+          short.program.slice(1),
+          [short.spawnAnswered, attachArrives(world)],
+          [
+            ['tunnel drops', world.tunnelDrops],
+            ['reconnect is due', world.reconnectIsDue],
+            ['tunnel is back', world.linkIsBack],
+            ['attach arrives again', world.requestsArrive],
+          ],
+        ],
+        problem: () => (short.endedOnce() && short.isComplete('two') ? null : short.describeEnds()),
+      }
+    })
+    expect(result).toEqual({ played: 420, wrong: 0, examples: [] })
+  }, 120_000)
+
   it('does so when it opens the connection, which attaches it twice', async () => {
     const world = await createRemoteSessionWorld()
     try {

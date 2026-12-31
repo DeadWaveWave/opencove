@@ -57,6 +57,7 @@ export type EndedAtHome = { homeSessionId: string; exitCode: number; output: str
  */
 export async function createRemoteSessionWorld() {
   let linkIsUp = true
+  let remoteHasAddress = true
   let repliesAreLost = false
   let connectionCount = 0
   let requests: Array<{ sessionId: string; arrive: () => void }> = []
@@ -151,11 +152,8 @@ export async function createRemoteSessionWorld() {
   const runtime = createMultiEndpointPtyRuntime({
     localRuntime: idleRuntime(),
     topology: {
-      resolveRemoteEndpointConnection: async () => ({
-        hostname: '127.0.0.1',
-        port: 1,
-        token: 'token',
-      }),
+      resolveRemoteEndpointConnection: async () =>
+        remoteHasAddress ? { hostname: '127.0.0.1', port: 1, token: 'token' } : null,
     } as unknown as WorkerTopologyStore,
     disposeLocalRuntime: false,
   })
@@ -232,6 +230,16 @@ export async function createRemoteSessionWorld() {
     },
     linkIsBack: () => {
       linkIsUp = true
+      remoteHasAddress = true
+      vi.advanceTimersByTime(RECONNECT_MS)
+    },
+    /** The SSH tunnel to the remote Worker is gone, and with it the address to connect to. */
+    tunnelDrops: () => {
+      remoteHasAddress = false
+      world.linkDrops()
+    },
+    /** The home Worker tries to connect again, whatever comes of it. */
+    reconnectIsDue: () => {
       vi.advanceTimersByTime(RECONNECT_MS)
     },
     /** The remote Worker closes the stream: for a round trip it is closing, and not yet closed. */
@@ -271,6 +279,7 @@ export async function createRemoteSessionWorld() {
     /** Everything still under way arrives, until nothing moves any more. */
     settle: async () => {
       linkIsUp = true
+      remoteHasAddress = true
       for (let round = 0; round < 6; round += 1) {
         world.requestsArrive()
         world.snapshotArrives()

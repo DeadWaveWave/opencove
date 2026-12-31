@@ -216,15 +216,17 @@ export class RemotePtyEndpointProxy {
     if (this.socket === socket) {
       this.closeSocket()
     }
+    this.scheduleReconnect()
+  }
+
+  private scheduleReconnect(): void {
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer)
-    }
-
-    if (this.disposed || this.presentationRecoveryStopping || this.attachedSessions.size === 0) {
       this.reconnectTimer = null
+    }
+    if (this.disposed || this.presentationRecoveryStopping || this.attachedSessions.size === 0) {
       return
     }
-
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null
       void this.ensureSocket().catch(() => undefined)
@@ -351,6 +353,8 @@ export class RemotePtyEndpointProxy {
       if (this.socketReadyPromise === readyPromise && this.socketAttempts.isCurrent(attempt)) {
         this.closeSocket()
       }
+      // Without an address there was no socket, whose close would have asked for the next attempt.
+      this.scheduleReconnect()
       throw error
     } finally {
       if (this.socketReadyPromise === readyPromise) {

@@ -329,6 +329,9 @@ knows the session or has dropped a part of the output, Home ends the session and
 scrollback `truncated`; a session that ended with output missing never looks complete. Remote
 Workers from 0.5 on already send what this rule needs, so it holds with an older one too.
 
+While Home has a session to attach, it tries again 500 ms after every lost connection and every
+failed attempt, also when the endpoint has no address because its SSH tunnel is down.
+
 If recovery finds that a remote session already exited, it requires an authoritative presentation
 snapshot, commits that final frame on the existing generation, and does not reattach it as live. Only
 after that same-generation checkpoint is durable may normal reconciliation reserve a replacement
