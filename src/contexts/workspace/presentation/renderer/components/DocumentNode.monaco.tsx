@@ -311,8 +311,10 @@ export function DocumentNodeMonacoEditor({
 
         syncWordWrapMode()
 
-        const input = hostRef.current.querySelector('textarea.inputarea')
-        if (input instanceof HTMLTextAreaElement) {
+        // Monaco reads keys from an EditContext element where the browser has one, else from a
+        // textarea. Its other textarea is a helper whose text never reaches the document.
+        const input = hostRef.current.querySelector('.native-edit-context, textarea.inputarea')
+        if (input) {
           input.setAttribute('data-testid', 'document-node-editor-input')
           input.setAttribute('spellcheck', 'false')
         }
@@ -462,7 +464,8 @@ export function DocumentNodeMonacoEditor({
       data-testid="document-node-editor"
       data-word-wrap={wordWrapMode}
     >
-      <div ref={hostRef} className="document-node__monaco nodrag nowheel" />
+      {/* `nokey`: React Flow does not see the EditContext as a text field and would take Space. */}
+      <div ref={hostRef} className="document-node__monaco nodrag nowheel nokey" />
       {status !== 'ready' ? (
         <div className="document-node__editor-loading" role="status">
           {t('common.loading')}

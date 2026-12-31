@@ -155,6 +155,7 @@ export const QUICK_E2E_GROUPS = {
     tests: [
       e2e('workspace-canvas.filesystem-drop-position'),
       e2e('workspace-canvas.space-explorer.layout'),
+      e2e('workspace-canvas.document-keyboard-focus'),
     ],
     matches: path =>
       /filesystem|space-explorer|spaceexplorer|directorybrowser|foldernode|documentnode/.test(path),
