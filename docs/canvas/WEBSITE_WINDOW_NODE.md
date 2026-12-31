@@ -80,6 +80,8 @@ Browser profile operations are exposed separately through `browserProfile.*` pre
 
 A live page is a native view and covers any DOM of the renderer. Whatever belongs to the window and must be seen while the page is live (the permission bar, the lists of bookmarks, history and downloads) takes its own place between the toolbar and the page, and the page gives way. Playwright clicks DOM that lies behind the native view without complaint, so a test compares the element with `hostBounds`.
 
+A page far from the middle of the canvas is released and shown as a picture. `resolveViewportFocusRatio` measures that distance with the place of an open list or bar counted as page: opening one is not a move of the window.
+
 ## Permission Prompts
 
 Main owns every question (`websiteWindowPermissionPrompts.ts`, one registry per app window); the

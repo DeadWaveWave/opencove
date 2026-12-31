@@ -173,8 +173,26 @@ export function resolveViewportState(
   }
 }
 
+/**
+ * The page with the place that an open list or question takes above it. That place comes and goes
+ * while the window stays where it is, so it must not count as a move of the page.
+ */
+function resolvePageAreaBounds(element: HTMLDivElement | null): WebsiteWindowBounds | null {
+  const page = resolveViewportBounds(element)
+  const toolbar = resolveViewportBounds(
+    element?.closest('.website-node__surface')?.querySelector('.website-node__browser-tools') ??
+      null,
+  )
+  if (!page || !toolbar) {
+    return page
+  }
+  const top = toolbar.y + toolbar.height
+  return { ...page, y: top, height: page.y + page.height - top }
+}
+
+/** How far the page lies from the middle of the canvas: 0 in the middle, 1 at the edge. */
 export function resolveViewportFocusRatio(element: HTMLDivElement | null): number | null {
-  const viewportBounds = resolveViewportBounds(element)
+  const viewportBounds = resolvePageAreaBounds(element)
   if (!viewportBounds) {
     return null
   }

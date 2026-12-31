@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  resolveViewportFocusRatio,
   resolveViewportState,
   resolveWebsiteWorkspaceBounds,
 } from '@contexts/workspace/presentation/renderer/components/WebsiteNode.helpers'
@@ -69,5 +70,31 @@ describe('website window workspace bounds', () => {
     const viewport = mount('website-node__viewport', new DOMRect(300, 20, 500, 300), main)
 
     expect(resolveWebsiteWorkspaceBounds(viewport)).toBeNull()
+  })
+})
+
+describe('how far a page lies from the middle of the canvas', () => {
+  /** One window of 500 px on a canvas of 800 px: a toolbar, a list or a question if open, the page. */
+  function mountWindow({ top, listHeight }: { top: number; listHeight: number }): HTMLDivElement {
+    const main = mount('workspace-main', new DOMRect(0, 0, 1000, 800))
+    const surface = mount('website-node__surface', new DOMRect(250, top, 500, 500), main)
+    mount('website-node__browser-tools', new DOMRect(250, top + 40, 500, 40), surface)
+    const pageTop = top + 80 + listHeight
+    return mount(
+      'website-node__viewport',
+      new DOMRect(250, pageTop, 500, top + 500 - pageTop),
+      surface,
+    )
+  }
+
+  it('is measured from the middle of the page', () => {
+    expect(resolveViewportFocusRatio(mountWindow({ top: 110, listHeight: 0 }))).toBeCloseTo(0)
+    expect(resolveViewportFocusRatio(mountWindow({ top: 410, listHeight: 0 }))).toBeCloseTo(0.75)
+  })
+
+  // A page far from the middle is released and shown as a picture. An open list takes the upper part
+  // of the page's place; the window does not move, so that must not release its page.
+  it.each([50, 300])('stays the same while a list of %i px is open above the page', listHeight => {
+    expect(resolveViewportFocusRatio(mountWindow({ top: 410, listHeight }))).toBeCloseTo(0.75)
   })
 })
