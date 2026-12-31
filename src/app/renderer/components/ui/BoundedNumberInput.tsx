@@ -13,7 +13,8 @@ export interface BoundedNumberInputProps extends Omit<NumberInputProps, 'value' 
 /**
  * A number setting that applies as it is typed. The field owns text that is not a value yet ("1" on
  * the way to "18", or nothing at all), so the owner of the setting only ever sees values it accepts.
- * Leaving the field or pressing Enter clamps such text; an emptied field shows the stored value again.
+ * Leaving the field, removing it or pressing Enter clamps such text; an emptied field shows the
+ * stored value again.
  */
 export const BoundedNumberInput = React.forwardRef<HTMLInputElement, BoundedNumberInputProps>(
   function BoundedNumberInput(
@@ -34,6 +35,9 @@ export const BoundedNumberInput = React.forwardRef<HTMLInputElement, BoundedNumb
       const typed = parseNumber(draft)
       commit(typed === null ? value : Math.max(min, Math.min(max, Math.round(typed))))
     }
+    // React delivers no blur for a focused field it removes, e.g. when Escape closes the page.
+    const settleOnUnmount = React.useEffectEvent(settle)
+    React.useEffect(() => () => settleOnUnmount(), [])
 
     return (
       <NumberInput

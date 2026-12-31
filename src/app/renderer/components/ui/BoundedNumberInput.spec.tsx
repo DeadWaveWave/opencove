@@ -26,12 +26,12 @@ function setup({ initial = 16, min = 14, max = 24 } = {}) {
       </>
     )
   }
-  render(<Owner />)
+  const { unmount } = render(<Owner />)
   const input = screen.getByRole<HTMLInputElement>('spinbutton', { name: 'Size' })
   const type = (text: string) => {
     fireEvent.change(input, { target: { value: text } })
   }
-  return { input, type, onCommit }
+  return { input, type, onCommit, unmount }
 }
 
 describe('BoundedNumberInput', () => {
@@ -79,6 +79,31 @@ describe('BoundedNumberInput', () => {
     expect(input.value).toBe('')
     fireEvent.blur(input)
     expect(input.value).toBe('16')
+    expect(onCommit).not.toHaveBeenCalled()
+  })
+
+  // Escape closes the settings page from a document listener: React removes the focused field and
+  // delivers no blur for it.
+  it.each([
+    ['above the limit, against the last value it applied', ['1', '18', '180'], [[18], [24]]],
+    ['below the limit', ['3'], [[14]]],
+  ])('clamps a value %s when the field is removed', (_label, texts, expected) => {
+    const { type, onCommit, unmount } = setup()
+    texts.forEach(type)
+    unmount()
+    expect(onCommit.mock.calls).toEqual(expected)
+  })
+
+  it.each([
+    ['is empty', ['']],
+    ['was only visited', []],
+    ['already applied its value', ['18']],
+  ])('commits nothing more when a field that %s is removed', (_label, texts) => {
+    const { input, type, onCommit, unmount } = setup()
+    fireEvent.focus(input)
+    texts.forEach(type)
+    onCommit.mockClear()
+    unmount()
     expect(onCommit).not.toHaveBeenCalled()
   })
 
