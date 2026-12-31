@@ -82,6 +82,7 @@ Main owns every question (`websiteWindowPermissionPrompts.ts`, one registry per 
 renderer shows the first entry of `permissionPrompts` and keeps no state of its own about it.
 
 - A prompt is `waiting -> allowed | denied | cancelled`, once. It exists only while the page now loaded in the node waits for the answer.
+- The prompt is a bar between the toolbar and the page, which moves down while a question is open. A live page is a native view and covers any DOM, so a prompt over the page cannot be seen.
 - Repeated requests of one page for the same origin and permission share one prompt. Each request is denied after 30 seconds.
 - A prompt is cancelled (denied) when its page navigates, reloads, is replaced by an error page, crashes, or its view is given up (session change, discard, close). In-page navigation keeps it.
 - A remembered answer is stored first and then settles every waiting request with the same Electron session, origin and permission, in all nodes. It is stored even when its request has just ended.

@@ -227,6 +227,18 @@ test.describe('Website native presentation ownership', () => {
       await expect(prompt).toContainText('persistent-storage')
       await expectTitle('visit 1: asking')
       await expect(prompt.getByRole('checkbox')).toBeChecked()
+      // The live page is a native view above the DOM: a prompt behind it can only be clicked by a test.
+      await expect
+        .poll(async () => {
+          const state = await readWebsiteRuntimeState(electronApp, NODE_ID)
+          const box = await prompt.boundingBox()
+          return {
+            pageVisible: state?.hostVisible ?? null,
+            promptAbovePage:
+              box && state?.hostBounds && box.y + box.height <= state.hostBounds.y + 1,
+          }
+        })
+        .toEqual({ pageVisible: true, promptAbovePage: true })
       await prompt.getByRole('button', { name: 'Allow' }).click()
       await expect(prompt).toHaveCount(0)
       await expectTitle('visit 1: true')
