@@ -71,6 +71,21 @@ test('a workspace with a window type of a newer version is refused with the reas
     })
     await expect(startScreen.getByRole('alert')).toBeVisible()
     expect(await readStored()).toBe(stored)
+
+    const setContentSize = (width: number, height: number) =>
+      electronApp.evaluate(
+        ({ BrowserWindow }, size) =>
+          BrowserWindow.getAllWindows()[0].setContentSize(size.width, size.height, false),
+        { width, height },
+      )
+    // The reason is worth more than the drawing beside it, and what does not fit can be reached.
+    await setContentSize(480, 480)
+    await expect(startScreen.getByRole('alert')).toBeInViewport({ ratio: 1 })
+    await setContentSize(480, 220)
+    await expect(startScreen.getByRole('alert')).not.toBeInViewport({ ratio: 1 })
+    await startScreen.hover()
+    await page.mouse.wheel(0, 1_000)
+    await expect(startScreen.getByRole('alert')).toBeInViewport({ ratio: 1 })
   } finally {
     await electronApp.close()
     await removePathWithRetry(userDataDir)
