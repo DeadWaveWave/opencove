@@ -47,7 +47,7 @@
         "dataBefore": "0.4.0"
       },
       "reason": "Converts Space disclosure ids saved before windows could collapse into collapsedNodeIds when a workspace opens.",
-      "lastProducer": "unproven: the first tag with Space collapse, v0.4.0-nightly.20261014.1, already converts these ids.",
+      "lastProducer": "unproven: the first tag with Space collapse, v0.4.0, already converts these ids.",
       "decidedIn": "#642"
     },
     "settings-legacy-fields": {
