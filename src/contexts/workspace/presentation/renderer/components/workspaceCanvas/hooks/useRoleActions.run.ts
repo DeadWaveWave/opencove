@@ -296,8 +296,8 @@ export async function runRoleNodeAction(
       { syncLayout: false, flush: true },
     )
   } catch (error) {
-    const message = toFailureMessage(error, message =>
-      context.t('messages.agentLaunchFailed', { message }),
+    const message = toFailureMessage(error, text =>
+      context.t('messages.agentLaunchFailed', { message: text }),
     )
     setRoleNodeLastError({ nodeId, message, updateNodes: context.updateNodes, flush: true })
     context.onShowMessage?.(message, 'error')

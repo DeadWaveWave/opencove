@@ -78,10 +78,10 @@ interface NewTerminalPlace {
 }
 
 /**
- * The directory and the Worker a terminal created next to `old` starts in, read from what the Worker resolves them
- * from when it creates one (nodeCreationTarget, resolveSpaceMountContext): in a Space, the folder
- * scope of its mount or else its directory; on the root canvas, the project's first mount. A
- * terminal records the directory of the Space it started in, not of the Space it was moved to, so
+ * The directory and the Worker a terminal created next to `old` starts in, read from what Home
+ * resolves them from when it creates one (nodeCreationTarget, resolveSpaceMountContext): in a Space,
+ * the folder scope of its mount or else its directory; on the root canvas, the project's first mount.
+ * A terminal records the directory of the Space it started in, not of the Space it was moved to, so
  * the old terminal's own `cwd` cannot tell. Null when the reads do not say (an older Worker, a
  * Space without a directory): the preview then claims none.
  */
