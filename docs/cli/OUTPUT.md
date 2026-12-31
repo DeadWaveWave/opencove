@@ -43,6 +43,10 @@ at the state in the second. A refused permission exits 4. The same holds for `ap
 Worker checks the input: whatever code the operation uses for bad input, the error then is
 `common.invalid_input` or lists the problems in `details.issues` (`path`, `code`, `message`).
 
+`cli.usage` and `common.invalid_input` both exit 2 and nothing was changed: `cli.usage` means that the
+command line is wrong, `common.invalid_input` that the operation refused the input, so scripts should
+branch on exit code 2.
+
 An unregistered Worker selector returns `worker.unavailable` with
 `reason: "worker_not_found"`; a missing endpoint ID returns it with
 `reason: "endpoint_not_found"`. A registered endpoint without a resolved connection
