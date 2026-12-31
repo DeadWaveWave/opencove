@@ -82,10 +82,10 @@ function heldByAnother(
 
 /**
  * What a status written to a task by an operation does to its holder. Another agent does not take
- * a held task out of "doing". "done" ends the link, on both sides and in the same write, because a
- * finished task has no holder; every other status keeps it ("ai_done": the review may come back to
- * the agent). A person's status steps in the app write their own state and keep the link, which Run
- * uses to find the window again.
+ * a held task out of "doing"; a person does, from their own shell on the canvas too. "done" ends
+ * the link, on both sides and in the same write, because a finished task has no holder; every other
+ * status keeps it ("ai_done": the review may come back to the agent). A person's status steps in
+ * the app write their own state and keep the link, which Run uses to find the window again.
  *
  * Decided on the snapshot the write is planned on, so a claim that commits first is seen.
  * Returns the nodes to write, or null when the update writes no task status.
@@ -109,6 +109,7 @@ export async function settleTaskHolder(options: {
     holder &&
     from === 'doing' &&
     task.status !== 'doing' &&
+    authority?.personShell !== true &&
     !(await actsForAgent(options.store, authority, holder.id))
   ) {
     throw heldByAnother(before, holder, String(task.status), authority)

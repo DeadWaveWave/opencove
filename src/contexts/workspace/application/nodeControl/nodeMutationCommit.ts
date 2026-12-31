@@ -20,6 +20,8 @@ export type NodeMutationAuthority = {
   anyProject?: boolean
   /** Whether the grant's session hosts an agent; words a project refusal (only true offers Operator). */
   hostsAgent?: boolean
+  /** The person's own shell on the canvas (`GrantControl.personShell`); absent means it is not. */
+  personShell?: boolean
 }
 
 /** Only a definite CAS conflict permits replay of the read-only plan, never an unknown outcome. */

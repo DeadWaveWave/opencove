@@ -4,6 +4,7 @@ import { createControlSurface } from '../../../src/app/main/controlSurface/contr
 import { registerNodeControlHandlers } from '../../../src/app/main/controlSurface/handlers/nodeControlHandlers'
 import { createControlSurfaceHttpServerContext } from '../../../src/app/main/controlSurface/controlSurfaceHttpServerContext'
 import { SessionGrantRegistry } from '../../../src/app/main/controlSurface/http/sessionGrantRegistry'
+import type { GrantControl } from '../../../src/app/main/controlSurface/http/sessionGrantControlLevel'
 import type { PersistenceStore } from '../../../src/platform/persistence/sqlite/PersistenceStore'
 import type { NodeLineageRecord } from '../../../src/contexts/workspace/domain/nodeLineage'
 
@@ -64,17 +65,12 @@ export function setup() {
       },
       { kind: 'command', id, payload },
     )
-  const invokeAt = (level: 'operator' | 'collaborator', id: string, payload: unknown) =>
+  const invokeAs = (control: GrantControl, id: string, payload: unknown) =>
     surface.invoke(
-      {
-        ...base,
-        requestAuth: {
-          kind: 'session-grant' as const,
-          grant,
-          control: { level, setting: level, hostsAgent: true },
-        },
-      },
+      { ...base, requestAuth: { kind: 'session-grant' as const, grant, control } },
       { kind: 'command', id, payload },
     )
-  return { ...f, rows, invoke, invokeAt }
+  const invokeAt = (level: 'operator' | 'collaborator', id: string, payload: unknown) =>
+    invokeAs({ level, setting: level, hostsAgent: true }, id, payload)
+  return { ...f, rows, invoke, invokeAs, invokeAt }
 }

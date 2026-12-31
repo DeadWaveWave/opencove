@@ -51,8 +51,10 @@ grant may release any holder's task.
 
 `task done`, `task update --status …` and `node update --status …` write the status. While an
 agent holds a task that is in `doing`, only the holder, an agent that started the holder
-(directly or through others) or a person takes it out of `doing`. For any other agent the call,
-or its preview, changes nothing and names the holder:
+(directly or through others) or a person takes it out of `doing`. A person's own shell on the
+canvas ([Agent access](AGENT_ACCESS.md#agent-control-level)) counts as the person here; a terminal
+that an agent started counts as another agent at the Collaborator level. For any other agent the
+call, or its preview, changes nothing and names the holder:
 
 - At the Collaborator level it is a permission the caller does not have: exit 4 with
   `reason: not_current_holder`, as for `task release`.

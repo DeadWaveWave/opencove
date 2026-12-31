@@ -113,6 +113,43 @@ describe('who may take a held task out of doing', () => {
     }
   })
 
+  // docs/cli/AGENT_ACCESS.md: a canvas terminal the person opened, known to run no agent, is a person's
+  // shell. Every other terminal is a session like any other.
+  it('the person’s own shell is a person; a terminal that a session started is not', async () => {
+    const shell = { level: 'collaborator', setting: 'operator', hostsAgent: false } as const
+    const write = (f: Fixture, personShell: boolean | undefined, status: string) =>
+      f.invokeAs({ ...shell, personShell }, 'node.update', {
+        kind: 'task',
+        nodeId: 'task',
+        data: { status },
+      }) as unknown as Promise<Answer>
+
+    for (const status of ['todo', 'ai_done', 'done']) {
+      // eslint-disable-next-line no-await-in-loop
+      const f = await held('unrelated')
+      // eslint-disable-next-line no-await-in-loop
+      expect(await write(f, true, status)).toMatchObject({ ok: true })
+      expect(taskOf(f)).toMatchObject({
+        status,
+        linkedAgentNodeId: status === 'done' ? null : 'unrelated',
+      })
+    }
+    for (const personShell of [false, undefined]) {
+      // eslint-disable-next-line no-await-in-loop
+      const f = await held('unrelated')
+      // eslint-disable-next-line no-await-in-loop
+      const refused = await write(f, personShell, 'done')
+      expect(refused).toMatchObject({
+        ok: false,
+        error: { code: 'common.forbidden', details: { reason: 'not_current_holder' } },
+      })
+      // It could never use the Operator level, so it is not offered.
+      expect(refused.error!.details.message).toContain('an agent this terminal did not start')
+      expect(refused.error!.details.message).not.toContain('Operator')
+      expect(taskOf(f)).toMatchObject({ status: 'doing', linkedAgentNodeId: 'unrelated' })
+    }
+  })
+
   it('a preview is refused as the write is', async () => {
     const f = await held('sibling')
     expect(await update(f, 'collaborator', { status: 'done' }, { dryRun: true })).toMatchObject({

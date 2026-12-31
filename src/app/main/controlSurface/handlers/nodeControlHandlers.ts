@@ -158,6 +158,7 @@ function mutationAuthority(ctx: ControlSurfaceContext) {
         nodeId: auth.grant.nodeId,
         anyProject: auth.control?.level === 'operator',
         hostsAgent: auth.control?.hostsAgent,
+        personShell: auth.control?.personShell,
       }
     : undefined
 }

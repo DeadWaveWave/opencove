@@ -58,8 +58,10 @@ types only into those. … Nothing was changed."). At the Operator level `termin
 terminal, as a person's own CLI does. At every level agents are messaged with `agent prompt`.
 
 A person's own shell (a canvas terminal the person opened, known to run no agent) is not
-bound by the creation-tree rule: it ends and restarts any session in its own project. It still
-acts at Collaborator (writes only in its own project) and types only into terminals it started.
+bound by the creation-tree rule: it ends and restarts any session in its own project, and it takes
+a task there out of `doing` whichever agent holds it. It still acts at Collaborator (writes only in
+its own project, claims and releases tasks only for agents it started) and types only into
+terminals it started.
 "Hosts an agent" has one meaning for every rule: an agent window, or a terminal whose agent run
 state is anything but exited (unknown included); when OpenCove cannot tell, the terminal counts
 as hosting an agent and gets no exemption. An agent typed at a terminal's prompt counts only while

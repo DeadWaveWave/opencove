@@ -4,12 +4,14 @@ import {
   callerForNode,
   MAIN,
   personCli,
+  projectId,
   rect,
   startAgent,
   withAgentRequest,
   type CliCaller,
 } from './agent-requests.helpers'
 import type { WorkerFixture } from './fixture'
+import { terminalCommand } from './terminal'
 
 // Who may take a held task out of "doing" (#949): the built CLI, a real Worker, and two agents
 // that a person started, each with the session grant its own process holds.
@@ -173,5 +175,34 @@ test('done releases the agent in the same write, for its holder and for a person
     expect(agents.json().agents).toContainEqual(
       expect.objectContaining({ nodeId: holder.nodeId, taskNodeId: null }),
     )
+  })
+})
+
+test('a person ends a held task from their own shell, a terminal an agent started does not', async () => {
+  test.skip(process.platform === 'win32', 'Agent activity is observed in bash and zsh only')
+  await withHeldTask('collaborator', async ({ worker, holder, other }) => {
+    const done = (binding: { nodeId: string; sessionId: string }, label: string) =>
+      terminalCommand(worker, binding, `opencove task done 'Fix login' -o json`, label)
+
+    const started = await other.run(['terminal', 'run', 'sh', '--title', 'Started', '-q'])
+    const nodeId = started.stdout.trim()
+    const { node } = await worker.invoke<{ node: { sessionId: string } }>(
+      'node.get',
+      { nodeId },
+      'query',
+    )
+    const refused = await done({ nodeId, sessionId: node.sessionId }, 'DONE_FROM_STARTED')
+    expect(refused).toMatch(/\bexit=4\b/)
+    expect(await nodeData(worker, task.id)).toMatchObject({
+      status: 'doing',
+      linkedAgentNodeId: holder.nodeId,
+    })
+
+    const shell = await worker.createTerminal(projectId, 'terminal', MAIN, '/bin/bash')
+    expect(await done(shell, 'DONE_FROM_SHELL')).toMatch(/\bexit=0\b/)
+    expect(await nodeData(worker, task.id)).toMatchObject({
+      status: 'done',
+      linkedAgentNodeId: null,
+    })
   })
 })
