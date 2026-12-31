@@ -115,7 +115,8 @@ describe('the task card shows the live state of its agent', () => {
       agent: agentNode('running', 'waiting'),
       label: 'Needs your answer',
       light: 'waiting',
-      hint: '2 sessions · Needs your answer',
+      // First: a card in its standard width cuts the end of the line.
+      hint: 'Needs your answer · 2 sessions',
     },
     {
       name: 'is idle, started with a prompt',
