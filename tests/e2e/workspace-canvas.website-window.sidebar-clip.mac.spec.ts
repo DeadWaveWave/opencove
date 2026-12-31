@@ -79,20 +79,37 @@ const clickNativePage = (electronApp: ElectronApplication, at: { x: number; y: n
     { ...at, nodeId: NODE_ID },
   )
 
-/** The number of clicks that the app and the page saw. The first call starts to count. */
+/** Lets the Control key go down or up in the page, as if it had the keyboard. */
+const pressControl = (electronApp: ElectronApplication, type: 'keyDown' | 'keyUp') =>
+  electronApp.evaluate(
+    ({ BrowserWindow }, [nodeId, keyType]) => {
+      const win = BrowserWindow.getAllWindows()[0]
+      const { view } = win.__opencoveWebsiteWindowManager.runtimeByNodeId.get(nodeId)!
+      view!.webContents.sendInputEvent({
+        type: keyType,
+        keyCode: 'Control',
+        modifiers: keyType === 'keyDown' ? ['control'] : [],
+      })
+    },
+    [NODE_ID, type] as const,
+  )
+
+/** What the app and the page saw of the clicks. The first call starts to count. */
 const countClicks = (electronApp: ElectronApplication) =>
   electronApp.evaluate(async ({ BrowserWindow }, nodeId) => {
     const win = BrowserWindow.getAllWindows()[0]
     const { view } = win.__opencoveWebsiteWindowManager.runtimeByNodeId.get(nodeId)!
     const count = `if (window.clicksSeen === undefined) {
-      window.clicksSeen = 0
-      window.addEventListener('mousedown', () => { window.clicksSeen += 1 }, { capture: true })
+      window.clicksSeen = { mousedown: 0, contextmenu: 0 }
+      for (const type of ['mousedown', 'contextmenu']) {
+        window.addEventListener(type, () => { window.clicksSeen[type] += 1 }, { capture: true })
+      }
     }
     window.clicksSeen`
     const [app, page] = await Promise.all(
       [win.webContents, view!.webContents].map(each => each.executeJavaScript(count)),
     )
-    return { app: Number(app), page: Number(page) }
+    return { app: app.mousedown, page: page.mousedown, appMenus: app.contextmenu }
   }, NODE_ID)
 
 /** `area` without its edge, where rounded corners and half pixels mix two colours. */
@@ -316,12 +333,17 @@ test.describe('Workspace Canvas - Website Window', () => {
         })
         .toBeLessThan(2)
       const middle = page.y + page.height / 2
-      expect(await countClicks(electronApp)).toEqual({ app: 0, page: 0 })
+      expect(await countClicks(electronApp)).toEqual({ app: 0, page: 0, appMenus: 0 })
       await clickNativePage(electronApp, { x: canvas.x - 20, y: middle })
-      await expect.poll(() => countClicks(electronApp)).toEqual({ app: 1, page: 0 })
+      await expect.poll(() => countClicks(electronApp)).toEqual({ app: 1, page: 0, appMenus: 0 })
       // The page sees its clicks in order: one that came too late for the line above shows here.
       await clickNativePage(electronApp, { x: canvas.x + 20, y: middle })
-      await expect.poll(() => countClicks(electronApp)).toEqual({ app: 1, page: 1 })
+      await expect.poll(() => countClicks(electronApp)).toEqual({ app: 1, page: 1, appMenus: 0 })
+      // A click with Control is a right click on macOS.
+      await pressControl(electronApp, 'keyDown')
+      await clickNativePage(electronApp, { x: canvas.x - 20, y: middle })
+      await pressControl(electronApp, 'keyUp')
+      await expect.poll(() => countClicks(electronApp)).toEqual({ app: 2, page: 1, appMenus: 1 })
     } finally {
       await saveAttachment('numbers.json', 'application/json', JSON.stringify(records, null, 2))
       await electronApp.close()

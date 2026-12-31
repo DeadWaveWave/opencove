@@ -1,11 +1,12 @@
 import { BrowserWindow } from 'electron'
 import type { MouseInputEvent, WebContents } from 'electron'
+import { heldModifierKeys, hearModifierKeys } from './websiteWindowModifierKeys'
 import type { WebsiteWindowRuntime } from './websiteWindowRuntime'
 
 type Side = 'app' | 'page'
 
 /** What `sendInputEvent` knows. It makes a press of any other button, such as back, a left click. */
-const BUTTONS: ReadonlySet<string | undefined> = new Set(['left', 'middle', 'right'])
+const BUTTONS = ['left', 'middle', 'right'] as const
 
 /**
  * Gives the mouse back to the app where the canvas edge cuts a page off. The clip of the host is
@@ -93,17 +94,24 @@ export function returnCoveredMouseToApp({
     }
 
     event.preventDefault()
-    if (mouse.type !== 'mouseMove' && !BUTTONS.has(button)) {
+    if (mouse.type !== 'mouseMove' && !BUTTONS.some(each => each === button)) {
       return
     }
     if (isDown) {
       app.focus()
     }
-    app.sendInputEvent({ ...mouse, ...at })
+    // A click with Control is a right click on macOS, and a drag is a move with a button down.
+    const modifiers = [
+      ...heldModifierKeys(window),
+      ...BUTTONS.filter(each => heldButtons.has(each)).map(each => `${each}buttondown` as const),
+    ]
+    app.sendInputEvent({ ...mouse, ...at, modifiers })
   }
 
+  const stopHearingKeys = hearModifierKeys(contents)
   contents.on('before-mouse-event', onMouse)
   return () => {
+    stopHearingKeys()
     contents.removeListener('before-mouse-event', onMouse)
   }
 }

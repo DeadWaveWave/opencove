@@ -1,11 +1,12 @@
 import { EventEmitter } from 'node:events'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { MouseInputEvent, WebContents } from 'electron'
+import type { BrowserWindow, Input, MouseInputEvent, WebContents } from 'electron'
 
 const owner = vi.hoisted(() => ({ window: null as unknown }))
 vi.mock('electron', () => ({ BrowserWindow: { fromWebContents: () => owner.window } }))
 
 import { returnCoveredMouseToApp } from '../../../src/app/main/websiteWindow/websiteWindowCoveredMouse'
+import { hearModifierKeysOfApp } from '../../../src/app/main/websiteWindow/websiteWindowModifierKeys'
 
 /** The window is at 1000,500 of the screen, the page at 100,10 of the window, and 300,40 up to 600,440 of it shows. */
 const WINDOW = { x: 1000, y: 500, width: 1000, height: 640 }
@@ -18,17 +19,25 @@ type Sent = [who: string, type: string, x: number, y: number]
 
 function setup(platform: NodeJS.Platform = 'darwin') {
   const sent: Sent[] = []
+  const modifiers: MouseInputEvent['modifiers'][] = []
   const focused: string[] = []
-  const record = (who: string) => ({
-    focus: () => focused.push(who),
-    sendInputEvent: ({ type, x, y }: MouseInputEvent) => sent.push([who, type, x, y]),
-  })
-  const contents = Object.assign(new EventEmitter(), record('page'))
-  owner.window = {
+  const record = (who: string) =>
+    Object.assign(new EventEmitter(), {
+      focus: () => focused.push(who),
+      sendInputEvent: (event: MouseInputEvent) => {
+        sent.push([who, event.type, event.x, event.y])
+        modifiers.push(event.modifiers)
+      },
+    })
+  const contents = record('page')
+  const app = record('app')
+  const window = Object.assign(new EventEmitter(), {
     isDestroyed: () => false,
     getContentBounds: () => WINDOW,
-    webContents: record('app'),
-  }
+    webContents: app,
+  })
+  owner.window = window
+  hearModifierKeysOfApp(window as unknown as BrowserWindow, platform)
   const stop = returnCoveredMouseToApp({
     runtime: { bounds: VISIBLE },
     contents: contents as unknown as WebContents,
@@ -55,7 +64,9 @@ function setup(platform: NodeJS.Platform = 'darwin') {
     )
     return preventDefault.mock.calls.length === 0
   }
-  return { sent, focused, mouse, stop, contents }
+  const keys = (who: EventEmitter, input: Partial<Input>) =>
+    who.emit('before-input-event', {}, input)
+  return { sent, modifiers, focused, mouse, keys, stop, contents, app, window }
 }
 
 describe('mouse over a page that the app covers', () => {
@@ -136,6 +147,27 @@ describe('mouse over a page that the app covers', () => {
     expect(sent).toEqual([])
   })
 
+  // On macOS a click with Control is a right click. Electron leaves the keys and the held button out.
+  it('tells the app which keys and buttons are down', () => {
+    const { modifiers, mouse, keys, contents, app, window } = setup()
+    mouse('mouseMove', STRIP)
+    keys(contents, { control: true, shift: true })
+    mouse('mouseDown', STRIP, { button: 'left' })
+    keys(app, { control: true, shift: false })
+    mouse('mouseMove', STRIP, { button: 'left' })
+    mouse('mouseUp', STRIP, { button: 'left' })
+    expect(modifiers.slice(2)).toEqual([
+      ['shift', 'control', 'leftbuttondown'],
+      ['control', 'leftbuttondown'],
+      ['control'],
+    ])
+
+    // Another window has the keyboard now, and hears the key go up.
+    window.emit('blur')
+    mouse('mouseMove', STRIP)
+    expect(modifiers.at(-1)).toEqual([])
+  })
+
   // Electron takes every name but left, middle and right for the left button.
   it.each(['back', 'forward'])('keeps the %s button from being a left click in the app', button => {
     const { sent, focused, mouse } = setup()
@@ -179,9 +211,11 @@ describe('mouse over a page that the app covers', () => {
     const ended = setup()
     ended.stop()
     expect(ended.mouse('mouseDown', STRIP, { button: 'left' })).toBe(true)
-    expect(ended.contents.listenerCount('before-mouse-event')).toBe(0)
+    expect(ended.contents.eventNames()).toEqual([])
 
-    expect(setup('linux').contents.listenerCount('before-mouse-event')).toBe(0)
-    expect(setup('win32').contents.listenerCount('before-mouse-event')).toBe(0)
+    for (const platform of ['linux', 'win32'] as const) {
+      const { contents, app } = setup(platform)
+      expect([contents.eventNames(), app.eventNames()]).toEqual([[], []])
+    }
   })
 })
