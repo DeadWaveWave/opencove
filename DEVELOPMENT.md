@@ -90,7 +90,7 @@
 | `renderer-bound-text` | 硬零 | `tests/e2e/` 的文件读取 `.xterm-rows` 时，必须在同一文件里断言渲染器（`data-cove-terminal-renderer`）。这个节点只在 DOM 渲染时存在：Linux runner 用 DOM，macOS 与 Windows 用 WebGL，否则用例在 PR 上通过、合并后才在 `main` 失败。读终端文字用 `readTerminalText`（`tests/e2e/terminal-text.helpers.ts`） |
 | `unconditional-skip` | 棘轮 | 无条件跳过的声明（`test.skip('标题', fn)`、`test.describe.skip`、`it.skip`、`*.fixme`、`test.skip()`、`test.skip(true, …)`，含 `.skip.each` / `.fixme.each`；`.only.each` 同样算 `focused-test`）按文件计数，冻结在 `scripts/test-gates-ratchet.json`，只减不增 |
 
-平台专属用例写在 `*.windows.spec.ts` / `*.mac.spec.ts` 里：CI 的 Windows 与 macOS job 用 Vitest 的文件名过滤（位置参数 `".windows.spec."` / `".mac.spec."` 是子串过滤，不是 glob，所以 `tests/e2e` 不会被选中）选择这些文件，新增文件无需改 CI 列表。Windows 步骤唯一的排除项是 `windowsNativeArguments.windows.spec.ts`（它有自己的 Electron + WSL 步骤）；其他排除必须在步骤上方的注释里写出文件名和 issue 编号，由 `tests/unit/scripts/ci-platform-vitest.spec.ts` 检查，该测试还要求两个步骤没有 `if:` 与 `continue-on-error`、命令不被 `-t` 之类的参数收窄。移动一个用例时：保留原来的闸门，共享夹具移到 `*.helpers.ts`，E2E 用例还要执行 `pnpm e2e:budget:update --reason "…"`。完整的 CI 命令行见[CI 与 E2E 说明](docs/development/CI_AND_E2E_NOTES.md#平台专属-vitest-步骤)。
+平台专属用例写在 `*.windows.spec.ts` / `*.mac.spec.ts` 里：CI 的 Windows 与 macOS job 用 Vitest 的文件名过滤（位置参数 `".windows.spec."` / `".mac.spec."` 是子串过滤，不是 glob，所以 `tests/e2e` 不会被选中）选择这些文件，新增文件无需改 CI 列表。Windows 步骤排除的文件都在同一个 job 里有自己的步骤（`windowsNativeArguments.windows.spec.ts` 需要 Electron + WSL，`cliPathInstaller.wsl.windows.spec.ts` 需要先准备好 WSL guest）；新的排除必须在步骤上方的注释里写出文件名和 issue 编号，由 `tests/unit/scripts/ci-platform-vitest.spec.ts` 检查，该测试还要求两个步骤没有 `if:` 与 `continue-on-error`、命令不被 `-t` 之类的参数收窄。移动一个用例时：保留原来的闸门，共享夹具移到 `*.helpers.ts`，E2E 用例还要执行 `pnpm e2e:budget:update --reason "…"`。完整的 CI 命令行见[CI 与 E2E 说明](docs/development/CI_AND_E2E_NOTES.md#平台专属-vitest-步骤)。
 
 检查看不到的写法（有意如此）：别名（`const t = test.skip`）、从其他文件导入的闸门或平台值（`it.skipIf(!isWindows)`）、`os.platform()`、标题不是字面量的跳过（`it.skip(reason, fn)`）；`pnpm test-gates:check --verbose` 会列出所有无法求值的闸门，包括导入的标识符。
 
@@ -268,10 +268,10 @@ CI 的 job 组成、分片规划、容量重跑、`ci-red`、nightly 与发布 s
     - 本地 staged 相关测试（`scripts/run-vitest-related-staged.mjs`）的用例默认超时是 30 秒，因为它和机器上的其他工作共用 CPU。
     - 覆盖率运行（`pnpm test:coverage`，只在 `main` 的 push run 中执行）同样把用例默认超时设为 30 秒，其余运行保持 Vitest 默认的 5 秒（插桩使 CPU 密集用例慢约 4 倍）。因此只在覆盖率下超时的用例不要单独加超时参数；本身就需要更久的用例显式写出超时并注明实测值。该参数由 `tests/unit/scripts/coverage-timeout.spec.ts` 校验（实测数据见[CI 与 E2E 说明](docs/development/CI_AND_E2E_NOTES.md#覆盖率超时的实测数据)）。
 -   **真实 Worker / CLI 契约**：先 `pnpm build`，再 `pnpm test:contract:worker-cli`；重复验证可加 `--repeat-each=5`。默认并行（Linux 3 个 worker、macOS 2 个，见 `scripts/lib/e2e-workers.mjs`），不重试；用例不能监听固定端口或写固定路径。
--   **Native 契约**：`pnpm test:terminal-recovery:native` 按文件名选中全部 `*.native.spec.*`，新增时不用登记；使用 `describeWithElectronNativeModules` 而文件名不符的 spec 会直接报错。
     - 独立 Playwright runner 不启动 Desktop 或浏览器；每例隔离 userData、workspace、真实 PTY 和生产 session grant。Worker 使用 `ELECTRON_RUN_AS_NODE=1`，复用 postinstall 的 Electron ABI 原生模块，不另行构建 Node ABI。
     - 夹具拥有进程清理，退出时检查 Worker 与已观测 PTY 子进程；断言通过 HTTP 控制面和真实内置 CLI 执行。只把不依赖 UI 的断言放到这里。
     - Ubuntu 在 unit job 的 Build 后运行；macOS 在 PR 的 `macos-platform` job 中运行（与 macOS 专属文件和核心 E2E 组同一个 job），push 与手动 run 在一个 `ci-macos` 分片中运行，避免挤占 E2E shard 预算。CLI、Worker、控制面和进程实现的 staged 修改会在快速门禁构建后运行此套件。
+-   **Native 契约**：`pnpm test:terminal-recovery:native` 按文件名选中全部 `*.native.spec.*`，新增时不用登记；使用 `describeWithElectronNativeModules` 而文件名不符的 spec 会直接报错。
 -   **运行 E2E 测试**：`pnpm test:e2e`
     -   说明：`pnpm test:e2e` 已包含构建步骤，默认使用 `offscreen` 后台窗口模式；检测到 Electron 崩溃特征时，会按窗口模式链路自动降级并重跑失败用例（例如 `hidden -> offscreen`、`offscreen -> inactive`）。
     -   可通过 `OPENCOVE_E2E_WINDOW_MODE` 指定窗口模式（`inactive / offscreen / hidden`，禁止 `normal` 以避免抢占焦点）。

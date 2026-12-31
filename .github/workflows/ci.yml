@@ -516,8 +516,8 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       # Every Vitest file whose name carries the .windows.spec. suffix runs here, selected by the
-      # name pattern, so a new file needs no edit to this list. The one exclusion is the file that
-      # has its own Electron and WSL step below:
+      # name pattern, so a new file needs no edit to this list. Each excluded file has a step of its
+      # own below. The first one needs Electron and WSL:
       # Verify native PowerShell and WSL argument boundaries
       # Any other exclusion must cite an issue number in this comment.
       # tests/unit/app/cliPathInstaller.wsl.windows.spec.ts runs in its own step after the WSL guest is prepared (#839).

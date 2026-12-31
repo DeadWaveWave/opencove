@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { basename, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 const realWorkflow = readFileSync(
@@ -160,6 +160,17 @@ describe('the Windows and macOS Vitest steps', () => {
   it('select every file of their platform by name pattern, unconditionally and unnarrowed', () => {
     expect(platformStepProblems(realWorkflow)).toEqual([])
   })
+
+  // Whoever aligns the workflow with a document that forgets one would run it where it cannot pass.
+  it.each(['DEVELOPMENT.md', 'docs/development/CI_AND_E2E_NOTES.md'])(
+    'exclude no file that %s does not name',
+    document => {
+      const excluded = [...realWorkflow.matchAll(/--exclude[= ](\S+)/g)].map(match => match[1]!)
+      expect(excluded).toContain(NATIVE_ARGUMENTS)
+      const text = readFileSync(resolve(import.meta.dirname, '../../..', document), 'utf8')
+      expect(excluded.filter(file => !text.includes(basename(file)))).toEqual([])
+    },
+  )
 
   // Each mutation is applied to the real workflow text and must be reported.
   const mutate = (from: string, to: string) => realWorkflow.replace(from, to)
