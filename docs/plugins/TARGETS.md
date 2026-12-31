@@ -101,9 +101,10 @@ Output is combined terminal output and may contain ANSI control sequences,
 not separate stdout/stderr streams.
 
 Timeout defaults to 30 seconds; `timeoutMs` accepts integers from 100 to 120,000.
-Output is bounded
-to 256 KiB. Each owner has at most four active operations and 64 retained records;
-the runtime retains at most 256 records. Handles are transient and do not survive
+Output is bounded to 256 KiB. `truncated` is true when a part of it is missing: it
+passed that bound, or a remote Worker could no longer deliver all of it. Each owner
+has at most four active operations and 64 retained records; the runtime retains at
+most 256 records. Handles are transient and do not survive
 Worker restart. Do not automatically retry an uncertain start: inspect the handle
 you received first. A timeout does not undo external side effects.
 

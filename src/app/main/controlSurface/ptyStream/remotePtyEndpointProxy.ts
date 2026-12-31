@@ -128,7 +128,10 @@ export class RemotePtyEndpointProxy {
         this.socketHandshakeResolve = null
         this.socketHandshakeReject = null
       },
-      onError: ({ sessionId, message }) => {
+      onError: ({ sessionId, code, message }) => {
+        if (sessionId && code === 'session.not_found') {
+          this.overflowRecovery.handleSessionNotFound(sessionId)
+        }
         if (sessionId && this.geometryCommitAckSupported !== true) {
           this.geometryAcks.rejectSession(sessionId, new Error(message))
           return
@@ -374,10 +377,10 @@ export class RemotePtyEndpointProxy {
           return
         }
 
-        const state =
-          this.attachedSessions.get(remoteSessionId) ??
-          createRemotePtyEndpointAttachedSessionState()
-        this.attachedSessions.set(remoteSessionId, state)
+        const state = this.attachedSessions.get(remoteSessionId)
+        if (!state) {
+          return
+        }
 
         trySendRemotePtyWs(ws, {
           type: 'attach',
@@ -392,6 +395,11 @@ export class RemotePtyEndpointProxy {
   /** Sequence already applied by the downstream consumer for this Remote Hub session. */
   public getReplayCursor(remoteSessionId: string): number | null {
     return this.attachedSessions.get(remoteSessionId)?.lastSeq ?? null
+  }
+
+  /** Whether output of this session is missing here that the remote Worker can no longer send. */
+  public isOutputIncomplete(remoteSessionId: string): boolean {
+    return this.attachedSessions.get(remoteSessionId)?.outputIncomplete === true
   }
 
   public async findSession(

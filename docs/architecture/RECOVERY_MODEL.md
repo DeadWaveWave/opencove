@@ -314,8 +314,19 @@ presentation snapshot, then replaces only the current presentation and establish
 fence. After reset commit, it publishes the snapshot cursor, sorts buffered events, drops sequences
 covered by the snapshot/current cursor, and emits the remaining data and first exit once. If reset
 fails, it discards the buffer and reconnects from the unchanged public cursor so replay or another
-snapshot resync can close the gap. Home clients behind the replacement baseline, including
-cursorless attaches after a reset, receive overflow instead of an unsafe delta.
+snapshot resync can close the gap. The same holds when the buffer does not continue the snapshot,
+because the connection changed in between: it reconnects from the snapshot, once for each cursor.
+Home clients behind the replacement baseline, including cursorless attaches after a reset, receive
+overflow instead of an unsafe delta.
+
+A remote session ends at Home only behind the output the Remote Hub still holds for it. The Remote
+Hub sends an exit to every client, but output only to the ones that are attached, so an exit can
+arrive before the attach is answered. Home then only remembers it: the answer to the attach replays
+the output and closes with the same exit. An exit carries the sequence of the last output before it,
+which tells whether anything is missing. When the remote Worker no longer knows the session or has
+dropped a part of the output, Home ends the session and marks its scrollback `truncated`; a session
+whose output is missing never looks complete. Remote Workers from 0.5 on already send what this rule
+needs, so it holds with an older one too.
 
 If recovery finds that a remote session already exited, it requires an authoritative presentation
 snapshot, commits that final frame on the existing generation, and does not reattach it as live. Only
@@ -339,6 +350,8 @@ conversation history.
 - `tests/contract/controlSurface/controlSurfaceHttpServer.nodeWorkerBindingRecovery.native.spec.ts`
 - `tests/contract/controlSurface/controlSurfaceHttpServer.transcriptShutdown.native.spec.ts`: a read-only transcript query that shutdown cancelled settles without publishing anything, and an accepted write still keeps disposal waiting until it is durable.
 - `tests/contract/controlSurface/remotePtyOverflowRecovery.loopback.spec.ts`
+- `tests/contract/controlSurface/remoteSessionEndOrdering.spec.ts`: plays the end of a remote session in every order of spawn answer, output, exit, attach, connection loss and overflow.
+- `tests/contract/controlSurface/remoteSessionEndGatedLink.spec.ts`: the same end between two real Workers, with the attach held on the link until the exit has arrived.
 - `tests/contract/platform/terminalRecovery.multiEpoch.native.spec.ts`
 - `tests/unit/terminalRecovery/`: `terminalRecoveryCommitObserver.spec.ts`, `controlSurfaceTerminalRecoveryRuntime.restoreOwners.spec.ts`
 - `tests/integration/recovery/terminalScrollbackRendererWrites.spec.tsx`, `tests/unit/app/terminalScrollbackRendererWriter.guard.spec.ts`

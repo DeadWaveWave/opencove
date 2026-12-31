@@ -33,9 +33,16 @@ function engineThatExitsBeforeSpawnResolves(name: string): FakeTerminalProcessEn
 /**
  * A home Worker and a remote Worker whose commands all end before their spawn is registered, one
  * project with a local mount and its `space` on the remote mount, and one project without a mount
- * with its `mountless-space`.
+ * with its `mountless-space`. A test can run the remote commands on an engine of its own, and put
+ * something between the two Workers that listens on another port.
  */
-export async function createFastExitWorkers() {
+export async function createFastExitWorkers({
+  remoteEngine = engineThatExitsBeforeSpawnResolves('remote'),
+  portToRemote = async (remotePort: number) => remotePort,
+}: {
+  remoteEngine?: FakeTerminalProcessEngine
+  portToRemote?: (remotePort: number) => Promise<number>
+} = {}) {
   const root = await mkdtemp(join(tmpdir(), 'opencove-plugin-fast-exit-'))
   const localRoot = join(root, 'local-files')
   const remoteRoot = join(root, 'remote-files')
@@ -64,6 +71,7 @@ export async function createFastExitWorkers() {
   const startWorker = async (
     name: 'home' | 'remote',
     approvedRoot: string,
+    processEngine: FakeTerminalProcessEngine,
     store = createInMemoryPersistenceStore(),
   ) => {
     const approvedWorkspaces = createApprovedWorkspaceStoreForPath(
@@ -76,7 +84,7 @@ export async function createFastExitWorkers() {
       approvedWorkspaces,
       createPersistenceStore: async () => store,
       ptyRuntime: createHeadlessPtyRuntime({
-        processEngine: engineThatExitsBeforeSpawnResolves(name),
+        processEngine,
         sessionObservation: createAgentSessionObservation(),
       }),
     })
@@ -91,8 +99,13 @@ export async function createFastExitWorkers() {
     }).ready
     return { runtime, port }
   }
-  const remote = await startWorker('remote', remoteRoot)
-  const home = await startWorker('home', localRoot, homeStore)
+  const remote = await startWorker('remote', remoteRoot, remoteEngine)
+  const home = await startWorker(
+    'home',
+    localRoot,
+    engineThatExitsBeforeSpawnResolves('home'),
+    homeStore,
+  )
   const call = async <T>(
     id: string,
     payload: unknown,
@@ -114,7 +127,7 @@ export async function createFastExitWorkers() {
   await call('mount.create', { projectId: 'project', endpointId: 'local', rootPath: localRoot })
   const { endpoint } = await call<{ endpoint: { endpointId: string } }>('endpoint.register', {
     hostname: '127.0.0.1',
-    port: remote.port,
+    port: await portToRemote(remote.port),
     token: 'remote-token',
     displayName: 'Remote',
   })

@@ -301,7 +301,9 @@ replacement reserve 越过未持久化的终帧。Remote session 已退出时，
 Remote stream overflow 采用 per-session single-flight snapshot reset。Reset 期间 downstream cursor
 保持不变、live data/exit 暂存；authoritative current presentation 应用成功后才发布 cursor，按 seq
 排序、去除 snapshot 已覆盖事件并一次性 replay 剩余数据/exit，同时建立新的 Home replay fence。
-失败则丢弃暂存事件并从未推进的 cursor 重连，不能提交 replay gap。
+失败则丢弃暂存事件并从未推进的 cursor 重连，不能提交 replay gap。暂存事件与 snapshot 之间有缺口时
+同样从 snapshot 的 cursor 重连（每个 cursor 最多一次）。Remote session 的 exit 只会在 remote 仍持有的
+输出之后到达 Home；输出已取不回时，scrollback 标记为 `truncated`（见 `RECOVERY_MODEL.md`）。
 
 Shutdown durability ordering 是：
 

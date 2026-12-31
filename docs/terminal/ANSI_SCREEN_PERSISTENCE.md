@@ -112,6 +112,7 @@ arrive during hydration, is still answered.
    - publish the downstream cursor only after reset commit, dedupe buffered events by sequence, replay
      the uncovered suffix once, and fence stale/cursorless Home clients behind the new baseline
    - on reset failure, reconnect from the unchanged cursor; do not commit a gap
+   - when the buffered events do not continue the snapshot, reconnect from the snapshot's cursor
    - for an exited remote runtime, commit its authoritative final frame on the old generation before a
      replacement may archive it; if that snapshot is unavailable, block destructive replacement
 

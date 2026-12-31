@@ -1,6 +1,8 @@
 import type { PresentationSnapshotTerminalResult } from '../../../../shared/contracts/dto'
 import type { RemotePtyEndpointAttachedSessionState } from './remotePtyEndpointProxy.messageHandler'
 
+type RemoteExit = { exitCode: number; seq: number }
+
 type BufferedRemotePtyEvent =
   | { kind: 'data'; seq: number; data: string }
   | { kind: 'exit'; seq: number; exitCode: number }
@@ -12,12 +14,18 @@ type RemoteOverflowRecovery = {
 export interface RemotePtyOverflowRecoveryCoordinator {
   handleData: (remoteSessionId: string, data: string, seq: number) => void
   handleExit: (remoteSessionId: string, exitCode: number, seq: number) => void
+  /** The remote Worker refused the attach: nothing more will come for this session. */
+  handleSessionNotFound: (remoteSessionId: string) => void
   begin: (remoteSessionId: string) => void
   drainAndStopAccepting: () => Promise<void>
   forget: (remoteSessionId: string) => void
   dispose: () => void
 }
 
+/**
+ * Orders what the remote Worker sends for a session, so that the session ends here only behind the
+ * output the remote Worker still holds for it.
+ */
 export function createRemotePtyOverflowRecoveryCoordinator(options: {
   attachedSessions: Map<string, RemotePtyEndpointAttachedSessionState>
   fetchPresentationSnapshot: (
@@ -37,6 +45,46 @@ export function createRemotePtyOverflowRecoveryCoordinator(options: {
   let disposed = false
   let stopping = false
 
+  const publishData = (
+    remoteSessionId: string,
+    state: RemotePtyEndpointAttachedSessionState,
+    data: string,
+    seq: number,
+  ): void => {
+    // The remote Hub numbers its output without gaps; what it skips, it has already dropped.
+    if (seq > state.lastSeq + 1) {
+      state.outputIncomplete = true
+    }
+    state.lastSeq = seq
+    options.emitData(remoteSessionId, data)
+  }
+
+  const publishExit = (
+    remoteSessionId: string,
+    state: RemotePtyEndpointAttachedSessionState,
+    exit: RemoteExit,
+  ): void => {
+    if (exit.seq > state.lastSeq) {
+      state.outputIncomplete = true
+      state.lastSeq = exit.seq
+    }
+    options.emitExit(remoteSessionId, exit.exitCode)
+  }
+
+  /** Nothing follows this exit on the stream; it still waits for a snapshot under way. */
+  const endSession = (
+    remoteSessionId: string,
+    state: RemotePtyEndpointAttachedSessionState,
+    exit: RemoteExit,
+  ): void => {
+    const recovery = recoveryBySessionId.get(remoteSessionId)
+    if (recovery) {
+      recovery.buffered.push({ kind: 'exit', ...exit })
+    } else if (!stopping) {
+      publishExit(remoteSessionId, state, exit)
+    }
+  }
+
   const handleData = (remoteSessionId: string, data: string, seq: number): void => {
     const recovery = recoveryBySessionId.get(remoteSessionId)
     if (recovery) {
@@ -50,25 +98,28 @@ export function createRemotePtyOverflowRecoveryCoordinator(options: {
     if (!state || seq <= state.lastSeq) {
       return
     }
-    state.lastSeq = seq
-    options.emitData(remoteSessionId, data)
+    publishData(remoteSessionId, state, data, seq)
   }
 
   const handleExit = (remoteSessionId: string, exitCode: number, seq: number): void => {
-    const recovery = recoveryBySessionId.get(remoteSessionId)
-    if (recovery) {
-      recovery.buffered.push({ kind: 'exit', seq, exitCode })
-      return
-    }
-    if (stopping) {
-      return
-    }
     const state = options.attachedSessions.get(remoteSessionId)
     if (!state) {
       return
     }
-    state.lastSeq = Math.max(state.lastSeq, seq)
-    options.emitExit(remoteSessionId, exitCode)
+    state.announcedExit = { exitCode, seq }
+    // The remote Hub sends an exit to every client, but output only to the ones that are attached.
+    // Until it has answered our attach, the output is still to come: that answer replays it and
+    // closes with this same exit.
+    if (state.authorityEpoch !== null) {
+      endSession(remoteSessionId, state, state.announcedExit)
+    }
+  }
+
+  const handleSessionNotFound = (remoteSessionId: string): void => {
+    const state = options.attachedSessions.get(remoteSessionId)
+    if (state?.announcedExit) {
+      endSession(remoteSessionId, state, state.announcedExit)
+    }
   }
 
   const recover = async (
@@ -99,16 +150,22 @@ export function createRemotePtyOverflowRecoveryCoordinator(options: {
     options.onPresentationResetSettled(remoteSessionId, true)
     const buffered = [...recovery.buffered].sort((left, right) => left.seq - right.seq)
     for (const event of buffered) {
-      if (event.kind === 'data') {
-        if (event.seq <= state.lastSeq) {
-          continue
-        }
-        state.lastSeq = event.seq
-        options.emitData(remoteSessionId, event.data)
+      if (event.kind === 'data' && event.seq <= state.lastSeq) {
         continue
       }
-      state.lastSeq = Math.max(state.lastSeq, event.seq)
-      options.emitExit(remoteSessionId, event.exitCode)
+      // The connection changed after the snapshot was taken, and output fell in between. Attach
+      // again behind the snapshot; a second gap at the same place is output that is gone.
+      const reachable = event.kind === 'data' ? state.lastSeq + 1 : state.lastSeq
+      if (event.seq > reachable && state.resyncedAtSeq !== state.lastSeq) {
+        state.resyncedAtSeq = state.lastSeq
+        options.reconnectFromLastAppliedCursor()
+        return
+      }
+      if (event.kind === 'data') {
+        publishData(remoteSessionId, state, event.data, event.seq)
+        continue
+      }
+      publishExit(remoteSessionId, state, event)
       break
     }
   }
@@ -145,6 +202,7 @@ export function createRemotePtyOverflowRecoveryCoordinator(options: {
   return {
     handleData,
     handleExit,
+    handleSessionNotFound,
     begin,
     drainAndStopAccepting: async () => {
       stopping = true

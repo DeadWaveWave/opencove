@@ -127,8 +127,9 @@ describe('RemotePtyEndpointProxy', () => {
   })
 
   it('does not advance replay cursor from attached acknowledgements', () => {
-    const { internals, emitData } = createProxy()
+    const { proxy, internals, emitData } = createProxy()
 
+    proxy.prepareAttach('session-1')
     internals.handleMessage(JSON.stringify({ type: 'attached', sessionId: 'session-1', seq: 9 }))
 
     expect(internals.attachedSessions.get('session-1')?.lastSeq).toBe(0)
@@ -139,6 +140,20 @@ describe('RemotePtyEndpointProxy', () => {
 
     expect(internals.attachedSessions.get('session-1')?.lastSeq).toBe(9)
     expect(emitData).toHaveBeenCalledWith('session-1', 'hello')
+  })
+
+  it('does not attach a session that was forgotten while the connection was opening', async () => {
+    const { proxy, internals } = createProxy()
+    const send = vi.fn()
+    vi.spyOn(internals, 'ensureSocket').mockResolvedValue(undefined)
+    internals.socket = { readyState: 1, send }
+
+    proxy.attach('session-1')
+    proxy.forget('session-1')
+    await new Promise(resolve => setImmediate(resolve))
+
+    expect(send).not.toHaveBeenCalled()
+    expect(internals.attachedSessions.has('session-1')).toBe(false)
   })
 
   it('starts a restored attach after the durable downstream replay cursor', async () => {
