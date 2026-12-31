@@ -50,25 +50,43 @@ it('validates required payloads separately from the transport envelope', async (
     ),
   ).rejects.toMatchObject({ code: 'worker.unavailable' })
 })
-it.each(['', '<html>', '{}', '{"__opencoveControlEnvelope":true,"ok":false,"error":{}}'])(
-  'reports an answer that cannot be read as a change that may have been made only for a command: %j',
-  async raw => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => new Response(raw)),
+const answersWithoutAnEnvelope = [
+  '',
+  '<html>',
+  '{}',
+  '{"__opencoveControlEnvelope":true,"ok":false,"error":{}}',
+]
+it.each<[string, () => Promise<Response>]>([
+  ...answersWithoutAnEnvelope.map((raw): [string, () => Promise<Response>] => [
+    `an answer that cannot be read: ${raw}`,
+    async () => new Response(raw),
+  ]),
+  [
+    'a connection that breaks before the answer',
+    async () => {
+      throw new TypeError('Failed to fetch')
+    },
+  ],
+  [
+    'a connection that breaks within the answer',
+    async () =>
+      new Response(
+        new ReadableStream({ start: stream => stream.error(new TypeError('network error')) }),
+      ),
+  ],
+])('says that a change may have been made, and only a change, after %s', async (_name, answer) => {
+  vi.stubGlobal('fetch', vi.fn(answer))
+  const errorOf = async (kind: 'query' | 'command') =>
+    await invokeBrowserControlSurface({ kind, id: 'example.operation', payload: {} }).catch(
+      caught => caught,
     )
-    const errorOf = async (kind: 'query' | 'command') =>
-      await invokeBrowserControlSurface({ kind, id: 'example.operation', payload: {} }).catch(
-        caught => caught,
-      )
-    expect(unansweredRequestMessageKey(await errorOf('command'))).toBe(
-      'messages.changeOutcomeUnknown',
-    )
-    const read = await errorOf('query')
-    expect(read).toMatchObject({ code: 'worker.unavailable' })
-    expect(unansweredRequestMessageKey(read)).toBeNull()
-  },
-)
+  expect(unansweredRequestMessageKey(await errorOf('command'))).toBe(
+    'messages.changeOutcomeUnknown',
+  )
+  const read = await errorOf('query')
+  expect(read).toMatchObject({ code: 'worker.unavailable' })
+  expect(unansweredRequestMessageKey(read)).toBeNull()
+})
 it('rejects a missing required persistence read without classifying it as an application rejection', async () => {
   const { createBrowserPersistenceApi } =
     await import('@app/renderer/browser/browserOpenCoveApi.persistence')

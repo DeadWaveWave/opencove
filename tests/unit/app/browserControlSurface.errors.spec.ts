@@ -48,12 +48,15 @@ it.each([{}, { __opencoveControlEnvelope: true, ok: false, error: { code: 'futur
     expect(persistenceWriteFailure(error).outcome).toBe('unknown')
   },
 )
-it('preserves native browser fetch errors', async () => {
-  const error = new TypeError('Failed to fetch')
-  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(error))
-  await expect(
-    invokeBrowserControlSurface({ kind: 'query', id: 'system.ping', payload: {} }),
-  ).rejects.toBe(error)
+it('leaves the outcome of a write open when the connection breaks', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
+  const error = await invokeBrowserControlSurface({
+    kind: 'command',
+    id: 'sync.writeState',
+    payload: {},
+  }).catch(caught => caught)
+  expect(String(error)).not.toContain('Failed to fetch')
+  expect(persistenceWriteFailure(error).outcome).toBe('unknown')
 })
 it.each([true, false])(
   'bounds revision recovery and avoids retry for unrelated invalid state (conflict=%s)',

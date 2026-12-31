@@ -174,7 +174,9 @@ command without a clear answer is a `RendererTransportError`, which has no code 
 became of it. Its text is English, for logs: a window shows the translated sentence for a change without a
 clear answer (`unansweredRequestMessageKey`), as it does for `worker.unavailable` with the mark. A query
 never gets that sentence, because it changed nothing: it ends with `worker.request_timeout` when time ran
-out, else with `worker.unavailable`. The Web client tells an answer that cannot be read apart in the same way.
+out, else with `worker.unavailable`. The Web client follows the same rule for an answer that cannot be read
+and for a connection that breaks; a browser does not say whether the connection was refused, so a command
+that could not be sent counts as one without a clear answer there.
 
 ### Runtime And Listener Lifecycle
 

@@ -60,14 +60,18 @@ async function postInvoke(body: string): Promise<{ raw: string; status: number }
     headers.authorization = `Bearer ${token}`
   }
 
-  const response = await fetch('/invoke', {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers,
-    body,
-  })
-
-  return { raw: await response.text(), status: response.status }
+  try {
+    const response = await fetch('/invoke', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers,
+      body,
+    })
+    return { raw: await response.text(), status: response.status }
+  } catch {
+    // A browser does not tell a refused connection from one that broke after the request was sent.
+    throw new RendererTransportError()
+  }
 }
 
 export async function invokeBrowserControlSurface<TValue>(
