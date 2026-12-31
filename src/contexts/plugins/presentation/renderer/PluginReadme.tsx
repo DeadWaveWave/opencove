@@ -119,15 +119,56 @@ const readmeComponents: Components = {
   ),
 }
 
+const NO_ASSETS: Readonly<Record<string, string>> = {}
+const remarkPlugins = [remarkGfm]
+
+interface HtmlTreeNode {
+  type: string
+  value?: string
+  tagName?: string
+  properties?: Record<string, unknown>
+  children?: HtmlTreeNode[]
+}
+
+/** Turn raw HTML into literal text. Comments stay hidden: their author did not mean them to show. */
+function rehypeHtmlAsText() {
+  const visit = (parent: HtmlTreeNode, isRoot: boolean): void => {
+    parent.children = parent.children?.flatMap(node => {
+      if (node.type !== 'raw') {
+        visit(node, false)
+        return [node]
+      }
+      const value = (node.value ?? '').replace(/<!--[\s\S]*?-->/g, '')
+      if (value.trim() === '') {
+        return []
+      }
+      const text = { type: 'text', value }
+      return isRoot
+        ? [
+            {
+              type: 'element',
+              tagName: 'p',
+              properties: { className: ['plugin-readme__html'] },
+              children: [text],
+            },
+          ]
+        : [text]
+    })
+  }
+  return (tree: HtmlTreeNode): void => visit(tree, true)
+}
+const htmlAsTextPlugins = [rehypeHtmlAsText]
+
 /** Render documentation as content. Image paths and internal document links are explicitly registered by the caller. */
 export function PluginReadme({
   markdown,
-  assets = {},
+  assets = NO_ASSETS,
   resolveDocumentLink,
   resolveUrl,
   onOpenDocument,
   anchor,
   focusTitle = false,
+  showHtmlAsText = false,
 }: {
   markdown: string
   assets?: Readonly<Record<string, string>>
@@ -136,6 +177,8 @@ export function PluginReadme({
   onOpenDocument?: (id: string) => void
   anchor?: string
   focusTitle?: boolean
+  /** Shows raw HTML as literal text; without it, HTML is left out. It never becomes markup. */
+  showHtmlAsText?: boolean
 }): JSX.Element {
   const root = useRef<HTMLElement>(null)
   const context = useMemo(
@@ -150,22 +193,28 @@ export function PluginReadme({
       heading?.scrollIntoView({ block: 'start' })
     }
   }, [markdown, anchor])
+  // Parsing is the expensive part, and a document window renders on every step of a drag.
+  const renderedMarkdown = useMemo(
+    () => (
+      <Markdown
+        remarkPlugins={remarkPlugins}
+        rehypePlugins={showHtmlAsText ? htmlAsTextPlugins : undefined}
+        skipHtml
+        urlTransform={(url, key) =>
+          key === 'href' && resolveDocumentLink?.(url)
+            ? url
+            : resolvePluginMarkdownUrl(resolveUrl?.(url, key) ?? url, key, assets)
+        }
+        components={readmeComponents}
+      >
+        {markdown}
+      </Markdown>
+    ),
+    [assets, markdown, resolveDocumentLink, resolveUrl, showHtmlAsText],
+  )
   return (
     <article className="plugin-readme" data-testid="plugin-readme" ref={root}>
-      <ReadmeContext.Provider value={context}>
-        <Markdown
-          remarkPlugins={[remarkGfm]}
-          skipHtml
-          urlTransform={(url, key) =>
-            key === 'href' && resolveDocumentLink?.(url)
-              ? url
-              : resolvePluginMarkdownUrl(resolveUrl?.(url, key) ?? url, key, assets)
-          }
-          components={readmeComponents}
-        >
-          {markdown}
-        </Markdown>
-      </ReadmeContext.Provider>
+      <ReadmeContext.Provider value={context}>{renderedMarkdown}</ReadmeContext.Provider>
     </article>
   )
 }

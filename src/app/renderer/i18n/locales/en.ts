@@ -372,6 +372,7 @@ export const en = {
     externalChangeSaveBlocked: 'This file changed on disk. Reload it or overwrite your edits.',
     markdownPreview: 'Preview',
     markdownSource: 'Source',
+    markdownPreviewRegion: 'Document preview',
     markdownShowPreview: 'Show rendered preview',
     markdownShowSource: 'Show markdown source',
   },

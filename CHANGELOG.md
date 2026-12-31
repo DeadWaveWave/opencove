@@ -6,10 +6,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
-### Added
-
-- Documents: a markdown file (`.md`, `.markdown`, `.mdown`, `.mkd`) now opens as a rendered preview instead of its source. The Preview / Source button in the window header switches to the editor and back, a relative link in the preview opens that file on the canvas, and a terminal link to a line opens the source at that line. The preview loads no images and shows their alt text, so opening a document contacts no remote server. (#952)
-
 ### Fixed
 
 - Canvas: Arrange puts the card of an Agent that waits for an approval or an answer first in its block, with failed runs, terminals that exited with an error and tasks ready for review, in the app and with `opencove canvas arrange`. It read the saved status, which never says waiting, so a waiting Agent ranked as running or after it. (#966)

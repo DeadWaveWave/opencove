@@ -30,7 +30,7 @@ export interface DocumentNodeChromeProps extends DocumentNavigationProps {
   hasExternalConflict: boolean
   saveError: string | null
   content: string
-  /** Null when the document is not markdown. */
+  /** Null when there is no preview: not markdown, empty, or too long to render. */
   markdownPreview: boolean | null
   onMarkdownPreviewChange: (preview: boolean) => void
   onOpenLinkedDocument?: (uri: string) => void
@@ -170,7 +170,6 @@ export function DocumentNodeChrome({
                     event.stopPropagation()
                     onMarkdownPreviewChange(!markdownPreview)
                   }}
-                  aria-pressed={markdownPreview}
                 >
                   {markdownPreview
                     ? t('documentNode.markdownSource')

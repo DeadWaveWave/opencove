@@ -365,6 +365,7 @@ export const zhCN = {
     externalChangeSaveBlocked: '该文件已在磁盘上变更。请重新加载，或覆盖你的修改。',
     markdownPreview: '预览',
     markdownSource: '源码',
+    markdownPreviewRegion: '文档预览',
     markdownShowPreview: '显示渲染预览',
     markdownShowSource: '显示 Markdown 源码',
   },

@@ -5,7 +5,7 @@ import { useTranslation } from '@app/renderer/i18n'
 import { toErrorMessage } from '@app/renderer/shell/utils/format'
 import { DocumentNodeChrome } from './DocumentNodeChrome'
 import { createMediaObjectUrl } from './DocumentNode.media'
-import { isMarkdownDocumentUri } from './DocumentNode.markdown'
+import { canPreviewMarkdownContent, isMarkdownDocumentUri } from './DocumentNode.markdown'
 import { DocumentMarkdownRendererContext } from './DocumentNode.markdownRenderer'
 import type { DocumentNodeUnsupportedKind, LoadedDocumentMediaSource } from './DocumentNode.shared'
 import {
@@ -60,8 +60,12 @@ export function DocumentNode({
       setShowsMarkdownSource(true)
     }
   }, [navigationTargetsLine])
-  const markdownPreview = isMarkdown ? !showsMarkdownSource && !navigationTargetsLine : null
   const [content, setContent] = useState('')
+  const canPreview = useMemo(
+    () => isMarkdown && canPreviewMarkdownContent(content),
+    [content, isMarkdown],
+  )
+  const markdownPreview = canPreview ? !showsMarkdownSource && !navigationTargetsLine : null
   const [savedContent, setSavedContent] = useState('')
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
@@ -445,6 +449,8 @@ export function DocumentNode({
       content={content}
       onContentChange={nextContent => {
         setContent(nextContent)
+        // Text that becomes previewable while the user types must not replace the editor.
+        setShowsMarkdownSource(true)
         if (saveError) {
           setSaveError(null)
         }

@@ -7,6 +7,8 @@ export interface DocumentMarkdownRendererProps {
   onOpenDocument?: (id: string) => void
   /** Rewrites a URL before it is used; `kind` is the attribute it is for (`href`, `src`). */
   resolveUrl?: (url: string, kind: string) => string
+  /** Shows raw HTML as literal text; without it, HTML is left out. It never becomes markup. */
+  showHtmlAsText?: boolean
 }
 
 export type DocumentMarkdownRenderer = ComponentType<DocumentMarkdownRendererProps>

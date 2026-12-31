@@ -30,6 +30,13 @@ describe('workspace canvas editable DOM targets', () => {
     }
   })
 
+  it('leaves a click in a markdown preview to the preview', () => {
+    const preview = document.createElement('div')
+    preview.dataset.coveFocusScope = 'document-preview'
+    preview.innerHTML = '<p>Text</p>'
+    expect(shouldFocusCanvasForPointerTarget(preview.querySelector('p'))).toBe(false)
+  })
+
   it('still focuses the canvas for ordinary canvas chrome but never editable input', () => {
     expect(shouldFocusCanvasForPointerTarget(document.createElement('div'))).toBe(true)
     expect(shouldFocusCanvasForPointerTarget(document.createElement('button'))).toBe(true)

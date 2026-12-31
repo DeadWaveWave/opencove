@@ -5,13 +5,15 @@ const SHORTCUT_TARGETS = [
   '[data-testid="task-node-inline-requirement-input"]',
   '[data-testid="note-node-textarea"]',
   '[data-testid="document-node-editor-input"]',
+  '[data-testid="document-node-markdown-preview"]',
   'textarea, input, [contenteditable="true"]',
 ] as const
 
 const CREATION_TARGETS: Partial<Record<WorkspaceNodeKind, string>> = {
   note: '[data-testid="note-node-textarea"]',
   task: '[data-testid="task-node-inline-requirement-input"]',
-  document: '[data-testid="document-node-editor-input"]',
+  document:
+    '[data-testid="document-node-editor-input"], [data-testid="document-node-markdown-preview"]',
   role: '[data-testid="role-node-input"]',
   website: '.website-node__address-input',
 }

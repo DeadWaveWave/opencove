@@ -111,6 +111,25 @@ describe('plugin documentation', () => {
     expect(firstOpen).not.toHaveBeenCalled()
   })
 
+  it('parses again only when the text changes', () => {
+    const resolveUrl = vi.fn((url: string) => url)
+    const { rerender } = render(
+      <PluginReadme markdown="[A](https://a.test)" resolveUrl={resolveUrl} />,
+    )
+    const parsed = resolveUrl.mock.calls.length
+    expect(parsed).toBeGreaterThan(0)
+    rerender(
+      <PluginReadme
+        markdown="[A](https://a.test)"
+        resolveUrl={resolveUrl}
+        onOpenDocument={vi.fn()}
+      />,
+    )
+    expect(resolveUrl).toHaveBeenCalledTimes(parsed)
+    rerender(<PluginReadme markdown="[B](https://b.test)" resolveUrl={resolveUrl} />)
+    expect(screen.getByRole('link', { name: 'B' })).toHaveAttribute('href', 'https://b.test')
+  })
+
   it.each([
     'javascript:alert(1)',
     'file:///private/secret',

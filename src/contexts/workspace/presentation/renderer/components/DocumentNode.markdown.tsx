@@ -1,7 +1,19 @@
-import { useCallback, useContext, type JSX } from 'react'
+import { useCallback, useContext, useRef, type JSX } from 'react'
+import { useTranslation } from '@app/renderer/i18n'
 import { DocumentMarkdownRendererContext } from './DocumentNode.markdownRenderer'
 
 const MARKDOWN_EXTENSION_PATTERN = /\.(md|markdown|mdown|mkd)$/i
+
+/**
+ * Rendering is synchronous and its cost grows faster than the text: dense markdown of this
+ * length takes one to two seconds, and five times as much takes more than ten times as long.
+ */
+export const MARKDOWN_PREVIEW_MAX_LENGTH = 200_000
+
+/** An empty preview is a blank window that takes no text, and a very long one blocks the app. */
+export function canPreviewMarkdownContent(content: string): boolean {
+  return content.length <= MARKDOWN_PREVIEW_MAX_LENGTH && content.trim() !== ''
+}
 
 export function isMarkdownDocumentUri(uri: string): boolean {
   try {
@@ -52,17 +64,43 @@ export function DocumentNodeMarkdownPreview({
   onOpenLinkedDocument?: (uri: string) => void
 }): JSX.Element | null {
   const MarkdownRenderer = useContext(DocumentMarkdownRendererContext)
+  const { t } = useTranslation()
+  // The canvas passes a new callback on every render, also for each step of a window drag.
+  // The renderer gets stable ones, so that it parses only when the text changes.
+  const onOpenLinkedDocumentRef = useRef(onOpenLinkedDocument)
+  onOpenLinkedDocumentRef.current = onOpenLinkedDocument
+  const opensLinks = onOpenLinkedDocument !== undefined
   const resolveDocumentLink = useCallback(
-    (href: string) => (onOpenLinkedDocument ? resolveMarkdownDocumentLink(uri, href) : null),
-    [onOpenLinkedDocument, uri],
+    (href: string) => (opensLinks ? resolveMarkdownDocumentLink(uri, href) : null),
+    [opensLinks, uri],
   )
+  const openLinkedDocument = useCallback((linkedUri: string) => {
+    onOpenLinkedDocumentRef.current?.(linkedUri)
+  }, [])
   if (!MarkdownRenderer) {
     return null
   }
   return (
     <div
-      className="document-node__markdown nodrag"
+      // `nokey`: React Flow would take Space and the arrow keys, which scroll the text here.
+      className="document-node__markdown nodrag nokey"
+      data-cove-focus-scope="document-preview"
       data-testid="document-node-markdown-preview"
+      role="region"
+      aria-label={t('documentNode.markdownPreviewRegion')}
+      tabIndex={0}
+      onKeyDown={event => {
+        if (
+          (event.ctrlKey || event.metaKey) &&
+          !event.altKey &&
+          !event.shiftKey &&
+          event.key.toLowerCase() === 'a'
+        ) {
+          // The browser would select the text of the whole app.
+          event.preventDefault()
+          window.getSelection()?.selectAllChildren(event.currentTarget)
+        }
+      }}
       onClick={event => {
         event.stopPropagation()
       }}
@@ -71,7 +109,8 @@ export function DocumentNodeMarkdownPreview({
         markdown={content}
         resolveDocumentLink={resolveDocumentLink}
         resolveUrl={resolveMarkdownDocumentUrl}
-        onOpenDocument={onOpenLinkedDocument}
+        onOpenDocument={openLinkedDocument}
+        showHtmlAsText
       />
     </div>
   )
