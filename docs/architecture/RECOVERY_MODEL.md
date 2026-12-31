@@ -322,11 +322,12 @@ overflow instead of an unsafe delta.
 A remote session ends at Home only behind the output the Remote Hub still holds for it. The Remote
 Hub sends an exit to every client, but output only to the ones that are attached, so an exit can
 arrive before the attach is answered. Home then only remembers it: the answer to the attach replays
-the output and closes with the same exit. An exit carries the sequence of the last output before it,
-which tells whether anything is missing. When the remote Worker no longer knows the session or has
-dropped a part of the output, Home ends the session and marks its scrollback `truncated`; a session
-whose output is missing never looks complete. Remote Workers from 0.5 on already send what this rule
-needs, so it holds with an older one too.
+the output and closes with the same exit. An answer holds for one connection: a new one starts
+without any, also when it opens while the old one is still closing. An exit carries the sequence of
+the last output before it, which tells whether anything is missing. When the remote Worker no longer
+knows the session or has dropped a part of the output, Home ends the session and marks its
+scrollback `truncated`; a session that ended with output missing never looks complete. Remote
+Workers from 0.5 on already send what this rule needs, so it holds with an older one too.
 
 If recovery finds that a remote session already exited, it requires an authoritative presentation
 snapshot, commits that final frame on the existing generation, and does not reattach it as live. Only

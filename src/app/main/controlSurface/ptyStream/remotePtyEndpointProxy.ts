@@ -336,6 +336,11 @@ export class RemotePtyEndpointProxy {
       return await this.socketReadyPromise
     }
 
+    if (this.socket) {
+      // It is closing already. What it attached, the next connection has to attach again.
+      this.closeSocket()
+    }
+
     const attempt = this.socketAttempts.begin()
     const readyPromise = this.connectSocket(attempt)
     this.socketReadyPromise = readyPromise

@@ -152,6 +152,26 @@ describe('a short session on a remote Worker', () => {
     expect(result).toEqual({ played: 1260, wrong: 0, examples: [] })
   }, 120_000)
 
+  it('does so when a new connection opens while the old one is still closing', async () => {
+    const result = await playEveryOrder(async world => {
+      const short = shortSession(world)
+      return {
+        sequences: [
+          short.program.slice(1),
+          [short.spawnAnswered, attachArrives(world)],
+          [
+            ['stream is closing', world.streamIsClosing],
+            ['home writes', () => world.write(CONCURRENT_SESSION)],
+            ['attach arrives again', world.requestsArrive],
+            ['stream is closed', world.streamIsClosed],
+          ],
+        ],
+        problem: () => (short.endedOnce() && short.isComplete('two') ? null : short.describeEnds()),
+      }
+    })
+    expect(result).toEqual({ played: 420, wrong: 0, examples: [] })
+  }, 120_000)
+
   it('does so when it opens the connection, which attaches it twice', async () => {
     const world = await createRemoteSessionWorld()
     try {

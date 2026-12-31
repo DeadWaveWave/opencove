@@ -35,6 +35,11 @@ export class InMemoryWebSocket extends EventEmitter {
     this.onSend(raw)
   }
 
+  /** The other end sent its close frame; `drop` is the end of the connection under it. */
+  public startClosing(): void {
+    this.readyState = 2
+  }
+
   /** The connection is gone: the other end closed it, or the network did. */
   public drop(): void {
     if (this.readyState === 3) {

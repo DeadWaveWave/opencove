@@ -63,6 +63,7 @@ export async function createRemoteSessionWorld() {
   let snapshotRequests: Array<{ take: () => Promise<object>; arrive: () => void }> = []
   const answeredSpawns = new Map<string, string>()
   let connection: { clientId: string; socket: InMemoryWebSocket } | null = null
+  const closing = new Set<InMemoryWebSocket>()
 
   const remoteHub = new PtyStreamHub({
     ptyRuntime: idleRuntime(),
@@ -232,6 +233,23 @@ export async function createRemoteSessionWorld() {
     linkIsBack: () => {
       linkIsUp = true
       vi.advanceTimersByTime(RECONNECT_MS)
+    },
+    /** The remote Worker closes the stream: for a round trip it is closing, and not yet closed. */
+    streamIsClosing: () => {
+      const socket = connection?.socket
+      disconnect()
+      if (socket) {
+        socket.startClosing()
+        closing.add(socket)
+      }
+    },
+    streamIsClosed: () => {
+      closing.forEach(socket => socket.drop())
+      closing.clear()
+    },
+    /** The home Worker needs the connection, for something else than an attach. */
+    write: (remoteSessionId: string) => {
+      runtime.write(answeredSpawns.get(remoteSessionId)!, 'x')
     },
     /** The remote Worker no longer knows the session, as after its restart. */
     remoteForgets: (remoteSessionId: string) => {
