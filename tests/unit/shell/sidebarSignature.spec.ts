@@ -129,6 +129,9 @@ const READS: Row[] = [
     }),
   },
   { field: 'agent status', change: withAgent({ status: 'running' }) },
+  // The row says how an agent that is not running came to an end.
+  { field: 'the end of an idle agent', change: withAgent({ status: 'exited' }) },
+  { field: 'the failure of an idle agent', change: withAgent({ status: 'failed' }) },
   {
     field: 'agent blocked reason',
     change: withAgent({

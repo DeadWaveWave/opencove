@@ -206,7 +206,8 @@ function projectSignature(workspace: WorkspaceState): string {
       item.displayTitle,
       item.effectiveLabelColor,
       item.owningSpace?.id ?? null,
-      item.status,
+      // Not `item.status`: the row tells an agent that ended or failed from an idle one.
+      resolveAgentPresentation(item.node.data).status,
       item.blockedReason ?? null,
       item.needsYouSinceMs ?? null,
       item.node.data.startedAt,
