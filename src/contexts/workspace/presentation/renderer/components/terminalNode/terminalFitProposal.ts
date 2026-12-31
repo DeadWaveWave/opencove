@@ -10,20 +10,28 @@ type TerminalWithCore = Terminal & {
   }
 }
 
+/** The rounding of a canvas to whole pixels, and that of the numbers it is computed with. */
+const CANVAS_ROUNDING = 0.5 + 1e-6
+
 /**
  * The cell the renderer lays out with. The DOM renderer publishes instead its canvas, rounded to
- * whole pixels, divided by the current columns or rows. Its device cell is the exact one, when it
- * accounts for that canvas: a raster scale of the WebGL renderer enlarges only the device cell.
+ * whole pixels, divided by the columns or rows it has laid out; a hidden terminal lays its newest
+ * size out later. Its device cell is the exact one, when it accounts for that canvas: a raster scale
+ * of the WebGL renderer enlarges only the device cell.
  */
-function exactCell(
-  dimensions: TerminalRenderDimensions,
+function layoutCell(
+  { css, device }: TerminalRenderDimensions,
   axis: Axis,
-  count: number,
   dpr: number,
-): number | null {
-  const cell = (dimensions.device?.cell?.[axis] ?? 0) / dpr
-  const canvas = dimensions.css?.canvas?.[axis] ?? 0
-  return cell > 0 && Math.abs(cell * count - canvas) <= 0.5 ? cell : null
+): number | undefined {
+  const published = css?.cell?.[axis]
+  if (!published) {
+    return published
+  }
+  const cell = (device?.cell?.[axis] ?? 0) / dpr
+  const canvas = css?.canvas?.[axis] ?? 0
+  const count = Math.round(canvas / published)
+  return cell > 0 && Math.abs(cell * count - canvas) <= CANVAS_ROUNDING ? cell : published
 }
 
 /**
@@ -47,8 +55,8 @@ export function installFrameOnlyFitProposal(terminal: Terminal, fitAddon: FitAdd
     }
     // FitAddon reads this object and nothing else does before it is put back.
     const published = { ...cell }
-    cell.width = exactCell(dimensions, 'width', terminal.cols, dpr) ?? cell.width
-    cell.height = exactCell(dimensions, 'height', terminal.rows, dpr) ?? cell.height
+    cell.width = layoutCell(dimensions, 'width', dpr)
+    cell.height = layoutCell(dimensions, 'height', dpr)
     try {
       return proposeDimensions()
     } finally {

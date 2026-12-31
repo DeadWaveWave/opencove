@@ -298,6 +298,8 @@ Current geometry transaction:
   an unchanged frame again must give the same rows and columns. FitAddon divides by the CSS cell, which
   the DOM renderer derives from a canvas rounded for the current size; `terminalFitProposal.ts` gives it
   the exact layout cell instead (with 780 px and the default 13 px font: 100 columns, not 99 and then 100).
+  The size that the renderer has laid out decides, not that of the terminal: xterm lays a hidden
+  terminal out later.
 - On initial attach and live reattach, the client records the snapshot `geometryRevision` as its accepted baseline.
   Ordinary terminal controllers measure the mounted frame even when launch or persisted rows/columns
   exist: those dimensions seed hydration and cannot prove that the current font and frame fit.

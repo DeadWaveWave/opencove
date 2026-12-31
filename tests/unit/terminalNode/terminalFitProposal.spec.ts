@@ -70,22 +70,36 @@ describe('terminal fit proposal', () => {
   // 780 px of room and 7.8 px per column, as with the default font at 13 px.
   const jetBrainsMono = { width: 7.8, height: 17, dpr: 1 }
 
-  it.each([jetBrainsMono, { width: 7.8, height: 17, dpr: 1.25 }])(
-    'gives a frame one size, whatever size the terminal has: %o',
-    font => {
-      const frame = { width: 806, height: 478 }
-      const proposals = new Set<string>()
-      for (let cols = 20; cols <= 200; cols += 1) {
-        const { fitAddon } = openTerminal(frame, { cols, rows: Math.ceil(cols / 3) }, font)
-        proposals.add(JSON.stringify(fitAddon.proposeDimensions()))
-      }
-      expect([...proposals]).toHaveLength(1)
-      const size = JSON.parse([...proposals][0]!)
-      const { canvas } = dimensionsOf(size.cols, size.rows, font, null).css
-      expect(canvas.width).toBeLessThanOrEqual(806 - 16 - 10)
-      expect(canvas.height).toBeLessThanOrEqual(478 - 16)
-    },
-  )
+  it.each([
+    jetBrainsMono,
+    { width: 7.8, height: 17, dpr: 1.25 },
+    // 21 columns end at 157.5 px, half a pixel from the canvas: computed as a little more than half.
+    { width: 7.5, height: 17, dpr: 1.1 },
+  ])('gives a frame one size, whatever size the terminal has: %o', font => {
+    const frame = { width: 806, height: 478 }
+    const proposals = new Set<string>()
+    for (let cols = 20; cols <= 200; cols += 1) {
+      const { fitAddon } = openTerminal(frame, { cols, rows: Math.ceil(cols / 3) }, font)
+      proposals.add(JSON.stringify(fitAddon.proposeDimensions()))
+    }
+    expect([...proposals]).toHaveLength(1)
+    const size = JSON.parse([...proposals][0]!)
+    const { canvas } = dimensionsOf(size.cols, size.rows, font, null).css
+    expect(canvas.width).toBeLessThanOrEqual(806 - 16 - 10)
+    expect(canvas.height).toBeLessThanOrEqual(478 - 16)
+  })
+
+  it('knows the size that the renderer laid out, also when the terminal has a newer one', () => {
+    // xterm lays out a hidden terminal later: its sizes are those of 56 columns until then.
+    const { terminal, fitAddon } = openTerminal(
+      { width: 806, height: 478 },
+      { cols: 56, rows: 13 },
+      jetBrainsMono,
+    )
+    expect(fitAddon.proposeDimensions()).toEqual({ cols: 100, rows: 27 })
+    Object.assign(terminal, { cols: 100, rows: 27 })
+    expect(fitAddon.proposeDimensions()).toEqual({ cols: 100, rows: 27 })
+  })
 
   it('takes the layout cell of the WebGL renderer, not its scaled one, and leaves it alone', () => {
     const { terminal, fitAddon } = openTerminal(
@@ -108,6 +122,18 @@ describe('terminal fit proposal', () => {
     )
     fitAddon.proposeDimensions()
     expect(terminal._core._renderService.dimensions.css.cell.width).toBe(437 / 56)
+  })
+
+  it('proposes nothing before the font is measured', () => {
+    const { terminal, fitAddon } = openTerminal(
+      { width: 806, height: 478 },
+      { cols: 80, rows: 24 },
+      { width: 0, height: 0, dpr: 1 },
+    )
+    expect(fitAddon.proposeDimensions()).toBeUndefined()
+    // The font is known, but the renderer has not laid out with it yet.
+    terminal._core._renderService.dimensions.device.cell.width = 7.8
+    expect(fitAddon.proposeDimensions()).toBeUndefined()
   })
 
   it('leaves a test double without xterm internals to FitAddon', () => {
