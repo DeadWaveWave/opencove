@@ -3,6 +3,7 @@ import { toErrorMessage, toMountBindingFailureMessage } from '../helpers'
 import {
   assignAgentNodeToTaskSpace,
   createTaskAgentAnchor,
+  findLinkedAgent,
   findTaskNode,
   findTaskSpace,
   mapNodesKeepingIdentity,
@@ -27,7 +28,7 @@ export async function resumeTaskAgentSessionAction(
     return
   }
 
-  if (taskNode.data.task.linkedAgentNodeId) {
+  if (findLinkedAgent(taskNode, context.readDocument)) {
     setTaskLastError({
       taskNodeId,
       message: context.t('messages.taskLinkedAgentWindowOpen'),

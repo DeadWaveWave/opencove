@@ -601,7 +601,7 @@
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useSpaceExplorer.helpers.ts": 2,
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useSpaceExplorer.ts": 1,
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useSpaceOwnership.worktreeWarning.ts": 1,
-    "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useTaskActions.agentSession.run.ts": 3,
+    "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useTaskActions.agentSession.run.ts": 2,
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useTaskAgentEdges.ts": 2,
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/nodeTypes.task.tsx": 1,
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/nodeTypes.terminal.tsx": 13,

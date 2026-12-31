@@ -336,7 +336,7 @@ describe('the task resume flushes', () => {
 
   it('flushes once, on the write of the error, when the task already has a linked agent window', async () => {
     const rendered = renderTaskActions({
-      a: { nodes: [withRecord({ linkedAgentNodeId: 'agent-a' })] },
+      a: { nodes: [withRecord({ linkedAgentNodeId: 'agent-a' }), agentNode('agent-a')] },
     })
 
     await resume(rendered)
@@ -347,6 +347,22 @@ describe('the task resume flushes', () => {
       'messages.taskLinkedAgentWindowOpen',
     )
     expect(launch.binding).not.toHaveBeenCalled()
+  })
+
+  // The window of a removed agent is read as a terminal: the user has no agent window to close.
+  it.each([
+    ['is a terminal now', [agentNode('agent-a', { kind: 'terminal', agent: null })]],
+    ['is gone', []],
+  ])('resumes when the linked window %s', async (_name, linked) => {
+    launch.session.mockResolvedValue(LAUNCHED)
+    const rendered = renderTaskActions({
+      a: { nodes: [withRecord({ linkedAgentNodeId: 'agent-a' }), ...linked] },
+    })
+
+    await resume(rendered)
+
+    expect(taskOf(A, 'task-a').linkedAgentNodeId).toBe('created-agent')
+    expect(nodeOf(A, 'task-a').data.lastError).toBeNull()
   })
 
   it('flushes once, on the write of the error, when the record has no verified session', async () => {

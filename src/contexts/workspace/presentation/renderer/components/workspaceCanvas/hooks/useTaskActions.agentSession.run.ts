@@ -14,6 +14,7 @@ import {
   assignAgentNodeToTaskSpace,
   clearStaleTaskLinkedAgent,
   createTaskAgentAnchor,
+  findLinkedAgent,
   findTaskNode,
   findTaskSpace,
   mapNodesKeepingIdentity,
@@ -158,11 +159,7 @@ export async function runTaskAgentAction(
 
   const preflight = () => {
     // Read again each time it runs: the second run follows an await.
-    const linked = context
-      .readDocument()
-      .nodes.find(
-        node => node.id === taskNode.data.task.linkedAgentNodeId && node.data.kind === 'agent',
-      )
+    const linked = findLinkedAgent(taskNode, context.readDocument)
     try {
       assertProviderInitialPrompt(
         linked?.data.agent?.provider ??

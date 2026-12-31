@@ -231,7 +231,7 @@ OpenCove 的 SQLite migration 是前向升级链路，不是双向迁移系统�
   （`owedRetryDelayMs`；Worker 版本过旧的拒绝同样如此）。规则在 `src/shared/sync/newerDocument.ts`。Worker 原样保存未知类型，不做判断，因为较新的 Desktop 可能连接较旧的
   Home Worker；因此 CLI 仍可列出其他窗口。
 - 已移除的 Agent（`gemini`）不算更新版本，也不算损坏：写着它的文档照常打开和保存。规则只有一条：还能启动的地方去掉这个名字，说明过去的地方保留它。
-  画布上的 Agent 窗口变成原位置的普通终端，终端的提示和会话绑定清空，角色改用默认 Agent
+  画布上的 Agent 窗口变成原位置的普通终端，终端的提示和会话绑定清空，角色改用默认 Agent；原来关联那个窗口的任务不再被占用，可以继续别的会话
   （`src/shared/sync/retiredAgentProviders.ts`；Worker 读库、校验和 durable 形式都经过它，所以较旧的 Home 送来的未转换文档也能打开）。任务的
   会话记录、角色的运行记录和已归档的 Agent 窗口保留名称、提示词和会话 id，界面显示名称但不提供继续
   （类型 `RecordedAgentProviderId`，`src/shared/contracts/recordedAgentProvider.ts`）。0.6.0 的客户端认识这个名称；0.7.0

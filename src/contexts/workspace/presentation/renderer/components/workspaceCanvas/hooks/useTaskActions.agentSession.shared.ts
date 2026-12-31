@@ -77,6 +77,19 @@ export function findTaskNode(
   return taskNode as TaskRuntimeNode
 }
 
+/** The agent window that holds the task. A link to a window that is gone, or no agent, holds nothing. */
+export function findLinkedAgent(
+  taskNode: TaskRuntimeNode,
+  readDocument: TaskActionContext['readDocument'],
+): Node<TerminalNodeData> | null {
+  const { linkedAgentNodeId } = taskNode.data.task
+  const linked = readDocument().nodes.find(node => node.id === linkedAgentNodeId)
+  if (linked?.data.kind !== 'agent') {
+    return null
+  }
+  return linked
+}
+
 export function findTaskSpace(
   taskNodeId: string,
   readDocument: TaskActionContext['readDocument'],
