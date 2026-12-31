@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createRemotePersistenceStore } from '@app/main/controlSurface/remote/remotePersistenceStore'
 import { DEFAULT_AGENT_SETTINGS } from '@contexts/settings/domain/agentSettings'
