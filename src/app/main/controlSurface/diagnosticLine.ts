@@ -1,4 +1,7 @@
-/** One diagnostic line on stderr, which the main process and the Worker keep in their logs. */
+/**
+ * One diagnostic line on stderr. A managed SSH Worker keeps it in `managed-worker.log`; Desktop
+ * passes the line of its local Worker on to its own stderr and writes it to no log file.
+ */
 export function writeDiagnosticLine(label: string, fields: object): void {
   try {
     process.stderr.write(`[opencove] ${label} ${JSON.stringify(fields)}\n`)

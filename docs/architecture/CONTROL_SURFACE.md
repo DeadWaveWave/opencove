@@ -58,7 +58,9 @@ leaves the right one missing. The CLI checks payloads with the same function
 A handler answers a known failure with an application error. For any other exception the caller gets
 the handler's default code, and `invoke` writes one `[opencove] unexpected operation error` line to
 stderr with the operation id, that code and the error's name, `code`, `errno` and `syscall`. The line
-never holds the message or the payload: either can carry paths, prompts or credentials.
+never holds the message or the payload: either can carry paths, prompts or credentials. A managed SSH
+Worker keeps it in `managed-worker.log`; the local Worker's line only reaches the stderr of Desktop,
+so an issue report does not hold it.
 
 Desktop main, the Worker and the PTY host outlive the reader of their output, so each calls
 `surviveLostOutputReader()` at its start. Node reports a failed write to stdout or stderr as an
