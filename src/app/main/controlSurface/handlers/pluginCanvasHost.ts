@@ -185,11 +185,17 @@ export function createPluginCanvasHost(
         ...(input.spaceId === undefined ? {} : { spaceId: input.spaceId }),
       })
       await project(authority, target.projectId, target.spaceId)
-      const result = await invoke<ListNodesResult>(authority, 'node.list', 'query', {
-        projectId: target.projectId,
-        space: target.spaceId ? { kind: 'spaceId', spaceId: target.spaceId } : null,
-        kind: input.kind,
-      })
+      // `unlistedNodes` is not part of the plugin API.
+      const { unlistedNodes: _, ...result } = await invoke<ListNodesResult>(
+        authority,
+        'node.list',
+        'query',
+        {
+          projectId: target.projectId,
+          space: target.spaceId ? { kind: 'spaceId', spaceId: target.spaceId } : null,
+          kind: input.kind,
+        },
+      )
       return pluginJsonValue(
         { ...result, nodes: result.nodes.slice(0, 1000), truncated: result.nodes.length > 1000 },
         1024 * 1024,

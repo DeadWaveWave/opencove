@@ -235,7 +235,6 @@ export const nodeCommands = [
       const unlisted = filterByTitle(unlistedNodes, ctx.options.title).filter(
         node => !rootCanvas || node.spaceId === null,
       )
-      noticeUnlistedNodes(ctx, unlisted)
       const scoped = await nodeListScope(
         ctx,
         result,
@@ -248,6 +247,8 @@ export const nodeCommands = [
         ...nodeListOutput,
         detailFields: nodeDetailFields,
       })
+      // Last, so that the stderr of a run that fails is its error alone.
+      noticeUnlistedNodes(ctx, unlisted)
       return {
         ...result,
         ...scoped,

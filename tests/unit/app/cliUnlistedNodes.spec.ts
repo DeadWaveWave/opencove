@@ -66,6 +66,21 @@ it('counts what it does not name, and the display cap leaves the windows alone',
   expect(f.err()).toContain('"B0" (hologram), "B1" (hologram), "B2" (hologram) and 2 more.')
 })
 
+it('a run that fails later prints its error alone, so that stderr stays one JSON answer', async () => {
+  const f = fixture([board])
+  Object.assign(f.values['node.list'] as object, { spaceId })
+  const answer = f.fetch.getMockImplementation()!
+  // The caller's own Space is named after its windows were read.
+  f.fetch.mockImplementation(async (url, init) =>
+    JSON.parse(String(init?.body)).id === 'space.get'
+      ? new Response(JSON.stringify({ ok: false, error: { code: 'common.unexpected' } }))
+      : answer(url, init),
+  )
+  expect(await run(['node', 'list'], f.io)).toBe(1)
+  expect(f.requests.map(({ id }) => id)).toContain('node.list')
+  expect(JSON.parse(f.err()).error.code).toBe('common.unexpected')
+})
+
 it('--root-canvas and --title keep only the windows they would have kept', async () => {
   const root = fixture([board, map])
   expect(await run([...list, '--root-canvas'], root.io), root.err()).toBe(0)
