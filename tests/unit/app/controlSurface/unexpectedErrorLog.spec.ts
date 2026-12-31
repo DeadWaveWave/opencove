@@ -12,7 +12,7 @@ function stderrLines() {
   return () => write.mock.calls.map(([chunk]) => String(chunk))
 }
 
-async function invokeThrowing(error: unknown) {
+async function invokeThrowing(error: unknown, signal?: AbortSignal) {
   const surface = createControlSurface()
   surface.register('pty.spawnInMount', {
     kind: 'command',
@@ -22,7 +22,7 @@ async function invokeThrowing(error: unknown) {
     },
     defaultErrorCode: 'terminal.spawn_failed',
   })
-  return await surface.invoke(ctx, {
+  return await surface.invoke(signal ? { ...ctx, signal } : ctx, {
     kind: 'command',
     id: 'pty.spawnInMount',
     payload: { env: { TOKEN: 'private-payload' } },
@@ -54,6 +54,20 @@ describe('an unexpected exception at the Control Surface boundary (#947)', () =>
       code: 'terminal.spawn_failed',
       error: { name: 'RangeError', code: 'EMFILE', errno: -24, syscall: 'open' },
     })
+  })
+
+  it('writes nothing about a request that ended because its caller left', async () => {
+    const lines = stderrLines()
+    const caller = new AbortController()
+    caller.abort()
+    await invokeThrowing(caller.signal.reason, caller.signal)
+    await invokeThrowing(new DOMException('stopped', 'AbortError'), caller.signal)
+    expect(lines()).toEqual([])
+
+    // The caller left, but this is what went wrong; and an abort of a waiting caller is no answer.
+    await invokeThrowing(Object.assign(new Error('x'), { code: 'EMFILE' }), caller.signal)
+    await invokeThrowing(new DOMException('stopped', 'AbortError'))
+    expect(lines()).toHaveLength(2)
   })
 
   it.each([
