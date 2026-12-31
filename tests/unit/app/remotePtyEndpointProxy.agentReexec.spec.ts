@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type WebSocket from 'ws'
 import { TerminalAgentReexecResultCoordinator } from '../../../src/shared/runtime/terminalAgentReexecResultCoordinator'
+import { readUnknownOutcome } from '../../../src/shared/errors/unknownOutcome'
 import { reexecRemotePtyEndpointAgent } from '../../../src/app/main/controlSurface/ptyStream/remotePtyEndpointProxy.agentReexec'
 
 describe('remote PTY endpoint terminal Agent re-exec', () => {
@@ -78,6 +79,36 @@ describe('remote PTY endpoint terminal Agent re-exec', () => {
       kind: 'resolved',
       value: { status: 'drop_back_timeout' },
     })
+  })
+
+  it.each([
+    ['closes after the request was sent', 1, { outcome: 'unknown', lostAnswer: 'home_to_worker' }],
+    ['is closed before the request is sent', 3, null],
+  ])('says what is known when the connection %s', async (_name, readyState, unknownOutcome) => {
+    const acknowledgements = new TerminalAgentReexecResultCoordinator()
+    const outcome = reexecRemotePtyEndpointAgent({
+      socket: {
+        OPEN: 1,
+        readyState,
+        bufferedAmount: 0,
+        send: vi.fn(),
+        close: vi.fn(),
+      } as unknown as WebSocket,
+      supported: true,
+      acknowledgements,
+      attached: { lastSeq: 0, role: 'controller', authorityEpoch: 7 },
+      input: {
+        sessionId: 'remote-session-1',
+        operationId: 'operation-1',
+        provider: 'codex',
+        resumeSessionId: null,
+        expectedActivity: null,
+      },
+    }).catch((error: unknown) => error)
+    await Promise.resolve()
+    acknowledgements.rejectAll(new Error('PTY stream connection closed'))
+
+    expect(readUnknownOutcome(await outcome)).toEqual(unknownOutcome)
   })
 
   it('replaces the Home authority epoch with the downstream attach authority', async () => {

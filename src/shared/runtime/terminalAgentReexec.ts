@@ -17,6 +17,7 @@ const TERMINAL_AGENT_REEXEC_STATUSES = new Set<TerminalAgentReexecStatus>([
   'rejected_stale_activity',
   'session_not_found',
   'runtime_failed',
+  'unanswered',
 ])
 const MAX_OPERATION_ID_LENGTH = 160
 const MAX_SESSION_ID_LENGTH = 512

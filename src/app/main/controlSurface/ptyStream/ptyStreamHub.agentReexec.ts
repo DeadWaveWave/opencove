@@ -6,6 +6,7 @@ import type {
 } from '../../../../shared/contracts/dto'
 import { normalizeTerminalAgentActivitySnapshot } from '../../../../shared/runtime/terminalAgentActivity'
 import { terminalAgentActivityMatchesFence } from '../../../../shared/runtime/terminalAgentReexec'
+import { readUnknownOutcome } from '../../../../shared/errors/unknownOutcome'
 import type { ControlSurfacePtyRuntime } from '../handlers/sessionPtyRuntime'
 import { enqueueSessionOperation } from './ptyStreamHub.operationQueue'
 import type { ClientState, SessionState } from './ptyStreamState'
@@ -91,8 +92,8 @@ export async function reexecPtyStreamAgent(options: {
         operationId,
       })
       return finish(result.status)
-    } catch {
-      return finish('runtime_failed')
+    } catch (error) {
+      return finish(readUnknownOutcome(error) ? 'unanswered' : 'runtime_failed')
     }
   })
 }

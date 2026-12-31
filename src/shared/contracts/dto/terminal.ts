@@ -288,6 +288,8 @@ export type TerminalAgentReexecStatus =
   | 'rejected_stale_activity'
   | 'session_not_found'
   | 'runtime_failed'
+  /** The other Worker was asked and did not answer: the agent may have restarted. */
+  | 'unanswered'
 
 export interface TerminalAgentReexecResult {
   sessionId: string

@@ -5,6 +5,8 @@ import type {
   TerminalAgentActivitySnapshot,
   TerminalAgentReexecInput,
 } from '../../../src/shared/contracts/dto'
+import { createAppError } from '../../../src/shared/errors/appError'
+import { unknownOutcomeDetails } from '../../../src/shared/errors/unknownOutcome'
 import { PtyStreamHub } from '../../../src/app/main/controlSurface/ptyStream/ptyStreamHub'
 
 function createWebSocketHarness(): {
@@ -120,6 +122,23 @@ describe('PtyStreamHub terminal Agent re-exec', () => {
       operationId: input.operationId,
       status: 'reexecuted',
     })
+  })
+
+  it.each([
+    [
+      'got no answer from the other Worker',
+      createAppError('worker.unavailable', { details: unknownOutcomeDetails('home_to_worker') }),
+      'unanswered',
+    ],
+    ['failed', new Error('Failed to send'), 'runtime_failed'],
+  ])('answers a restart that %s with its own status', async (_name, error, status) => {
+    const { hub, reexecAgent } = createHarness()
+    const client = await attachController(hub, 'controller')
+    reexecAgent.mockRejectedValueOnce(error)
+
+    await hub.reexecAgent({ ...input, clientId: 'controller' })
+
+    expect(client.messages.at(-1)).toMatchObject({ type: 'agent_reexec_result', status })
   })
 
   it('rejects stale activity before touching the runtime', async () => {

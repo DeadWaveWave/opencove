@@ -166,7 +166,9 @@ the endpoint has no address, or the connection was refused. A command that is th
 (`workspace.approveRoot`) needs no mark, and what goes over the terminal stream (input, size) is no
 request and has no answer to lose. The restart of an agent inside a terminal does have one: a client that
 sent it and gets no result treats it as a command without a clear answer
-(`TerminalAgentReexecResultCoordinator.request`).
+(`TerminalAgentReexecResultCoordinator.request`). Home asks another Worker with the same function and passes
+a lost answer on as the status `unanswered`; a client that does not know this status waits until its own time
+runs out.
 
 - The code is `worker.unavailable`, because the callers of terminals and sessions decide on it. A file,
   Git or GitHub operation in a mount that ran out of time has its own code, `worker.request_timeout`, with
