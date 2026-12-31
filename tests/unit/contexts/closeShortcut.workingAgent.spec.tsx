@@ -63,6 +63,20 @@ const NODES = [
   }),
   node('idle', { kind: 'agent', status: 'running', agentRuntimeObservation: observed('standby') }),
   node('ended', { kind: 'agent', status: 'exited' }),
+  // The stored title of the next two is the one the launch wrote, which no window shows.
+  node('unnamed', {
+    kind: 'agent',
+    status: 'running',
+    title: 'codex · default model',
+    agent: { provider: 'codex', model: null, effectiveModel: null, taskId: null } as never,
+  }),
+  node('of-task', {
+    kind: 'agent',
+    status: 'running',
+    title: 'codex · gpt',
+    agent: { provider: 'codex', model: 'gpt', effectiveModel: 'gpt', taskId: 'task' } as never,
+  }),
+  node('task', { kind: 'task', status: null, title: 'Fix the cart', task: {} as never }),
   node('hosting', {
     kind: 'terminal',
     status: null,
@@ -139,7 +153,7 @@ describe('the close shortcut on a window with an agent', () => {
     await f.press()
 
     expect(question()?.textContent).toContain(
-      'Title of working is still working. Closing the window stops it.',
+      '“Title of working” is still working. Closing the window stops it.',
     )
     expect(screen.getByRole('button', { name: 'Close window' })).toBeTruthy()
     await click('workspace-node-delete-cancel')
@@ -147,8 +161,18 @@ describe('the close shortcut on a window with an agent', () => {
 
     await f.press({ kind: 'node', nodeId: 'waiting' })
     expect(question()?.textContent).toContain(
-      'Title of waiting is waiting for your answer. Closing the window stops it.',
+      '“Title of waiting” is waiting for your answer. Closing the window stops it.',
     )
+  })
+
+  it.each([
+    { id: 'unnamed', name: 'New session' },
+    { id: 'of-task', name: 'Fix the cart' },
+  ])('names the window as its header does: $name', async ({ id, name }) => {
+    const f = mount([id])
+    await f.press()
+
+    expect(question()?.textContent).toContain(`Close Window?“${name}” is still working.`)
   })
 
   it.each(['idle', 'ended', 'shell', 'site'])('closes a window that is %s at once', async id => {

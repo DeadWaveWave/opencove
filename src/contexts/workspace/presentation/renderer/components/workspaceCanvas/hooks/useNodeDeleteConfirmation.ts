@@ -1,6 +1,13 @@
 import { useCallback } from 'react'
+import { useTranslation, type TranslateFn } from '@app/renderer/i18n'
 import type { Node } from '@xyflow/react'
 import type { TerminalNodeData, WorkspaceSpaceState } from '../../../types'
+import { resolveAgentPresentationProvider } from '../../../utils/agentPresentation'
+import {
+  findLinkedTaskTitleForAgent,
+  resolveAgentTitlePresentation,
+  resolveAgentWindowTitle,
+} from '../../../utils/agentTitle'
 import type { NodeDeleteConfirmationState } from '../types'
 import {
   resolveUnfinishedAgentRun,
@@ -20,15 +27,35 @@ function uniqNodeIds(nodeIds: readonly string[]): string[] {
   return [...new Set(nodeIds)]
 }
 
+/** The name the person sees in the header. An agent keeps the title of its launch, which is not shown. */
+function resolveShownTitle(
+  nodes: readonly Node<TerminalNodeData>[],
+  node: Node<TerminalNodeData>,
+  t: TranslateFn,
+): string {
+  const provider = resolveAgentPresentationProvider(node.data)
+  if (!provider) {
+    return node.data.title
+  }
+  const hasNoTitleYet =
+    resolveAgentTitlePresentation(node.data, t('common.defaultModel'))?.kind === 'placeholder' &&
+    findLinkedTaskTitleForAgent(nodes, node.id, null) === null
+  return hasNoTitleYet
+    ? t('terminalNode.newSessionTitle')
+    : resolveAgentWindowTitle(nodes, node, provider)
+}
+
 function resolveNodeDeleteConfirmationState({
   nodeIds,
   nodes,
   spaces,
+  t,
   unfinishedAgentRun = null,
 }: {
   nodeIds: readonly string[]
   nodes: Node<TerminalNodeData>[]
   spaces: WorkspaceSpaceState[]
+  t: TranslateFn
   unfinishedAgentRun?: UnfinishedAgentRun | null
 }): NodeDeleteConfirmationState | null {
   const normalizedNodeIds = uniqNodeIds(nodeIds).filter(nodeId =>
@@ -62,7 +89,7 @@ function resolveNodeDeleteConfirmationState({
   return {
     nodeIds: normalizedNodeIds,
     primaryNodeKind: primaryNode.data.kind,
-    primaryNodeTitle: primaryNode.data.title,
+    primaryNodeTitle: resolveShownTitle(nodes, primaryNode, t),
     emptyingSpaces,
     unfinishedAgentRun,
   }
@@ -76,6 +103,7 @@ export function useWorkspaceCanvasNodeDeleteConfirmation({
   requestNodeDelete: (nodeIds: readonly string[]) => void
   requestShortcutClose: (nodeId: string) => Promise<void>
 } {
+  const { t } = useTranslation()
   const ui = useCanvasUiCommands()
   const readUi = useReadCanvasUi()
   const readDocument = useReadCanvasDocument()
@@ -85,14 +113,14 @@ export function useWorkspaceCanvasNodeDeleteConfirmation({
   const requestNodeDelete = useCallback(
     (nodeIds: readonly string[]) => {
       const { nodes, spaces } = readDocument()
-      const nextConfirmation = resolveNodeDeleteConfirmationState({ nodeIds, nodes, spaces })
+      const nextConfirmation = resolveNodeDeleteConfirmationState({ nodeIds, nodes, spaces, t })
       if (!nextConfirmation) {
         return
       }
 
       ui.openDialog('nodeDeleteConfirmation', nextConfirmation)
     },
-    [readDocument, ui],
+    [readDocument, t, ui],
   )
 
   const confirmNodeDelete = useCallback(async () => {
@@ -116,6 +144,7 @@ export function useWorkspaceCanvasNodeDeleteConfirmation({
         nodeIds: [nodeId],
         nodes,
         spaces,
+        t,
       })
       if (!nextConfirmation) {
         return
@@ -123,7 +152,7 @@ export function useWorkspaceCanvasNodeDeleteConfirmation({
 
       await closeNode(nodeId)
     },
-    [closeNode, readDocument],
+    [closeNode, readDocument, t],
   )
 
   // Closing a window ends its Agent's run, which cannot be brought back in the same state. The
@@ -139,6 +168,7 @@ export function useWorkspaceCanvasNodeDeleteConfirmation({
             nodeIds: [nodeId],
             nodes,
             spaces,
+            t,
             unfinishedAgentRun,
           })
         : null
@@ -149,7 +179,7 @@ export function useWorkspaceCanvasNodeDeleteConfirmation({
 
       await requestNodeClose(nodeId)
     },
-    [readDocument, requestNodeClose, ui],
+    [readDocument, requestNodeClose, t, ui],
   )
 
   return {

@@ -603,7 +603,6 @@
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/nodeTypes.task.tsx": 1,
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/nodeTypes.terminal.tsx": 13,
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/nodeTypes.tsx": 1,
-    "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/farTiles.ts": 1,
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/pixelLayer/model.ts": 2,
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/pixelWall/wallWindows.ts": 1,
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/WorkspaceContextMenuQuickMenuParts.tsx": 2,

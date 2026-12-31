@@ -470,8 +470,8 @@ export const en = {
     emptySpaceWarningMultiple: 'Deleting these last nodes will leave the space empty.',
     closeWindowQuestion: 'Close Window?',
     closeDescription: {
-      running: '{{title}} is still working. Closing the window stops it.',
-      waiting: '{{title}} is waiting for your answer. Closing the window stops it.',
+      running: '“{{title}}” is still working. Closing the window stops it.',
+      waiting: '“{{title}}” is waiting for your answer. Closing the window stops it.',
     },
     keepOpen: 'Keep open',
     closeWindow: 'Close window',
