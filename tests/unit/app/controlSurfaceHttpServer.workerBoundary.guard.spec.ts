@@ -88,14 +88,19 @@ function readImportSpecifiers(source: string): string[] {
   return specifiers
 }
 
-function resolveRelativeTypeScriptImport(fromFile: string, specifier: string): string | null {
-  if (!specifier.startsWith('.')) {
+const OWN_IMPORT = /^(?:\.|@\/|@(?:app|contexts|platform|shared)\/)/
+
+function resolveOwnImport(fromFile: string, specifier: string): string | null {
+  if (!OWN_IMPORT.test(specifier)) {
     return null
   }
 
-  const base = resolve(dirname(fromFile), specifier)
+  const base = specifier.startsWith('.')
+    ? resolve(dirname(fromFile), specifier)
+    : resolve(process.cwd(), 'src', specifier.replace(/^@\/?/, ''))
   const candidates = [
     base,
+    base.replace(/\.js$/, '.ts'),
     `${base}.ts`,
     `${base}.tsx`,
     `${base}.mts`,
@@ -117,9 +122,11 @@ function resolveRelativeTypeScriptImport(fromFile: string, specifier: string): s
 async function collectRuntimeImportGraph(entryFile: string): Promise<{
   files: string[]
   boundaryOffenders: string[]
+  unresolved: string[]
 }> {
   const visited = new Set<string>()
   const boundaryOffenders = new Set<string>()
+  const unresolved = new Set<string>()
 
   const visit = async (filePath: string): Promise<void> => {
     const normalizedFilePath = resolve(filePath)
@@ -135,7 +142,7 @@ async function collectRuntimeImportGraph(entryFile: string): Promise<{
     const source = await readFile(normalizedFilePath, 'utf8')
     const nextFiles: string[] = []
     for (const specifier of readImportSpecifiers(source)) {
-      const nextFile = resolveRelativeTypeScriptImport(normalizedFilePath, specifier)
+      const nextFile = resolveOwnImport(normalizedFilePath, specifier)
       if (nextFile) {
         if (!isInAllowedWorkerSource(nextFile)) {
           boundaryOffenders.add(nextFile)
@@ -143,6 +150,8 @@ async function collectRuntimeImportGraph(entryFile: string): Promise<{
         }
 
         nextFiles.push(nextFile)
+      } else if (OWN_IMPORT.test(specifier)) {
+        unresolved.add(specifier)
       }
     }
 
@@ -153,6 +162,7 @@ async function collectRuntimeImportGraph(entryFile: string): Promise<{
   return {
     files: [...visited].sort(),
     boundaryOffenders: [...boundaryOffenders].sort(),
+    unresolved: [...unresolved].sort(),
   }
 }
 
@@ -193,6 +203,8 @@ describe('worker control surface import boundary', () => {
   // busy this took just over the 5 s default, so it gets a budget sized for that run.
   it('keeps the Worker runtime import graph free of Electron version readers', async () => {
     const graph = await collectRuntimeImportGraph(resolve(process.cwd(), workerEntry))
+    // An import of our own that the walk cannot follow would hide everything behind it.
+    expect(graph.unresolved).toEqual([])
     expect(
       graph.boundaryOffenders.map(filePath => filePath.replace(`${process.cwd()}/`, '')),
     ).toEqual([])
