@@ -13,7 +13,6 @@ import {
   markPersistedStateAsSynced,
   writePersistedState,
 } from '@contexts/workspace/presentation/renderer/utils/persistence/write'
-import { withWorkerCompatibility } from '../../support/workerCompatibilityFetch'
 
 /** One durable document behind a revision guard: all that a client sees of a Worker. */
 function connectWorker(state: Record<string, unknown>) {
@@ -22,34 +21,31 @@ function connectWorker(state: Record<string, unknown>) {
     status,
     text: async () => JSON.stringify({ __opencoveControlEnvelope: true, ...envelope }),
   })
-  vi.stubGlobal(
-    'fetch',
-    withWorkerCompatibility((async (_url: unknown, init: { body: string }) => {
-      const { id, payload } = JSON.parse(init.body)
-      if (id === 'sync.state') {
-        return answer({ ok: true, value: { revision: worker.revision, state: worker.state } })
-      }
-      if (worker.rivalWrites > 0) {
-        worker.rivalWrites -= 1
-        worker.revision += 1
-      }
-      if (payload.baseRevision !== worker.revision) {
-        return answer(
-          {
-            ok: false,
-            error: {
-              code: 'persistence.invalid_state',
-              debugMessage: 'sync.writeState revision conflict',
-            },
-          },
-          409,
-        )
-      }
-      worker.state = payload.state
+  vi.stubGlobal('fetch', async (_url: unknown, init: { body: string }) => {
+    const { id, payload } = JSON.parse(init.body)
+    if (id === 'sync.state') {
+      return answer({ ok: true, value: { revision: worker.revision, state: worker.state } })
+    }
+    if (worker.rivalWrites > 0) {
+      worker.rivalWrites -= 1
       worker.revision += 1
-      return answer({ ok: true, value: { revision: worker.revision, corrected: false } })
-    }) as unknown as typeof fetch),
-  )
+    }
+    if (payload.baseRevision !== worker.revision) {
+      return answer(
+        {
+          ok: false,
+          error: {
+            code: 'persistence.invalid_state',
+            debugMessage: 'sync.writeState revision conflict',
+          },
+        },
+        409,
+      )
+    }
+    worker.state = payload.state
+    worker.revision += 1
+    return answer({ ok: true, value: { revision: worker.revision, corrected: false } })
+  })
   const store = createRemotePersistenceStore(async () => ({
     hostname: '127.0.0.1',
     port: 4310,

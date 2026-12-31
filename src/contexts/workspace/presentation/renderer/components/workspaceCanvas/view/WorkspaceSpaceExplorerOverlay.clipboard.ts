@@ -1,6 +1,6 @@
 import type { TranslateFn } from '@app/renderer/i18n'
 import type { ShowWorkspaceCanvasMessage } from '../types'
-import { toErrorMessage } from '../helpers'
+import { toErrorMessage } from '@app/renderer/shell/utils/format'
 import { resolveFileUriRelativePath } from '@shared/utils/fileUriScope'
 import {
   resolveEntryAbsolutePath,

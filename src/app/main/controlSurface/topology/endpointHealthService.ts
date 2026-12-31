@@ -2,6 +2,7 @@ import type { ManagedSshEndpointOperationOwner } from '../../../../contexts/topo
 import { managedSshDiagnosticDetails } from './managedSshDiagnosticDetails'
 import { CONTROL_SURFACE_PROTOCOL_VERSION } from '../../../../shared/contracts/controlSurface'
 import type {
+  AppErrorDescriptor,
   ListWorkerEndpointOverviewsResult,
   PrepareWorkerEndpointInput,
   PrepareWorkerEndpointResult,
@@ -16,7 +17,13 @@ import type {
   ManagedSshEndpointRuntimeAccess,
 } from './topologyEndpointAccess'
 import type { WorkerTopologyStore } from './topologyStore'
-import { invokeControlSurface } from '../remote/controlSurfaceHttpClient'
+import {
+  invokeControlSurface,
+  type ControlSurfaceRemoteEndpoint,
+} from '../remote/controlSurfaceHttpClient'
+import { isUnknownControlSurfaceOperationError } from '../handlers/topologyHandlerPayloads'
+import { unsupportedWorkerError } from '../../../../shared/compat/peerVersion'
+import type { OpenCoveAppError } from '../../../../shared/errors/appError'
 import {
   buildOverview,
   emptyRuntime,
@@ -27,15 +34,26 @@ import {
 
 type ProbedRuntime = WorkerEndpointOverviewDto['runtime']
 
-async function probeEndpointConnection(connection: {
-  hostname: string
-  port: number
-  token: string
-}): Promise<{
+type EndpointProbe = {
   status: WorkerEndpointHealthStatusDto
   details: string[]
   runtime: ProbedRuntime
-}> {
+  error?: AppErrorDescriptor
+}
+
+function tooOldProbe(refusal: OpenCoveAppError, runtime: ProbedRuntime): EndpointProbe {
+  return {
+    status: 'version_mismatch',
+    details: [refusal.message],
+    runtime,
+    error: refusal.toDescriptor(),
+  }
+}
+
+async function probeEndpointConnection(
+  name: string,
+  connection: ControlSurfaceRemoteEndpoint,
+): Promise<EndpointProbe> {
   try {
     const response = await invokeControlSurface(
       connection,
@@ -68,6 +86,15 @@ async function probeEndpointConnection(connection: {
         }
       }
 
+      const isUnknown = isUnknownControlSurfaceOperationError(
+        response.result.error,
+        'system.capabilities',
+      )
+      const refusal = isUnknown && unsupportedWorkerError(name, null)
+      if (refusal) {
+        return tooOldProbe(refusal, emptyRuntime())
+      }
+
       return {
         status: 'version_mismatch',
         details: [
@@ -91,6 +118,11 @@ async function probeEndpointConnection(connection: {
       protocolVersion,
       platform: null,
       pid,
+    }
+
+    const refusal = unsupportedWorkerError(name, appVersion)
+    if (refusal) {
+      return tooOldProbe(refusal, runtime)
     }
 
     if (protocolVersion !== CONTROL_SURFACE_PROTOCOL_VERSION) {
@@ -144,9 +176,10 @@ export function createEndpointHealthService(options: {
     dependentMountCount: number,
   ): Promise<WorkerEndpointOverviewDto> => {
     if (access.kind === 'manual') {
-      const probed = await probeEndpointConnection(access.connection)
+      const probed = await probeEndpointConnection(access.endpoint.displayName, access.connection)
       return buildOverview(access.endpoint, {
         status: probed.status,
+        error: probed.error,
         details: probed.details,
         runtime: probed.runtime,
         recommendedAction: recommendedActionForAccessStatus(access, probed.status),
@@ -208,7 +241,7 @@ export function createEndpointHealthService(options: {
       })
     }
 
-    const probed = await probeEndpointConnection({
+    const probed = await probeEndpointConnection(access.endpoint.displayName, {
       hostname: '127.0.0.1',
       port: snapshot.localPort,
       token: access.token,
@@ -226,6 +259,7 @@ export function createEndpointHealthService(options: {
     const status = probed.status === 'disconnected' ? 'needs_setup' : probed.status
     return buildOverview(access.endpoint, {
       status,
+      error: probed.error,
       details: probed.details,
       runtime: probed.runtime,
       recommendedAction: recommendedActionForAccessStatus(access, status),

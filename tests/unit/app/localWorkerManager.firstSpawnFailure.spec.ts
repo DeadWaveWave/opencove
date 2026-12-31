@@ -24,7 +24,7 @@ vi.mock('../../../src/app/main/worker/localWorkerCompatibility', () => ({
   resolveLocalWorkerReusePolicy: () => ({ canReuse: true }),
 }))
 vi.mock('../../../src/app/main/controlSurface/runtimeAppVersion', () => ({
-  readRuntimeAppVersion: () => 'test-version',
+  readRuntimeAppVersion: () => '0.7.0',
 }))
 vi.mock('../../../src/platform/process/workerOwnerLock', () => ({
   acquireWorkerOwnerLock: () => ({ status: 'acquired', release: () => {} }),
@@ -70,7 +70,7 @@ function readyConnection(child: MockChild) {
     port: 4321,
     token: 'fixture-token',
     createdAt: '2026-11-29T00:00:00.000Z',
-    appVersion: 'test-version',
+    appVersion: '0.7.0',
     startedBy: 'desktop',
   }
 }
@@ -216,6 +216,42 @@ describe('local worker manager start attempt diagnostics (#722)', () => {
     expect(lines[2]).toMatch(/attempt 2 failed after \d+ ms: exited before ready \(code=2\)\n$/)
   }, 10_000)
 
+  it('keeps the last words of the Worker that was tried last', async () => {
+    const first = createMockChild()
+    const second = createMockChild()
+    mocks.spawn
+      .mockImplementationOnce(
+        exitsWith(first, 1, () => first.stderr.write('[opencove-worker] Error: first\n')),
+      )
+      // The pipe of an ended process can deliver its last output after the exit.
+      .mockImplementationOnce(() => {
+        exitsWith(second, 1)()
+        setTimeout(() => second.stderr.write('[opencove-worker] Error: disk is full\n'), 5)
+        return second
+      })
+
+    const error = await manager.startLocalWorker().catch((caught: unknown) => caught)
+    await vi.waitFor(() => {
+      expect((error as { workerMessage(): string | null }).workerMessage()).toBe(
+        'Error: disk is full',
+      )
+    })
+  }, 10_000)
+
+  it('fails at once when the system refuses to start the process', async () => {
+    const refused = (): MockChild => {
+      const child = createMockChild()
+      setTimeout(() => {
+        child.exitCode = -13
+        child.emit('error', new Error('spawn EACCES'))
+      }, 0)
+      return child
+    }
+    mocks.spawn.mockImplementationOnce(refused).mockImplementationOnce(refused)
+
+    await expect(manager.startLocalWorker()).rejects.toThrow('spawn EACCES')
+  }, 10_000)
+
   it('classifies a missing ready line as a timeout, after exactly the ready limit', async () => {
     useFakeClock()
     mocks.spawn
@@ -271,6 +307,27 @@ describe('local worker manager start attempt diagnostics (#722)', () => {
 
     expect((error as Error).message).toBe('Worker exited before ready (code=1)')
     expect(startLines()[0]).toContain('exited before ready (code=1)')
+  }, 10_000)
+
+  it('names the signal that ended a Worker instead of an exit code it never had', async () => {
+    const killed = (): MockChild => {
+      const child = createMockChild()
+      setTimeout(() => {
+        child.signalCode = 'SIGKILL'
+        child.emit('exit', null, 'SIGKILL')
+      }, 0)
+      return child
+    }
+    mocks.spawn.mockImplementationOnce(killed).mockImplementationOnce(killed)
+
+    const error = await manager.startLocalWorker().catch((caught: unknown) => caught)
+
+    expect(error).toMatchObject({
+      message: 'Worker exited before ready (signal=SIGKILL)',
+      exitCode: null,
+      exitSignal: 'SIGKILL',
+    })
+    expect(startLines()[0]).toContain('exited before ready (signal=SIGKILL)')
   }, 10_000)
 
   it('logs the spawn-to-ready time, not the total, for an unreachable endpoint', async () => {
@@ -329,6 +386,20 @@ describe('local worker manager start attempt diagnostics (#722)', () => {
       `[opencove] local worker start: using the Worker that appeared during recovery (pid ${raced.pid})\n`,
     )
     expect(lines.join('')).not.toContain('retrying')
+  }, 10_000)
+
+  it('refuses a Worker that appeared during recovery when it is too old', async () => {
+    mocks.spawn.mockImplementationOnce(exitsWith(createMockChild(), 1))
+    const raced = { ...readyConnection(createMockChild()), appVersion: '0.5.3' }
+    mocks.resolveInfo.mockImplementation(async () =>
+      mocks.spawn.mock.calls.length > 0 ? raced : null,
+    )
+
+    await expect(manager.startLocalWorker()).rejects.toMatchObject({
+      details: { reason: 'worker_too_old', workerVersion: '0.5.3' },
+    })
+    expect(mocks.spawn).toHaveBeenCalledTimes(1)
+    expect(startLines().join('')).not.toContain('using the Worker')
   }, 10_000)
 
   it('reports an unreachable endpoint with the health check time', async () => {

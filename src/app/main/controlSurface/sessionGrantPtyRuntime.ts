@@ -1,3 +1,4 @@
+import { PrivateSpawnError } from './handlers/terminalSpawnFailureLog'
 import { terminalEnvironment } from '../../../shared/runtime/terminalEnvironment.mjs'
 import { OpenCoveAppError, createAppError } from '../../../shared/errors/appError'
 import {
@@ -123,8 +124,7 @@ export function createSessionGrantPtyRuntime(options: {
           throw error
         }
         // Never propagate a spawn error that might serialize its environment.
-        // eslint-disable-next-line preserve-caught-error -- Private process data must not survive as a cause.
-        throw new Error('Canvas PTY spawn failed.')
+        throw new PrivateSpawnError('Canvas PTY spawn failed.', error)
       }
     },
   }

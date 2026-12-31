@@ -187,8 +187,10 @@ or of its node when it is outside every Space), avoiding existing nodes and Spac
 caller node in another project, or a caller outside OpenCove, starts the search at the canvas
 origin. A session whose node was deleted gets `node.not_found`. This is a best effort, not a
 visibility guarantee; use `--focus`. A size-only `--frame` still places automatically; explicit
-x/y place the node exactly there. Root creation needs the project's default mount and a reachable
-endpoint. Root nodes have `spaceId: null`.
+x/y place the node exactly there. A root agent or terminal starts in the project's default mount
+(the first one), as in the app; its endpoint has to be reachable, and there is no fallback to
+another. A project without mounts uses its own folder, and needs a mount when it has none. Root
+nodes have `spaceId: null`.
 
 ## Control Surface Contracts
 
@@ -342,14 +344,14 @@ state, title, and answers `node.unsupported_operation` with `details: {reason, n
 "todo", expectedState: "done"}`). The sentence names the node by kind and title and what it is now:
 `Note "Draft A" is in another Space now.`, `… is on the root canvas now.`, `Task "Fix login" is todo
 now, not done.`, `Note "Draft A" is titled "Final" now.`, followed by `It was not deleted.` (a row of
-a several-node delete) or `Nothing was changed.` (a move, an update, a one-node delete). A Worker
-that does not advertise `controlSurfaceInputsV2` is sent the write without these fields: the
-selection was checked when it was read. Whether the Worker advertises it is itself read before the
-write: when that read gets no answer, the write is not sent (a Worker that answers without the
-flag, or does not know the read, is the older Worker above). `terminal stop` sends
-`session.stopNode` per terminal, which is bound to the session it read (`sessionId`) and takes these
-fields too: a terminal renamed or moved after the listing is refused (`Nothing was changed.`, a
-failed row) and its process keeps running.
+a several-node delete) or `Nothing was changed.` (a move, an update, a one-node delete).
+
+`terminal stop` sends `session.stopNode` per terminal, which is bound to the session it read
+(`sessionId`) and takes these fields too: a terminal renamed or moved after the listing is refused
+(`Nothing was changed.`, a failed row) and its process keeps running. `session.stopNode` of 0.6.0 and
+0.7.0 does not read them, so a Worker that does not advertise `controlSurfaceInputsV3` is sent the
+stop without them: the selection was checked when it was read. Whether the Worker advertises it is
+itself read before the stop: when that read gets no answer, the stop is not sent.
 
 In the CLI a refused row keeps the Worker's sentence and adds `error.reason` (`node delete`,
 `node update`, `agent stop`); `node move` moves all of its targets or none. A refusal of the whole
@@ -505,7 +507,7 @@ agent (`useAgentNodeLifecycle.reloadAgentNode`), so the Worker cannot restart an
    sync event `agent.reload_requested {requestId, projectId, nodeId}` to every connected window.
 2. A window claims the request with `agent.reload.claim` (class `internal`) only when its mounted
    canvas shows that project and holds the agent node. It never switches the user's project.
-3. The Worker grants each `requestId` once (`AgentReloadRequests`: the request leaves a map exactly
+3. The Worker grants each `requestId` once (`WindowIntentRequests`: the request leaves a map exactly
    once, by the first claim or by expiry after 3 s). Only the granted window runs Reload session;
    a second window, a replayed event or a late claim gets `granted: false`.
 4. `agent.reload` returns `accepted: true` when a window claimed it, else `accepted: false` with
@@ -518,9 +520,13 @@ Results and errors:
 - No window claimed it: `agent.restart_unavailable`, exit 1, "Restarting needs the OpenCove window
   that shows this agent. Ask the user to click Reload session in the agent's header. Nothing was
   changed."
+- The window refused or could not start it: the CLI repeats the sentence the window shows. A folder
+  outside the location the agent would start in is refused before the running session is ended. After
+  such a refusal the window says "The agent was not reloaded" and that its session goes on.
 - No new session before `--timeout` (default 30 s, 1 s to 10 m): `agent.restart_unconfirmed`,
   exit 124, with "Do not repeat agent restart" and `next: ["opencove node get --node <id> --fields
-  sessionId"]`. The CLI never resends the request.
+  sessionId"]`. The CLI never resends the request. The same answer follows when the window does not know
+  whether the agent restarted, because a request of the reload got no answer.
 - Only `agent` nodes (`node.unsupported_operation`, reason `not_agent`). An older Worker without
   `agent.reload` fails with exit 5 before any request.
 - At most 4 restarts per caller, and 32 in total, wait for a window at once; beyond that

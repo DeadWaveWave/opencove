@@ -76,7 +76,6 @@ const TABLE: Array<[string, string, string, string]> = [
   ['selection', 'clear', 'interactions', 'clearNodeSelection'],
   ['selection', 'convertSelectedNote', 'noteToTask', 'convertSelectedNoteToTask'],
   ['tasks', 'closeEditor', 'taskUi', 'closeTaskEditor'],
-  ['tasks', 'generateEditorTitle', 'taskUi', 'generateTaskEditorTitle'],
   ['tasks', 'saveEdits', 'taskUi', 'saveTaskEdits'],
   ['tasks', 'confirmDelete', 'taskUi', 'confirmNodeDelete'],
   ['drops', 'cancelWorktreeMismatch', 'ownership', 'cancelSpaceWorktreeMismatchDropWarning'],

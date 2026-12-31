@@ -1,13 +1,11 @@
-import { createAppError, isAppErrorDescriptor } from '@shared/errors/appError'
-import { terminalSpawnApplicationDescriptor } from '@shared/errors/terminalSpawnErrorReasons'
-import { isSameScopePath } from '@shared/utils/mountPathScope'
-import { resolveBestMount, spellSpaceDirectory } from './spaceMountLaunchContext'
-import { prepareManagedClaudeCreationIntent } from '../../../utils/managedClaudeCreation'
+import { isAppErrorDescriptor } from '@shared/errors/appError'
+import type { LaunchRequest } from '@contexts/space/application'
+import { resolveWindowLaunchLocation } from './spaceMountLaunchContext'
 import {
   ABSENT_MANAGED_CLAUDE_BINDING,
+  type ManagedClaudeLaunchIntent,
   type ManagedClaudeLifecycleReceipt,
 } from '@shared/contracts/managedClaudeLaunch'
-import { isAllocateProjectPlaceholderPath } from '@shared/utils/projectPlaceholderPath'
 import { toFileUri } from '@contexts/filesystem/domain'
 import {
   resolveAgentExecutablePathOverride,
@@ -15,11 +13,7 @@ import {
   type AgentProvider,
   type AgentSettings,
 } from '@contexts/settings/domain/agentSettings'
-import type {
-  LaunchAgentSessionResult,
-  ListMountsResult,
-  TerminalRuntimeKind,
-} from '@shared/contracts/dto'
+import type { LaunchAgentSessionResult, TerminalRuntimeKind } from '@shared/contracts/dto'
 import type { WorkspaceSpaceState } from '../../../types'
 import type { NodeWorkerBinding } from '@shared/types/nodeWorkerBinding'
 import type { CanvasDocumentCommands } from '../../../store/canvasStoreContext'
@@ -65,156 +59,39 @@ export function resolveAgentExecutableOverride(
   return resolveAgentExecutablePathOverride(agentSettings, provider)
 }
 
-async function listWorkspaceMounts(
-  workspaceId: string,
-): Promise<ListMountsResult['mounts'] | null> {
-  const normalizedWorkspaceId = workspaceId.trim()
-  if (normalizedWorkspaceId.length === 0) {
-    return null
-  }
-
-  const controlSurfaceInvoke = (
-    window as unknown as { opencoveApi?: { controlSurface?: { invoke?: unknown } } }
-  ).opencoveApi?.controlSurface?.invoke
-  if (typeof controlSurfaceInvoke !== 'function') {
-    return null
-  }
-
-  const mountResult = await window.opencoveApi.controlSurface.invoke<ListMountsResult>({
-    kind: 'query',
-    id: 'mount.list',
-    payload: { projectId: normalizedWorkspaceId },
-  })
-
-  return mountResult.mounts
-}
-
-function updateSpaceTargetMountId({
-  targetSpace,
-  nextMountId,
-  updateSpaces,
-}: {
-  targetSpace: WorkspaceSpaceState | null
-  nextMountId: string
-  updateSpaces?: CanvasDocumentCommands['updateSpaces']
-}): void {
-  if (!targetSpace || targetSpace.targetMountId === nextMountId || !updateSpaces) {
-    return
-  }
-
-  // The mount query has answered by now: the recipe maps the Spaces the store holds when it runs,
-  // and the flush rides on the write.
-  updateSpaces(
-    spaces => {
-      const stored = spaces.find(space => space.id === targetSpace.id)
-      if (!stored || stored.targetMountId === nextMountId) {
-        return spaces
-      }
-      return spaces.map(space =>
-        space.id === targetSpace.id ? { ...space, targetMountId: nextMountId } : space,
-      )
-    },
-    { flush: true },
-  )
-}
-
+/** The location of an agent session, for every way to start one: new, reload, resume and restart. */
 export async function resolveWorkspaceAgentLaunchBinding({
   workspaceId,
   workspacePath,
-  currentMountId,
-  executionDirectory,
   targetSpace,
+  previousRun = null,
+  ownedBinding = null,
   updateSpaces,
-  mountQueryFailurePolicy = 'ignore',
 }: {
   workspaceId: string
   workspacePath: string
-  currentMountId: string | null
-  executionDirectory: string
   targetSpace: WorkspaceSpaceState | null
+  /** Set for a session that goes on from another one: a reload, a resume, a session beside it. */
+  previousRun?: LaunchRequest['previousRun']
+  /** Where a conversation belongs that the Worker owns: no location of now moves it. */
+  ownedBinding?: NodeWorkerBinding | null
   updateSpaces?: CanvasDocumentCommands['updateSpaces']
-  mountQueryFailurePolicy?: 'ignore' | 'throw'
 }): Promise<WorkspaceAgentLaunchBinding> {
-  let mountId = currentMountId
-  let nextExecutionDirectory = executionDirectory
-  let mounts: ListMountsResult['mounts'] | null = null
-  const isWorkspaceDirectory =
-    executionDirectory.trim().length === 0 || isSameScopePath(executionDirectory, workspacePath)
-  const usesProjectPlaceholder =
-    isAllocateProjectPlaceholderPath(workspacePath, workspaceId) && isWorkspaceDirectory
-
-  try {
-    mounts = await listWorkspaceMounts(workspaceId)
-  } catch (error) {
-    if (mountQueryFailurePolicy === 'throw' || usesProjectPlaceholder) {
-      throw error
-    }
-
-    return {
-      mountId,
-      executionDirectory: nextExecutionDirectory,
-    }
+  if (ownedBinding && previousRun) {
+    return { mountId: ownedBinding.mountId, executionDirectory: previousRun.directory }
   }
-
-  if (!mounts || mounts.length === 0) {
-    if (usesProjectPlaceholder) {
-      throw new Error('No default mount available for this project.')
-    }
-
-    return {
-      mountId,
-      executionDirectory: nextExecutionDirectory,
-    }
-  }
-
-  const currentMount = mounts.find(mount => mount.mountId === mountId) ?? null
-
-  if (currentMount) {
-    // The Main fence compares segments exactly, so the directory goes there as the mount spells it
-    // (#894, #995).
-    const spelledDirectory = spellSpaceDirectory(currentMount, nextExecutionDirectory)
-    // A Worker's folder is never launched from a directory outside its mount (#892).
-    if (
-      currentMount.endpointId !== 'local' &&
-      !usesProjectPlaceholder &&
-      spelledDirectory === null
-    ) {
-      throw createAppError(terminalSpawnApplicationDescriptor('space_outside_worker_mount'))
-    }
-    return {
-      mountId,
-      executionDirectory: usesProjectPlaceholder
-        ? currentMount.rootPath
-        : (spelledDirectory ?? nextExecutionDirectory),
-    }
-  }
-
-  // Allocated project paths identify local metadata, not an execution directory.
-  // Match terminal launch semantics while preserving explicit worktree directories.
-  const resolvedMount = usesProjectPlaceholder
-    ? mounts[0]
-    : resolveBestMount(mounts, nextExecutionDirectory)
-  if (!resolvedMount) {
-    return {
-      mountId,
-      executionDirectory: nextExecutionDirectory,
-    }
-  }
-
-  mountId = resolvedMount.mountId
-  updateSpaceTargetMountId({
-    targetSpace,
-    nextMountId: mountId,
-    updateSpaces,
+  const location = await resolveWindowLaunchLocation({
+    workspaceId,
+    workspacePath,
+    space: targetSpace,
+    previousRun,
+    // The mount query has answered by then: the recipe maps the Spaces the store holds when it
+    // runs, and the flush rides on the write.
+    commitSpaceRepair: updateSpaces ? recipe => updateSpaces(recipe, { flush: true }) : undefined,
   })
-
-  nextExecutionDirectory = isWorkspaceDirectory
-    ? resolvedMount.rootPath
-    : (spellSpaceDirectory(resolvedMount, nextExecutionDirectory) ?? nextExecutionDirectory)
-
   return {
-    mountId,
-    executionDirectory: nextExecutionDirectory,
+    mountId: location.mount?.mountId ?? null,
+    executionDirectory: location.workingDirectory,
   }
 }
 
@@ -256,17 +133,16 @@ export async function launchWorkspaceAgentSession({
   launchGeometry: { terminalGeometry: { cols: number; rows: number } }
   retryResolveMountBinding?: (failedMountId: string) => Promise<WorkspaceAgentLaunchBinding | null>
 }): Promise<WorkspaceAgentSessionLaunchResult> {
-  const intent = await prepareManagedClaudeCreationIntent(
+  const intent: ManagedClaudeLaunchIntent | undefined =
     provider === 'claude-code' && canvasNodeId
       ? mode === 'new'
-        ? { kind: 'launchNew' as const, expected: ABSENT_MANAGED_CLAUDE_BINDING }
+        ? { kind: 'launchNew', expected: ABSENT_MANAGED_CLAUDE_BINDING }
         : {
-            kind: 'resumeConversation' as const,
+            kind: 'resumeConversation',
             resumeSessionId: resumeSessionId!,
             expected: ABSENT_MANAGED_CLAUDE_BINDING,
           }
-      : undefined,
-  )
+      : undefined
   const invokeLaunchInMount = async (
     nextMountId: string,
     nextExecutionDirectory: string,

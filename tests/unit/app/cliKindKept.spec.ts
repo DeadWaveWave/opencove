@@ -31,13 +31,10 @@ const nodes = [
  * `convertedAfterFirstRead`: the node reads as its own kind once, then as this kind (converted
  * between the CLI's check of the set and its write of that node).
  */
-function world(v2 = true, convertedAfterFirstRead: Record<string, string> = {}) {
+function world(convertedAfterFirstRead: Record<string, string> = {}) {
   const reads = new Map<string, number>()
   const f = identityFixture()
   f.values['space.list'] = { projectId: project.id, spaces: [space, review] }
-  if (!v2) {
-    f.values['system.capabilities'] = { features: { nodeLineageV1: true } }
-  }
   f.values['node.move'] = { changed: true, revision: 4, nodes: [], spaces: [], warnings: [] }
   f.values['node.delete'] = { nodeId: 'x', revision: 4 }
   const fallback = f.io.fetch
@@ -179,7 +176,7 @@ describe('--kind beside --node asserts the kind before any write', () => {
   })
 
   it('a set update re-reads each node: one converted since the check is a failed row', async () => {
-    const f = world(true, { 'node-draft01': 'task' })
+    const f = world({ 'node-draft01': 'task' })
     const argv = ['node', 'update', '--node', 'Plan', '--node', 'Draft', '--node', 'node-text001']
     nodes.push(item('node-text001', 'Text', 'note'))
     try {
@@ -256,42 +253,6 @@ describe('delete and move send the named kinds as expectedKinds', () => {
     expect(sent(f, write)).toEqual([
       expect.objectContaining({ ...payload, expectedKinds: ['note'] }),
     ])
-  })
-
-  // A Worker that does not advertise the input gets the same write without it. (Several nodes on
-  // node delete need that Worker generation anyway, so only the one-node delete is here.)
-  it.each([
-    {
-      argv: ['node', 'delete', '--node', 'Plan', '--kind', 'note'],
-      write: 'node.delete',
-      payload: { nodeId: 'node-plan001' },
-    },
-    {
-      argv: [
-        'node',
-        'move',
-        '--node',
-        'Plan',
-        '--node',
-        'Draft',
-        '--kind',
-        'note',
-        '--to',
-        'Review',
-      ],
-      write: 'node.move',
-      payload: { nodeIds: ['node-plan001', 'node-draft01'] },
-    },
-    {
-      argv: ['node', 'move', '--kind', 'note', '--all', '--to', 'Review'],
-      write: 'node.move',
-      payload: { nodeIds: ['node-plan001', 'node-draft01'] },
-    },
-  ])('$argv to a Worker without the input', async ({ argv, write, payload }) => {
-    const f = world(false)
-    expect(await run(argv, f.io)).toBe(0)
-    expect(sent(f, write)).toEqual([expect.objectContaining(payload)])
-    expect(sent(f, write)[0]).not.toHaveProperty('expectedKinds')
   })
 
   it.each([

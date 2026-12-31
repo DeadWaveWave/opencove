@@ -24,16 +24,39 @@ Who may call what: [Agent access](AGENT_ACCESS.md).
 - Ordinary commands read `control-surface.json` and `worker-control-surface.json`,
   ignore invalid or exited PIDs, and fail as ambiguous when several valid records exist.
 
+## Versions that work together
+
+A release works with Workers, apps, browser pages and CLIs of its own minor version and the
+two before it: `0.8.0` works with `0.6.0` and later. A nightly counts as its stable version.
+
+A CLI that finds an older Worker refuses before it does anything: exit 5 with
+`common.protocol_incompatible`, `details.reason: worker_too_old` and both versions
+(`workerVersion`, `ownVersion`, `oldestVersion`). The sessions on that Worker go on; reach
+them with the older CLI, or update the Worker, which restarts it and ends what runs in it.
+The CLI reads the version from the profile's connection file, else it asks once with
+`system.capabilities`. `worker status` and `worker stop` work with a Worker of any version, so
+an old one can always be stopped. How to update: [CLI installation](INSTALLATION.md#12-哪些版本能一起工作).
+
+Every request of the CLI carries its own version, so that a Worker can refuse a client that is
+too old from `0.10.0` on; none does now.
+
 ## Local Worker lifecycle
 
-`worker start` runs in the foreground with the resolved profile and prints a status
-result when it ends. `worker status` lists every known profile; `worker stop` acts inside
+`worker start` runs in the foreground with the resolved profile and prints
+`{"status":"stopped"}` when that Worker has ended. When a Worker already runs for the profile it
+starts none: it prints `{"status":"running","started":false,"reason":"already_running","worker":{…}}`
+with the `pid`, address, `startedBy` and `appVersion` of that Worker, never its token, and exits 0,
+because the state asked for is there. An option that it cannot find in the running Worker makes it
+fail with `worker.already_running` (exit 1): another `--port`, `--token` or `--advertise-hostname`
+than that Worker has, and any `--hostname`, `--web-ui-password`, `--web-ui-password-hash` or
+`--approve-root`, which that Worker does not report.
+`details.notApplied` names those options. `worker status` lists every known profile; `worker stop` acts inside
 the resolved profile only and refuses a managed Worker (`startedBy: "managed"`) without
 `--force`. `worker stop` first asks the Worker to shut down through its control surface,
 on every platform, and falls back to `SIGTERM` (`--force`: `SIGKILL`) only when the
 request cannot be delivered or the Worker does not exit in time. A CLI-started Worker
 that loses a start race waits up to about 3 seconds: if the other Worker publishes its
-connection, the CLI prints it and exits 0; otherwise it starts or refuses (exit 1).
+connection, that Worker already runs, as above; otherwise it starts or refuses (exit 1).
 `worker status` and `worker stop` do not accept `--endpoint`.
 
 `runtime prepare` reads a managed deployment JSON on stdin and returns

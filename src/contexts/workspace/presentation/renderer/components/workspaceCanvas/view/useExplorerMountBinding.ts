@@ -1,6 +1,6 @@
 import React from 'react'
 import type { WorkspaceSpaceState } from '../../../types'
-import { resolveSpaceMountLaunchContext } from '../hooks/spaceMountLaunchContext'
+import { resolveSpaceMountBinding } from '../hooks/spaceMountLaunchContext'
 
 type ResolvedExplorerMountBinding = {
   status: 'ready'
@@ -75,7 +75,7 @@ export function useExplorerMountBinding({
     void (async () => {
       let next: ResolvedExplorerMountBinding
       try {
-        const result = await resolveSpaceMountLaunchContext({
+        const result = await resolveSpaceMountBinding({
           workspaceId,
           workspacePath,
           space: current,
@@ -84,10 +84,10 @@ export function useExplorerMountBinding({
         next = result.mountsListed
           ? {
               status: 'ready',
-              mountId: result.mountId,
+              mountId: result.mount?.mountId ?? null,
               remoteMount: result.mount !== null && result.mount.endpointId !== 'local',
-              forDirectoryPath: result.space?.directoryPath ?? current.directoryPath,
-              forTargetMountId: normalizeMountId(result.space?.targetMountId),
+              forDirectoryPath: result.space.directoryPath,
+              forTargetMountId: normalizeMountId(result.space.targetMountId),
             }
           : {
               status: 'ready',

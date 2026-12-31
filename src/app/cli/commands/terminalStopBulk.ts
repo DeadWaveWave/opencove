@@ -1,7 +1,10 @@
+import { readUnknownOutcome } from '../../../shared/errors/unknownOutcome'
 import type { CommandContext, OptionSpec } from '../core/command'
 import { CliError, usage } from '../core/errors'
+import { commandLine } from '../core/shellWord'
 import {
   BulkProgress,
+  STOP_NOT_CONFIRMED,
   bulkOutput,
   bulkResult,
   kindFilterOptions,
@@ -68,7 +71,8 @@ export function stopFacts(node: TerminalNode): { stopped: true; exitCode: number
 /**
  * Stop one running terminal and read it back once its end is recorded (or after a short
  * settle), so the reported state is the one a following list shows. The Worker refuses the
- * caller's own terminal unless `includingSelf`.
+ * caller's own terminal unless `includingSelf`. A stop that the other Worker did not confirm is a
+ * stop only when the terminal is seen to have ended.
  */
 export async function stopAndSettle(
   ctx: CommandContext,
@@ -76,7 +80,7 @@ export async function stopAndSettle(
   includingSelf: boolean,
   expected: SelectionExpectations = {},
 ): Promise<TerminalNode> {
-  await ctx.invoke(
+  const answer = (await ctx.invoke(
     'session.stopNode',
     {
       nodeId: node.id,
@@ -85,7 +89,8 @@ export async function stopAndSettle(
       ...expected,
     },
     { timeoutMs: 20_000 },
-  )
+  )) as { stopped?: boolean } | null
+  const confirmed = answer?.stopped !== false
   let read = node
   const settleBy = Date.now() + STOP_SETTLE_MS
   while (read.terminal.state === 'running' && Date.now() < settleBy) {
@@ -96,10 +101,29 @@ export async function stopAndSettle(
       read = await readTerminalNode(ctx, node.id)
     } catch {
       // The stop went through; an unreadable end is reported as not observed, never as running.
-      return { ...read, terminal: { ...read.terminal, state: 'unknown', exitCode: null } }
+      read = { ...read, terminal: { ...read.terminal, state: 'unknown', exitCode: null } }
     }
   }
+  if (!confirmed && read.terminal.state !== 'exited') {
+    throw stopNotConfirmed(node, answer)
+  }
   return read
+}
+
+function stopNotConfirmed(node: TerminalNode, answer: unknown): CliError {
+  return new CliError(
+    'terminal.kill_failed',
+    1,
+    `The other Worker did not confirm that it stopped ${node.id}: the terminal may still run.`,
+    'Read the terminal before stopping it again.',
+    {
+      reason: STOP_NOT_CONFIRMED,
+      nodeId: node.id,
+      ...(readUnknownOutcome({ details: answer }) ?? {}),
+    },
+    undefined,
+    [commandLine('opencove', 'terminal', 'get', '--node', node.id)],
+  )
 }
 
 async function callerNode(ctx: CommandContext): Promise<string | null> {
@@ -161,7 +185,9 @@ export async function executeBulkTerminalStop(ctx: CommandContext) {
   const { ids, selection } = await selectTargets(ctx, 'stop', { kind: 'terminal' })
   // What the caller selected with goes with every stop: a terminal renamed, moved to another
   // Space or ended since it was listed is refused by the Worker and reported, never stopped.
-  const expected = await selectionExpectations(ctx, selection, { kind: 'terminal' })
+  const expected = await selectionExpectations(ctx, 'session.stopNode', selection, {
+    kind: 'terminal',
+  })
   const progress = new BulkProgress(notChanged('terminal.stop_not_sent'))
   const read: Array<{ node: TerminalNode } | { failed: BulkRow }> = []
   for (const id of ids) {

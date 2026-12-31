@@ -80,7 +80,7 @@ export async function requestPresentationSnapshotAfterGeometry({
     // A committed geometry is a revision fence, not a permanent size lock. A
     // concurrent appearance/controller commit may supersede it before delivery.
     // The Worker's initial null revision can also be superseded by its first
-    // commit. Keep dimension matching for legacy snapshots without a revision.
+    // commit. Keep dimension matching for snapshots without a revision.
     const hasNewerCanonicalGeometry =
       (hasRevisionFence || expectedRevision === null) &&
       hasSnapshotRevision &&

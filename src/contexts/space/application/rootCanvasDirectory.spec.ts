@@ -1,7 +1,12 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { MountDto } from '../../../shared/contracts/dto'
-import { resolveRootCanvasDirectory, resolveSpaceDirectory } from './rootCanvasDirectory'
+import {
+  loadRootCanvasDirectory,
+  resolveRootCanvasDirectory,
+  resolveSpaceDirectory,
+  resolveUnrecordedWindowDirectory,
+} from './rootCanvasDirectory'
 import { resolveSpaceMountContext } from './resolveSpaceMountContext'
 
 const PLACEHOLDER = '/data/opencove/projects/project-1'
@@ -28,12 +33,11 @@ describe('resolveRootCanvasDirectory', () => {
     { project: 'a local project', path: LOCAL, mounts: [mount(LOCAL)], expected: LOCAL },
     { project: 'a local project not listed yet', path: LOCAL, mounts: null, expected: LOCAL },
     { project: 'a local project without mounts', path: LOCAL, mounts: [], expected: LOCAL },
-    // No launch changes where it starts: a root window of these starts in the project's own path.
     {
       project: 'a local project whose default location is another one',
       path: LOCAL,
       mounts: [mount(REMOTE, 'remote-1'), mount(LOCAL)],
-      expected: LOCAL,
+      expected: REMOTE,
     },
     {
       project: 'a remote-only project',
@@ -48,6 +52,23 @@ describe('resolveRootCanvasDirectory', () => {
     expect(
       resolveRootCanvasDirectory({ projectId: 'project-1', workspacePath: path, mounts }),
     ).toBe(expected)
+  })
+
+  it('asks for the locations of a project with a local folder too', async () => {
+    const listMounts = async () => [mount(REMOTE, 'remote-1'), mount(LOCAL)]
+    expect(
+      await loadRootCanvasDirectory({ projectId: 'project-1', workspacePath: LOCAL, listMounts }),
+    ).toBe(REMOTE)
+  })
+
+  it.each([
+    { path: LOCAL, expected: LOCAL },
+    { path: PLACEHOLDER, expected: REMOTE },
+    { path: ' ', expected: null },
+  ])('says that a window without a recorded directory runs in $expected', ({ path, expected }) => {
+    const project = { projectId: 'project-1', workspacePath: path }
+    const root = resolveRootCanvasDirectory({ ...project, mounts: [mount(REMOTE, 'remote-1')] })
+    expect(resolveUnrecordedWindowDirectory(project, root)).toBe(expected)
   })
 
   it('is where a launch on the root canvas of a remote-only project starts', () => {

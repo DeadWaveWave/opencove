@@ -161,9 +161,10 @@ describeWithElectronNativeModules('UI Claude relaunch during normal persistence'
         async ({ state, baseRevision }: { state: unknown; baseRevision?: number | null }) =>
           fixture.store.writeAppState(state, { baseRevision: baseRevision ?? undefined }),
       )
+      const invoke = vi.fn(fixture.invoke)
       window.opencoveApi = {
         meta: { isTest: true },
-        controlSurface: { invoke: fixture.invoke },
+        controlSurface: { invoke },
         agent: { launch: fixture.launch },
         pty: { kill: vi.fn(async () => {}) },
         persistence: {
@@ -316,7 +317,7 @@ describeWithElectronNativeModules('UI Claude relaunch during normal persistence'
         const target = mode === 'resume' ? 'initial-conversation' : 'new-conversation'
         const current = hook.result.current.nodesRef.current[0].data
         if (directoryMode === 'workspace') {
-          // Changed-directory unowned launches retain the established legacy boundary.
+          // An unowned launch in another directory gets no binding.
           expect(binding).toBeNull()
         } else {
           expect(binding).toMatchObject({
@@ -325,13 +326,27 @@ describeWithElectronNativeModules('UI Claude relaunch during normal persistence'
           expect(current.sessionId).toBe(binding!.runtimeSessionId)
         }
         expect(fixture.alive.has(current.sessionId)).toBe(true)
-        if (action === 'task-reuse') {
+        if (action === 'task-reuse' && directoryMode) {
+          // The Space of the task is in no location, so neither is what starts in it.
           expect(fixture.launch).toHaveBeenCalledWith(
             expect.objectContaining({
               cwd: directoryMode === 'workspace' ? '/moved-task' : '/repo/project',
               prompt: 'Next requirement',
             }),
           )
+        } else if (action === 'task-reuse') {
+          // The agent records no location: the one that holds its folder is found by the folder.
+          expect(invoke).toHaveBeenCalledWith(
+            expect.objectContaining({
+              id: 'session.launchAgentInMount',
+              payload: expect.objectContaining({
+                mountId: 'mount',
+                cwdUri: 'file:///repo/project',
+                prompt: 'Next requirement',
+              }),
+            }),
+          )
+          expect(fixture.launch).not.toHaveBeenCalled()
         }
         expect(hook.result.current.nodesRef.current[0].data).toMatchObject({
           lastError: null,

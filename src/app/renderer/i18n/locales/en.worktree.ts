@@ -48,7 +48,6 @@ export const enWorktree = {
     archiveTasks_other: '{{count}} tasks',
     archiveNotes_one: '{{count}} note',
     archiveNotes_other: '{{count}} notes',
-    aiSuggestionFailed: 'AI suggestion failed: {{message}}',
     refreshFailed: 'Failed to load worktree info: {{message}}',
     initialCommitRequired:
       'This repository has no commits yet. Create an initial commit (e.g. git commit --allow-empty -m "Initial commit") and try again.',

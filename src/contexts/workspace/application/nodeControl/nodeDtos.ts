@@ -7,7 +7,10 @@ import type {
   NodeTaskPriority,
   NodeTaskStatus,
 } from '../../../../shared/contracts/dto'
-import { isManagedCanvasNodeKind } from '../../../../shared/contracts/dto/nodeControl'
+import {
+  isManagedCanvasNodeKind,
+  type UnlistedNodeDto,
+} from '../../../../shared/contracts/dto/nodeControl'
 import { resolveTerminalRun } from '../../../terminal/domain'
 import { toTaskAgentSessions } from './nodeTaskSessions'
 import {
@@ -28,6 +31,17 @@ export function isManagedNodeKind(value: unknown): value is ManagedCanvasNodeKin
 
 export function isReadableNodeKind(value: unknown): value is ReadableCanvasNodeKind {
   return isManagedNodeKind(value) || ['plugin', 'image', 'role'].includes(String(value))
+}
+
+/** What a list says about the windows it leaves out because no reader here knows their kind. */
+export function unlistedNodes(
+  nodes: NodeControlNode[],
+  spaceIdOf: (nodeId: string) => string | null,
+): { unlistedNodes?: UnlistedNodeDto[] } {
+  const unknown = nodes
+    .filter(node => !isReadableNodeKind(node.kind))
+    .map(({ id, kind, title }) => ({ id, kind, title, spaceId: spaceIdOf(id) }))
+  return unknown.length ? { unlistedNodes: unknown } : {}
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -272,6 +286,7 @@ function toNodeData(node: NodeControlNode): CanvasNodeDetailDataDto {
         : null,
     executionDirectory: normalizeOptionalString(node.executionDirectory),
     expectedDirectory: normalizeOptionalString(node.expectedDirectory),
+    endpointId: node.workerBinding?.endpointId ?? null,
   }
 }
 

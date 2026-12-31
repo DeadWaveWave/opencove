@@ -4,7 +4,6 @@ import { ReactFlowProvider } from '@xyflow/react'
 import { CanvasStoreTestProvider } from '../../support/canvasStoreTestHarness'
 import { afterEach, describe, expect, it } from 'vitest'
 import { useAppStore } from '../../../src/app/renderer/shell/store/useAppStore'
-import { updateWorkspacesWithTerminalGeometry } from '../../../src/app/renderer/shell/hooks/updateWorkspacesWithTerminalGeometry'
 import { useWorkspaceCanvasNodesStore } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useNodesStore'
 import type { WorkspaceState } from '../../../src/contexts/workspace/presentation/renderer/types'
 import { pixelNode } from './workspacePixelLayer.fixtures'
@@ -62,18 +61,15 @@ describe('workspace document commands: lost update between runtime geometry and 
     const view = renderCanvasNodesStore()
 
     act(() => {
-      // Runtime observation (PTY geometry) lands in the app store, as onGeometry does.
+      // The geometry that the Worker recorded lands in the app store, as a sync pull brings it.
       useAppStore.setState(state => ({
-        workspaces: (previous => {
-          const result = updateWorkspacesWithTerminalGeometry({
-            workspaces: previous,
-            sessionId: 'session-1',
-            cols: 120,
-            rows: 40,
-          })
-          expect(result.didChange).toBe(true)
-          return result.nextWorkspaces
-        })(state.workspaces),
+        workspaces: state.workspaces.map(item => ({
+          ...item,
+          nodes: item.nodes.map(existing => ({
+            ...existing,
+            data: { ...existing.data, terminalGeometry: { cols: 120, rows: 40 } },
+          })),
+        })),
       }))
       // Same act, no re-render yet: the user renames the terminal through the canvas node store.
       view.result.current.renameTerminalTitle('terminal-1', 'Renamed')

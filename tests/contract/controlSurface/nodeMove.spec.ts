@@ -15,7 +15,11 @@ import {
   createMinimalState,
 } from './controlSurfaceHttpServer.sessionStreaming.testUtils'
 
-async function setup(topology: Partial<WorkerTopologyStore> = {}) {
+async function setup(
+  topology: Partial<WorkerTopologyStore> = {
+    listMounts: async ({ projectId }) => ({ projectId, mounts: [] }),
+  },
+) {
   const store = createInMemoryPersistenceStore(),
     surface = createControlSurface()
   const initial = createMinimalState('/repo', 'project', 'space') as NodeControlAppState

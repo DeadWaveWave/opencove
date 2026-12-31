@@ -12,7 +12,8 @@ import { CANVAS_IMAGE_MIME_TYPES, MAX_CANVAS_IMAGE_BYTES } from '@shared/contrac
 import type { ImageNodeData, Point, TerminalNodeData } from '../../../types'
 import { resolveDefaultImageWindowSize } from '../constants'
 import type { NodeCreationPlacementOptions } from '../types'
-import { resolveNodePlacementAnchorFromViewportCenter, toErrorMessage } from '../helpers'
+import { toFailureMessage } from '@app/renderer/shell/utils/format'
+import { resolveNodePlacementAnchorFromViewportCenter } from '../helpers'
 import {
   assignNodeToSpaceAndExpand,
   findContainingSpaceByAnchor,
@@ -157,7 +158,9 @@ export function useWorkspaceCanvasImageImport({
             bytes = new Uint8Array(await file.arrayBuffer())
           } catch (error) {
             onShowMessage?.(
-              t('messages.canvasImageImportFailed', { message: toErrorMessage(error) }),
+              toFailureMessage(error, message =>
+                t('messages.canvasImageImportFailed', { message }),
+              ),
               'error',
             )
             return null
@@ -171,7 +174,9 @@ export function useWorkspaceCanvasImageImport({
             await writeCanvasImage({ assetId, bytes, mimeType, fileName })
           } catch (error) {
             onShowMessage?.(
-              t('messages.canvasImageImportFailed', { message: toErrorMessage(error) }),
+              toFailureMessage(error, message =>
+                t('messages.canvasImageImportFailed', { message }),
+              ),
               'error',
             )
             return null

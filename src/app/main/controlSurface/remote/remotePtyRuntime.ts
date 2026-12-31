@@ -1,3 +1,4 @@
+import { ptyStreamClient } from '../../../../shared/contracts/controlSurface/clientVersion'
 import WebSocket from 'ws'
 import type {
   ListTerminalProfilesResult,
@@ -150,7 +151,6 @@ export function createRemotePtyRuntime(options: {
     handshake: {
       onHelloAck: capabilities => {
         agentReexecCoordinator.noteCapability(capabilities.agentReexec)
-        geometryCoordinator.noteAckCapability(capabilities.geometryCommitAck)
         if (socketHandshakeResolve) {
           socketHandshakeResolve()
           socketHandshakeResolve = null
@@ -171,20 +171,8 @@ export function createRemotePtyRuntime(options: {
     onAgentReexecResult: result => {
       agentReexecCoordinator.handleResult(result)
     },
-    onGeometry: event => {
-      const attached = sessionCoordinator.attachedSessions.get(event.sessionId)
-      geometryCoordinator.handleGeometry(
-        event,
-        attached && attached.authorityEpoch !== null
-          ? { role: attached.role, epoch: attached.authorityEpoch }
-          : null,
-      )
-    },
     onAuthorityChanged: (sessionId, authority) => {
       sessionCoordinator.onAuthorityChanged(sessionId, authority)
-    },
-    onSessionError: (sessionId, code, message) => {
-      geometryCoordinator.handleSessionError(sessionId, code, message)
     },
   })
 
@@ -207,7 +195,7 @@ export function createRemotePtyRuntime(options: {
   }
 
   const connectSocket = async (attempt: PtyStreamSocketAttempt): Promise<void> => {
-    const endpoint = await options.endpointResolver()
+    const endpoint = await options.endpointResolver({ timeoutMs: connectTimeoutMs })
     socketAttempts.assertCurrent(attempt)
     if (!endpoint) {
       throw createAppError('worker.unavailable')
@@ -275,10 +263,7 @@ export function createRemotePtyRuntime(options: {
       JSON.stringify({
         type: 'hello',
         protocolVersion: PTY_STREAM_PROTOCOL_VERSION,
-        client: {
-          kind: 'desktop',
-          version: null,
-        },
+        client: ptyStreamClient('desktop'),
       }),
     )
 
@@ -467,8 +452,6 @@ export function createRemotePtyRuntime(options: {
       await readRemotePtyPresentationSnapshot({
         endpointResolver: options.endpointResolver,
         sessionId,
-        noteGeometryRevision: revision =>
-          geometryCoordinator.notePresentationRevision(sessionId, revision),
       }),
     debugCrashHost: async () => {
       await invokeRemoteControlSurfaceValue<void>({
@@ -500,7 +483,6 @@ export function createRemotePtyRuntime(options: {
       agentMetadataWatcher.dispose()
       agentStateReplay.dispose()
       sessionCoordinator.clear()
-      geometryCoordinator.clear()
     },
   }
 

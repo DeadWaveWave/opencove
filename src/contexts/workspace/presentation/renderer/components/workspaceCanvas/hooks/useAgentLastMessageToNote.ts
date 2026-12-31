@@ -1,5 +1,6 @@
 import { useCallback } from 'react'
 import { useTranslation } from '@app/renderer/i18n'
+import { toFailureMessage } from '@app/renderer/shell/utils/format'
 import { useReadCanvasDocument } from '../../../store/canvasStoreContext'
 import { resolveAgentTreatedActionContext } from '../../../utils/terminalAgentOverlay'
 import type { ShowWorkspaceCanvasMessage } from '../types'
@@ -83,9 +84,12 @@ export function useWorkspaceCanvasAgentLastMessageCopy({
         await window.opencoveApi.clipboard.writeText(message)
         onShowMessage?.(t('messages.agentLastMessageCopied'))
       } catch (error) {
-        const detail =
-          error instanceof Error && error.message ? error.message : t('common.unknownError')
-        onShowMessage?.(t('messages.agentLastMessageCopyFailed', { message: detail }), 'error')
+        onShowMessage?.(
+          toFailureMessage(error, detail =>
+            t('messages.agentLastMessageCopyFailed', { message: detail }),
+          ),
+          'error',
+        )
       }
     },
     [onShowMessage, readDocument, t],

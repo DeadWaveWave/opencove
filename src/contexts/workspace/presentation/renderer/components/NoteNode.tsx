@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import type { JSX } from 'react'
 import { useTranslation } from '@app/renderer/i18n'
-import { toErrorMessage } from '@app/renderer/shell/utils/format'
+import { toFailureMessage } from '@app/renderer/shell/utils/format'
 import type { NodeFrame, Point } from '../types'
 import type { LabelColor, NodeLabelColorOverride } from '@shared/types/labelColor'
 import { NodeResizeHandles } from './shared/NodeResizeHandles'
@@ -116,7 +116,7 @@ export function NoteNode({
       onShowMessage?.(t(messageKey, { fileName: result.fileName }))
     } catch (error) {
       onShowMessage?.(
-        t('messages.noteMarkdownDownloadFailed', { message: toErrorMessage(error) }),
+        toFailureMessage(error, message => t('messages.noteMarkdownDownloadFailed', { message })),
         'error',
       )
     } finally {

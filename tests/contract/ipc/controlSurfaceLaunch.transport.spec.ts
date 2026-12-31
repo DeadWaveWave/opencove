@@ -37,15 +37,6 @@ it.each([
     vi.fn(async (_url, init) => {
       const request = JSON.parse(init.body)
       requests.push(request.id)
-      if (request.id === 'system.capabilities') {
-        return new Response(
-          JSON.stringify({
-            __opencoveControlEnvelope: true,
-            ok: true,
-            value: { features: { managedClaudeResumeBindingDeliveryV1: true } },
-          }),
-        )
-      }
       executed += 1
       return new Response(
         corruption === 'invalid JSON'
@@ -107,7 +98,7 @@ it.each([
         : { name: 'RendererTransportError' },
     )
     expect(persistenceWriteFailure(error).outcome).toBe('unknown')
-    expect(requests).toEqual(['system.capabilities', 'session.launchAgentInMount'])
+    expect(requests).toEqual(['session.launchAgentInMount'])
     expect(executed).toBe(1)
     expect(repair).not.toHaveBeenCalled()
     expect(JSON.stringify(error)).not.toContain('PRIVATE_TOKEN')

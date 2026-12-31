@@ -79,11 +79,18 @@ Renderer 按节点请求恢复，最多同时发出四个请求，并立即应�
 超时不能丢弃其他节点的结果。Worker 对同一 workspace/node 的并发准备请求共享正在执行
 的操作，避免重复 spawn。界面卸载后停止提交结果和启动排队请求。
 
+准备期间窗口还没有 session，关闭窗口或重新启动它都无法结束正在准备的 session。没有窗口接收的
+结果由请求它的 renderer 结束（`placePreparedNode`，首次恢复与 Retry 共用）。恢复前就在运行的
+session 只在窗口已不存在时由它结束。准备期间关闭窗口或重载 Agent 时，窗口保留的旧 session
+（`resolvedRuntimeSessionId`）同时被结束，因为恢复的结果可能永远不来；Worker 已不认识它
+（`session.not_found`）时重载继续启动。
+
 占位节点的空 `sessionId` 只表示尚未验证、不能输入。Renderer 用临时
 `runtimeSessionBinding` 的 `preparing` 阶段保留上次 durable binding，持久化和同步不能把
 等待验证解释为解绑。Worker preparation 结果进入 `publishing` 阶段：绑定及其 runtime
 projection 在对应共享快照确认前保持一致，旧快照不能覆盖它。同步刷新串行执行；本地写入
 成功也触发一次确认读取，确认后才允许后续共享 runtime 切换。传输失败仍保留 preparing 绑定。
+只有一个例外：别的客户端已为节点启动会话时，没有会话的窗口改为显示该会话，不把保留的旧绑定写回。
 迟到结果不能覆盖用户已经切换到的新 runtime。
 
 Renderer 不拥有恢复判定。它消费 worker result，展示 placeholder/recovering UI，并在 session attach 后渲染 worker-owned output。
@@ -105,18 +112,32 @@ Renderer 不拥有恢复判定。它消费 worker result，展示 placeholder/re
 10. 基础启动准入成功后，普通 terminal/agent spawn 不得依赖旧节点恢复完成。扫描失败后的
     恢复例外仅属于当前 workspace 的有效 scope；shutdown 和迟到结果不得重新开放准入。
 11. Node-owned Worker binding 优先于 Space mount 推导；只有旧数据缺少 binding 时才允许使用
-    Space fallback。无法解析 remote binding 时必须 fail closed 为 `fallback_terminal` +
-    `remote_worker_unavailable`，不得把 remote cwd 交给 Home Worker。
+    Space fallback。不在任何 Space、又没有 binding 的节点，若 Project 没有本地文件夹，由
+    `resolveLaunchLocation` 从 Project 的位置推导；没有位置包含其目录时报告
+    `directory_outside_worker_mount`，不启动，也不写 binding。在这种窗口上重载会因同一原因被拒绝，窗口只显示一次
+    原因（作为 Agent 的错误）；因别的原因被拒绝时，两个原因都显示。无法解析 remote binding 时必须
+    fail closed 为 `fallback_terminal` + `remote_worker_unavailable`，不得把 remote cwd 交给
+    Home Worker。该 Worker 太旧而被拒绝时同样不启动、保留 binding 和恢复目标，但窗口显示的是拒绝的
+    原因（`refusal`、`lastError`），不是“当前不可用”。
+    该 Worker 收到启动请求却没有回答时（错误带 `details.outcome: "unknown"`），会话可能已经在运行：报告
+    `session_unconfirmed`，不启动 fallback terminal，也不自动再次启动。Home Worker 在内存里记住这个
+    节点：其他窗口或重载的窗口再次调用 `session.prepareOrRevive` 时得到同一结果，直到用户按 Retry
+    （有对话或 prompt 的 Agent 由窗口执行重载，其余以 `startAgain` 重新准备）或节点已有别的会话。别的客户端
+    启动了会话后，仍显示恢复问题的窗口改为显示该会话。Home Worker 重启后不再记得，会重新启动该节点；窗口
+    自己发出的启动（重载会话）没有回答时，Home 也不记得，窗口重载后会再次启动该节点。
+    Home 也记住自己为节点启动的会话：客户端把它写入文档之前（页面重载，或 Home 的回答丢失），再次准备该
+    节点得到同一个仍在运行的会话，不启动第二个。恢复没有得到 Home 回答的窗口按 Retry 时同样重新准备。
+    文档里没有会话时，两种记忆都只对仍在同一对话（provider、prompt、resume id）的窗口有效：换过对话的窗口
+    重新启动，不得到更早的会话或结果。
 12. Web listener/auth generation 不是 terminal restart source；Web access apply、rollback、drain 或
     revocation 都不得运行 Worker terminal shutdown/recovery sequence。
 13. Agent 的退出事实（`status` 为 `exited`/`failed`、`exitCode`、`endedAt`）只由观察到该 PTY 退出的
     Worker 写入，且只写当时仍持有该 session 的节点；节点持有该 session 期间，renderer 的保存不得
-    替换这些字段。旧 Worker 不声明 `features.agentExitObservationV1` 时由 renderer 兼容写入。
+    替换这些字段，也不自己写入。
 14. 存活 session 的 `terminalGeometry` 只由提交该几何的 Worker（`PtyStreamHub`）根据观察写入共享文档：按
     session 取最新值，经 400 ms trailing（首个脏项起最长 1 s）合并为一次 CAS 写；写失败或冲突耗尽的条目
     在同一 timer 上重试（连续最多 5 次，之后等下一次已提交 state 的 `reconcile`）；优雅关闭时在 store
-    关闭前 flush（包括保留和失败的条目）。Renderer 不根据观察写入，也不改 store；旧 Worker 不声明
-    `features.terminalGeometryObservationV1` 时由 renderer 兼容写入。Renderer 只把 `terminalGeometry` 作为它
+    关闭前 flush（包括保留和失败的条目）。Renderer 不根据观察写入，也不改 store。Renderer 只把 `terminalGeometry` 作为它
     自己启动的 session 的启动输入写入，且只在这些路径上：创建、launch、relaunch、resume
     （`useAgentNodeLifecycle`、`useRoleActions.run`、`useTaskActions.agentSession.{run,resume}`），
     prepare/publish 投影（`runtimeSessionBinding.ts`，在共享 state 确认绑定前保留启动方的投影），以及
@@ -136,8 +157,8 @@ Renderer 不拥有恢复判定。它消费 worker result，展示 placeholder/re
     Worker 在 recovery 可用时声明 `features.terminalScrollbackCheckpointV1`；此时 renderer（Desktop 窗口和
     Web tab）对绑定了 session 的 plain terminal 不再调用 `writeNodeScrollback`（挂载、hydration、resize、
     unmount、非活动 workspace 路径均如此），renderer 的滚动 buffer 只是本地占位缓存。无 live session 的
-    节点（冷节点、空白 `sessionId`、旧数据迁移）以及旧 Worker 或 recovery 被禁用/降级的 Worker，仍由
-    renderer 兼容上传（`terminal-scrollback-renderer-writer`，需要只有 capability gate 能签发的 permit；
+    节点（冷节点、空白 `sessionId`、旧数据迁移）以及 terminal recovery 被关闭或启动失败的 Worker，仍由
+    renderer 上传（`terminalScrollbackUpload.ts`，需要只有 capability gate 能签发的 permit；
     Worker 连接丢失或恢复时丢弃缓存的 capability，因为错误的 `true` 会丢数据）。关闭节点时的清空写入保留。
     已接受的窗口：reconcile 是异步的，`node.create` 返回后到记录落盘前的几毫秒内 Worker 崩溃会丢这个刚创建的
     终端；关闭期间 `freeze()` 之后到达的提交不再 reconcile，与上述崩溃窗口同类，同样已接受；`sync.writeState` 仍等待其 reconcile 完成后返回。Agent 节点不在此列：恢复存储不得制造 provider 对话历史。
@@ -172,7 +193,7 @@ Renderer 不拥有恢复判定。它消费 worker result，展示 placeholder/re
 | terminal recovery generation/binding | durable fact | Worker terminal recovery owner | reconcile on every committed state (any writer); restore `align` | `terminal_recovery_records` |
 | terminal presentation checkpoint/raw tail | durable fact | Worker terminal recovery owner | PTY output checkpoint + shutdown flush | `terminal_recovery_records` |
 | legacy terminal scrollback mirror | compatibility projection | Worker terminal recovery repository | atomic checkpoint mirror | `node_scrollback` |
-| renderer terminal scrollback upload (compat; no live session) | durable fact (compat) | renderer | `publishTerminalScrollback`: blank `sessionId`, or a Worker without `terminalScrollbackCheckpointV1` | `node_scrollback` |
+| renderer terminal scrollback upload (no live session, or no terminal recovery) | durable fact | renderer | `publishTerminalScrollback`: blank `sessionId`, or a Worker without `terminalScrollbackCheckpointV1` | `node_scrollback` |
 | terminal presentation snapshot | runtime state | Worker stream hub | PTY output reduction | Worker runtime |
 | PTY alive/exited | runtime observation | Worker runtime | PTY callbacks | none |
 | provider availability | runtime observation | agent executable resolver | host diagnostics query/probe | recompute |
@@ -189,9 +210,14 @@ Prepare/revive:
 
 - Reads durable metadata.
 - Resolves a node-owned Worker binding before consulting its owning Space. Binding-absent legacy
-  nodes retain the Space-derived compatibility path.
+  nodes retain the Space-derived compatibility path; outside every Space, in a project without a
+  local folder, the locations of the project decide (`resolveLaunchLocation`).
 - An unresolved remote endpoint/mount reports `fallback_terminal` with
-  `remote_worker_unavailable`; recovery does not create a local PTY.
+  `remote_worker_unavailable`; recovery does not create a local PTY. A Worker that is refused because it
+  is too old gives its `refusal` instead of that issue.
+- A start that another Worker did not answer reports `session_unconfirmed` with the unknown outcome in
+  `refusal`. No fallback terminal starts, and only a person starts the node again, until Home
+  restarts: Home keeps this in memory (invariant 11).
 - Attempts worker-owned runtime restore.
 - Reports structured failure without mutating durable truth unless the owning usecase explicitly records status.
 
@@ -358,7 +384,7 @@ conversation history.
 - `tests/contract/controlSurface/remoteSessionEndGatedLink.spec.ts`: the same end between two real Workers, with the attach held on the link until the exit has arrived.
 - `tests/contract/platform/terminalRecovery.multiEpoch.native.spec.ts`
 - `tests/unit/terminalRecovery/`: `terminalRecoveryCommitObserver.spec.ts`, `controlSurfaceTerminalRecoveryRuntime.restoreOwners.spec.ts`
-- `tests/integration/recovery/terminalScrollbackRendererWrites.spec.tsx`, `tests/unit/app/terminalScrollbackRendererWriter.guard.spec.ts`
+- `tests/integration/recovery/terminalScrollbackRendererWrites.spec.tsx`, `tests/unit/app/terminalScrollbackUpload.guard.spec.ts`
 - Terminal presentation contract and multi-client control surface tests.
 
 The SQLite recovery contracts load `better-sqlite3` with Electron's native ABI. Run
@@ -367,7 +393,7 @@ runs the native gate separately.
 
 ## Local Worker persistence ownership
 
-- 每个 userData 只有一个 Desktop main（Electron single-instance lock）；第二个进程在 `whenReady` 工作开始前以 0 退出，并通知第一个进程聚焦窗口。
+- 每个 userData 只有一个 Desktop main（Electron single-instance lock）；第二个进程在 `whenReady` 工作开始前以 0 退出，并通知第一个进程聚焦窗口。启动尚未完成时，这个通知不打开窗口。profile 目录无法写入锁时没有第一个进程，这是启动失败，不是第二个实例。
 - I1：一个 userData 最多只有一个进程持有该 profile 持久文件（`opencove.db`、`home-worker.json`）的写入权，即 `opencove-worker-owner.lock.db` SQLite EXCLUSIVE 锁的持有者。Worker 在任何读取或写入前获取并持有到退出；Main 只在修复过期文件或无 Worker 时离线修改 `home-worker.json` 时、经同一进程内闸门短暂获取，busy 时路由到活跃 Worker 或返回 `worker.unavailable`，从不等待。进程死亡由内核释放锁。旧版本 Desktop 仅凭旧的目录 lease 做离线写入时，不与新版本 Worker 的启动串行化（升级时应先停止旧版）。
 - I2：只有 owner 释放自己的锁。永久锁数据库不得删除；`opencove-worker.lock`
   仅是 discovery/upgrade metadata，包含 PID 和每次启动的 `instanceId`。
@@ -379,7 +405,18 @@ runs the native gate separately.
   使用 IPC 请求；Worker 尚未 ready 或 IPC 已关闭时立即终止（无可 drain 的内容）。`opencove worker stop`
   在三个平台都先发送 owner-only 的 `worker.shutdown`（见 CONTROL_SURFACE.md），信号只是请求无法送达或超时后的回退。
 - I5：启动竞争中，持锁的赢家可能尚未发布连接文件。CLI 启动的输家最多等待约 3 秒，轮询赢家连接或锁释放
-  （打印连接并退出 0，或取得锁并启动），超时、连接不可达或不可复用才拒绝（退出 1）。Desktop 与 managed 启动者仍立即拒绝。
+  （打印连接并退出 0，或取得锁并启动），超时、连接不可达或不可复用才拒绝（退出 1）。`startLocalWorker` 与 managed 启动者仍立即拒绝；Desktop 启动时，若 owner
+  不可用（上一个 Desktop 被强制结束或被另一个版本替换后 Worker 仍在退出、owner 刚启动，或它忙到没有及时回答一次健康检查），
+  最多重试 10 秒再算失败，无论它是否已发布连接。
+- I6：Desktop 从第一条语句到第一个窗口之间的失败只有一个出口：`src/app/main/startup/desktopStartup.ts`。
+  本机 Worker 没有启动就是启动失败，不打开窗口。它在 `logs/runtime-diagnostics.log` 写一行 `startup-failed`
+  （错误类型、错误码、Worker 退出码或信号，没有错误消息，因为消息可能含用户内容），再显示原生对话框：原因、日志位置、
+  “重试 / 打开日志文件夹 / 退出”。对话框用系统语言，因为用户的语言设置在文档里，没有 Worker 就读不到。
+  “重试”和“退出”（退出码 1）都先等本进程启动的 Worker 结束；“重试”的新进程在旧进程退出后才启动
+  （`src/app/main/startup/relaunchAfterExit.ts`，`workerClient.relaunch` 也用它；AppImage 必须重启它的文件，不能重启挂载里的程序），因此不会遇到仍被占用的 single-instance lock 或无主的 Worker。`NODE_ENV=test` 时没有对话框：
+  stderr 加退出码 1。只有第一个失败打开对话框，之后的失败只写日志。启动未完成时用户退出不是失败：交给退出流程，日志只有一行 info 级的 `startup-ended-by-quit`。启动开始后，启动链之外的
+  回调里未捕获的异常不算启动失败，仍由 Electron 自己的错误框显示。对话框打开时
+  再次启动应用会把它重新显示在最前（macOS 的对话框同步阻塞主进程，由系统激活应用）。
 
 | State | Class | Owner | Write entry | Restart source |
 | --- | --- | --- | --- | --- |
@@ -414,9 +451,8 @@ An agent node's persisted lifecycle has one meaning per value and one writer per
 - **Exit truth (invariant 13).** `status` `exited`/`failed`, `exitCode` and `endedAt` are written only
   by the Worker that observed the PTY exit (the agent-exit recorder on the multi-endpoint PTY
   runtime), only for the node that still holds that session (CAS on `sessionId`), once, with the
-  Worker's clock. A renderer never replaces them while its node holds that session. The renderer
-  writes them only for a Worker that does not advertise `features.agentExitObservationV1`
-  (`@compat agent-exit-renderer-writer`). Exits caused by Worker shutdown are not recorded.
+  Worker's clock. A renderer never writes them, and never replaces them while its node holds that
+  session. Exits caused by Worker shutdown are not recorded.
 - **Close is the only stop.** Recovery resumes an agent iff its node exists, its binding is verified
   and its conversation was not abandoned. An exit, a kill or `session.stopNode` never changes that:
   an exited agent left on the canvas is resumed at the next start. Closing the window ends it, and
@@ -460,29 +496,31 @@ app revision。预存 settlement、row-only 写入和 `alreadyApplied` 只提供
 unknown outcome 保留 runtime 与 reconciliation obligation，未到 clean transaction boundary 时
 不能确认成功、重启或补偿。Worker 重启不重建旧 token。
 
-新 adoption 默认启用；仅 `OPENCOVE_MANAGED_CLAUDE_BINDINGS=0` 冻结更新。
+未拥有的 Claude 节点在下一次实际启动时接管，没有关闭它的开关。
 首次接管在 activation 事务中比较原 unowned tuple、runtime 及执行上下文；
-并发 legacy publication 改变目标时取消 stale candidate，重新读取后再尝试。UI 状态、结束信息与布局不冲突。
+并发 publication 改变目标时取消 stale candidate，重新读取后再尝试。UI 状态、结束信息与布局不冲突。
 冷恢复另在同一事务检查并发 `stopped`；显式 relaunch 可恢复 stopped 节点，不套用该冷恢复限制。
-最终 route 使用本地 mount fallback 的未拥有节点保持 legacy；owned 节点仍拒绝 route 变化。
+最终 route 使用本地 mount fallback 的未拥有节点不接管（`unmanaged`）；owned 节点仍拒绝 route 变化。
 
 
 `node.managedClaudeBinding` 在 node 尚未持久化时也返回 definitive ledger observation，
 明确区分 absence、row-only ownership 和 retirement；`node.get` 的 not-found 不代表 unowned。
 已由 ready store 确认 owned 的启动在 reserve 时登记等待，identity read 尚未完成也不能重连旧 runtime。
 Unowned 启动先保留 candidate attempt，确认 local managed execution 后才启用等待、token fence 和
-managed error 语义；跨目录 unowned switch 沿用 legacy 路径且不 adoption，owned replacement 仍拒绝目录变更。
-Remote execution 保留 legacy guards/retry，已有 owned row 仍拒绝 remote replacement。
-旧 Worker 不支持 ownership query 时，只有 runtime registry 明确缺少该 operation 才沿用 legacy；
-operation 已注册但读取失败时仍拒绝操作，不能把 persistence failure 当作无主。
+managed error 语义；跨目录 unowned switch 不 adoption，owned replacement 仍拒绝目录变更。
+Remote execution 不接管，已有 owned row 仍拒绝 remote replacement。
+不接管的启动（`unmanaged`：其他 provider、remote、跨目录或没有 intent）执行期间，曾有 binding 的
+节点被删除时以 `nodeGone` 拒绝，被另一次启动接管时以 `conflict` 拒绝。从未有 binding 的节点没有
+retirement 记录，不会被拒绝：窗口在启动期间关闭时，由请求启动的 renderer 结束返回的 session。
+Ownership 读取失败时拒绝操作，不能把 persistence failure 当作无主。
 Owned fallback shell 的 node runtime 与 null ledger runtime 不同；确认新 managed runtime activation
 后，owner 才对捕获的旧 shell ID 执行 reference-checked cleanup，unknown outcome 不触发此清理。
 即时完成、后台 timer 与下一请求触发的 reconciliation 共用一次 finalization，始终使用原 attempt 的清理上下文。
 无论 activation 被确认、删除或替换，finalization 都结算 candidate 与被替换的 node runtime；
 unknown outcome 同时保护二者。清理 owner 保留读取 references 或 kill 失败的 exact ID，后续请求及删除事件重试；
 只有确认引用或完成 kill 才解除清理责任，已引用 runtime 的责任交回 durable binding/node owner。
-Renderer 的 placement cleanup 按 managed receipt 选择 Worker 路径，并先协商 operation support；
-legacy launch 保留直接 PTY cleanup，不因 provider 或预分配 node ID 改变责任。
+Renderer 的 placement cleanup 按 managed receipt 选择 Worker 路径；
+没有 receipt 的 launch 直接清理 PTY，不因 provider 或预分配 node ID 改变责任。
 Cleanup obligation 按 runtime ID 带独立代际；reference proof 和已完成的 kill 只能解除其观察到的代际，
 不能删除 await 期间新增的清理责任。Recovery 每次等待完成都重新检查 node 当前的 pending launch，
 然后读取 durable observation；已 retired 的 node 不从较早的 workspace snapshot 重连。
@@ -521,11 +559,11 @@ Fallback admission 验证 resolver 的实际 directory/mount/endpoint，已有 e
 helper 只放弃本 attempt 新 shell 的 hold，并 reference-check cleanup，保留前驱 hold 与未来清理义务。
 Fallback 的 PTY profile/activity preparation 之后，以进程内 `terminalSpawnLifecycle` hook 在
 实际 spawn 前检查原 attempt，spawn 返回 ID 后立即登记 custody，再提交 activity/metadata。
-该 hook 不接受 wire payload，legacy PTY 不注入；取消后的 finally 仍结算已创建 runtime。
+该 hook 不接受 wire payload，不接管的 PTY 不注入；取消后的 finally 仍结算已创建 runtime。
 
 ### Managed binding client convergence
 
-Managed Claude adoption is enabled by default. Canonical ownership markers are derived from the ledger;
+Canonical ownership markers are derived from the ledger;
 renderer metadata cannot promote an owned null or unverified resume tuple. Lifecycle observations use
 `observedRevision`, without a second prepare clock. Tuple acceptance and runtime attachment are separate:
 an older tuple cannot replace canonical content, while the current operation may attach the same definitive
@@ -541,38 +579,26 @@ A null ledger runtime does not prove an empty node association: another canonica
 fallback. Definitive row-only lookup validates settlement and node association separately.
 These are existing ownership and process-boundary contracts: no executable-rule impact.
 
-### Managed Claude 混合版本与冻结
+### Managed Claude 与其他版本
 
-`managedClaudeResumeBindingV1` 与 `managedClaudeResumeBindingDeliveryV1` 均为 true，
-分别表示支持 managed lifecycle 和 ledger lookup、投影、纠正回执与安全通知协议。
-`managedClaudeResumeBindingWritesEnabled` 独立表示当前 Worker 是否允许更新，不能证明节点 ownership。
-Desktop/Web 的 open、save 和 refresh 不以 ownership lookup 或 delivery capability 为门槛，
-包括冻结、CLI 启动的旧 Worker 与 lookup unsupported 的 profile。unsupported 始终是 unknown，
-不证明 unowned，也不阻止普通工作区同步。pre-W8 Worker 没有 ledger tables；让它处理带 owned
-rows 的 profile 属于不支持的 database downgrade。PR1+ 的 writer gate 始终保护磁盘 tuple。
-最低协议只约束 adoption、owned relaunch/switch/stop 等 ownership 操作，拒绝时要求升级并
-重启 **Worker**。不支持的创建入口保留 legacy 会话，省略 managed intent，并显示非阻塞提示；
-不会因该提示阻止工作区使用。Worker 自己创建的新节点使用 trusted、capable internal caller。
-连接读取的 typed refusal 通过应用内启动状态展示；阻断 publication，但允许重新读取，升级后恢复。
+支持的 peer（见 [兼容期限](../development/COMPATIBILITY_EXPIRY.md)）都实现 managed Claude：两侧都不再协商，
+也没有给旧 Worker 的替代路径。Desktop/Web 的 open、save 和 refresh 从不以 ownership lookup 为门槛。
+
+节点的 launch、cold prepare、`session.kill` 和 `session.stopNode` 要求 originating client 在 invoke
+envelope 声明 `managedClaudeResumeBindingV1`，Main 不代为升级。没有声明的 caller 不知道恢复目标由 Worker
+保存，所以对 Claude 节点一律以 `clientUpgradeRequired` 拒绝，也包括尚未接管的节点；没有 `provider`
+的启动按 Claude 处理。没有 node ID 的启动（Home 委派的 remote mount）和其他 provider 不要求声明。
+拒绝先于 reserve，不能取消正在进行的合法 launch 或清除 admitted runtime。
+Worker 自己创建的新节点使用 trusted、capable internal caller；内部 exact-runtime cleanup 不走 public admission。
+
+`OPENCOVE_MANAGED_CLAUDE_BINDINGS` 自 0.8.0 起没有作用。0.6.0 与 0.7.0 的 Worker 仍以 `0` 暂停更新，
+此时以 `writesDisabled` 拒绝，客户端保留该说明。反方向上 0.6.0 与 0.7.0 的客户端仍读取三个
+capability 标记，所以 Worker 继续以常量 true 发送。三者都在兼容登记表中，到 0.10.0 为止。
+
+连接读取的 typed refusal 通过应用内启动状态展示；阻断 publication，但允许重新读取，Worker 升级后恢复。
 每个 renderer 都先安装 listener，再请求一次 canonical connect refresh，覆盖 hydration 与订阅的空档。
 
-旧 Desktop renderer 和 stale Web tab 对当前 Worker 可读取、附着、输入和发布合法 layout；
-不会自动 adoption。已有 owned 节点的 launch、cold prepare、`session.kill` 和
-`session.stopNode` 要求 originating client 在 invoke envelope 声明 V1，Main 不代为升级。
-当前客户端的显式 Stop 在冻结期间仍可使用；内部 exact-runtime cleanup 不走 public admission。
-不承诺旧 tab 无缝收敛，也不支持让任意旧 binary 直接打开已有 owned rows 的 profile。
-
-紧急停止方式：以 `OPENCOVE_MANAGED_CLAUDE_BINDINGS=0` 重启 Worker。
-它禁止 adoption 和 managed restart/rebind，但保留 ledger enforcement、retirement、
-canonical convergence、live attach、显式 Stop 和 committed deletion；绝不删除 ledger。
-`managedClaudeResumeBindingWritesEnabled` 独立表示冻结状态，恢复时移除该 override 并重启。
-所有兼容性/冻结拒绝必须先于 reserve，不能取消正在进行的合法 launch 或清除 admitted runtime。
-
-升级必须升级并重启实际 Worker；新版 Desktop 可能复用旧 Worker。旧 Worker 缺少 writes-enabled
-表示 unknown，不表示 freeze。PR3b 关闭 adoption 不等于 freeze；PR1/PR2 只有存储保护，
-不保证当前 lifecycle/convergence/B4b，不作为 rollback 目标。冻结不使 pre-ledger binary 可安全打开 profile。
 本地 eligible 冷恢复使用已 verified A；失败 activation 不接管，不从 transcript 位置推断目标。
 Home 委派 remote mount、session-only、shell terminal overlay 和非 Claude 不接管；直连 Worker 的本地节点可接管。
-冻结提示非阻塞，保存/连接错误消退后恢复；仅确认 writes-enabled 才清除当前 scope 的提示。
-更多升级与冻结操作见 [Agent guide](../agent/README.md)。no executable-rule impact。
+没有 ledger 的旧 binary 不能安全打开已有 owned rows 的 profile。no executable-rule impact。
 Qualified Claude clear ownership and limits: [Claude clear recovery](../agent/CLAUDE_CLEAR_RECOVERY.md).

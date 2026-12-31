@@ -247,7 +247,6 @@ export async function fallbackFaultHarness(config: ShellCase) {
   const boot = async () => {
     runtime = createManagedClaudeLaunchRuntime({
       getPersistenceStore: async () => store,
-      adoptionEnabled: () => false,
       hasRuntime: id => models.some(value => value.alive.has(id)),
       killExactRuntime: async id => {
         boundary('cleanupKill', 'before')

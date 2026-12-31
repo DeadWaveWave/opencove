@@ -150,7 +150,12 @@ function shouldDisableElectronSandboxForLinuxCi(): boolean {
 function resolveElectronLaunchArgs({
   deviceScaleFactor,
   softwareWebgl = false,
-}: { deviceScaleFactor?: number; softwareWebgl?: boolean } = {}): string[] {
+  fakeMediaDevices = false,
+}: {
+  deviceScaleFactor?: number
+  softwareWebgl?: boolean
+  fakeMediaDevices?: boolean
+} = {}): string[] {
   const chromiumArgs = [
     ...(shouldDisableElectronSandboxForLinuxCi()
       ? ['--no-sandbox', '--disable-dev-shm-usage']
@@ -164,6 +169,7 @@ function resolveElectronLaunchArgs({
     process.platform === 'linux'
       ? ['--enable-unsafe-swiftshader']
       : []),
+    ...(fakeMediaDevices ? ['--use-fake-device-for-media-stream'] : []),
   ]
 
   return [...chromiumArgs, electronAppPath]
@@ -379,6 +385,7 @@ async function launchAppInMode(
     cleanupUserDataDir?: boolean
     deviceScaleFactor?: number
     softwareWebgl?: boolean
+    fakeMediaDevices?: boolean
     recordVideo?: E2EVideoOptions
   } = {},
   attempt = 0,
@@ -473,6 +480,7 @@ async function launchAppWithModes(
     cleanupUserDataDir?: boolean
     deviceScaleFactor?: number
     softwareWebgl?: boolean
+    fakeMediaDevices?: boolean
     recordVideo?: E2EVideoOptions
   } = {},
   index = 0,
@@ -502,6 +510,8 @@ export async function launchApp(options?: {
   deviceScaleFactor?: number
   /** WebGL2 without a GPU, for terminal rendering: Linux runners otherwise fall back to DOM. */
   softwareWebgl?: boolean
+  /** A camera and a microphone on a machine that has none; without them a page is not asked for. */
+  fakeMediaDevices?: boolean
   recordVideo?: E2EVideoOptions
 }): Promise<LaunchedApp> {
   const launchModes = resolveLaunchModes(options?.windowMode)

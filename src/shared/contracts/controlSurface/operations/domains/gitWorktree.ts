@@ -6,7 +6,6 @@ import { normalizeGitWorktreeGetDefaultBranch } from '../gitWorktreeHandlersNorm
 import { normalizeGitWorktreeCreate } from '../gitWorktreeHandlersNormalize'
 import { normalizeGitWorktreeRemove } from '../gitWorktreeHandlersNormalize'
 import { normalizeGitWorktreeRenameBranch } from '../gitWorktreeHandlersNormalize'
-import { normalizeGitWorktreeSuggestNames } from '../gitWorktreeHandlersNormalize'
 import { normalizeGitWorktreeListBranchesInMount } from '../gitWorktreeMountReadHandlersNormalize'
 import { normalizeGitWorktreeListWorktreesInMount } from '../gitWorktreeMountReadHandlersNormalize'
 import { normalizeGitWorktreeStatusSummaryInMount } from '../gitWorktreeMountReadHandlersNormalize'
@@ -334,25 +333,6 @@ export const gitWorktreeStatusSummaryInMountOperation = defineOperation({
   availability: 'always',
   summary: 'Get Git working tree changes and branch status within a mount',
 })
-export const gitWorktreeSuggestNamesOperation = defineOperation({
-  input: z.object({
-    provider: z.string().describe('Agent provider supporting worktree name suggestions'),
-    cwd: z.string().describe('Absolute working directory within approved roots'),
-    spaceName: z.string().describe('Space name to use as suggestion context'),
-    spaceNotes: uncheckedValue.describe('Optional space notes; non-strings are ignored'),
-    model: uncheckedValue.describe('Optional agent model; non-strings are ignored'),
-    tasks: uncheckedValue.describe(
-      'Task objects with title and requirement; invalid items are ignored and at most 20 retained',
-    ),
-  }),
-  normalize: normalizeGitWorktreeSuggestNames,
-  errors: ['worktree.suggest_names_failed'],
-  id: 'gitWorktree.suggestNames',
-  kind: 'query',
-  scope: 'interact',
-  availability: 'always',
-  summary: 'Run an agent CLI to suggest branch and worktree names from space context',
-})
 export const gitWorktreeOperations = [
   gitWorktreeCreateOperation,
   gitWorktreeCreateInMountOperation,
@@ -370,5 +350,4 @@ export const gitWorktreeOperations = [
   gitWorktreeRenameBranchInMountOperation,
   gitWorktreeStatusSummaryOperation,
   gitWorktreeStatusSummaryInMountOperation,
-  gitWorktreeSuggestNamesOperation,
 ] as const

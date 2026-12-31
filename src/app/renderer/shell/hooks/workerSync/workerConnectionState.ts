@@ -1,12 +1,22 @@
-import { currentManagedClaudeCompatibilityNotice } from '@contexts/workspace/presentation/renderer/utils/managedClaudeCompatibilityNotice'
 import { toErrorMessage } from '../../utils/format'
 import { useAppStore } from '../../store/useAppStore'
+import { translate } from '@app/renderer/i18n'
+import type { AppErrorDescriptor } from '@shared/contracts/dto'
 import { toAppErrorDescriptor } from '@shared/errors/appError'
+import { newerDocumentErrorPresentation } from '@shared/errors/newerDocumentError'
 import {
   persistenceScope,
   setPublicationConnectionError,
 } from '@contexts/workspace/presentation/renderer/utils/persistence/publicationState'
 import { resetTerminalScrollbackCapability } from '@contexts/workspace/presentation/renderer'
+
+/** The notice is part of an open canvas, where edits go on; the start screen has its own text. */
+function noticeMessage(descriptor: AppErrorDescriptor): string {
+  const newerDocument = newerDocumentErrorPresentation(descriptor)
+  return newerDocument
+    ? translate('messages.newerDocumentOnCanvas', { name: newerDocument.name })
+    : toErrorMessage(descriptor)
+}
 
 /** Publication owns the block; application state exposes the typed reason to the UI. */
 export function reportWorkerConnectionFailure(error: unknown): void {
@@ -17,7 +27,7 @@ export function reportWorkerConnectionFailure(error: unknown): void {
   setPublicationConnectionError(descriptor)
   useAppStore.setState({
     workerConnectionError: descriptor,
-    persistNotice: { tone: 'error', kind: 'connection', message: toErrorMessage(descriptor) },
+    persistNotice: { tone: 'error', kind: 'connection', message: noticeMessage(descriptor) },
   })
 }
 export function clearWorkerConnectionFailure(): void {
@@ -28,10 +38,7 @@ export function clearWorkerConnectionFailure(): void {
     resetTerminalScrollbackCapability()
     useAppStore.setState(state => ({
       workerConnectionError: null,
-      persistNotice:
-        state.persistNotice?.kind === 'connection'
-          ? /* @compat managed-claude-worker-support */ currentManagedClaudeCompatibilityNotice()
-          : state.persistNotice,
+      persistNotice: state.persistNotice?.kind === 'connection' ? null : state.persistNotice,
     }))
   }
 }

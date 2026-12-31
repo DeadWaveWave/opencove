@@ -88,6 +88,20 @@ opencove worker start --hostname 0.0.0.0 --web-ui-password 'change-me'
 
 当 Web UI 暴露到 localhost 之外时，必须设置密码或等价安全门禁。
 
+## 1.2 哪些版本能一起工作
+
+一个 OpenCove 版本能与自己的 minor 版本以及之前两个 minor 版本一起工作：`0.8.0` 的 app、CLI 和 Worker 能与 `0.6.0` 及以后的 Worker、app、浏览器页面和 CLI 相互连接。Nightly 按它的稳定版计。
+
+连接到更旧的 Worker 时，app 和 CLI 会在做任何事之前拒绝，并写出两个版本。那个 Worker 上的会话会继续运行，但只有更新它、或用旧的 app 或 CLI 才能再连上。更新 Worker 会重启它，在它里面运行的程序随之结束，所以先让重要的工作完成。
+
+| 旧 Worker 在哪里 | 怎样更新 |
+| --- | --- |
+| 这台电脑上，由旧版本的 app 或 `opencove worker start` 启动 | 运行 `opencove worker stop`（或退出启动它的 app），再打开新的 OpenCove；命令行启动的 Worker 用新的 CLI 重新运行 `opencove worker start` |
+| 另一台机器，手动添加的 Worker | 在那台机器上用上面的安装命令安装新版本，再运行 `opencove worker stop` 和 `opencove worker start` |
+| 另一台机器，由 OpenCove 通过 SSH 管理 | 在 **Settings → Worker** 的远程连接里点击 **更新远程组件**，见 [Managed SSH runtime](../runtime/MANAGED_SSH_RUNTIME.md) |
+
+已保存的画布和设置不受这个范围限制：新版本能读取从 `0.1.0` 起任何版本保存的数据。完整规则见 [支持政策](../development/COMPATIBILITY_EXPIRY.md#0-支持政策)。
+
 相关文档：[Agent playbook](AGENT_PLAYBOOK.md)、[Canvas node control](CANVAS_NODE_CONTROL.md)、[Managed SSH runtime](../runtime/MANAGED_SSH_RUNTIME.md)。
 
 

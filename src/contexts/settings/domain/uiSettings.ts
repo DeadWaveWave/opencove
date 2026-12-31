@@ -47,6 +47,11 @@ export function isValidUiLanguage(value: unknown): value is UiLanguage {
   return typeof value === 'string' && UI_LANGUAGES.includes(value as UiLanguage)
 }
 
+/** The language for a system locale such as `zh-TW`, where the user's own setting cannot be read. */
+export function uiLanguageForLocale(locale: string | undefined): UiLanguage {
+  return locale?.toLowerCase().startsWith('zh') ? 'zh-CN' : DEFAULT_UI_LANGUAGE
+}
+
 export function isValidUiTheme(value: unknown): value is UiTheme {
   return (
     typeof value === 'string' &&

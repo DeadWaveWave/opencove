@@ -1,4 +1,3 @@
-import { isSelfOrRecordedDescendant } from '../nodeLineage/nodeDescendants'
 import {
   grantTargetRefusal,
   taskHolderRefusalKind,
@@ -10,6 +9,13 @@ import type {
 } from '../../../../shared/contracts/dto/taskMutation'
 import { createAppError } from '../../../../shared/errors/appError'
 import { findNodeForNodeControl, toCanvasNodeDetail } from './nodeDtos'
+import {
+  actsForAgent,
+  holderDetails,
+  holderOf,
+  isOperatorAgent,
+  mayEndHold,
+} from './nodeTaskHolder'
 import {
   replaceNodeControlWorkspace,
   type NodeControlAppStateStore,
@@ -30,17 +36,6 @@ type Options = {
   now: Date
 }
 
-function holderOf(workspace: NodeControlWorkspace, task: NodeControlNode) {
-  return workspace.nodes.find(n => {
-    if (n.kind !== 'agent') {
-      return false
-    }
-    return n.id === nodePayload(task.task).linkedAgentNodeId
-  })
-}
-function holderDetails(holder: NodeControlNode | undefined) {
-  return holder ? { nodeId: holder.id, title: holder.title } : null
-}
 const KIND_ARTICLE: Record<string, string> = { agent: 'an agent', website: 'a website' }
 const withArticle = (kind: string) => KIND_ARTICLE[kind] ?? `a ${kind}`
 
@@ -133,19 +128,12 @@ export async function claimTask(
       const agentId = options.input.agentNodeId ?? options.authority?.nodeId
       // The Operator level acts for any agent, as a person does; every other rule still applies.
       if (
-        options.authority &&
-        !(options.authority.anyProject && options.authority.nodeId) &&
-        (!agentId ||
-          !options.authority.nodeId ||
-          !(await isSelfOrRecordedDescendant(
-            options.store.nodeLineage,
-            options.authority.nodeId,
-            agentId,
-          )))
+        !isOperatorAgent(options.authority) &&
+        !(await actsForAgent(options.store, options.authority, agentId))
       ) {
         // When the agent is also in another Space, the refusal states that too (no command).
         throw grantTargetRefusal(
-          taskHolderRefusalKind('claim', options.authority.hostsAgent),
+          taskHolderRefusalKind('claim', options.authority?.hostsAgent),
           'task.claim',
           {},
           crossSpaceFact(state.workspaces, target, agentId) ?? undefined,
@@ -254,18 +242,11 @@ export async function releaseTask(
       assertMutationProject(target.workspace.id, options.authority, 'task.release')
       const holder = holderOf(target.workspace, target.node)
       if (
-        options.authority &&
-        !(options.authority.anyProject && options.authority.nodeId) &&
-        (!holder ||
-          !options.authority.nodeId ||
-          !(await isSelfOrRecordedDescendant(
-            options.store.nodeLineage,
-            options.authority.nodeId,
-            holder.id,
-          )))
+        !isOperatorAgent(options.authority) &&
+        !(await mayEndHold(options.store, options.authority, holder))
       ) {
         throw grantTargetRefusal(
-          taskHolderRefusalKind('release', options.authority.hostsAgent),
+          taskHolderRefusalKind('release', options.authority?.hostsAgent),
           'task.release',
           {
             taskNodeId: target.node.id,

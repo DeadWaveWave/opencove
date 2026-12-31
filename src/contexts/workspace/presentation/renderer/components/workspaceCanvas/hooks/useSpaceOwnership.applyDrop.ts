@@ -21,7 +21,7 @@ import {
 } from '../../../utils/canvasInteractionLayout'
 import { buildOwningSpaceIdByNodeId } from './workspaceLayoutPolicy'
 import { useCanvasDocumentCommands, useReadCanvasDocument } from '../../../store/canvasStoreContext'
-import { useReadRootCanvasDirectory } from '../../../store/useProjectMountsStore'
+import { useReadCanvasDirectories } from '../../../store/useProjectMountsStore'
 import { useCanvasNodeWriter } from './useCanvasNodeWriter'
 
 function rectEquals(a: WorkspaceSpaceRect | null, b: WorkspaceSpaceRect | null): boolean {
@@ -83,7 +83,7 @@ export function useWorkspaceCanvasApplyOwnershipForDrop({
   t: TranslateFn
 }): (input: ApplyOwnershipForDropInput, options?: { allowDirectoryMismatch?: boolean }) => void {
   const readDocument = useReadCanvasDocument()
-  const readRootDirectory = useReadRootCanvasDirectory(workspacePath)
+  const readDirectories = useReadCanvasDirectories(workspacePath)
   const { updateNodes, updateCanvasDocument } = useCanvasNodeWriter()
   const { requestPersistFlush } = useCanvasDocumentCommands()
   return useCallback(
@@ -165,14 +165,14 @@ export function useWorkspaceCanvasApplyOwnershipForDrop({
         targetSpaceId,
       })
 
-      const rootDirectory = readRootDirectory()
+      const directories = readDirectories()
 
       if (nodeIdsChangingSpace.length > 0) {
         const validationError = validateSpaceTransfer(
           nodeIdsChangingSpace,
           reactFlow.getNodes(),
           targetSpace,
-          rootDirectory,
+          directories,
           t,
           { allowDirectoryMismatch: options?.allowDirectoryMismatch === true },
         )
@@ -321,7 +321,7 @@ export function useWorkspaceCanvasApplyOwnershipForDrop({
       applyDirectoryExpectationForDrop({
         nodeIds: nodeIdsChangingSpace,
         targetSpace,
-        rootDirectory,
+        directories,
         updateNodes,
       })
 
@@ -332,7 +332,7 @@ export function useWorkspaceCanvasApplyOwnershipForDrop({
     [
       onShowMessage,
       readDocument,
-      readRootDirectory,
+      readDirectories,
       reactFlow,
       requestPersistFlush,
       resolveSpaceAtPoint,

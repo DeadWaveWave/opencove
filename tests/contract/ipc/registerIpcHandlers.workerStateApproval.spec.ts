@@ -5,29 +5,88 @@ import { createTestUserDataDir, invokeHandledIpc, removeTestUserDataDirs } from 
 // #427: with a Worker, the Worker owns the approved-roots file. Main's persistence write goes to
 // the Worker's sync handler, which approves in its own store; Main must not approve a second time.
 
-const ROOT = '/src/'
-const DISPOSABLE_MODULES: Array<[string, string]> = [
-  ['contexts/agent/presentation/main-ipc/register', 'registerAgentIpcHandlers'],
-  ['contexts/terminal/presentation/main-ipc/register', 'registerPtyIpcHandlers'],
-  ['contexts/task/presentation/main-ipc/register', 'registerTaskIpcHandlers'],
-  ['contexts/update/presentation/main-ipc/register', 'registerAppUpdateIpcHandlers'],
-  ['contexts/releaseNotes/presentation/main-ipc/register', 'registerReleaseNotesIpcHandlers'],
-  ['contexts/filesystem/presentation/main-ipc/register', 'registerFilesystemIpcHandlers'],
-  ['contexts/worktree/presentation/main-ipc/register', 'registerWorktreeIpcHandlers'],
-  ['contexts/integration/presentation/main-ipc/register', 'registerIntegrationIpcHandlers'],
-  ['contexts/workspace/presentation/main-ipc/register', 'registerWorkspaceIpcHandlers'],
-  ['contexts/system/presentation/main-ipc/register', 'registerSystemIpcHandlers'],
-  ['contexts/clipboard/presentation/main-ipc/register', 'registerClipboardIpcHandlers'],
-  ['contexts/issueReport/presentation/main-ipc/register', 'registerIssueReportIpcHandlers'],
-  ['app/main/ipc/registerWindowChromeIpcHandlers', 'registerWindowChromeIpcHandlers'],
-  ['app/main/ipc/registerWindowMetricsIpcHandlers', 'registerWindowMetricsIpcHandlers'],
-  ['app/main/ipc/registerDiagnosticsIpcHandlers', 'registerDiagnosticsIpcHandlers'],
-  ['app/main/ipc/registerLocalWorkerIpcHandlers', 'registerLocalWorkerIpcHandlers'],
-  ['app/main/ipc/registerWorkerClientIpcHandlers', 'registerWorkerClientIpcHandlers'],
-  ['app/main/ipc/registerCliIpcHandlers', 'registerCliIpcHandlers'],
-  ['app/main/ipc/registerControlSurfaceIpcHandlers', 'registerControlSurfaceIpcHandlers'],
-  ['app/main/ipc/registerWebsiteWindowIpcHandlers', 'registerWebsiteWindowIpcHandlers'],
-]
+const disposableModule = (exportName: string) => () => ({
+  [exportName]: () => ({ dispose: vi.fn() }),
+})
+
+function mockDisposableModules(): void {
+  vi.doMock(
+    '../../../src/contexts/agent/presentation/main-ipc/register',
+    disposableModule('registerAgentIpcHandlers'),
+  )
+  vi.doMock(
+    '../../../src/contexts/terminal/presentation/main-ipc/register',
+    disposableModule('registerPtyIpcHandlers'),
+  )
+  vi.doMock(
+    '../../../src/contexts/update/presentation/main-ipc/register',
+    disposableModule('registerAppUpdateIpcHandlers'),
+  )
+  vi.doMock(
+    '../../../src/contexts/releaseNotes/presentation/main-ipc/register',
+    disposableModule('registerReleaseNotesIpcHandlers'),
+  )
+  vi.doMock(
+    '../../../src/contexts/filesystem/presentation/main-ipc/register',
+    disposableModule('registerFilesystemIpcHandlers'),
+  )
+  vi.doMock(
+    '../../../src/contexts/worktree/presentation/main-ipc/register',
+    disposableModule('registerWorktreeIpcHandlers'),
+  )
+  vi.doMock(
+    '../../../src/contexts/integration/presentation/main-ipc/register',
+    disposableModule('registerIntegrationIpcHandlers'),
+  )
+  vi.doMock(
+    '../../../src/contexts/workspace/presentation/main-ipc/register',
+    disposableModule('registerWorkspaceIpcHandlers'),
+  )
+  vi.doMock(
+    '../../../src/contexts/system/presentation/main-ipc/register',
+    disposableModule('registerSystemIpcHandlers'),
+  )
+  vi.doMock(
+    '../../../src/contexts/clipboard/presentation/main-ipc/register',
+    disposableModule('registerClipboardIpcHandlers'),
+  )
+  vi.doMock(
+    '../../../src/contexts/issueReport/presentation/main-ipc/register',
+    disposableModule('registerIssueReportIpcHandlers'),
+  )
+  vi.doMock(
+    '../../../src/app/main/ipc/registerWindowChromeIpcHandlers',
+    disposableModule('registerWindowChromeIpcHandlers'),
+  )
+  vi.doMock(
+    '../../../src/app/main/ipc/registerWindowMetricsIpcHandlers',
+    disposableModule('registerWindowMetricsIpcHandlers'),
+  )
+  vi.doMock(
+    '../../../src/app/main/ipc/registerDiagnosticsIpcHandlers',
+    disposableModule('registerDiagnosticsIpcHandlers'),
+  )
+  vi.doMock(
+    '../../../src/app/main/ipc/registerLocalWorkerIpcHandlers',
+    disposableModule('registerLocalWorkerIpcHandlers'),
+  )
+  vi.doMock(
+    '../../../src/app/main/ipc/registerWorkerClientIpcHandlers',
+    disposableModule('registerWorkerClientIpcHandlers'),
+  )
+  vi.doMock(
+    '../../../src/app/main/ipc/registerCliIpcHandlers',
+    disposableModule('registerCliIpcHandlers'),
+  )
+  vi.doMock(
+    '../../../src/app/main/ipc/registerControlSurfaceIpcHandlers',
+    disposableModule('registerControlSurfaceIpcHandlers'),
+  )
+  vi.doMock(
+    '../../../src/app/main/ipc/registerWebsiteWindowIpcHandlers',
+    disposableModule('registerWebsiteWindowIpcHandlers'),
+  )
+}
 
 describe('registerIpcHandlers with a Worker (#427)', () => {
   afterEach(() => {
@@ -62,11 +121,7 @@ describe('registerIpcHandlers with a Worker (#427)', () => {
       clipboard: { readText: vi.fn(() => ''), writeText: vi.fn() },
       dialog: { showOpenDialog: vi.fn() },
     }))
-    for (const [path, exportName] of DISPOSABLE_MODULES) {
-      vi.doMock(`../../..${ROOT}${path}`, () => ({
-        [exportName]: () => ({ dispose: vi.fn() }),
-      }))
-    }
+    mockDisposableModules()
     vi.doMock('../../../src/contexts/terminal/presentation/main-ipc/runtime', () => ({
       createPtyRuntime: () => ({}),
     }))

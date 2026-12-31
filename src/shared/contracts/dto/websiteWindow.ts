@@ -77,8 +77,12 @@ export interface CaptureWebsiteWindowSnapshotInput {
 /** A question of the page now loaded in a website window, which waits for the answer. */
 export interface WebsiteWindowPermissionPrompt {
   promptId: string
-  origin: string
-  permission: string
+  /** The site that asks. Null for content without an address, such as a frame made by a script. */
+  origin: string | null
+  /** What the page asks for: at least one name, and `camera` and `microphone` apart. */
+  permissions: string[]
+  /** False when main keeps no answer: in a private session, and for a page without an origin. */
+  canRemember: boolean
 }
 
 export interface WebsiteWindowStateEvent {

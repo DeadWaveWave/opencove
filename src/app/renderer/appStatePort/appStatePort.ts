@@ -10,9 +10,6 @@ export type AppStatePortState = Pick<
   AppStoreState,
   | 'activeWorkspaceId'
   | 'agentSettings'
-  // @compat managed-claude-worker-support
-  | 'managedClaudeCompatibilityNotice'
-  | 'persistNotice'
   | 'setActiveWorkspaceId'
   | 'setAgentSettings'
   | 'setFocusRequest'
@@ -20,15 +17,9 @@ export type AppStatePortState = Pick<
   | 'setSettingsOpenPageId'
 >
 
-// @compat managed-claude-worker-support
-export type AppStatePortUpdate = Partial<
-  Pick<AppStatePortState, 'managedClaudeCompatibilityNotice' | 'persistNotice'>
->
-
 export interface AppStatePortStore {
   <T>(selector: (state: AppStatePortState) => T): T
   getState(): AppStatePortState
-  setState(update: (state: AppStatePortState) => AppStatePortUpdate): void
 }
 
 let boundStore: AppStatePortStore | null = null
@@ -48,7 +39,5 @@ export const useAppState = Object.assign(
   <T>(selector: (state: AppStatePortState) => T): T => requireStore()(selector),
   {
     getState: (): AppStatePortState => requireStore().getState(),
-    setState: (update: (state: AppStatePortState) => AppStatePortUpdate): void =>
-      requireStore().setState(update),
   },
 )

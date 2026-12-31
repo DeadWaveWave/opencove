@@ -50,8 +50,6 @@ async function fixture() {
   }
   const runtime = createManagedClaudeLaunchRuntime({
     getPersistenceStore: async () => store as unknown as PersistenceStore,
-    adoptionEnabled: () => true,
-    writesEnabled: () => true,
     hasRuntime: id => id === 'new-runtime',
     killExactRuntime: async () => {},
   })

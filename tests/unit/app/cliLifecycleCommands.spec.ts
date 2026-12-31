@@ -117,6 +117,122 @@ it('worker start passes an explicit --user-data once, and the environment profil
     await result
   }
 })
+/** What a Worker process prints when another one already runs for the profile, in two pieces. */
+async function startBesideARunningWorker(
+  argv: string[],
+  profile = '/isolated',
+  prepare?: (io: CliIo) => void,
+) {
+  mocks.spawn.mockClear()
+  const f = fixture()
+  prepare?.(f.io)
+  const result = run(['worker', 'start', '--user-data', profile, ...argv], f.io)
+  await vi.waitFor(() => expect(mocks.spawn).toHaveBeenCalledOnce())
+  const line = JSON.stringify({
+    version: 1,
+    pid: 4711,
+    hostname: '127.0.0.1',
+    port: 5151,
+    token: 'secret-token',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    appVersion: '1.0.0',
+    startedBy: 'desktop',
+    alreadyRunning: true,
+  })
+  child.stdout.write(line.slice(0, 40))
+  child.stdout.write(`${line.slice(40)}\n`)
+  child.stderr.write('A Worker already runs.\n')
+  child.emit('close', 0)
+  return { exit: await result, f }
+}
+const runningWorker = {
+  status: 'running',
+  started: false,
+  reason: 'already_running',
+  worker: {
+    pid: 4711,
+    hostname: '127.0.0.1',
+    port: 5151,
+    userDataPath: '/isolated',
+    startedBy: 'desktop',
+    appVersion: '1.0.0',
+    createdAt: '2026-01-01T00:00:00.000Z',
+  },
+}
+it('worker start says that a Worker already runs, without its token', async () => {
+  const { exit, f } = await startBesideARunningWorker([])
+  expect(exit).toBe(0)
+  expect(JSON.parse(f.out())).toEqual(runningWorker)
+  expect(f.out() + f.err()).not.toContain('secret-token')
+})
+it.each([[['--stream-progress']], [[]]])(
+  'worker start shows a person or a log no token of the running Worker: %j',
+  async argv => {
+    const { exit, f } = await startBesideARunningWorker(argv, '/isolated', io => {
+      io.stderr.isTTY = true
+    })
+    expect(exit).toBe(0)
+    expect(f.err()).toBe('A Worker already runs.\n')
+  },
+)
+it('worker start shows the connection of the Worker it started, also an unfinished line', async () => {
+  const f = fixture()
+  const result = run(['worker', 'start', '--stream-progress'], f.io)
+  await vi.waitFor(() => expect(mocks.spawn).toHaveBeenCalledOnce())
+  const line = JSON.stringify({ version: 1, pid: 1, token: 't' })
+  child.stdout.write(line.slice(0, 9))
+  child.stdout.write(`${line.slice(9)}\nlater\n`)
+  expect(f.err()).toBe(`${line}\nlater\n`)
+  child.emit('close', 0)
+  expect(await result).toBe(0)
+
+  const broken = fixture()
+  const failed = run(['worker', 'start'], broken.io)
+  await vi.waitFor(() => expect(mocks.spawn).toHaveBeenCalledTimes(2))
+  child.stdout.write('no line end')
+  child.emit('close', 1)
+  expect(await failed).toBe(1)
+  expect(JSON.parse(broken.err()).error.details.diagnostics).toBe('no line end')
+})
+it('worker start succeeds when the running Worker has what the options ask for', async () => {
+  const options = ['--port', '5151', '--advertise-hostname', '127.0.0.1', '--token', 'secret-token']
+  const { exit, f } = await startBesideARunningWorker(options)
+  expect(exit, f.err()).toBe(0)
+  expect(JSON.parse(f.out())).toEqual(runningWorker)
+  const other = await startBesideARunningWorker([...options, '--hostname', '127.0.0.1'])
+  expect(other.exit).toBe(1)
+  expect(JSON.parse(other.f.err()).error.details.notApplied).toEqual(['--hostname'])
+})
+it('worker start fails when the running Worker did not take the options', async () => {
+  const { exit, f } = await startBesideARunningWorker(
+    ['--port', '9000', '--approve-root', '/one'],
+    '/my profile',
+  )
+  expect(exit).toBe(1)
+  expect(f.out()).toBe('')
+  expect(JSON.parse(f.err()).error).toEqual({
+    code: 'worker.already_running',
+    retryable: false,
+    message:
+      'A Worker already runs for this profile (pid 4711), so --port, --approve-root could not be applied. Nothing was started.',
+    hint: 'Use the running Worker as it is, or stop it first and start it again with these options.',
+    next: ["opencove worker status --user-data '/my profile'"],
+    details: {
+      ...runningWorker,
+      worker: { ...runningWorker.worker, userDataPath: '/my profile' },
+      notApplied: ['--port', '--approve-root'],
+    },
+  })
+})
+it('worker start says stopped only for the Worker it started', async () => {
+  const f = fixture()
+  const result = run(['worker', 'start', '--user-data', '/isolated'], f.io)
+  await vi.waitFor(() => expect(mocks.spawn).toHaveBeenCalledOnce())
+  child.stdout.write(`${JSON.stringify({ version: 1, pid: 1, token: 't' })}\nlater output\n`)
+  child.emit('close', 0)
+  expect(await result).toBe(0)
+  expect(JSON.parse(f.out())).toEqual({ status: 'stopped' })
+})
 it('worker stop only considers the resolved profile', async () => {
   const f = fixture()
   f.io.defaultProfiles = () => ({ primary: '/channel/opencove', others: ['/channel/opencove-dev'] })

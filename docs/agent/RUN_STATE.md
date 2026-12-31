@@ -37,14 +37,14 @@ agent sessions. A session needs live provider metadata or a provider observation
   `state === 'idle'` and non-degraded quality. Missing evidence, a stale working lease or an unsupported
   remote source must not satisfy it.
 
-The legacy PTY state field retains working/waiting/standby for compatibility. New consumers use
-`agentRunState` (the full snapshot). For unknown it accompanies `degraded: true` and
-`observationUnavailable: true`; renderer retains its previous UI projection rather than treating the
-legacy working placeholder as a decision. Completion cues consume `lastEndedTurn.id` once per session,
+A PTY state event carries two answers: `agentRunState` is the decision (the full snapshot), and `state`
+is the one label that a window shows (working, waiting or standby). Nothing decides by the label. For
+unknown it accompanies `degraded: true` and `observationUnavailable: true`; the renderer retains its
+previous UI projection rather than treating a working placeholder as a decision. Completion cues consume `lastEndedTurn.id` once per session,
 never UI working/standby edges. Cached delivery seeds deduplication without a cue. Exit is explicit in
 the snapshot and existing PTY lifecycle. Reconnect caches retain the latest decided projection.
 When a Claude Code hook install failed, the session file is the only evidence and the decision stays
-unknown with `observationUnavailable: false`: the legacy label follows the file's working and standby
+unknown with `observationUnavailable: false`: the label follows the file's working and standby
 reports. No `agent.state_changed` fires between them, so `AgentRunStateRuntime.subscribeProjections`
 publishes each change of that label once, to the PtyStreamHub and the desktop sink (#795).
 
@@ -244,8 +244,8 @@ promptability. Codex daemon reuse is disabled by default; enable
 `codexReuseRunningAppServer` in Agent → Codex settings to accept degraded observation and
 unavailable prompt delivery when the shared daemon is reachable. See [prompt delivery](PROMPT_DELIVERY.md) for provider requirements.
 
-For Codex lifecycle coverage, runtime ingress discards legacy `notify` before it can replace
-hook observations or the legacy UI projection. Stop/StopFailure own turn ends; notify cannot
+For Codex lifecycle coverage, runtime ingress discards `notify` before it can replace
+hook observations or the shown label. Stop/StopFailure own turn ends; notify cannot
 alter state, active turn, outcome or retained `lastTurnEnd`. For `notify_only`, notify remains
 an explicit completion signal. The relay preserves a validated, content-free `turn-id`;
 native hook `turn_id` uses the same validation. Private channel evidence carries these IDs

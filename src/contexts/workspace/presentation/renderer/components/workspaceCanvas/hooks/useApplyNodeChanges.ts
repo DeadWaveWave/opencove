@@ -5,6 +5,7 @@ import type { Node, NodeChange, NodePositionChange } from '@xyflow/react'
 import type { TerminalNodeData } from '../../../types'
 import { applyLiveNodes, toLiveNodes, type LiveNode } from '../../../utils/canvasLiveNodes'
 import { cleanupNodeRuntimeArtifacts } from '../../../utils/nodeRuntimeCleanup'
+import { resolvedRuntimeSessionId } from '../../../utils/resolvedRuntimeSessionId'
 import {
   useCanvasInteractionCommands,
   useCanvasSelectionCommands,
@@ -222,8 +223,8 @@ export function useWorkspaceCanvasApplyNodeChanges({
             return
           }
 
-          if (node.data.sessionId.length > 0) {
-            cleanupNodeRuntimeArtifacts(node.id, node.data.sessionId)
+          if (resolvedRuntimeSessionId(node.data)) {
+            cleanupNodeRuntimeArtifacts(node.id, resolvedRuntimeSessionId(node.data))
             void killUnownedNodeRuntime(node).catch(() => undefined)
           }
         })

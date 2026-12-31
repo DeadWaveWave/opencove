@@ -9,16 +9,12 @@ import { useWorkspaceCanvasTaskEditor } from './useTaskEditor'
 export function useWorkspaceCanvasTaskWindows({
   workspaceId,
   taskTagOptions,
-  suggestTaskTitle,
   standardWindowSizeBucket,
   createTaskNode,
   closeNode,
 }: {
   workspaceId?: string
   taskTagOptions: string[]
-  suggestTaskTitle: (
-    requirement: string,
-  ) => Promise<{ title: string; priority: TaskPriority; tags: string[] }>
   standardWindowSizeBucket: StandardWindowSizeBucket
   createTaskNode: (
     anchor: Point,
@@ -37,10 +33,11 @@ export function useWorkspaceCanvasTaskWindows({
     createTaskNode,
   })
 
-  const { openTaskEditor, closeTaskEditor, generateTaskEditorTitle, saveTaskEdits } =
-    useWorkspaceCanvasTaskEditor({ suggestTaskTitle, taskTagOptions })
+  const { openTaskEditor, closeTaskEditor, saveTaskEdits } = useWorkspaceCanvasTaskEditor({
+    taskTagOptions,
+  })
 
-  const { confirmNodeDelete, requestNodeClose, requestNodeDelete } =
+  const { confirmNodeDelete, requestNodeClose, requestNodeDelete, requestShortcutClose } =
     useWorkspaceCanvasNodeDeleteConfirmation({ closeNode })
 
   return {
@@ -48,10 +45,10 @@ export function useWorkspaceCanvasTaskWindows({
     createTaskFromContextMenu,
     openTaskEditor,
     closeTaskEditor,
-    generateTaskEditorTitle,
     saveTaskEdits,
     confirmNodeDelete,
     requestNodeClose,
     requestNodeDelete,
+    requestShortcutClose,
   }
 }

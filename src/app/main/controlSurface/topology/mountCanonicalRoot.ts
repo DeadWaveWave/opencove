@@ -1,5 +1,6 @@
 import { realpath } from 'node:fs/promises'
 import { isAbsolute } from 'node:path'
+import { fileSystemOperation } from '../../../../contexts/filesystem/application'
 import type { ApprovedWorkspaceStore } from '../../../../contexts/workspace/infrastructure'
 import { filesystemCanonicalPathOperation } from '../../../../shared/contracts/controlSurface/operations/domains/filesystem'
 import type { MountDto } from '../../../../shared/contracts/dto'
@@ -99,7 +100,7 @@ export async function resolveApprovedCanonicalPath(
     }
   }
   await assertApproved(path)
-  const canonicalPath = await realpath(path)
+  const canonicalPath = await fileSystemOperation('filesystem.stat_failed', () => realpath(path))
   await assertApproved(canonicalPath)
   return canonicalPath
 }

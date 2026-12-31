@@ -45,7 +45,6 @@ export async function assertClearTurnComposition(archive?: AgentTurnArchive) {
         owner,
         credential: evidence.credential,
         runtimeSessionId: 's',
-        enabled: () => true,
         isCurrent: evidence.isCurrent,
         createId: () => 'occ',
         now: Date.now,

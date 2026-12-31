@@ -3,7 +3,7 @@ import {
   toRendererAppErrorDescriptor,
   reviveRendererAppError,
 } from '@shared/errors/rendererAppError'
-import { isWorkerConnectionRefusal } from '@shared/sync/managedClaudeWorkerCompatibility'
+import { isWorkerConnectionRefusal } from '@shared/sync/workerConnectionRefusal'
 import { agentPromptErrorPresentation } from '@shared/errors/agentPromptError'
 import { agentSpawnErrorPresentation } from '@shared/errors/agentSpawnError'
 import { nodeParentErrorPresentation } from '@shared/errors/nodeParentError'
@@ -79,14 +79,6 @@ it.each([
 )
 it('preserves refusal reporting through the projected error', () => {
   expect(
-    isWorkerConnectionRefusal(
-      reviveRendererAppError({
-        code: 'agent.managed_launch_rejected',
-        details: { reason: 'workerUpgradeRequired' },
-      }),
-    ),
-  ).toBe(true)
-  expect(
     isWorkerConnectionRefusal(reviveRendererAppError({ code: 'common.protocol_incompatible' })),
   ).toBe(true)
 })
@@ -129,4 +121,22 @@ it('preserves spawn and parent reasons while excluding wire-provided prose', () 
       })!,
     )?.key,
   ).toBe('nodeParentDeleted')
+})
+
+it('carries what a newer version saved to the renderer, and nothing else of the document', () => {
+  const params = { part: 'agent', name: 'future-agent', language: 'zh-CN' }
+  const error = {
+    code: 'persistence.saved_by_newer_version',
+    params: { ...params, title: 'SECRET' },
+    details: { state: 'SECRET' },
+    debugMessage: 'SECRET',
+  }
+  expect(toRendererAppErrorDescriptor(error)).toEqual({ code: error.code, params })
+  expect(isWorkerConnectionRefusal(reviveRendererAppError(error))).toBe(true)
+  expect(
+    toRendererAppErrorDescriptor({
+      ...error,
+      params: { part: 'title', name: 'a b', language: '' },
+    }),
+  ).toEqual({ code: error.code })
 })

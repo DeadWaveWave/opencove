@@ -5,7 +5,7 @@ import {
   terminalSpawnApplicationDescriptor,
   publicTerminalSpawnApplicationError,
 } from '../../../src/shared/errors/terminalSpawnErrorReasons'
-import { toErrorMessage as toCanvasErrorMessage } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/helpers'
+
 import { createAppError } from '../../../src/shared/errors/appError'
 
 it('keeps fixed recovery guidance across public errors and both UI languages', async () => {
@@ -25,6 +25,16 @@ it.each([
   ['invalid_spawn_arguments', 'launch settings', '启动设置'],
   ['wsl_arguments_unsupported', 'distribution name', '发行版'],
   ['space_outside_worker_mount', "outside the Worker's mounted folder", '不在 Worker 的挂载目录内'],
+  [
+    'directory_outside_worker_mount',
+    "This folder is outside the Worker's mounted folder",
+    '此文件夹不在 Worker 的挂载目录内',
+  ],
+  [
+    'directory_outside_local_mount',
+    'This folder is outside the mounted folder on this computer',
+    '此文件夹不在本机的挂载目录内',
+  ],
 ] as const)('keeps fixed bilingual guidance for %s', async (reason, en, zh) => {
   const descriptor = terminalSpawnApplicationDescriptor(reason)
   expect(publicTerminalSpawnApplicationError({ ...descriptor, debugMessage: 'untrusted' })).toEqual(
@@ -56,13 +66,43 @@ it('translates the outside-mount refusal in full, with no mount-list prefix', as
   await applyUiLanguage('en')
 })
 
-// B8: the canvas formatter says it in the UI language too, never the English registry text.
-it('translates the outside-mount refusal in the canvas formatter, in both languages', async () => {
-  const error = createAppError(terminalSpawnApplicationDescriptor('space_outside_worker_mount'))
-  await applyUiLanguage('zh-CN')
-  expect(toCanvasErrorMessage(error)).toBe(translate('messages.spaceOutsideWorkerMount'))
-  expect(toCanvasErrorMessage(error)).toContain('不在 Worker 的挂载目录内')
-  expect(toCanvasErrorMessage(error.toDescriptor())).toContain('不在 Worker 的挂载目录内')
+// The location of a Space decides, so another location of the project does not help a window in it.
+it.each([
+  ['directory_outside_local_mount', /move this one out of the Space\.$/, /移出该 Space。$/],
+  [
+    'directory_outside_worker_mount',
+    /add the folder to the project as a location, and move this one out if it is in a Space\.$/,
+    /添加为项目的位置；如果此窗口在 Space 中，还要把它移出该 Space。$/,
+  ],
+] as const)('says for %s what helps a window in a Space', async (reason, en, zh) => {
+  const error = createAppError(terminalSpawnApplicationDescriptor(reason))
   await applyUiLanguage('en')
-  expect(toCanvasErrorMessage(error)).toBe(translate('messages.spaceOutsideWorkerMount'))
+  expect(toErrorMessage(error)).toMatch(en)
+  await applyUiLanguage('zh-CN')
+  expect(toErrorMessage(error)).toMatch(zh)
+  await applyUiLanguage('en')
 })
+
+// B8: the canvas formatter says it in the UI language too, never the English registry text.
+it.each([
+  ['space_outside_worker_mount', 'messages.spaceOutsideWorkerMount', '不在 Worker 的挂载目录内'],
+  [
+    'directory_outside_worker_mount',
+    'messages.directoryOutsideWorkerMount',
+    '不在 Worker 的挂载目录内',
+  ],
+  ['directory_outside_local_mount', 'messages.directoryOutsideLocalMount', '不在本机的挂载目录内'],
+] as const)(
+  'translates the refusal %s in the canvas formatter, in both languages',
+  async (reason, key, zh) => {
+    const descriptor = terminalSpawnApplicationDescriptor(reason)
+    const error = createAppError(descriptor)
+    await applyUiLanguage('zh-CN')
+    expect(toErrorMessage(error)).toBe(translate(key))
+    expect(toErrorMessage(error)).toContain(zh)
+    expect(toErrorMessage(error.toDescriptor())).toContain(zh)
+    await applyUiLanguage('en')
+    expect(toErrorMessage(error)).toBe(translate(key))
+    expect(translate(key)).toBe(descriptor.debugMessage)
+  },
+)

@@ -7,12 +7,15 @@ import { useTranslation } from '@app/renderer/i18n'
 import { ViewportMenuSurface } from '@app/renderer/components/ViewportMenuSurface'
 import { useAppState } from '@app/renderer/appStatePort/appStatePort'
 import type { AgentProvider } from '@contexts/settings/domain/agentSettings'
-import { isResumeSessionBindingVerified } from '@contexts/agent/domain/agentResumeBinding'
+import { isResumableTaskAgentSession } from '@contexts/workspace/domain/taskAgentSessionRecord'
 import type {
   AgentRuntimeStatus,
   TaskAgentSessionRecord,
 } from '@contexts/workspace/presentation/renderer/types'
-import { providerLabel } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/helpers'
+import {
+  recordedAgentProviderLabel,
+  type RecordedAgentProviderId,
+} from '@shared/contracts/recordedAgentProvider'
 import {
   formatTaskTimestamp,
   getAgentRuntimeLabel,
@@ -43,7 +46,7 @@ type SessionEntry =
   | {
       kind: 'record'
       key: string
-      provider: AgentProvider
+      provider: RecordedAgentProviderId
       status: AgentRuntimeStatus | null
       timestamp: string | null
       description: string
@@ -65,9 +68,10 @@ function menuPointFor(event: MouseEvent<HTMLElement>): { x: number; y: number } 
 }
 
 /**
- * The task card's sessions: a row of avatars, the running one with a live light. The linked Agent
- * window comes first, then past sessions newest first; what does not fit folds into "+N".
- * Clicking the linked avatar opens its window; clicking a past session opens its menu.
+ * The task card's sessions: a row of avatars, each with a light: the working one blinks, one that
+ * waits for an answer is amber and is named before the count. The linked Agent window comes first,
+ * then past sessions newest first; what does not fit folds into "+N". Clicking the linked avatar
+ * opens its window; clicking a past session opens its menu.
  */
 export function TaskNodeAgentSessions({
   width,
@@ -107,7 +111,7 @@ export function TaskNodeAgentSessions({
             description:
               linkedAgentNode.title.trim().length > 0
                 ? linkedAgentNode.title
-                : providerLabel(linkedAgentNode.provider),
+                : recordedAgentProviderLabel(linkedAgentNode.provider),
             nodeId: linkedAgentNode.nodeId,
           },
         ]
@@ -120,7 +124,7 @@ export function TaskNodeAgentSessions({
         provider: record.provider,
         status: record.status,
         timestamp: record.lastRunAt,
-        description: `${providerLabel(record.provider)} · ${record.effectiveModel ?? record.model ?? t('taskNode.defaultModel')}`,
+        description: `${recordedAgentProviderLabel(record.provider)} · ${record.effectiveModel ?? record.model ?? t('taskNode.defaultModel')}`,
         record,
       })),
     ]
@@ -129,9 +133,8 @@ export function TaskNodeAgentSessions({
   const { visible, folded } = resolveSessionAvatarSlots(width, entries.length)
   const visibleEntries = entries.slice(0, visible)
   const foldedEntries = entries.slice(visible)
-  const runningCount = entries.filter(
-    entry => resolveAgentSessionTone(entry.status) === 'working',
-  ).length
+  const tones = entries.map(entry => resolveAgentSessionTone(entry.status))
+  const runningCount = tones.filter(tone => tone === 'working').length
 
   const menuRecord =
     menu?.kind === 'record'
@@ -205,6 +208,8 @@ export function TaskNodeAgentSessions({
     entries.length === 0
       ? t('taskNode.noSessionsHint')
       : [
+          // First, as a narrow card cuts the end of the line: this is what the person has to do.
+          ...(tones.includes('waiting') ? [getAgentRuntimeLabel(t, 'waiting')] : []),
           t('taskNode.sessionCount', { count: entries.length }),
           ...(runningCount > 0 ? [t('taskNode.sessionsRunning', { count: runningCount })] : []),
         ].join(' · ')
@@ -266,7 +271,7 @@ export function TaskNodeAgentSessions({
                 </MenuItem>
               ))
             : null}
-          {menu.kind === 'record' && menuRecord && isResumeSessionBindingVerified(menuRecord) ? (
+          {menu.kind === 'record' && menuRecord && isResumableTaskAgentSession(menuRecord) ? (
             <MenuItem
               data-testid={`task-node-agent-session-menu-resume-${menu.recordId}`}
               icon={<UndoIcon />}

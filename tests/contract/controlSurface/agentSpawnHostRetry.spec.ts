@@ -81,7 +81,6 @@ it.each(['plain', 'mounted'] as const)(
     const tracked = createAgentSpawnRuntime(headless)
     const managedClaude = createManagedClaudeLaunchRuntime({
       getPersistenceStore: async () => store,
-      adoptionEnabled: () => false,
       hasRuntime: () => false,
       killExactRuntime: async id => engine.kill(id),
     })

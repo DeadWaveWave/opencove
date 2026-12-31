@@ -1,14 +1,4 @@
 import { terminalEnvironment } from '../../../../../shared/runtime/terminalEnvironment.mjs'
-// @compat pi-agent-settled-fallback
-const piAgentEndFallbackSource = String.raw`  // Compatibility for releases without agent_settled: defer beyond the low-level end callback
-  // and require affirmative idle/pending evidence. Shutdown itself never emits completion.
-  pi.on('agent_end', (_event, ctx) => {
-    if (!active || stopped) return;
-    clearTimeout(idleCheck);
-    idleCheck = setTimeout(() => { if (idle(ctx)) setState('standby', ctx, 'agent_settled'); }, 0);
-    idleCheck.unref?.();
-  });
-`
 
 const residentPrimerSlot = '/* opencove:resident-primer */ null'
 
@@ -39,7 +29,6 @@ export default function (pi) {
   let currentRequest = null;
   let deadline = null;
   let heartbeat = null;
-  let idleCheck = null;
   let context = null;
   let waiting = false;
   let state = 'standby';
@@ -51,7 +40,6 @@ export default function (pi) {
     pending = null;
     context = null;
     clearInterval(heartbeat);
-    clearTimeout(idleCheck);
     clearTimeout(deadline);
     currentRequest?.destroy();
     currentRequest = null;
@@ -159,20 +147,16 @@ export default function (pi) {
     if (stopped || !residentPrimer || typeof event?.systemPrompt !== 'string') return;
     return { systemPrompt: event.systemPrompt + '\n\n' + residentPrimer };
   });
-  pi.on('agent_start', (_event, ctx) => {
-    clearTimeout(idleCheck);
-    setState('working', ctx, 'agent_start');
-  });
+  pi.on('agent_start', (_event, ctx) => setState('working', ctx, 'agent_start'));
   pi.on('ui_prompt_start', (_event, ctx) => { waiting = true; setState('waiting', ctx); });
   pi.on('ui_prompt_end', (_event, ctx) => {
     waiting = false;
     setState(idle(ctx) ? 'standby' : 'working', ctx);
   });
   pi.on('agent_settled', (_event, ctx) => {
-    clearTimeout(idleCheck);
     if (idle(ctx)) setState('standby', ctx, 'agent_settled');
   });
-${piAgentEndFallbackSource}  pi.on('session_before_compact', (_event, ctx) => setState('working', ctx));
+  pi.on('session_before_compact', (_event, ctx) => setState('working', ctx));
   for (const event of ['session_compact', 'session_compact_failed']) {
     pi.on(event, (event, ctx) => {
       if (!event.willRetry && idle(ctx)) setState('standby', ctx);

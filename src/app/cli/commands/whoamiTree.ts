@@ -2,7 +2,7 @@ import type { AgentRunSnapshot } from '../../../shared/contracts/dto/agentRunSta
 import { spawnRecoveryAction } from '../../../shared/errors/agentSpawnError'
 import type { CommandContext, TextOutputContext } from '../core/command'
 import type { CallerIdentity } from '../core/identity'
-import { callerAccess, callerIdentity, identityText, lineageQuotaSummary } from '../core/identity'
+import { callerAccess, callerIdentity, identityText } from '../core/identity'
 import { CliError } from '../core/errors'
 import { safeTerminalText } from '../core/errorPresentation'
 import { shellWord } from '../core/shellWord'
@@ -28,16 +28,14 @@ async function identityWithTree(ctx: CommandContext) {
     return identity
   }
   const quota = identity.lineageQuota
-  // @compat cli-tree-census-peer
+  // The Worker leaves the quota out when it cannot prove who runs in the tree; that is not an
+  // empty tree.
   if (!quota?.nodes) {
-    if (quota && ctx.io.stderr.isTTY && ctx.options.output !== 'json') {
-      ctx.io.stderr.write(lineageQuotaSummary(quota))
-    }
     throw new CliError(
-      'cli.unsupported',
+      'common.unavailable',
       5,
-      'This Worker cannot show the occupants of your agent tree.',
-      'Update OpenCove and its Worker, then run whoami --tree again.',
+      'The Worker could not count the occupants of your agent tree.',
+      'Try again. Without --tree, whoami shows the rest of your identity.',
       { identity },
     )
   }

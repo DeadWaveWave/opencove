@@ -4,7 +4,7 @@
 
 ## Runtime Topology
 
-Desktop 启动时要求存在本机 Worker endpoint；正常运行时不再依赖 main-owned standalone PTY/runtime fallback。Worker 暴露 Control Surface，Desktop、CLI 和 Web UI 都作为 client 调用同一套 command / query / event contracts。
+Desktop 启动时要求存在本机 Worker endpoint；Worker 没有启动时显示启动失败对话框，不打开窗口（见 [RECOVERY_MODEL.md](RECOVERY_MODEL.md) 的 Local Worker persistence ownership，I6）；正常运行时不再依赖 main-owned standalone PTY/runtime fallback。Worker 暴露 Control Surface，Desktop、CLI 和 Web UI 都作为 client 调用同一套 command / query / event contracts。
 
 当前拓扑包含：
 

@@ -113,6 +113,26 @@ export function findLinkedTaskTitleForAgent(
 }
 
 /**
+ * What the header of an agent's window says, for other places that name the window: the logo already
+ * names the provider. A session without a title has a `placeholder` (`resolveAgentTitlePresentation`).
+ */
+export function resolveAgentWindowTitle(
+  nodes: readonly Node<TerminalNodeData>[],
+  node: Node<TerminalNodeData>,
+  provider: AgentProvider,
+): string {
+  return resolveAgentDisplayLabel({
+    provider,
+    linkedTaskTitle: node.data.agent
+      ? findLinkedTaskTitleForAgent(nodes, node.id, node.data.agent.taskId ?? null)
+      : null,
+    fallbackTitle: node.data.title,
+    preferFallbackTitle: node.data.titlePinnedByUser === true,
+    titleIsLiteral: node.data.titleIsLiteral === true,
+  })
+}
+
+/**
  * How an agent window's title reads, derived from the node and never stored:
  * - `placeholder`: no real title yet (the generated "<provider> · <model>" launch title). The
  *   window says "New session" and names the model beside it, instead of passing the model off

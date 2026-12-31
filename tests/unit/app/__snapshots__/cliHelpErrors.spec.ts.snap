@@ -81,7 +81,7 @@ Options:
 
 The title stays when the session changes.
 
-Result: {revision, node{id, kind, title, projectId, spaceId, frame, status, sessionId, exitCode, …, data{kind, profileId, runtimeKind, executionDirectory, expectedDirectory}}}
+Result: {revision, node{id, kind, title, projectId, spaceId, frame, status, …, data{kind, profileId, runtimeKind, executionDirectory, expectedDirectory, endpointId}}}
 
 More: opencove help selectors | placement | output | errors | options
 "

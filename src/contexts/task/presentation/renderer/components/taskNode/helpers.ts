@@ -56,25 +56,29 @@ export function formatTaskTimestamp(timestamp: string | null): string {
   return parsed.toISOString().replace('T', ' ').slice(0, 16)
 }
 
-type AgentSessionTone = 'working' | 'standby' | 'failed'
+type AgentSessionTone = 'working' | 'waiting' | 'standby' | 'failed'
 
+/** Only an Agent that works is `working`: what the card counts as running, and the light that blinks. */
 export function resolveAgentSessionTone(status: AgentRuntimeStatus | null): AgentSessionTone {
-  if (status === 'running' || status === 'restoring') {
-    return 'working'
+  switch (status) {
+    case 'running':
+      return 'working'
+    case 'waiting':
+      return 'waiting'
+    case 'failed':
+      return 'failed'
+    default:
+      return 'standby'
   }
-
-  if (status === 'failed') {
-    return 'failed'
-  }
-
-  return 'standby'
 }
 
-/** What a session's avatar says of its Agent: working, loading, failed, stopped, exited, standby. */
+/** What a session's avatar says of its Agent, in the words of the sidebar and the agent window. */
 export function getAgentRuntimeLabel(t: TranslateFn, status: AgentRuntimeStatus | null): string {
   switch (status) {
     case 'running':
       return t('sidebar.status.working')
+    case 'waiting':
+      return t('sidebar.status.waiting')
     case 'restoring':
       return t('common.loading')
     case 'failed':

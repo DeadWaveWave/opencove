@@ -1,6 +1,10 @@
 import { useEffect, useRef, type RefObject } from 'react'
 import { useTranslation } from '@app/renderer/i18n'
-import { useReadCanvasDocument, useReadCanvasSelection } from '../../../store/canvasStoreContext'
+import {
+  useReadCanvasDocument,
+  useReadCanvasSelection,
+  useReadCanvasUi,
+} from '../../../store/canvasStoreContext'
 
 export function useCloseSelectedNodeShortcut({
   enabled,
@@ -16,6 +20,7 @@ export function useCloseSelectedNodeShortcut({
   const { t } = useTranslation()
   const readDocument = useReadCanvasDocument()
   const readSelection = useReadCanvasSelection()
+  const readUi = useReadCanvasUi()
   const closing = useRef(new Set<string>())
   useEffect(() => {
     if (!enabled) {
@@ -39,6 +44,10 @@ export function useCloseSelectedNodeShortcut({
     }
     const unsubscribe = window.opencoveApi?.lifecycle?.onApplicationShortcut?.(event => {
       if (event.type !== 'close-node') {
+        return
+      }
+      // An open question waits for its answer: another press closes nothing, not even another window.
+      if (readUi().nodeDeleteConfirmation) {
         return
       }
       const nodeId = event.target.kind === 'node' ? event.target.nodeId : resolveCanvasFocus()
@@ -71,5 +80,5 @@ export function useCloseSelectedNodeShortcut({
       active = false
       unsubscribe?.()
     }
-  }, [enabled, canvasRef, readDocument, readSelection, closeNode, onShowMessage, t])
+  }, [enabled, canvasRef, readDocument, readSelection, readUi, closeNode, onShowMessage, t])
 }

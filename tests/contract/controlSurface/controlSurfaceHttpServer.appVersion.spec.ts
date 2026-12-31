@@ -80,8 +80,13 @@ describe('Control Surface HTTP server app version metadata', () => {
             agentExitObservationV1: true,
             agentHistoryAfterCloseV1: true,
             terminalGeometryObservationV1: true,
+            // Clients of 0.6.0 and 0.7.0 read these; later ones do not.
+            managedClaudeResumeBindingV1: true,
+            managedClaudeResumeBindingDeliveryV1: true,
+            managedClaudeResumeBindingWritesEnabled: true,
             // The CLI sends input fields added since the last release only when this is true.
             controlSurfaceInputsV2: true,
+            controlSurfaceInputsV3: true,
           },
         },
       })

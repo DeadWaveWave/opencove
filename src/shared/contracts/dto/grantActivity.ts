@@ -6,9 +6,13 @@ export interface GrantActivityEntry {
   /** Operation class: read, canvas, runtime, coordinate, configure, human or internal. */
   class: string
   decision: 'allowed' | 'denied'
-  /** For an allowed call: whether the operation then succeeded. */
-  /** `not_delivered`: the call succeeded but no window took it (canvas.focus, agent.reload). */
-  outcome?: 'ok' | 'failed' | 'not_delivered'
+  /**
+   * For an allowed call: whether the operation then succeeded.
+   * `not_delivered`: the call succeeded but no window took it (canvas.focus, agent.reload).
+   * `unknown`: the call failed and the change may have been made. A newer Worker may write a value
+   * that a reader does not know: show it as it is, never as `ok` or `failed`.
+   */
+  outcome?: 'ok' | 'failed' | 'not_delivered' | 'unknown'
   /** For a denial: details.reason of the refusal (operation_denied, field_denied, ...). */
   reason?: string
   /** Effective agent control level, when the request depended on it (configure operations). */

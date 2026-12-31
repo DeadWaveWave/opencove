@@ -190,10 +190,11 @@ export class CodexAgentProviderContribution implements AgentProviderContribution
         hookConfigurations: hook.configurations,
         workspaceDirectory: command.workspaceDirectory,
       })
-    } catch /* @compat codex-legacy-notify-bridge */ {
-      // Older Codex versions retain the legacy notify integration below.
+    } catch {
+      // Without trust Codex runs no lifecycle hook; the notify bridge below still reports turns.
     }
-    // @compat codex-legacy-notify-bridge
+    // The notify bridge: Codex starts this program at the end of every turn, whatever its version and
+    // its hook trust. It is the only report when that trust cannot be resolved ('notify_only').
     const notify = `notify=${serializeCodexTomlStringArray(
       [relay.command, ...relay.args],
       this.runtimePlatform,
@@ -217,8 +218,8 @@ export class CodexAgentProviderContribution implements AgentProviderContribution
       args: [
         ...(trust ? hook.configurations.flatMap(configuration => ['--config', configuration]) : []),
         ...(trust ? ['--config', trust] : []),
-        /* @compat codex-legacy-notify-bridge */ '--config',
-        /* @compat codex-legacy-notify-bridge */ notify,
+        '--config',
+        notify,
       ],
       env: { ...reservation.env },
       hookCoverage: trust ? ('lifecycle' as const) : ('notify_only' as const),

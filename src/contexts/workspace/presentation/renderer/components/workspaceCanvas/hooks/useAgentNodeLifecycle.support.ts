@@ -1,5 +1,5 @@
 import { assertProviderInitialPrompt } from '@contexts/agent/domain/providerInitialPromptPolicy'
-import { toErrorMessage } from '../helpers'
+import { toErrorMessage } from '@app/renderer/shell/utils/format'
 import type {
   ManagedClaudeLaunchIntent,
   ManagedClaudeLifecycleReceipt,
@@ -10,6 +10,10 @@ import type { LaunchAgentSessionResult, TerminalRuntimeKind } from '@shared/cont
 import { resolveAgentNodeMinSize } from '@contexts/workspace/domain/workspaceNodeSizing'
 import type { TerminalPtyGeometryDisplayMetrics } from '@contexts/workspace/domain/terminalPtyGeometry'
 import type { AgentNodeData, TerminalNodeData } from '../../../types'
+import { toAppErrorDescriptor } from '@shared/errors/appError'
+import { resolvedRuntimeSessionId } from '../../../utils/resolvedRuntimeSessionId'
+import { killPreparedSession } from '../../../utils/terminalPreparationApi'
+import { invalidateCachedTerminalScreenState } from '../../terminalNode/screenStateCache'
 import { resolveAgentLaunchGeometryForFrame } from './agentLaunchGeometry'
 import { logTerminalLaunchGeometryDiagnostics } from './terminalLaunchDiagnostics'
 import type { NodeWorkerBinding } from '@shared/types/nodeWorkerBinding'
@@ -24,6 +28,8 @@ export type AgentRuntimeNode = Node<TerminalNodeData> & {
 export interface AgentNodeLaunchOverrides {
   executionDirectory?: string
   expectedDirectory?: string | null
+  /** `null`: the folder and the Space say where it starts, not where the window ran before. */
+  workerBinding?: NodeWorkerBinding | null
   prompt?: string
 }
 
@@ -33,6 +39,11 @@ export interface RelaunchAgentNodeOptions extends AgentNodeLaunchOverrides {
   intent?: ManagedClaudeLaunchIntent
   resumeSessionId?: string | null
   startedAtOverride?: string
+}
+
+/** A request of the relaunch got no answer: the window says so, and `unanswered` is its error. */
+export interface UnansweredRelaunch {
+  unanswered: unknown
 }
 
 export interface AgentRuntimeLaunchResult {
@@ -217,15 +228,100 @@ export async function launchAgentRuntime({
   }
 }
 
-/** Refusal is feedback, not a runtime failure: preserve the existing runtime and its state. */
+type UpdateNodes = (
+  updater: (nodes: Node<TerminalNodeData>[]) => Node<TerminalNodeData>[],
+  options?: { syncLayout?: boolean },
+) => void
+
+/**
+ * Refusal is feedback, not a runtime failure: preserve the existing runtime and its state.
+ * `before` is that state when the launch, which shows the window as restoring, was sent already.
+ */
+export function setAgentRelaunchRefusal(
+  nodeId: string,
+  message: string,
+  updateNodes: UpdateNodes,
+  before?: TerminalNodeData,
+): void {
+  updateNodes(
+    previous =>
+      previous.map(item =>
+        item.id === nodeId
+          ? {
+              ...item,
+              data: {
+                ...item.data,
+                ...(before && item.data.status === 'restoring'
+                  ? {
+                      status: before.status,
+                      endedAt: before.endedAt,
+                      exitCode: before.exitCode,
+                      recoveryIssue: before.recoveryIssue ?? null,
+                    }
+                  : {}),
+                lastError: message,
+              },
+            }
+          : item,
+      ),
+    { syncLayout: false },
+  )
+}
+
+/**
+ * A request of the relaunch got no answer. A start that may have happened leaves the window without a
+ * session, as the recovery does (`oldSessionEnded`); nothing starts in its place.
+ */
+export function setAgentSessionUnconfirmed(
+  nodeId: string,
+  message: string,
+  { oldSessionEnded }: { oldSessionEnded: boolean },
+  updateNodes: UpdateNodes,
+): void {
+  updateNodes(
+    previous =>
+      previous.map(item =>
+        item.id === nodeId
+          ? {
+              ...item,
+              data: {
+                ...item.data,
+                ...(oldSessionEnded ? { sessionId: '' } : {}),
+                status: item.data.status === 'restoring' ? ('standby' as const) : item.data.status,
+                lastError: message,
+                recoveryIssue: 'session_unconfirmed' as const,
+              },
+            }
+          : item,
+      ),
+    { syncLayout: false },
+  )
+}
+
+/**
+ * Ends the session that a relaunch replaces. A window that waits for its restore holds none, but the
+ * session from before may still run; a Worker that started since does not know it.
+ */
+export async function endSessionBeforeRelaunch({ id, data }: AgentRuntimeNode): Promise<void> {
+  const sessionId = resolvedRuntimeSessionId(data)
+  if (!sessionId) {
+    return
+  }
+  try {
+    await killPreparedSession(sessionId)
+  } catch (error) {
+    if (data.sessionId || toAppErrorDescriptor(error).code !== 'session.not_found') {
+      throw error
+    }
+  }
+  invalidateCachedTerminalScreenState(id, sessionId)
+}
+
 export function preflightAgentRelaunch(
   nodeId: string,
   mode: 'new' | 'resume',
   launchData: AgentNodeData,
-  updateNodes: (
-    updater: (nodes: Node<TerminalNodeData>[]) => Node<TerminalNodeData>[],
-    options?: { syncLayout?: boolean },
-  ) => void,
+  updateNodes: UpdateNodes,
 ): boolean {
   if (mode === 'resume') {
     return true
@@ -234,15 +330,7 @@ export function preflightAgentRelaunch(
     assertProviderInitialPrompt(launchData.provider, launchData.prompt)
     return true
   } catch (error) {
-    updateNodes(
-      previous =>
-        previous.map(item =>
-          item.id === nodeId
-            ? { ...item, data: { ...item.data, lastError: toErrorMessage(error) } }
-            : item,
-        ),
-      { syncLayout: false },
-    )
+    setAgentRelaunchRefusal(nodeId, toErrorMessage(error), updateNodes)
     return false
   }
 }

@@ -4,10 +4,8 @@ import { admitManagedClaudeLaunch } from '../../../src/app/main/controlSurface/m
 import { registerSessionPrepareOrReviveHandler } from '../../../src/app/main/controlSurface/handlers/sessionPrepareOrReviveHandler'
 import type { PtyStreamHub } from '../../../src/app/main/controlSurface/ptyStream/ptyStreamHub'
 
-it.each(
-  [false, true].flatMap(enabled => ['missing', 'failed'].map(lookup => ({ enabled, lookup }))),
-)('preserves local mount fallback enabled=$enabled lookup=$lookup', async ({ enabled, lookup }) => {
-  const f = compatibilityFixture({ enabled, live: false })
+it.each(['missing', 'failed'])('preserves the local fallback of a %s mount', async lookup => {
+  const f = compatibilityFixture({ live: false })
   f.state.workspaces[0].nodes[0].workerBinding = { endpointId: 'local', mountId: 'removed' }
   const observe = f.store.observeManagedClaudeNode.getMockImplementation()!
   f.store.observeManagedClaudeNode.mockImplementation(id => ({
@@ -70,7 +68,7 @@ it.each(
   }
 })
 it('continues to refuse an owned route change', async () => {
-  const f = compatibilityFixture({ enabled: true })
+  const f = compatibilityFixture()
   await f.store.activateManagedClaudeRuntime({
     nodeId: 'agent',
     activationId: 'owned',

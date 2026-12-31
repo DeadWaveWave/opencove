@@ -371,7 +371,6 @@ function stubOpencoveApi(): void {
       },
       controlSurface: { invoke: ipc.invoke },
       clipboard: { writeText: ipc.writeText },
-      task: { suggestTitle: vi.fn() },
     },
   })
 }

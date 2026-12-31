@@ -4,7 +4,11 @@ import {
   resolveSpaceMountContext,
   spellSpaceDirectory,
 } from '@contexts/space/application/resolveSpaceMountContext'
-import { resolveSpaceWorkingDirectory } from '@contexts/space/application/resolveSpaceWorkingDirectory'
+import { resolveLaunchLocation, type LaunchRequest } from '@contexts/space/application'
+import { translate } from '@app/renderer/i18n'
+import { createAppError } from '@shared/errors/appError'
+import { createTerminalSpawnApplicationError } from '@shared/errors/terminalSpawnError'
+import { isAllocateProjectPlaceholderPath } from '@shared/utils/projectPlaceholderPath'
 import type { ListMountsResult, MountDto } from '@shared/contracts/dto'
 import type { WorkspaceSpaceState } from '../../../types'
 
@@ -59,11 +63,11 @@ type SpaceRepairCommitter = (
   recipe: (spaces: WorkspaceSpaceState[]) => WorkspaceSpaceState[],
 ) => void
 
-function applySpaceMountRepair(options: {
-  space: WorkspaceSpaceState | null
+function applySpaceMountRepair<TSpace extends WorkspaceSpaceState | null>(options: {
+  space: TSpace
   repair: { targetMountId: string | null; directoryPath: string } | null
   commitSpaceRepair?: SpaceRepairCommitter
-}): WorkspaceSpaceState | null {
+}): WorkspaceSpaceState | TSpace {
   const { space, repair, commitSpaceRepair } = options
   if (!space || !repair) {
     return space
@@ -111,83 +115,86 @@ function applySpaceMountRepair(options: {
   return written ?? { ...space, ...repairFields }
 }
 
-export async function resolveSpaceMountLaunchContext(options: {
+export interface WindowLaunchLocation {
+  /** The Space as the launch goes on with it, its repair applied. */
+  space: WorkspaceSpaceState | null
+  mount: MountDto | null
+  workingDirectory: string
+}
+
+/**
+ * Where a session of the canvas starts, whichever window or action starts it (`resolveLaunchLocation`
+ * has the rule). It asks for the locations once, and throws before anything started or ended: when
+ * they could not be listed, and with the registry reason when the location refuses the folder.
+ */
+export async function resolveWindowLaunchLocation({
+  workspaceId,
+  workspacePath,
+  space,
+  previousRun,
+  commitSpaceRepair,
+}: {
   workspaceId: string
   workspacePath: string
   space: WorkspaceSpaceState | null
+  previousRun: LaunchRequest['previousRun']
   commitSpaceRepair?: SpaceRepairCommitter
-  fallbackToFirstMount?: boolean
+}): Promise<WindowLaunchLocation> {
+  const mounts = await listProjectMounts(workspaceId)
+  if (!mounts && isAllocateProjectPlaceholderPath(workspacePath, workspaceId)) {
+    throw createAppError('worker.unavailable')
+  }
+
+  const location = resolveLaunchLocation({
+    projectId: workspaceId.trim(),
+    workspacePath,
+    mounts: mounts ?? [],
+    space,
+    previousRun,
+  })
+  if (location.status === 'refused') {
+    throw location.reason === 'no_default_location'
+      ? new Error(translate('messages.projectHasNoMounts'))
+      : createTerminalSpawnApplicationError(location.reason)
+  }
+
+  return {
+    space: applySpaceMountRepair({ space, repair: location.repair, commitSpaceRepair }),
+    mount: location.mount,
+    workingDirectory: location.workingDirectory,
+  }
+}
+
+/** The mount a Space's files are read through. A launch asks `resolveWindowLaunchLocation`. */
+export async function resolveSpaceMountBinding(options: {
+  workspaceId: string
+  workspacePath: string
+  space: WorkspaceSpaceState
+  commitSpaceRepair?: SpaceRepairCommitter
 }): Promise<{
-  space: WorkspaceSpaceState | null
+  space: WorkspaceSpaceState
   mount: MountDto | null
-  mountId: string | null
-  workingDirectory: string
-  /** False when a remote mount's Space directory is outside its root: refuse, never launch. */
-  withinMount: boolean
   /** False when `mount.list` was not asked or not available: no mount then means no answer. */
   mountsListed: boolean
 }> {
-  const normalizedWorkspacePath =
-    typeof options.workspacePath === 'string' ? options.workspacePath : ''
-  const fallbackWorkingDirectory = resolveSpaceWorkingDirectory(
-    options.space,
-    normalizedWorkspacePath,
-  )
-  const normalizedWorkspaceId =
-    typeof options.workspaceId === 'string' ? options.workspaceId.trim() : ''
-  const shouldQueryMounts =
-    normalizedWorkspaceId.length > 0 &&
-    (options.space !== null || options.fallbackToFirstMount === true)
-
-  if (!shouldQueryMounts) {
-    return {
-      space: options.space,
-      mount: null,
-      mountId: null,
-      workingDirectory: fallbackWorkingDirectory,
-      mountsListed: false,
-      withinMount: true,
-    }
-  }
-
-  const mounts = await listProjectMounts(normalizedWorkspaceId)
+  const { space } = options
+  const mounts = await listProjectMounts(options.workspaceId)
   if (!mounts) {
-    if (options.fallbackToFirstMount === true) {
-      throw new Error('Control surface unavailable while resolving mounts.')
-    }
-
-    return {
-      space: options.space,
-      mount: null,
-      mountId: null,
-      workingDirectory: fallbackWorkingDirectory,
-      mountsListed: false,
-      withinMount: true,
-    }
-  }
-
-  if (options.fallbackToFirstMount === true && options.space === null && mounts.length === 0) {
-    throw new Error('No default mount available for this project.')
+    return { space, mount: null, mountsListed: false }
   }
 
   const resolved = resolveSpaceMountContext({
-    space: options.space,
-    workspacePath: normalizedWorkspacePath,
+    space,
+    workspacePath: options.workspacePath,
     mounts,
-    fallbackToFirstMount: options.fallbackToFirstMount,
   })
-  const repairedSpace = applySpaceMountRepair({
-    space: options.space,
-    repair: resolved.repair,
-    commitSpaceRepair: options.commitSpaceRepair,
-  })
-
   return {
-    space: repairedSpace,
+    space: applySpaceMountRepair({
+      space,
+      repair: resolved.repair,
+      commitSpaceRepair: options.commitSpaceRepair,
+    }),
     mount: resolved.mount,
-    mountId: resolved.mount?.mountId ?? null,
-    workingDirectory: resolved.workingDirectory,
     mountsListed: true,
-    withinMount: resolved.withinMount,
   }
 }

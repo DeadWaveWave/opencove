@@ -10,7 +10,7 @@ Every JSON error is written to stderr as `{error: {code, message, hint?, next?, 
 candidates?, details?}}`; stdout stays empty (`agent delivery`, `terminal run --wait` and `terminal wait`
 print their result even when they exit 1). `next` lists complete commands to run
 as written, the most likely first; a redirect to a destructive command offers its `--dry-run`
-form first. Before an answer is printed, each suggested `opencove` command is checked the way a run of it is checked before it connects (the parse, the command's own rules, the input the operation takes), in the caller's environment; a command the CLI itself would refuse is not offered. When that leaves none, `next` is the help of the command it names and the hint says `The command for that, <command>, would be refused as written: <reason>`: a corrected line that still lacks something (`node update --colour red` has no `--node`), or a command that needs a Space or project the caller is not inside (outside OpenCove, `note add --text x` is answered with the help of `node create note` and `Missing required option --space`). A refusal of a preview offers only previews and reads: however the caller spelled the preview (`--dry-run`, `--dry-run true`, `--dry-run=true`), each suggested command that can preview carries `--dry-run` exactly once, a suggested read stays a read, and a suggested write that cannot preview is not offered. `--dry-run false` and `--no-dry-run` mean a real run. A suggested command never acts somewhere else, or on another kind, than the caller named: a `next` that repeats the caller's own write keeps its `--project`, `--space`, `--root-canvas` and `--kind` (as written, or as the IDs they resolved to); one that would drop or change any of them is offered as a preview, or not at all when the command has no preview. When the target itself is not what the caller named (only a similar title exists, the title was found outside the Space or project that was searched, or an exact ID lives outside the `--space` given), a write is shown before it is offered: `next` holds the read of the match (`node get --node <id>`) and then, when the command has `--dry-run`, the caller's command on it as a preview, also when the caller wrote `--dry-run false`. A guess whose noun is a node kind (`note rename`, `note move`, `terminal close`) keeps it as `--kind` on the `node` command it lands on. Every `next` is spelled so that it reads word by word the way the parser reads it: an option value that would read as an option is joined to its option (`--title=--dry-run` is the title "--dry-run"; a lone `-` stays a word of its own), so a word that starts with `--` before a `--` separator is always an option. `next` commands are quoted for the caller's shell: POSIX by default, PowerShell on
+form first. Before an answer is printed, each suggested `opencove` command is checked the way a run of it is checked before it connects (the parse, the command's own rules, the input the operation takes), in the caller's environment; a command the CLI itself would refuse is not offered. When that leaves none, `next` is the help of the command it names and the hint says `The command for that, <command>, would be refused as written: <reason>`: a corrected line that still lacks something (`node update --colour red` has no `--node`), or a command that needs a Space or project the caller is not inside (outside OpenCove, `note add --text x` is answered with the help of `node create note` and `Missing required option --space`). A list of commands that is the same for every caller therefore always holds one that runs outside OpenCove too: `mount list` stands beside `project list`, which gives the ID for its `--project`. A refusal of a preview offers only previews and reads: however the caller spelled the preview (`--dry-run`, `--dry-run true`, `--dry-run=true`), each suggested command that can preview carries `--dry-run` exactly once, a suggested read stays a read, and a suggested write that cannot preview is not offered. `--dry-run false` and `--no-dry-run` mean a real run. A suggested command never acts somewhere else, or on another kind, than the caller named: a `next` that repeats the caller's own write keeps its `--project`, `--space`, `--root-canvas` and `--kind` (as written, or as the IDs they resolved to); one that would drop or change any of them is offered as a preview, or not at all when the command has no preview. When the target itself is not what the caller named (only a similar title exists, the title was found outside the Space or project that was searched, or an exact ID lives outside the `--space` given), a write is shown before it is offered: `next` holds the read of the match (`node get --node <id>`) and then, when the command has `--dry-run`, the caller's command on it as a preview, also when the caller wrote `--dry-run false`. A guess whose noun is a node kind (`note rename`, `note move`, `terminal close`) keeps it as `--kind` on the `node` command it lands on. Every `next` is spelled so that it reads word by word the way the parser reads it: an option value that would read as an option is joined to its option (`--title=--dry-run` is the title "--dry-run"; a lone `-` stays a word of its own), so a word that starts with `--` before a `--` separator is always an option. `next` commands are quoted for the caller's shell: POSIX by default, PowerShell on
 Windows outside Git Bash; `OPENCOVE_SHELL=posix` or `OPENCOVE_SHELL=powershell` overrides the
 choice. Commands quoted inside prose (`hint`, `message`) stay POSIX. Exit codes are unchanged. On a TTY,
 errors and candidate rows are readable text; `-o json` forces JSON. TTY candidate fields escape control characters (including
@@ -37,6 +37,21 @@ time out with `retryable: true`; `terminal send --until` and `terminal run --wai
 with `retryable: false`, since running them again types or starts again. Their `next` is the
 `terminal wait …` that continues the wait.
 
+Exit 2 means that the input was refused and nothing was changed, exit 1 that the operation itself
+refused or failed (not found, wrong state, conflict): correct the input in the first case, look at the
+state in the second. A refused permission exits 4. `api call` always exits 2 when the Worker refuses
+the input before the operation starts: whatever code the operation uses for bad input, the error then
+is `common.invalid_input` or lists the problems in `details.issues` (`path`, `code`, `message`). A
+Worker older than 0.8.0 does not mark every such refusal, so some exit 1 there.
+
+Some operations also answer `common.invalid_input`, so exit 2, when the input does not fit what they
+find: `mountId` names no mount, the node has another session by now, or the target is your own node and
+the request does not include it. Nothing was changed then either, and `message` says what does not fit.
+
+`cli.usage` and `common.invalid_input` both exit 2 and nothing was changed: `cli.usage` means that the
+command line is wrong, `common.invalid_input` that the operation refused the input, so scripts should
+branch on exit code 2.
+
 An unregistered Worker selector returns `worker.unavailable` with
 `reason: "worker_not_found"`; a missing endpoint ID returns it with
 `reason: "endpoint_not_found"`. A registered endpoint without a resolved connection
@@ -57,16 +72,27 @@ Never resend a prompt to recover a delivery result or reply.
 
 A write that was sent and got no answer says so: the error carries `details.outcome: "unknown"`
 and the hint `The Worker may have applied this request: read the current state before sending it
-again.` That covers a timeout (`transport.timeout`, exit 124), a connection that broke after the
-request left (`context.unreachable`, exit 3), a Worker behind Home that did not answer a file or Git
-operation in time (`worker.request_timeout`, exit 124), an answer that cannot be read
-(`transport.invalid_response`) and an interrupt after the request was sent (`cli.interrupted`,
-exit 130). A refused connection, an interrupt before the request left and every read carry no
-such marker: nothing was sent, or nothing could change. A terminal or session operation that a Worker
-behind Home did not answer in time carries no marker either, although it may have been applied there.
-`agent prompt` keeps its own
+again.` `details.lostAnswer` names the link on which the answer was lost:
+
+| `lostAnswer` | Between | What the error says |
+| --- | --- | --- |
+| `cli_to_home` | The CLI and Home, the Worker it asks | A timeout (`transport.timeout`, exit 124), a connection that broke after the request left (`context.unreachable`, exit 3), an answer that cannot be read (`transport.invalid_response`), an interrupt after the request was sent (`cli.interrupted`, exit 130). |
+| `home_to_worker` | Home and the other Worker that does the work | Home answered: the other Worker gave no answer in time, its connection broke, or its answer could not be read. The code is `worker.unavailable` (exit 1) for terminals and sessions, and for files and Git when the connection broke; a file or Git operation that ran out of time is `worker.request_timeout` (exit 124). |
+
+Home recognises a creation with an `attemptId` that it is asked for again, so `terminal restart` repeats
+one whose answer was lost on the first link. The other Worker does not recognise it: a change lost on the
+second link is never repeated by the CLI, and doing it again may do it twice. A Home of version 0.7.0 or
+earlier sets no marker for an answer lost behind it, so there `worker.unavailable` proves nothing.
+
+A refused connection, a Worker without an address, an interrupt before the request left and every read
+carry no such marker: nothing was sent, or nothing could change. `agent prompt` keeps its own
 `details.deliveryOutcome: "unknown"`. Treat the marker as "it may have happened", never as
 "nothing happened": read the state, then decide.
+
+A stop that another Worker did not confirm is no success: unless the terminal is seen to have ended,
+`terminal stop` fails with `terminal.kill_failed` and `details.reason: "stop_not_confirmed"`, with the
+marker when no answer came. `next` reads the terminal. With several targets it is that terminal's failed
+row, with `error.reason: "stop_not_confirmed"`, and the others are still stopped.
 
 A failed row of a set write (`node delete`, `node update`, `agent stop` with several targets) for
 a node that stopped matching after it was selected carries `error.reason` (`unexpected_kind`,
@@ -137,6 +163,13 @@ On `node list` and the kind lists, a field only `node get` shows (`labelColor`, 
 rows). A row whose read fails keeps its list fields; the result adds
 `warnings: ["detail_unavailable"]` and `detailUnavailable: [<node ids>]`, and the command still
 exits 0.
+
+`node list` and `tree` leave out a window of a kind this version does not know (a newer OpenCove
+saved it), because no command here can work with it. When there is one in the scope that was asked
+for, the result adds `unlistedNodes: [{id, kind, title, spaceId}]`, also with `--fields` on
+`node list`, and one stderr notice names the first three. The key is absent otherwise, and with
+`--kind`, `--spawned-by` or a kind list such as `note list`. `nodes`, `total` and `nodeCount` of
+`tree` never count these windows.
 
 Lists cover the caller's current Space unless `--project`, `--space` or `--root-canvas` is given;
 `tree` covers the whole project. A list result names its `scope` and, when matches exist outside
@@ -229,6 +262,27 @@ CLI's own, and a hint that continues is indented under `hint:`. JSON (on stdout,
 and on each `events` line) writes them as JSON escapes and parses to the same value. A pipe
 gets the raw text from `-o text`. A command printed for another project names it by ID when
 its name holds such a character, so the command still runs as written.
+
+## Bytes of a file
+
+`fs read` reads text. A picture or another binary file is read with `opencove api call
+filesystem.readFileBytes`, or `filesystem.readFileBytesInMount` for a mounted folder. JSON has no
+bytes, so they are printed in one of two forms:
+
+- `--bytes base64` prints `{"bytes":{"base64":"iVBORw0…"}}`, about a third longer than the file. It
+  works for every file the Worker reads, up to 256 MiB. A Worker older than 0.8.0 cannot send a file
+  above about 36 MB; smaller ones are printed as base64 from it too.
+- Without the option, each byte is a key: `{"bytes":{"0":137,"1":80,…}}`. That is about 13 times the
+  file, more than one text can hold for a file above about 36 MB (about 26 MB with `--pretty`): the
+  CLI refuses such a file as soon as it has it (exit 2) and `next` is the same command with
+  `--bytes base64`. This form will change to base64 in a later version, so each run that uses it
+  writes one line to stderr: `This form will change to base64. Use --bytes base64.`
+
+The option changes only what the CLI prints. Any other operation refuses it (exit 2).
+
+```sh
+opencove api call filesystem.readFileBytes --input '{"uri":"file:///repo/logo.png"}' --bytes base64
+```
 
 ## Creation identifiers
 

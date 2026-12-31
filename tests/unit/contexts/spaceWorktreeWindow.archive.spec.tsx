@@ -432,12 +432,6 @@ describe('SpaceWorktreeWindow archive flow', () => {
             worktrees: [{ path: '/repo/.opencove/worktrees/space-1', head: 'def', branch: 'main' }],
           })),
           statusSummary: vi.fn(async () => ({ changedFileCount: 3 })),
-          suggestNames: vi.fn(async () => ({
-            branchName: 'space/demo',
-            effectiveModel: 'gpt-5.2-codex',
-            provider: 'codex',
-            worktreeName: 'demo',
-          })),
           create: vi.fn(async () => ({
             worktree: {
               branch: 'space/demo',

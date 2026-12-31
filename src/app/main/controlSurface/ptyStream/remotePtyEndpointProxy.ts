@@ -1,3 +1,4 @@
+import { ptyStreamClient } from '../../../../shared/contracts/controlSurface/clientVersion'
 import type { RemotePtyEndpointProxyOptions } from './remotePtyEndpointProxy.types'
 import { RemoteAgentRunMirror } from './remoteAgentRunMirror'
 import WebSocket from 'ws'
@@ -45,6 +46,9 @@ import {
   trySendRemotePtyWs,
 } from './remotePtyEndpointProxy.support'
 
+/** Each step of a new stream may take this long: the check of the Worker, the socket, the hello. */
+const CONNECT_TIMEOUT_MS = 3_000
+
 export class RemotePtyEndpointProxy {
   private readonly endpointId: string
   private readonly topology: WorkerTopologyStore
@@ -82,7 +86,6 @@ export class RemotePtyEndpointProxy {
   private presentationRecoveryStopping = false
   private presentationRecoveryDrainPromise: Promise<void> | null = null
   private agentReexecSupported: boolean | null = null
-  private geometryCommitAckSupported: boolean | null = null
   private serverInstanceId: string | null = null
   private hostWindowsPty: TerminalWindowsPty | null | undefined = undefined
 
@@ -114,26 +117,20 @@ export class RemotePtyEndpointProxy {
     })
     this.messageHandler = createRemotePtyEndpointProxyMessageHandler({
       attachedSessions: this.attachedSessions,
-      onHelloAck: ({
-        agentReexecSupported,
-        geometryCommitAckSupported,
-        serverInstanceId,
-        serverWindowsPty,
-      }) => {
+      onHelloAck: ({ agentReexecSupported, serverInstanceId, serverWindowsPty }) => {
         this.hostWindowsPty = serverWindowsPty
         this.agentReexecSupported = agentReexecSupported
-        this.geometryCommitAckSupported = geometryCommitAckSupported
         this.serverInstanceId = serverInstanceId
         this.socketHandshakeResolve?.()
         this.socketHandshakeResolve = null
         this.socketHandshakeReject = null
       },
       onError: ({ sessionId, code, message }) => {
-        if (sessionId && code === 'session.not_found') {
-          this.overflowRecovery.handleSessionNotFound(sessionId)
-        }
-        if (sessionId && this.geometryCommitAckSupported !== true) {
-          this.geometryAcks.rejectSession(sessionId, new Error(message))
+        // An error that names a session answers one message, never the handshake.
+        if (sessionId) {
+          if (code === 'session.not_found') {
+            this.overflowRecovery.handleSessionNotFound(sessionId)
+          }
           return
         }
         this.socketHandshakeReject?.(new Error(message))
@@ -192,8 +189,8 @@ export class RemotePtyEndpointProxy {
     }
   }
 
-  private async resolveEndpointOrThrow() {
-    return await resolveRemotePtyEndpointConnection(this.topology, this.endpointId)
+  private async resolveEndpointOrThrow(options?: { timeoutMs: number }) {
+    return await resolveRemotePtyEndpointConnection(this.topology, this.endpointId, options)
   }
 
   private handleMessage(raw: string): void {
@@ -234,7 +231,7 @@ export class RemotePtyEndpointProxy {
   }
 
   private async connectSocket(attempt: PtyStreamSocketAttempt): Promise<void> {
-    const endpoint = await this.resolveEndpointOrThrow()
+    const endpoint = await this.resolveEndpointOrThrow({ timeoutMs: CONNECT_TIMEOUT_MS })
     this.socketAttempts.assertCurrent(attempt)
     const url = resolveRemotePtyWsUrl(endpoint)
 
@@ -263,7 +260,7 @@ export class RemotePtyEndpointProxy {
       const timer = setTimeout(() => {
         ws.terminate()
         rejectPromise(new Error('Timed out connecting to PTY stream'))
-      }, 3_000)
+      }, CONNECT_TIMEOUT_MS)
 
       ws.once('open', () => {
         clearTimeout(timer)
@@ -290,17 +287,14 @@ export class RemotePtyEndpointProxy {
       type: 'hello',
       ...this.agentMirror.hello(),
       protocolVersion: PTY_STREAM_PROTOCOL_VERSION,
-      client: {
-        kind: 'worker',
-        version: null,
-      },
+      client: ptyStreamClient('worker'),
     })
 
     const handshakeTimeout = setTimeout(() => {
       if (this.socket === ws && this.socketHandshakePromise === handshakePromise) {
         this.socketHandshakeReject?.(new Error('Timed out waiting for PTY hello_ack'))
       }
-    }, 3_000)
+    }, CONNECT_TIMEOUT_MS)
 
     try {
       await handshakePromise

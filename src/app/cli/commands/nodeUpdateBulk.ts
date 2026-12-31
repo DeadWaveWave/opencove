@@ -174,7 +174,9 @@ export async function executeBulkUpdate(ctx: CommandContext) {
   const dryRun = ctx.options['dry-run'] === true
   const { ids, selection } = await selectTargets(ctx, 'update')
   // Its --title would be a new title, never a filter: it is not part of the selection.
-  const expected = ids.length ? await selectionExpectations(ctx, selection, { title: false }) : {}
+  const expected = ids.length
+    ? await selectionExpectations(ctx, 'node.update', selection, { title: false })
+    : {}
   const progress = new BulkProgress(notChanged('node.update_not_sent'))
   const rows: BulkRow[] = []
   const warnings: string[] = []

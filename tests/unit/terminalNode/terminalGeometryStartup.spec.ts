@@ -82,7 +82,7 @@ describe('cold Windows resize through client acknowledgement deadlines', () => {
       }
       ptyResize.mockImplementation((input: ResizeTerminalInput) => {
         if (transport === 'browser') {
-          const pending = browser.begin({ ...input, legacyRevision: null })
+          const pending = browser.begin(input)
           void complete(input).then(result => browser.resolveTyped({ ...result }))
           return pending.result
         }
@@ -120,7 +120,7 @@ describe('cold Windows resize through client acknowledgement deadlines', () => {
         expect(ptyResize).toHaveBeenCalledOnce()
       } finally {
         owner.dispose()
-        relay.clear()
+        relay.rejectAll(new Error('test disposed'))
         browser.rejectAll(new Error('test disposed'))
         await result
       }

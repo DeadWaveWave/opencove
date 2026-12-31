@@ -213,13 +213,6 @@ describe('WorkspaceCanvas agent session actions', () => {
           launch,
           listSessions: vi.fn(async () => ({ provider: 'codex', cwd: '/tmp/repo', sessions: [] })),
         },
-        task: {
-          suggestTitle: vi.fn(async () => ({
-            title: 't',
-            provider: 'codex',
-            effectiveModel: null,
-          })),
-        },
       },
     })
 
@@ -296,13 +289,6 @@ describe('WorkspaceCanvas agent session actions', () => {
         agent: {
           launch,
           listSessions: vi.fn(async () => ({ provider: 'codex', cwd: '/tmp/repo', sessions: [] })),
-        },
-        task: {
-          suggestTitle: vi.fn(async () => ({
-            title: 't',
-            provider: 'codex',
-            effectiveModel: null,
-          })),
         },
       },
     })

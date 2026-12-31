@@ -79,7 +79,6 @@ export const zhCNSettingsPanelLayout = {
       permissions: '权限',
     },
     tasksShortcuts: {
-      taskTitles: '任务标题',
       taskTags: '任务标签',
       contextMenu: '右键菜单',
       keyboard: '键盘快捷键',

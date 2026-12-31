@@ -38,6 +38,7 @@ import type { PtyStreamHub } from '../ptyStream/ptyStreamHub'
 import type { WorkerTopologyStore } from '../topology/topologyStore'
 import { resolveSpaceMountContext } from '../../../../contexts/space/application/resolveSpaceMountContext'
 import type { TerminalAgentActivityEnvironmentService } from '../../../../contexts/agent/infrastructure/terminal-activity/TerminalAgentActivityEnvironmentService'
+import type { RuntimeFailureLog } from '../runtimeFailureLog'
 import { composeTerminalSpawnGuard, spawnTerminalWithActivity } from './terminalAgentActivitySpawn'
 
 const terminalProfileResolver = new TerminalProfileResolver()
@@ -70,6 +71,7 @@ export function registerSessionStreamingHandlers(
     topology: WorkerTopologyStore
     terminalSpawnAdmission: TerminalSpawnAdmission
     terminalAgentActivity?: TerminalAgentActivityEnvironmentService
+    runtimeFailureLog?: RuntimeFailureLog
     terminalRuns?: { observe: NodeControlTerminalRunObserver }
   },
 ): void {
@@ -220,6 +222,7 @@ export function registerSessionStreamingHandlers(
         // @compat completed-terminal-spawn-answer
         acceptCompleted: ctx.clientFeatures?.completedSpawnV1,
         activity: deps.terminalAgentActivity,
+        failureLog: deps.runtimeFailureLog,
         args: resolvedSpawn.args,
         cols,
         command: resolvedSpawn.command,
@@ -304,6 +307,7 @@ export function registerSessionStreamingHandlers(
         // @compat completed-terminal-spawn-answer
         acceptCompleted: ctx.clientFeatures?.completedSpawnV1,
         activity: deps.terminalAgentActivity,
+        failureLog: deps.runtimeFailureLog,
         args: resolvedSpawn.args,
         cols: payload.cols,
         command: resolvedSpawn.command,

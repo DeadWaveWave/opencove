@@ -12,7 +12,11 @@ import {
   createMinimalState,
   invoke,
 } from './controlSurfaceHttpServer.sessionStreaming.testUtils'
-import type { CreateNodeResult, GetNodeResult } from '../../../src/shared/contracts/dto'
+import type {
+  CreateNodeResult,
+  GetNodeResult,
+  ListNodesResult,
+} from '../../../src/shared/contracts/dto'
 import type { PluginObservationBatch } from '../../../src/contexts/plugins/domain/pluginCanvasTypes'
 
 function pty(name: string) {
@@ -334,8 +338,19 @@ describe('plugin canvas routing over two authenticated Workers', () => {
         kind: 'plugin',
         task: { pluginId: 'target-test', schemaVersion: 1 },
       })
+      // A window of a newer OpenCove: `node.list` reports it, a plugin gets the documented result.
+      project.nodes.push({ ...template, id: 'newer-window', kind: 'hologram' as never })
       project.collapsedNodeIds = ['persisted-plugin']
       await store.writeAppState(saved)
+      const listed = await host<ListNodesResult>('nodes.list', { projectId: 'project' })
+      expect(Object.keys(listed).sort()).toEqual([
+        'nodes',
+        'projectId',
+        'revision',
+        'spaceId',
+        'truncated',
+      ])
+      expect(listed.nodes.map(({ id }) => id)).toContain('persisted-plugin')
       const nodeView = await call<{ viewId: string }>('plugin.view.open', {
         pluginId: 'target-test',
         nodeId: 'persisted-plugin',

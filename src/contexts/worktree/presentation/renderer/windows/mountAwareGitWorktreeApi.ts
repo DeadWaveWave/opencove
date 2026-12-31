@@ -14,8 +14,6 @@ import type {
   RemoveGitWorktreeInput,
   RemoveGitWorktreeResult,
   RenameGitBranchInput,
-  SuggestWorktreeNamesInput,
-  SuggestWorktreeNamesResult,
 } from '@shared/contracts/dto'
 
 type WorktreeApiClient = Window['opencoveApi']['worktree']
@@ -93,11 +91,6 @@ export function resolveGitWorktreeApiForMount(mountId: string | null): WorktreeA
           },
         })
       },
-      // Keep AI naming suggestions local (runs via opencode/CLI on the desktop).
-      suggestNames: async (
-        payload: SuggestWorktreeNamesInput,
-      ): Promise<SuggestWorktreeNamesResult> =>
-        await window.opencoveApi.worktree.suggestNames(payload),
     }
   }
 

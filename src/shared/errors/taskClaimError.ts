@@ -16,6 +16,10 @@ export function taskClaimErrorPresentation(error: { code?: string; details?: unk
       : typeof holder.nodeId === 'string'
         ? holder.nodeId
         : 'another agent'
+  // A Worker that stopped another call than a claim says in full what it stopped.
+  if (typeof details.message === 'string') {
+    return { holder: title, message: details.message, hint: undefined }
+  }
   return {
     holder: title,
     message: `This task is already claimed by ${title}.`,

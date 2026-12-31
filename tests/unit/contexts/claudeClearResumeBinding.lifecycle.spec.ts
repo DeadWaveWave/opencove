@@ -44,7 +44,6 @@ function fixture(options: { owned?: boolean; pending?: boolean; unavailable?: bo
     runtimeSessionId: 'r',
     credential: {},
     isCurrent: () => true,
-    enabled: () => true,
     createId: () => `occ-${++sequence}`,
     now: Date.now,
     read,

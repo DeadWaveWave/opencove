@@ -12,6 +12,7 @@ import { createControlSurface } from '../../../src/app/main/controlSurface/contr
 import { registerActivityHandlers } from '../../../src/app/main/controlSurface/handlers/activityHandlers'
 import { SessionGrantRegistry } from '../../../src/app/main/controlSurface/http/sessionGrantRegistry'
 import type { ControlSurfaceContext } from '../../../src/app/main/controlSurface/types'
+import { unknownOutcomeDetails } from '../../../src/shared/errors/unknownOutcome'
 import type { GrantActivityEntry } from '../../../src/shared/contracts/dto/grantActivity'
 
 const dirs: string[] = []
@@ -202,6 +203,29 @@ it('records a reload no window took as not delivered, and one a window reported 
   expect(reload({ accepted: true, completed: true, ok: true })).toBe('ok')
   // A window took it and its outcome did not arrive in time: the request itself went through.
   expect(reload({ accepted: true, completed: false, ok: false })).toBe('ok')
+})
+
+it.each([
+  // The answer of the other Worker was lost: the terminal may run there.
+  ['node.create', 'worker.unavailable', unknownOutcomeDetails('home_to_worker'), 'unknown'],
+  ['node.create', 'worker.unavailable', undefined, 'failed'],
+  ['session.kill', 'terminal.kill_failed', unknownOutcomeDetails('home_to_worker'), 'unknown'],
+  ['session.kill', 'terminal.kill_failed', { sessionId: 'session-2' }, 'failed'],
+  // Enter was pressed and no turn was seen to start.
+  ['agent.prompt', 'agent.prompt_stalled', { submitDispatchAttempted: true }, 'unknown'],
+  ['agent.prompt', 'agent.prompt_interrupted', { submitDispatchAttempted: false }, 'failed'],
+])('records %s that ended with %s %j as %s', async (operationId, code, details, outcome) => {
+  const log = new GrantActivityLog(await tempDir())
+  const recorded = grantActivityEntry({
+    auth: { grant },
+    operationId,
+    payload: { nodeId: 'node-2' },
+    result: { ok: false, error: { code, details } },
+    now,
+  })
+  expect(recorded).toMatchObject({ decision: 'allowed', outcome })
+  await log.record(recorded!)
+  expect((await log.list())[0]).toMatchObject({ operationId, outcome })
 })
 
 it('reads accepted, completed and ok as an outcome only in the result of a reload', () => {

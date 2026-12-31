@@ -4,7 +4,6 @@ import {
   DEFAULT_AGENT_SETTINGS,
   type StandardWindowSizeBucket,
 } from '@contexts/settings/domain/agentSettings'
-import { isAllocateProjectPlaceholderPath } from '@shared/utils/projectPlaceholderPath'
 import {
   resolveTerminalPtyGeometryForNodeFrame,
   type TerminalPtyGeometryDisplayMetrics,
@@ -18,14 +17,18 @@ import {
   resolveDefaultTerminalWindowSize,
   resolveDefaultWebsiteWindowSize,
 } from '../constants'
-import { resolveNodePlacementAnchorFromViewportCenter, toErrorMessage } from '../helpers'
+import { toFailureMessage } from '@app/renderer/shell/utils/format'
+import {
+  resolveNodePlacementAnchorFromViewportCenter,
+  toMountBindingFailureMessage,
+} from '../helpers'
 import {
   assignNodeToSpaceAndExpand,
   findContainingSpaceByAnchor,
 } from './useInteractions.spaceAssignment'
 import { createNoteNodeAtAnchor } from './useInteractions.noteCreation'
 import { resolveTerminalLaunchWorkspaceContext } from './useInteractions.paneNodeCreation.terminalLaunch'
-import { resolveSpaceMountLaunchContext } from './spaceMountLaunchContext'
+import { resolveWindowLaunchLocation } from './spaceMountLaunchContext'
 import {
   resolveControlSurfaceInvoke,
   shouldUseControlSurfacePlainRuntime,
@@ -94,21 +97,18 @@ export async function createTerminalNodeAtFlowPosition({
   targetSpace = launchWorkspaceContext.targetSpace
   const workspaceSpacesSnapshot = launchWorkspaceContext.workspaceSpacesSnapshot
   const resolvedWorkspacePath = launchWorkspaceContext.workspacePath
-  const shouldFallbackToFirstMount =
-    !targetSpace && isAllocateProjectPlaceholderPath(resolvedWorkspacePath, workspaceId)
   // The repair writes after `mount.list` answers, onto the Spaces the store holds then. A target
   // that only the persisted snapshot holds is added by the same write. It does not flush: the node
   // add after the spawn does.
   const repairSpaceId = targetSpace?.id
-  let mountId: string | null = null
-  let workerBinding = nodeWorkerBindingForMount(null)
-  let resolvedCwd = resolvedWorkspacePath
+  let location: Awaited<ReturnType<typeof resolveWindowLaunchLocation>>
 
   try {
-    const mountContext = await resolveSpaceMountLaunchContext({
+    location = await resolveWindowLaunchLocation({
       workspaceId,
       workspacePath: resolvedWorkspacePath,
       space: targetSpace,
+      previousRun: null,
       commitSpaceRepair:
         repairSpaceId === undefined
           ? undefined
@@ -116,24 +116,16 @@ export async function createTerminalNodeAtFlowPosition({
               updateSpaces(spaces =>
                 recipe(mergeMissingWorkspaceSpaces(spaces, workspaceSpacesSnapshot, repairSpaceId)),
               ),
-      fallbackToFirstMount: shouldFallbackToFirstMount,
     })
-    if (!mountContext.withinMount) {
-      // The Space stays bound to its Worker; nothing is started here and nothing is written.
-      onShowMessage?.(translate('messages.spaceOutsideWorkerMount'), 'error')
-      return null
-    }
-    targetSpace = mountContext.space
-    mountId = mountContext.mountId
-    workerBinding = nodeWorkerBindingForMount(mountContext.mount)
-    resolvedCwd = mountContext.workingDirectory
   } catch (error) {
-    onShowMessage?.(
-      translate('messages.mountListFailed', { message: toErrorMessage(error) }),
-      'error',
-    )
+    // Nothing is started here and nothing is written.
+    onShowMessage?.(toMountBindingFailureMessage(error, translate), 'error')
     return null
   }
+  targetSpace = location.space
+  const mountId = location.mount?.mountId ?? null
+  const workerBinding = nodeWorkerBindingForMount(location.mount)
+  const resolvedCwd = location.workingDirectory
 
   const spawnCwdUri =
     mountId && resolvedCwd.trim().length > 0 ? toFileUri(resolvedCwd.trim()) : null
@@ -201,7 +193,7 @@ export async function createTerminalNodeAtFlowPosition({
           })
   } catch (error) {
     onShowMessage?.(
-      translate('messages.terminalLaunchFailed', { message: toErrorMessage(error) }),
+      toFailureMessage(error, message => translate('messages.terminalLaunchFailed', { message })),
       'error',
     )
     return null

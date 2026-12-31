@@ -7,11 +7,8 @@ import type {
   ListGitWorktreesInput,
   RemoveGitWorktreeInput,
   RenameGitBranchInput,
-  SuggestWorktreeNamesInput,
 } from '../../dto'
 import { isAbsolute } from 'node:path'
-import type { AgentProviderId } from '../../dto'
-import { isWorktreeNameSuggestionProvider } from '../../worktreeNameSuggestionProviders'
 import { createAppError } from '../../../errors/appError'
 
 function normalizeTextValue(value: unknown): string {
@@ -33,47 +30,6 @@ function normalizeAbsolutePath(value: unknown, label: string): string {
     throw createAppError('common.invalid_input', {
       debugMessage: `${label} must be an absolute path`,
     })
-  }
-
-  return normalized
-}
-
-function normalizeProvider(value: unknown): AgentProviderId {
-  if (isWorktreeNameSuggestionProvider(value)) {
-    return value
-  }
-
-  throw createAppError('common.invalid_input', { debugMessage: 'Invalid provider' })
-}
-
-function normalizeTasks(value: unknown): Array<{ title: string; requirement: string }> {
-  if (!Array.isArray(value)) {
-    return []
-  }
-
-  const normalized: Array<{ title: string; requirement: string }> = []
-
-  for (const item of value) {
-    if (!item || typeof item !== 'object') {
-      continue
-    }
-
-    const record = item as Record<string, unknown>
-    const title = normalizeTextValue(record.title)
-    const requirement = normalizeTextValue(record.requirement)
-
-    if (title.length === 0 && requirement.length === 0) {
-      continue
-    }
-
-    normalized.push({
-      title,
-      requirement,
-    })
-
-    if (normalized.length >= 20) {
-      break
-    }
   }
 
   return normalized
@@ -206,31 +162,5 @@ export function normalizeRenameGitBranchPayload(payload: unknown): RenameGitBran
     worktreePath: normalizeAbsolutePath(record.worktreePath, 'worktreePath'),
     currentName: normalizeTextValue(record.currentName),
     nextName: normalizeTextValue(record.nextName),
-  }
-}
-
-export function normalizeSuggestWorktreeNamesPayload(payload: unknown): SuggestWorktreeNamesInput {
-  if (!payload || typeof payload !== 'object') {
-    throw createAppError('common.invalid_input', {
-      debugMessage: 'Invalid payload for worktree:suggest-names',
-    })
-  }
-
-  const record = payload as Record<string, unknown>
-  const spaceName = normalizeTextValue(record.spaceName)
-  if (spaceName.length === 0) {
-    throw createAppError('common.invalid_input', { debugMessage: 'Invalid spaceName' })
-  }
-
-  const spaceNotes = normalizeTextValue(record.spaceNotes)
-  const model = normalizeTextValue(record.model)
-
-  return {
-    provider: normalizeProvider(record.provider),
-    cwd: normalizeAbsolutePath(record.cwd, 'cwd'),
-    spaceName,
-    spaceNotes: spaceNotes.length > 0 ? spaceNotes : null,
-    tasks: normalizeTasks(record.tasks),
-    model: model.length > 0 ? model : null,
   }
 }

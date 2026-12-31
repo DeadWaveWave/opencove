@@ -47,13 +47,8 @@ it.each([
       }),
     )
   }
-  const invoke = vi.fn(async request =>
-    request.id === 'system.capabilities'
-      ? { features: { managedClaudeResumeBindingDeliveryV1: true } }
-      : launch(request),
-  )
   window.opencoveApi = {
-    controlSurface: route.endsWith('legacy') ? undefined : { invoke },
+    controlSurface: route.endsWith('legacy') ? undefined : { invoke: launch },
     agent: { launch },
   } as unknown as typeof window.opencoveApi
   if (route.startsWith('creation')) {

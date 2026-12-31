@@ -9,6 +9,7 @@ import {
   type ProfileChannel,
 } from '../../../shared/runtime/profileDirectories'
 import { CliError } from './errors'
+import { requireSupportedWorker } from './supportedWorker'
 export interface CliIo {
   stdout: { write(text: string): unknown; isTTY?: boolean }
   stderr: { write(text: string): unknown; isTTY?: boolean }
@@ -24,6 +25,8 @@ export interface CliIo {
   /** The channel's default profile, and the other known profiles (read only, for diagnostics). */
   defaultProfiles?(): { primary: string; others: string[] }
   isProcessAlive?(pid: number): boolean
+  /** Runs before the first request of a command; a test without a Worker leaves it out. */
+  requireSupportedWorker?: typeof requireSupportedWorker
 }
 /** `channel` is the CLI runtime's channel (`source` checkout → `dev`, installed → `stable`). */
 export function createNodeCliIo(
@@ -63,6 +66,7 @@ export function createNodeCliIo(
     env: process.env,
     fetch,
     now: Date.now,
+    requireSupportedWorker,
     readTextFile: file => readFile(file, 'utf8'),
     readStdinText() {
       const signal = controller.signal

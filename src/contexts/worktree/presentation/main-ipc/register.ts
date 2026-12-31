@@ -14,8 +14,6 @@ import type {
   RemoveGitWorktreeInput,
   RemoveGitWorktreeResult,
   RenameGitBranchInput,
-  SuggestWorktreeNamesInput,
-  SuggestWorktreeNamesResult,
 } from '../../../../shared/contracts/dto'
 import type { IpcRegistrationDisposable } from '../../../../app/main/ipc/types'
 import { registerHandledIpc } from '../../../../platform/ipc/registerHandledIpc'
@@ -29,7 +27,6 @@ import {
   listGitWorktreesUseCase,
   removeGitWorktreeUseCase,
   renameGitBranchUseCase,
-  suggestWorktreeNamesUseCase,
 } from '../../application/usecases'
 import {
   normalizeCreateGitWorktreePayload,
@@ -39,7 +36,6 @@ import {
   normalizeListGitWorktreesPayload,
   normalizeRemoveGitWorktreePayload,
   normalizeRenameGitBranchPayload,
-  normalizeSuggestWorktreeNamesPayload,
 } from './validate'
 import { createAppError } from '../../../../shared/errors/appError'
 
@@ -176,22 +172,6 @@ export function registerWorktreeIpcHandlers(
     { defaultErrorCode: 'worktree.rename_branch_failed' },
   )
 
-  registerHandledIpc(
-    IPC_CHANNELS.worktreeSuggestNames,
-    async (_event, payload: SuggestWorktreeNamesInput): Promise<SuggestWorktreeNamesResult> => {
-      const normalized = normalizeSuggestWorktreeNamesPayload(payload)
-      const isApproved = await approvedWorkspaces.isPathApproved(normalized.cwd)
-      if (!isApproved) {
-        throw createAppError('common.approved_path_required', {
-          debugMessage: 'worktree:suggest-names cwd is outside approved workspaces',
-        })
-      }
-
-      return await suggestWorktreeNamesUseCase(gitWorktreePort, normalized)
-    },
-    { defaultErrorCode: 'worktree.suggest_names_failed' },
-  )
-
   return {
     dispose: () => {
       ipcMain.removeHandler(IPC_CHANNELS.worktreeListBranches)
@@ -201,7 +181,6 @@ export function registerWorktreeIpcHandlers(
       ipcMain.removeHandler(IPC_CHANNELS.worktreeCreate)
       ipcMain.removeHandler(IPC_CHANNELS.worktreeRemove)
       ipcMain.removeHandler(IPC_CHANNELS.worktreeRenameBranch)
-      ipcMain.removeHandler(IPC_CHANNELS.worktreeSuggestNames)
     },
   }
 }

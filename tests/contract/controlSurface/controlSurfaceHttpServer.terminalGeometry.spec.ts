@@ -130,7 +130,9 @@ async function setup(timing: { trailingMs: number; maxWaitMs: number }) {
     socket.once('error', rejectPromise)
   })
   sendJson(socket, { type: 'hello', protocolVersion: 1, client: { kind: 'cli' } })
-  await waitForMessage(socket, message => message && message.type === 'hello_ack')
+  const ack = await waitForMessage(socket, message => message && message.type === 'hello_ack')
+  // A client of 0.6.0 or 0.7.0 waits for the result of its own resize only when it finds this.
+  expect(ack).toMatchObject({ capabilities: { geometryCommitAck: 1 } })
   sendJson(socket, { type: 'attach', sessionId, role: 'controller' })
   await waitForMessage(
     socket,

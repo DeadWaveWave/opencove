@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { BrowserPtyClient } from '../../../src/app/renderer/browser/BrowserPtyClient'
 import { BrowserPtyClientAgentReexec } from '../../../src/app/renderer/browser/BrowserPtyClientAgentReexec'
+import { createAppError } from '../../../src/shared/errors/appError'
+import { RendererTransportError } from '../../../src/shared/errors/rendererTransportError'
+import { unansweredRequestMessageKey } from '../../../src/shared/errors/unansweredRequestMessage'
 import type { BrowserPtySocketLease } from '../../../src/app/renderer/browser/BrowserPtySocketLifecycle'
 
 describe('BrowserPtyClient terminal Agent re-exec', () => {
@@ -63,6 +66,61 @@ describe('BrowserPtyClient terminal Agent re-exec', () => {
       }),
     ).rejects.toThrow('controller authority')
     expect(send).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['closes after the request was sent', true, 'messages.changeOutcomeUnknown'],
+    ['closed before the request was sent', false, null],
+  ])('says what is known when the connection %s', async (_name, sent, messageKey) => {
+    const coordinator = new BrowserPtyClientAgentReexec()
+    coordinator.noteHelloAck({ capabilities: { agentReexec: 1 } })
+    const outcome = coordinator
+      .reexec({
+        input: {
+          sessionId: 'session-1',
+          provider: 'codex',
+          resumeSessionId: null,
+          expectedActivity: null,
+        },
+        authorityEpoch: 4,
+        send: async () => {
+          if (!sent) {
+            throw createAppError('worker.unavailable')
+          }
+        },
+      })
+      .catch((error: unknown) => error)
+    await Promise.resolve()
+    coordinator.rejectAll(new Error('PTY stream connection closed'))
+    expect(unansweredRequestMessageKey(await outcome)).toBe(messageKey)
+  })
+
+  it('says that the restart may have happened when Home got no answer from the other Worker', async () => {
+    const coordinator = new BrowserPtyClientAgentReexec()
+    coordinator.noteHelloAck({ capabilities: { agentReexec: 1 } })
+    const outcome = coordinator
+      .reexec({
+        input: {
+          sessionId: 'session-1',
+          operationId: 'operation-1',
+          provider: 'codex',
+          resumeSessionId: null,
+          expectedActivity: null,
+        },
+        authorityEpoch: 4,
+        send: async () => undefined,
+      })
+      .catch((error: unknown) => error)
+    await Promise.resolve()
+    expect(
+      coordinator.handleResult({
+        sessionId: 'session-1',
+        operationId: 'operation-1',
+        status: 'unanswered',
+      }),
+    ).toBe(true)
+
+    expect(await outcome).toBeInstanceOf(RendererTransportError)
   })
 
   it('uses its current controller epoch and waits for the correlated typed result', async () => {

@@ -7,7 +7,6 @@ import type {
 import { normalizeAgentExecutablePathOverrideByProvider } from './agentSettings.executables'
 import {
   AGENT_PROVIDERS,
-  isTaskTitleAgentProvider,
   isValidProvider,
   resolveDefaultFirstAgentProviderOrder,
   type AgentProvider,
@@ -54,7 +53,7 @@ import { normalizeWebsiteWindowPolicy } from './websiteWindowSettings'
 import { normalizeBrowserMode, normalizeBrowserSearchEngineId } from './browserSettings'
 import { DEFAULT_AGENT_SETTINGS } from './agentSettings.defaults'
 import { normalizeTerminalDisplayReference } from './terminalDisplayCalibration'
-import type { AgentSettings, TaskTitleProvider } from './agentSettings.types'
+import type { AgentSettings } from './agentSettings.types'
 import { normalizeAgentControlLevel, normalizeAgentWorkerAccess } from './agentControlLevel'
 
 export {
@@ -68,31 +67,21 @@ export {
   AGENT_PROVIDERS,
   SELECTABLE_AGENT_PROVIDERS,
   EXPERIMENTAL_AGENT_PROVIDERS,
-  TASK_TITLE_PROVIDERS,
-  WORKTREE_NAME_SUGGESTION_PROVIDERS,
   isSelectableAgentProvider,
-  isTaskTitleAgentProvider,
   isValidProvider,
-  isWorktreeNameSuggestionProvider,
   mergeSelectableAgentProviderOrder,
   normalizeAgentProviderOrder,
   normalizeSelectableAgentProviderOrder,
   resolveDefaultFirstAgentProviderOrder,
   resolveSelectableAgentProvider,
 } from './agentSettings.providers'
-export type {
-  AgentProvider,
-  SelectableAgentProvider,
-  TaskTitleAgentProvider,
-  WorktreeNameSuggestionAgentProvider,
-} from './agentSettings.providers'
+export type { AgentProvider, SelectableAgentProvider } from './agentSettings.providers'
 export type {
   AgentSettings,
   NotificationSettings,
   NotificationSound,
   PixelEffectSettings,
   PixelEffectToggle,
-  TaskTitleProvider,
   TerminalProfileId,
 } from './agentSettings.types'
 export { NOTIFICATION_SOUNDS } from './agentSettings.types'
@@ -149,16 +138,9 @@ export {
   resolveAgentExecutablePathOverride,
   resolveAgentLaunchEnv,
   resolveAgentModel,
-  resolveTaskTitleModel,
-  resolveTaskTitleProvider,
-  resolveWorktreeNameSuggestionProvider,
 } from './agentSettings.resolvers'
 
 export { DEFAULT_AGENT_SETTINGS }
-
-function isValidTaskTitleProvider(value: unknown): value is TaskTitleProvider {
-  return value === 'default' || isTaskTitleAgentProvider(value)
-}
 
 // @compat settings-legacy-fields
 /**
@@ -270,11 +252,6 @@ export function normalizeAgentSettings(value: unknown): AgentSettings {
     ),
   )
 
-  const taskTitleProvider = isValidTaskTitleProvider(value.taskTitleProvider)
-    ? value.taskTitleProvider
-    : DEFAULT_AGENT_SETTINGS.taskTitleProvider
-
-  const taskTitleModel = normalizeTextValue(value.taskTitleModel)
   const taskTagOptions = normalizeUniqueStringArrayWithFallback(
     value.taskTagOptions,
     DEFAULT_AGENT_SETTINGS.taskTagOptions,
@@ -441,8 +418,6 @@ export function normalizeAgentSettings(value: unknown): AgentSettings {
     customModelEnabledByProvider,
     customModelByProvider,
     customModelOptionsByProvider,
-    taskTitleProvider,
-    taskTitleModel,
     taskTagOptions,
     taskPromptTemplates,
     taskPromptTemplatesByWorkspaceId,

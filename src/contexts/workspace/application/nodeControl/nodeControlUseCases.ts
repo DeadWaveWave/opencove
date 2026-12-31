@@ -42,6 +42,7 @@ import {
 import {
   findNodeForNodeControl,
   isReadableNodeKind,
+  unlistedNodes,
   toCanvasNodeDetail,
   toCanvasNodeSummary,
 } from './nodeDtos'
@@ -99,6 +100,8 @@ export async function listNodesForNodeControl(options: {
   const revision = await options.store.readAppStateRevision()
   const state = requireNodeControlState(await options.store.readAppState())
   const kind = options.input.kind ?? null
+  const unlisted = (nodes: NodeControlNode[], spaceIdOf: (nodeId: string) => string | null) =>
+    kind || options.input.spawnedByNodeId ? {} : unlistedNodes(nodes, spaceIdOf)
 
   if (options.input.space) {
     const resolved = await resolveSpaceLocatorForNodeControl(
@@ -107,15 +110,18 @@ export async function listNodesForNodeControl(options: {
       options.input.space,
     )
     const nodeById = new Map(resolved.workspace.nodes.map(node => [node.id, node]))
+    const members = resolved.space.nodeIds
+      .map(nodeId => nodeById.get(nodeId))
+      .filter((node): node is NodeControlNode => !!node)
     return {
       projectId: resolved.workspace.id,
       spaceId: resolved.space.id,
       revision,
+      ...unlisted(members, () => resolved.space.id),
       nodes: await projectNodeLineages(
         options.store,
-        resolved.space.nodeIds
-          .map(nodeId => nodeById.get(nodeId))
-          .filter((node): node is NodeControlNode => !!node && isReadableNodeKind(node.kind))
+        members
+          .filter(node => isReadableNodeKind(node.kind))
           .filter(node => !kind || node.kind === kind)
           .map(node =>
             toCanvasNodeSummary({
@@ -146,6 +152,10 @@ export async function listNodesForNodeControl(options: {
     projectId,
     spaceId: null,
     revision,
+    ...unlisted(
+      workspaces.flatMap(workspace => workspace.nodes),
+      nodeId => spaceByNodeId.get(nodeId) ?? null,
+    ),
     nodes: await projectNodeLineages(
       options.store,
       workspaces.flatMap(workspace =>
@@ -353,6 +363,14 @@ export async function createNodeForNodeControl(options: {
       })
     } catch (error) {
       await options.runtime.cleanupUncommittedSpawn?.(canvasNodeId)
+      if (replaces !== undefined) {
+        options.replacements?.recordFailure(
+          resolved.workspace.id,
+          replaces,
+          options.input.attemptId,
+          error,
+        )
+      }
       throw uncreatedRuntimeError(error)
     }
     try {

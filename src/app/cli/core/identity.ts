@@ -161,7 +161,7 @@ export function sessionIdentity(env: Record<string, string | undefined>, invoke:
   }
 }
 
-export function lineageQuotaSummary(quota: LineageQuota): string {
+function lineageQuotaSummary(quota: LineageQuota): string {
   return `Agents: ${quota.liveInTree} of ${quota.maxLiveInTree} running in your tree; depth ${quota.depth} of ${quota.maxDepth}\n`
 }
 

@@ -81,13 +81,14 @@
 
 ### 测试闸门 (Test Gates)
 
-`pnpm test-gates:check`（属于 `pnpm verify:repo`，因此在 `verify:checks` 与 CI 的 `Repository checks` 步骤中运行）扫描已跟踪的 `tests/**/*.ts(x)` 与 `src/**/*.{spec,test}.ts(x)`，用 TypeScript 解析器识别调用，字符串和注释里的 `test.only` 不算（issue #683）。四条规则：
+`pnpm test-gates:check`（属于 `pnpm verify:repo`，因此在 `verify:checks` 与 CI 的 `Repository checks` 步骤中运行）扫描已跟踪的 `tests/**/*.ts(x)` 与 `src/**/*.{spec,test}.ts(x)`，用 TypeScript 解析器识别调用，字符串和注释里的 `test.only` 不算（issue #683）。五条规则：
 
 | 规则 | 类型 | 内容 |
 | --- | --- | --- |
 | `platform-gate-suffix` | 硬零 | 只在一个非 Linux 平台运行的用例（`it.skipIf` / `it.runIf` / `test.skip(cond, …)` / `test.describe.skip(cond)` / `cond ? it : it.skip`，以及 `it` / `test`（含 `.each`）回调顶层的 `if (cond) return`——它在其他平台上不断言就通过；条件沿用同文件内的 `const` 间接引用）必须写在文件名带 `.windows.` 或 `.mac.` 的 spec 文件里；helper 文件（非 `*.spec.*`）不在范围内；无法求值的条件被忽略，`--verbose` 会列出所有这类闸门 |
 | `focused-test` | 硬零 | 不允许 `test.only`、`it.only`、`describe.only`、`test.describe.only`；三个 Playwright 配置同时设置 `forbidOnly: !!process.env.CI` |
 | `renderer-bound-text` | 硬零 | `tests/e2e/` 的文件读取 `.xterm-rows` 时，必须在同一文件里断言渲染器（`data-cove-terminal-renderer`）。这个节点只在 DOM 渲染时存在：Linux runner 用 DOM，macOS 与 Windows 用 WebGL，否则用例在 PR 上通过、合并后才在 `main` 失败。读终端文字用 `readTerminalText`（`tests/e2e/terminal-text.helpers.ts`） |
+| `mock-target` | 硬零 | `vi.mock` / `vi.doMock` / `vi.unmock` / `vi.doUnmock`（及 `jest.*`）里的源码路径（相对路径或 `@app`、`@contexts`、`@platform`、`@shared` 别名）必须指向存在的文件，并写成一个字符串，不得拼接。Vitest 对不存在的路径不报错：文件移动或删除后，留下的 mock 什么也不替换，用例却看上去仍在替换它。包名不检查 |
 | `unconditional-skip` | 棘轮 | 无条件跳过的声明（`test.skip('标题', fn)`、`test.describe.skip`、`it.skip`、`*.fixme`、`test.skip()`、`test.skip(true, …)`，含 `.skip.each` / `.fixme.each`；`.only.each` 同样算 `focused-test`）按文件计数，冻结在 `scripts/test-gates-ratchet.json`，只减不增 |
 
 平台专属用例写在 `*.windows.spec.ts` / `*.mac.spec.ts` 里：CI 的 Windows 与 macOS job 用 Vitest 的文件名过滤（位置参数 `".windows.spec."` / `".mac.spec."` 是子串过滤，不是 glob，所以 `tests/e2e` 不会被选中）选择这些文件，新增文件无需改 CI 列表。Windows 步骤排除的文件都在同一个 job 里有自己的步骤（`windowsNativeArguments.windows.spec.ts` 需要 Electron + WSL，`cliPathInstaller.wsl.windows.spec.ts` 需要先准备好 WSL guest）；新的排除必须在步骤上方的注释里写出文件名和 issue 编号，由 `tests/unit/scripts/ci-platform-vitest.spec.ts` 检查，该测试还要求两个步骤没有 `if:` 与 `continue-on-error`、命令不被 `-t` 之类的参数收窄。移动一个用例时：保留原来的闸门，共享夹具移到 `*.helpers.ts`，E2E 用例还要执行 `pnpm e2e:budget:update --reason "…"`。完整的 CI 命令行见[CI 与 E2E 说明](docs/development/CI_AND_E2E_NOTES.md#平台专属-vitest-步骤)。

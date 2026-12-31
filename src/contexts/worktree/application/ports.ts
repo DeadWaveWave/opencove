@@ -13,8 +13,6 @@ import type {
   RemoveGitWorktreeInput,
   RemoveGitWorktreeResult,
   RenameGitBranchInput,
-  SuggestWorktreeNamesInput,
-  SuggestWorktreeNamesResult,
 } from '@shared/contracts/dto'
 
 export interface GitWorktreePort {
@@ -26,5 +24,4 @@ export interface GitWorktreePort {
   createWorktree: (input: CreateGitWorktreeInput) => Promise<GitWorktreeInfo>
   removeWorktree: (input: RemoveGitWorktreeInput) => Promise<RemoveGitWorktreeResult>
   renameBranch: (input: RenameGitBranchInput) => Promise<void>
-  suggestNames: (input: SuggestWorktreeNamesInput) => Promise<SuggestWorktreeNamesResult>
 }

@@ -11,6 +11,7 @@ import { PixelSpinner } from '@app/renderer/components/ui/PixelSpinner'
 import { Checkbox } from '@app/renderer/components/ui/Checkbox'
 import { SegmentedControl } from '@app/renderer/components/ui/SegmentedControl'
 import { useTranslation } from '@app/renderer/i18n'
+import { toFailureMessage } from '../utils/format'
 import type { IssueReportKind, PrepareIssueReportResult } from '@shared/contracts/dto'
 import { captureIssueReportUiGeometry } from '@contexts/issueReport/presentation/renderer/uiGeometryDiagnostics'
 
@@ -18,10 +19,6 @@ type IssueReportStatus = 'idle' | 'generating' | 'ready' | 'copied' | 'error'
 
 function reportFileName(reportPath: string): string {
   return reportPath.split(/[\\/]/).pop() ?? reportPath
-}
-
-function toErrorText(error: unknown): string {
-  return error instanceof Error && error.message.trim().length > 0 ? error.message : ''
 }
 
 function defaultSummaryKey(kind: IssueReportKind): string {
@@ -116,7 +113,9 @@ export function IssueReportDialog({
       setStatus('ready')
     } catch (prepareError) {
       setReport(null)
-      setError(toErrorText(prepareError) || t('issueReport.generateFailed'))
+      setError(
+        toFailureMessage(prepareError, reason => `${t('issueReport.generateFailed')} ${reason}`),
+      )
       setStatus('error')
     }
   }
@@ -130,7 +129,7 @@ export function IssueReportDialog({
       await window.opencoveApi.clipboard.writeText(report.markdown)
       setStatus('copied')
     } catch (copyError) {
-      setError(toErrorText(copyError) || t('issueReport.copyFailed'))
+      setError(toFailureMessage(copyError, reason => `${t('issueReport.copyFailed')} ${reason}`))
       setStatus('error')
     }
   }
@@ -145,7 +144,7 @@ export function IssueReportDialog({
         githubIssueUrl: report.githubIssueUrl,
       })
     } catch (openError) {
-      setError(toErrorText(openError) || t('issueReport.openFailed'))
+      setError(toFailureMessage(openError, reason => `${t('issueReport.openFailed')} ${reason}`))
       setStatus('error')
     }
   }
@@ -158,7 +157,9 @@ export function IssueReportDialog({
     try {
       await window.opencoveApi.issueReport.showReportFile({ reportPath: report.reportPath })
     } catch (showError) {
-      setError(toErrorText(showError) || t('issueReport.showFileFailed'))
+      setError(
+        toFailureMessage(showError, reason => `${t('issueReport.showFileFailed')} ${reason}`),
+      )
       setStatus('error')
     }
   }

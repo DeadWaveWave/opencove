@@ -20,6 +20,8 @@ import { previousNodeFields } from './nodeUpdatePrevious'
 import { clampFrameSize, normalizeUpdateNodeData, pinsGivenTitle } from './nodeDataFactory'
 import { growNodeCreationSpaces } from './nodeCreateSpaceGrowth'
 import { nodeNearSpaceRects } from './nodeNearSpaceRects'
+import type { NodeMutationAuthority } from './nodeMutationCommit'
+import { settleTaskHolder } from './nodeTaskHolder'
 import { guardNodeLayout } from './nodeLayoutGuard'
 import { assertNoFolderTitle } from './nodeCreateFilesystem'
 import { collectAncestorSpaces } from '../../../space/application'
@@ -27,6 +29,8 @@ import { collectAncestorSpaces } from '../../../space/application'
 export async function updateNodeForNodeControl(options: {
   store: NodeControlAppStateStore
   input: UpdateNodeInput
+  /** The session grant that writes; absent for a person. */
+  authority?: NodeMutationAuthority
   assertActive?: () => void
 }): Promise<UpdateNodeResult> {
   /* eslint-disable no-await-in-loop -- Rebase the complete pure update on each bounded CAS attempt. */
@@ -53,7 +57,17 @@ export async function updateNodeForNodeControl(options: {
       string,
       unknown
     >
-    const nextNode = updateNode(matched.node, options.input, data)
+    const updated = updateNode(matched.node, options.input, data)
+    const settled = await settleTaskHolder({
+      store: options.store,
+      authority: options.authority,
+      workspace: matched.workspace,
+      before: matched.node,
+      after: updated,
+      status: data.status,
+    })
+    const written = settled ?? [updated]
+    const nextNode = written[0]
     const frameChanged =
       nextNode.position.x !== matched.node.position.x ||
       nextNode.position.y !== matched.node.position.y ||
@@ -62,7 +76,7 @@ export async function updateNodeForNodeControl(options: {
     const growthSpaceId = frameChanged ? matched.spaceId : null
     const nextWorkspace = {
       ...matched.workspace,
-      nodes: matched.workspace.nodes.map(node => (node.id === nextNode.id ? nextNode : node)),
+      nodes: matched.workspace.nodes.map(node => written.find(next => next.id === node.id) ?? node),
       ...(growthSpaceId
         ? {
             spaces: growNodeCreationSpaces(
@@ -149,8 +163,10 @@ export async function updateNodeForNodeControl(options: {
       }
     }
 
-    // Preserve single-attempt behavior for updates without growth, including root nodes.
-    if (!growthSpaceId || !isNodeControlRevisionConflict(result.error) || attempt === 2) {
+    // Preserve single-attempt behavior for updates without growth, including root nodes. A status
+    // is decided again: the write that came first may be the claim that now holds the task.
+    const rebases = growthSpaceId !== null || settled !== null
+    if (!rebases || !isNodeControlRevisionConflict(result.error) || attempt === 2) {
       throw createAppError(result.error)
     }
   }

@@ -21,6 +21,20 @@ You choose it in **Settings → Agent → Permissions → Agent control**.
     [`human`](#what-only-the-operator-level-adds) operations (adding projects, remote
     connections, mounts, typing into another session).
 
+The desktop app says so once. When the first agent runs at the Operator level, on a new
+installation and on one that was updated, a bar under the canvas reads "Agents on your canvas can
+change anything in OpenCove, in every project (Operator)." with **Keep Operator**, **Use
+Collaborator** and **Open settings**:
+
+- It stays, also after a restart, until you answer it with one of the first two or by choosing a
+  level in the app's Settings. It blocks nothing, and the level stays Operator meanwhile.
+- No operation answers it. The answer is kept by the app's own window and is no setting, so there
+  is no `opencove` command for it. An agent that writes `agentControlLevel` answers nothing: at
+  Collaborator the bar is hidden because it would be untrue, and at Operator it is back. This is no
+  barrier to an agent that changes OpenCove's own files: it runs as your user, and an Operator can
+  add any folder as a project and write files there ([limits](#what-this-does-not-protect-against)).
+- The Web UI neither shows nor answers it.
+
 How the Collaborator rules apply:
 
 - **Own project, however a Space is named.** A Space named without a project (`--space Review`,
@@ -45,8 +59,10 @@ types only into those. … Nothing was changed."). At the Operator level `termin
 terminal, as a person's own CLI does. At every level agents are messaged with `agent prompt`.
 
 A person's own shell (a canvas terminal the person opened, known to run no agent) is not
-bound by the creation-tree rule: it ends and restarts any session in its own project. It still
-acts at Collaborator (writes only in its own project) and types only into terminals it started.
+bound by the creation-tree rule: it ends and restarts any session in its own project, and it takes
+a task there out of `doing` and releases it whichever agent holds it. It still acts at Collaborator
+(writes only in its own project, claims tasks only for agents it started) and types only into
+terminals it started.
 "Hosts an agent" has one meaning for every rule: an agent window, or a terminal whose agent run
 state is anything but exited (unknown included); when OpenCove cannot tell, the terminal counts
 as hosting an agent and gets no exemption. An agent typed at a terminal's prompt counts only while
@@ -80,7 +96,7 @@ OpenCove. It never suggests another credential. `details.reason` says why:
 | `not_created_by_caller` | The session, agent or terminal is outside the caller's creation tree |
 | `project_mismatch` | The target is in another project (Collaborator) |
 | `agent_identity_mismatch` | A task claimed or released for an agent outside the caller's tree |
-| `not_current_holder` | A task held by another agent |
+| `not_current_holder` | A task held by another agent: released, or taken out of `doing` |
 | `canvas_unreachable` | The terminal runs on another Worker than its canvas |
 
 A stop that a remote Worker did not confirm is reported, never assumed: `session kill` fails
@@ -92,9 +108,10 @@ ended changes nothing and succeeds.
 
 An agent never reads a provider's resume id. Where a person sees `resumeSessionId`, an agent's
 result says `resumable: true|false`: `agent read`, `session get`, `session final`, the task's
-recorded agent sessions and `agent.listSessions` rows. Agents cannot launch with a resume id
-either. The guarantee covers these structured fields; terminal text a provider prints (an exit
-banner in the screen or scrollback) is not rewritten.
+recorded agent sessions and `agent.listSessions` rows. A session of an agent that OpenCove no
+longer has says `false`. Agents cannot launch with a resume id either. The guarantee covers these
+structured fields; terminal text a provider prints (an exit banner in the screen or scrollback) is
+not rewritten.
 
 ## What each class of operation covers
 
@@ -118,9 +135,13 @@ Within an allowed class some operations carry extra limits, for example:
 - Agents create other agents at most three generations deep and with at most six live
   descendants (`opencove whoami --tree`).
 - `note append` reaches only notes in the caller's project; `task claim` and `task release`
-  act only for the caller's own agents or agents it started. At the Operator level an agent
-  claims and releases tasks for any agent, as a person can; one task per agent and the same
-  Space still apply.
+  act only for the caller's own agents or agents it started (a person's own shell releases the
+  task of any agent). At the Operator level an agent claims and releases tasks for any agent, as a
+  person can; one task per agent and the same Space still apply.
+- The status of a task that an agent holds in `doing` is that agent's: another agent does not
+  change it with `task done` or `--status`. A Collaborator is refused (`not_current_holder`); an
+  Operator is stopped with exit 1 (`task.already_claimed`) and the `task release` that does it on
+  purpose ([Tasks](TASK_WORKFLOWS.md#the-status-of-a-held-task)).
 - An agent cannot launch another agent with a different environment, executable or
   resumed conversation; the configured ones always apply (they are settings, which an
   Operator-level agent can change). `--full-access` may be chosen for one launched agent and
@@ -156,7 +177,8 @@ The Worker's own runtime is six operations: `worker.config.get`, `worker.config.
 `worker.shutdown`, `worker.webAccess.setSettings`, `worker.webAccess.setSecurity` and
 `auth.issueWebSessionTicket`. An Operator-level agent may call them while **Settings → Agent →
 Permissions → Agents manage the Worker** is on (`agentWorkerAccess`, on by default). They have no
-command of their own; an agent calls them through `opencove api call`.
+command of their own; an agent calls them through `opencove api call`. The `worker.config` and
+`worker.webAccess` ones exist only on the Worker that the desktop app starts.
 
 - Turn the switch off to keep the Worker to yourself and stay at Operator for everything else.
   An agent can turn it off, but only a person turns it on: an agent's `settings set` or
@@ -221,9 +243,11 @@ status only; the table's CHANGES column, e.g. `status doing→done, frame`). A r
 carries `reason` (the table's REASON column, e.g. `operation_denied`, `not_created_by_caller`). A dry run writes
 nothing, so only a refused one is recorded (marked as a dry run). A focus or an agent restart
 that no window took has outcome `not_delivered`; a restart a window took is `ok`, or `failed`
-when the window reported that it failed. Setting keys, plugin sources and file paths are
-recorded; reads, prompt text, file contents and setting values never are. An agent sees only
-its own project's entries. About 2 MB is kept.
+when the window reported that it failed. A call that failed although the change may have been made
+(the answer of another Worker was lost, or Enter was pressed for a prompt and no turn was seen to
+start) is `unknown`, not `failed`; entries of older Workers say `failed` for it. Setting keys, plugin
+sources and file paths are recorded; reads, prompt text, file contents and setting values never are. An
+agent sees only its own project's entries. About 2 MB is kept.
 
 ```sh
 opencove activity list -o table

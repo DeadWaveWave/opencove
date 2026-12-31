@@ -47,8 +47,6 @@ export interface AppStoreState {
   persistNotice: PersistNotice | null
   // #427: windows whose preparation is being retried; owned here so it resets with the store.
   nodesBeingPrepared: ReadonlySet<string>
-  // @compat managed-claude-worker-support
-  managedClaudeCompatibilityNotice: { scope: number; notice: PersistNotice } | null
 
   setActiveWorkspaceId: (action: SetStateAction<string | null>) => void
   setProjectContextMenu: (action: SetStateAction<ProjectContextMenuState | null>) => void
@@ -106,8 +104,6 @@ export const useAppStore = create<AppStoreState>(set => ({
   currentNodeId: null,
   persistNotice: null,
   nodesBeingPrepared: new Set<string>(),
-  // @compat managed-claude-worker-support
-  managedClaudeCompatibilityNotice: null,
   workerConnectionError: null,
 
   setActiveWorkspaceId: action =>

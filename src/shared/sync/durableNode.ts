@@ -27,6 +27,7 @@ import {
 } from './durableNodePayload'
 import { normalizeManagedClaudeResumeBindingOwnership } from './managedClaudeResumeProjection'
 import { isFiniteNumber, isRecord, isWorkspaceNodeKind } from './persistedStateValidationPrimitives'
+import { retireRemovedAgent } from './retiredAgentProviders'
 
 /** `terminalAgentBinding` is how hydration presents a terminal's durable `agent`. */
 export type DurableNode = Complete<
@@ -42,7 +43,8 @@ export type DurableNode = Complete<
 }
 
 /** Accepts the durable and the hydrated form of a node; null when it has no place on a canvas. */
-export function normalizeDurableNode(value: unknown): DurableNode | null {
+export function normalizeDurableNode(stored: unknown): DurableNode | null {
+  const value = retireRemovedAgent(stored)
   if (!isRecord(value) || !isRecord(value.position)) {
     return null
   }

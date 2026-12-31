@@ -3,7 +3,7 @@ import type { AgentProvider } from '@contexts/settings/domain/agentSettings'
 import type { LabelColor } from '@shared/types/labelColor'
 import type { TerminalNodeData, WorkspaceNodeKind } from '../../../types'
 import { resolveAgentPresentationProvider } from '../../../utils/agentPresentation'
-import { findLinkedTaskTitleForAgent, resolveAgentDisplayLabel } from '../../../utils/agentTitle'
+import { resolveAgentWindowTitle } from '../../../utils/agentTitle'
 import { resolveWindowKindFamily, type WindowKindFamily } from '../../../utils/windowKindFamily'
 import { resolveWindowSignal, type WindowSignal } from '../../../utils/windowSignal'
 
@@ -26,24 +26,6 @@ export interface FarTile {
   height: number
 }
 
-/** An agent's tile says what its window header says: the logo already names the provider. */
-function agentTileTitle(
-  nodes: readonly Node<TerminalNodeData>[],
-  node: Node<TerminalNodeData>,
-  provider: AgentProvider,
-): string {
-  return resolveAgentDisplayLabel({
-    provider,
-    linkedTaskTitle:
-      node.data.kind === 'agent' && node.data.agent
-        ? findLinkedTaskTitleForAgent(nodes, node.id, node.data.agent.taskId ?? null)
-        : null,
-    fallbackTitle: node.data.title,
-    preferFallbackTitle: node.data.titlePinnedByUser === true,
-    titleIsLiteral: node.data.titleIsLiteral === true,
-  })
-}
-
 /**
  * Collapsed windows keep their card (with its own far bands) and windows in a folded Space stay hidden: far view
  * only replaces what an expanded window would draw.
@@ -60,7 +42,7 @@ export function buildFarTiles(nodes: readonly Node<TerminalNodeData>[]): FarTile
         id: node.id,
         kind: node.data.kind,
         family: resolveWindowKindFamily(node.data),
-        title: provider ? agentTileTitle(nodes, node, provider) : node.data.title,
+        title: provider ? resolveAgentWindowTitle(nodes, node, provider) : node.data.title,
         signal: resolveWindowSignal(node.data),
         labelColor:
           (node.data as TerminalNodeData & { effectiveLabelColor?: LabelColor | null })

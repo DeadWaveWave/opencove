@@ -2,7 +2,7 @@ import { editRefreshNode } from './refreshEdits'
 import { assertClientCanonicalState } from './clientObservation'
 import { startWorkerHydration } from '../../../src/app/renderer/shell/hooks/workerSync/startupHydration'
 import { clearWorkerConnectionFailure } from '../../../src/app/renderer/shell/hooks/workerSync/workerConnectionState'
-import { createAppError } from '../../../src/shared/errors/appError'
+import { unsupportedWorkerError } from '../../../src/shared/compat/peerVersion'
 import { Delivery } from './delivery'
 import type { SyncEventPayload } from '../../../src/shared/contracts/dto'
 import { editSpaceOrder } from './spaceOrdering'
@@ -191,9 +191,7 @@ export class Client {
         this.hook = renderHook(() => useWorkerSyncStateUpdates({ enabled: true }))
       } else if (action === 'startup-refusal') {
         this.hook.unmount()
-        this.server.readFailure = createAppError('agent.managed_launch_rejected', {
-          details: { reason: 'workerUpgradeRequired' },
-        })
+        this.server.readFailure = unsupportedWorkerError(null, '0.5.3')
         this.stopStartup = startWorkerHydration(
           async () => {
             const read = await readPersistedStateWithMeta()

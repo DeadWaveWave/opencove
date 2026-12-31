@@ -1,8 +1,7 @@
 import type { ManagedClaudeLaunchIntent } from './managedClaudeLaunch'
 import { createAppError } from '../errors/appError'
 
-// @compat managed-claude-worker-support
-/** Keep older Workers safe without treating omitted compatibility fields as user intent. */
+/** The intent decides the mode and the conversation; a mode or id named beside it has to agree. */
 export function resolveManagedClaudeLaunchMirrors(input: {
   intent?: ManagedClaudeLaunchIntent
   mode?: unknown

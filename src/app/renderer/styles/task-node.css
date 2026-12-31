@@ -14,20 +14,6 @@
   border-bottom: 1px solid var(--cove-node-header-border);
 }
 
-/* Room for the spinner over the header's leading edge. */
-.task-node--enriching > .task-node__header {
-  padding-left: calc(var(--cove-node-header-padding-inline) + 18px);
-}
-
-.task-node__enriching-spinner {
-  position: absolute;
-  top: 11px;
-  left: 10px;
-  color: var(--cove-accent);
-  pointer-events: none;
-  z-index: 3;
-}
-
 .task-node__title {
   flex: 1;
   min-width: 0;

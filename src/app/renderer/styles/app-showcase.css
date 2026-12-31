@@ -10,6 +10,7 @@
   :is(
     .app-header,
     .workspace-sidebar,
+    .app-shell__notices,
     .workspace-canvas-hud,
     .workspace-canvas__controls,
     .workspace-canvas__minimap-dock

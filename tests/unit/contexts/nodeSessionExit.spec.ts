@@ -66,6 +66,25 @@ describe('recordAgentSessionExits outcomes', () => {
     ])
   })
 
+  it('leaves the task of an agent that ended as it is', async () => {
+    const task = { status: 'doing', linkedAgentNodeId: 'agent' }
+    const nodes = [
+      { ...base, id: 'agent', kind: 'agent', sessionId: 's', status: 'running' },
+      { ...base, id: 'task', kind: 'task', sessionId: '', status: null, task },
+    ]
+    const store = storeOf(nodes)
+    let written: NodeControlAppState | undefined
+    const writeAppState: NodeControlAppStateStore['writeAppState'] = async (state, ...rest) => {
+      written = state as NodeControlAppState
+      return await store.writeAppState(state, ...rest)
+    }
+    await recordAgentSessionExits({
+      store: { ...store, writeAppState },
+      exits: [{ sessionId: 's', exitCode: 0, endedAt: '2026-11-29T10:00:00.000Z' }],
+    })
+    expect(written?.workspaces[0].nodes).toMatchObject([{ status: 'exited' }, { task }])
+  })
+
   it('reports no bound node when the Worker has no persisted state', async () => {
     expect(
       await recordAgentSessionExits({

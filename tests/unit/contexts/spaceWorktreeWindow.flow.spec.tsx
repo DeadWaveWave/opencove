@@ -78,7 +78,6 @@ describe('SpaceWorktreeWindow flow', () => {
       repoPath: '/repo',
     })
     expect(screen.queryByTestId('space-worktree-home-view')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('space-worktree-suggest-ai')).not.toBeInTheDocument()
     await waitFor(() => {
       expect(screen.getByTestId('space-worktree-create')).not.toBeDisabled()
     })

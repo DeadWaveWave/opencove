@@ -9,7 +9,7 @@ type PendingResult = {
 export class TerminalAgentReexecResultCoordinator {
   private readonly pendingBySessionId = new Map<string, Map<string, PendingResult>>()
 
-  public waitFor(options: {
+  private waitFor(options: {
     sessionId: string
     operationId: string
     timeoutMs: number
@@ -26,6 +26,39 @@ export class TerminalAgentReexecResultCoordinator {
       }, options.timeoutMs)
       pendingByOperationId.set(options.operationId, { reject, resolve, timer })
     })
+  }
+
+  /**
+   * Sends one request and waits for its result. Once the request is out, a connection that closes, a
+   * result that never comes, or a Worker behind this one that did not answer says nothing about the
+   * restart: the caller gets `unanswered()` then.
+   */
+  public async request(options: {
+    sessionId: string
+    operationId: string
+    timeoutMs: number
+    send: () => Promise<void>
+    unanswered: () => Error
+  }): Promise<TerminalAgentReexecResult> {
+    const { sessionId, operationId } = options
+    const pending = this.waitFor(options)
+    let isSent = false
+    try {
+      await options.send()
+      isSent = true
+    } catch (error) {
+      this.reject(sessionId, operationId, error instanceof Error ? error : new Error(String(error)))
+    }
+    let result: TerminalAgentReexecResult
+    try {
+      result = await pending
+    } catch (error) {
+      throw isSent ? options.unanswered() : error
+    }
+    if (result.status === 'unanswered') {
+      throw options.unanswered()
+    }
+    return result
   }
 
   public resolve(result: TerminalAgentReexecResult): boolean {

@@ -7,6 +7,8 @@ import {
   configureWebsiteViewAppearance,
   configureWebsiteSessionPermissions,
   resolveWebsiteViewPartition,
+  type WebsitePermissionCheck,
+  type WebsitePermissionRequest,
 } from './websiteWindowView'
 import {
   configureWebsiteWebContents,
@@ -31,13 +33,8 @@ export function ensureWebsiteWindowView({
   emit: (payload: WebsiteWindowEventPayload) => void
   flushPendingSnapshot: (runtime: WebsiteWindowRuntime) => void
   recordHistoryVisit?: (runtime: WebsiteWindowRuntime) => void
-  onPermissionCheck?: (contents: WebContents | null, permission: string, origin: string) => boolean
-  onPermissionRequest?: (
-    contents: WebContents,
-    permission: string,
-    origin: string,
-    callback: (granted: boolean) => void,
-  ) => void
+  onPermissionCheck?: (check: WebsitePermissionCheck) => boolean
+  onPermissionRequest?: (request: WebsitePermissionRequest) => void
   /** The page that `contents` showed is gone. */
   onDocumentEnd: (contents: WebContents) => void
   onDownload?: (contents: WebContents, item: DownloadItem) => void
@@ -75,14 +72,13 @@ export function ensureWebsiteWindowView({
     runtime.view = null
   }
 
-  const { partition, session } = resolveWebsiteViewPartition({
-    sessionMode: runtime.sessionMode,
-    profileId: runtime.profileId,
-  })
+  const scope = { sessionMode: runtime.sessionMode, profileId: runtime.profileId }
+  const { partition, session } = resolveWebsiteViewPartition(scope)
 
   configureWebsiteSessionPermissions({
     configuredSessions,
     session,
+    scope,
     onPermissionCheck,
     onPermissionRequest,
     onDownload,

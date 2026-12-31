@@ -3,6 +3,7 @@ import { expect, it } from 'vitest'
 import { createAppError, formatAppErrorMessage } from '../../../src/shared/errors/appError'
 import { publicTerminalSpawnError } from '../../../src/shared/errors/terminalSpawnError'
 import { createTerminalSpawnApplicationError } from '../../../src/shared/errors/terminalSpawnError'
+import { unknownOutcomeDetails } from '../../../src/shared/errors/unknownOutcome'
 import { SessionRegistrationRejectedError } from '../../../src/shared/runtime/sessionRegistrationOwner'
 
 const guidance = 'To create this terminal, connect to a Worker running inside WSL.'
@@ -97,5 +98,16 @@ it('retains the typed input-file application refusal across a wire round trip', 
     code: 'common.unavailable',
     details: { reason: 'wsl_input_file_unavailable' },
     debugMessage: expect.stringContaining('Choose a profile that can access the file'),
+  })
+})
+
+it('keeps the mark of a start whose outcome is not known, and nothing private beside it', () => {
+  const input = createAppError('worker.unavailable', {
+    debugMessage: secret,
+    details: { ...unknownOutcomeDetails('home_to_worker'), env: secret },
+  })
+  expect(publicTerminalSpawnError(input, 'agent.launch_failed').toDescriptor()).toEqual({
+    code: 'worker.unavailable',
+    details: { outcome: 'unknown', lostAnswer: 'home_to_worker' },
   })
 })

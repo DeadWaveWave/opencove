@@ -14,8 +14,6 @@ import type {
   RemoveGitWorktreeInput,
   RemoveGitWorktreeResult,
   RenameGitBranchInput,
-  SuggestWorktreeNamesInput,
-  SuggestWorktreeNamesResult,
 } from '@shared/contracts/dto'
 import type { GitWorktreePort } from './ports'
 
@@ -75,11 +73,4 @@ export async function renameGitBranchUseCase(
   input: RenameGitBranchInput,
 ): Promise<void> {
   await port.renameBranch(input)
-}
-
-export async function suggestWorktreeNamesUseCase(
-  port: GitWorktreePort,
-  input: SuggestWorktreeNamesInput,
-): Promise<SuggestWorktreeNamesResult> {
-  return await port.suggestNames(input)
 }

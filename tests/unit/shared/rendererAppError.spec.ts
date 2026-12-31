@@ -52,15 +52,19 @@ describe('public renderer errors', () => {
       code: 'common.invalid_input',
     })
   })
-  // #892: the renderer bridge keeps the reason that tells a Worker-mount refusal from any other
-  // invalid input, and only that reason.
-  it('keeps the outside-Worker-mount reason of an invalid input across the renderer bridge', () => {
+  // #892: the renderer bridge keeps the reasons that tell a mount refusal from any other
+  // invalid input, and only these reasons.
+  it.each([
+    'space_outside_worker_mount',
+    'directory_outside_worker_mount',
+    'directory_outside_local_mount',
+  ])('keeps the reason %s of an invalid input across the renderer bridge', reason => {
     expect(
       toRendererAppErrorDescriptor({
         code: 'common.invalid_input',
-        details: { reason: 'space_outside_worker_mount', path: '/secret' },
+        details: { reason, path: '/secret' },
       }),
-    ).toEqual({ code: 'common.invalid_input', details: { reason: 'space_outside_worker_mount' } })
+    ).toEqual({ code: 'common.invalid_input', details: { reason } })
     expect(
       toRendererAppErrorDescriptor({ code: 'common.invalid_input', details: { reason: 'other' } }),
     ).toEqual({ code: 'common.invalid_input' })
@@ -69,9 +73,36 @@ describe('public renderer errors', () => {
   it.each([
     { code: 'worker.request_timeout', details: { reason: 'read_timeout' } },
     { code: 'worker.request_timeout', details: { outcome: 'unknown' } },
+    { code: 'worker.unavailable', details: { outcome: 'unknown' } },
+    { code: 'terminal.kill_failed', details: { outcome: 'unknown' } },
     { code: 'filesystem.read_file_bytes_failed', params: { reason: 'too_large' } },
   ])('keeps what stopped a request to another Worker or a file read: %j', descriptor => {
     expect(toRendererAppErrorDescriptor(descriptor)).toEqual(descriptor)
+  })
+  // Without the versions the window can only say that two protocol versions do not match.
+  it.each([
+    { worker: null, workerVersion: '0.5.3', ownVersion: '0.8.0', oldestVersion: '0.6.0' },
+    { worker: 'Studio', workerVersion: null, ownVersion: '0.8.0', oldestVersion: '0.6.0' },
+  ])('keeps the versions of a Worker that is too old: %j', versions => {
+    const descriptor = {
+      code: 'common.protocol_incompatible',
+      details: { reason: 'worker_too_old', ...versions },
+    }
+    expect(
+      toRendererAppErrorDescriptor({
+        ...descriptor,
+        details: { ...descriptor.details, token: 'SECRET' },
+      }),
+    ).toEqual(descriptor)
+    expect(reviveRendererAppError(descriptor).message).toContain('0.6.0 and later')
+  })
+  it('passes no details of another protocol mismatch', () => {
+    expect(
+      toRendererAppErrorDescriptor({
+        code: 'common.protocol_incompatible',
+        details: { reason: 'other', ownVersion: '0.8.0' },
+      }),
+    ).toEqual({ code: 'common.protocol_incompatible' })
   })
   it('recognizes only the exact legacy revision diagnostic', () => {
     expect(

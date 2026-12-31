@@ -127,11 +127,7 @@ export interface CanvasCommandSources {
   >
   taskUi: Pick<
     Result<typeof useWorkspaceCanvasTaskUi>,
-    | 'createTaskFromContextMenu'
-    | 'closeTaskEditor'
-    | 'generateTaskEditorTitle'
-    | 'saveTaskEdits'
-    | 'confirmNodeDelete'
+    'createTaskFromContextMenu' | 'closeTaskEditor' | 'saveTaskEdits' | 'confirmNodeDelete'
   >
   ownership: Pick<
     Result<typeof useWorkspaceCanvasSpaceOwnership>,
@@ -219,13 +215,7 @@ export function useComposedCanvasCommands({
     beginQuickPreviewDrag,
   },
   noteToTask: { convertSelectedNoteToTask },
-  taskUi: {
-    createTaskFromContextMenu,
-    closeTaskEditor,
-    generateTaskEditorTitle,
-    saveTaskEdits,
-    confirmNodeDelete,
-  },
+  taskUi: { createTaskFromContextMenu, closeTaskEditor, saveTaskEdits, confirmNodeDelete },
   ownership: { cancelSpaceWorktreeMismatchDropWarning, continueSpaceWorktreeMismatchDropWarning },
   shell: { onShowMessage, onOpenSpaceContextMenu, onChangePreserveWindowSizesOnArrange },
 }: CanvasCommandSources): CanvasCommands {
@@ -398,11 +388,10 @@ export function useComposedCanvasCommands({
   const tasks = useMemo<CanvasTaskWindowCommands>(
     () => ({
       closeEditor: closeTaskEditor,
-      generateEditorTitle: generateTaskEditorTitle,
       saveEdits: saveTaskEdits,
       confirmDelete: confirmNodeDelete,
     }),
-    [closeTaskEditor, confirmNodeDelete, generateTaskEditorTitle, saveTaskEdits],
+    [closeTaskEditor, confirmNodeDelete, saveTaskEdits],
   )
   const drops = useMemo<CanvasDropCommands>(
     () => ({

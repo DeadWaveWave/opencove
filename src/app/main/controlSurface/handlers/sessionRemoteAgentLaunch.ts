@@ -6,10 +6,10 @@ import type {
 import type { registerSessionLaunchAgentInMountHandler } from './sessionLaunchAgentInMountHandler'
 import type { resolveAdmittedMountAgentLaunch } from './resolveAdmittedMountAgentLaunch'
 import { assertNoManagedClaudeRemoteLaunch } from '../managedClaudeLaunchRuntime'
-import { invokeControlSurface } from '../remote/controlSurfaceHttpClient'
-import { createAppError } from '../../../../shared/errors/appError'
+import { invokeRemoteWorker, startedRemoteSessionId } from '../remote/invokeRemoteWorker'
+import { createAppError, toAppErrorDescriptor } from '../../../../shared/errors/appError'
 import { publicTerminalSpawnError } from '../../../../shared/errors/terminalSpawnError'
-import { normalizeOptionalString, toLocalAgentLaunchInput } from './sessionLaunchPayloadSupport'
+import { toLocalAgentLaunchInput } from './sessionLaunchPayloadSupport'
 import { resolveRemoteAgentLaunchSettings } from './agentLaunchEnvironment'
 import { getPublicTerminalSpawnCommand, resolveExecutionContextDto } from './sessionLaunchSupport'
 import {
@@ -56,59 +56,36 @@ export async function launchRemoteAgentInMount({
   }
   const remoteInput = await resolveRemoteAgentLaunchSettings(ctx, payload, deps)
   ctx.assertActive?.()
-  const remoteResult = await (async () => {
-    const { result } = await invokeControlSurface(endpoint, {
-      kind: 'command',
-      id: 'workspace.approveRoot',
-      payload: { path: target.rootPath },
-    })
-
-    if (!result) {
-      throw createAppError('worker.unavailable')
-    }
-
-    if (result.ok === false) {
-      throw createAppError(result.error)
-    }
-
-    ctx.assertActive?.()
-    const agentLaunchResult = await invokeControlSurface(endpoint, {
-      kind: 'command',
-      id: 'session.launchAgent',
-      payload: toLocalAgentLaunchInput(remoteInput, cwd, mode),
-    })
-
-    if (!agentLaunchResult.result) {
-      throw createAppError('worker.unavailable')
-    }
-
-    if (agentLaunchResult.result.ok === false) {
-      logAgentLaunchError(
-        'control-surface-mount-remote-launch-failed',
-        'Remote endpoint returned an agent launch error.',
-        {
-          mountId: payload.mountId,
-          endpointId: target.endpointId,
-          provider: payload.provider ?? null,
-          mode,
-          errorName: agentLaunchResult.result.error.code,
-          errorMessage: agentLaunchResult.result.error.debugMessage ?? null,
-          errorStack: null,
-        },
-      )
-      throw publicTerminalSpawnError(agentLaunchResult.result.error, 'agent.launch_failed')
-    }
-
-    const value = agentLaunchResult.result.value as LaunchAgentSessionResult
-    return { ...value, ...getPublicTerminalSpawnCommand(value) }
-  })()
-
-  const remoteSessionId = normalizeOptionalString(remoteResult.sessionId)
-  if (!remoteSessionId) {
-    throw createAppError('worker.unavailable', {
-      debugMessage: 'Remote session.launchAgent returned an invalid session id.',
-    })
-  }
+  // Approving a folder again changes nothing, and until it is answered no agent was asked for.
+  await invokeRemoteWorker(
+    endpoint,
+    { kind: 'command', id: 'workspace.approveRoot', payload: { path: target.rootPath } },
+    { idempotent: true },
+  )
+  ctx.assertActive?.()
+  const launched = await invokeRemoteWorker<LaunchAgentSessionResult>(endpoint, {
+    kind: 'command',
+    id: 'session.launchAgent',
+    payload: toLocalAgentLaunchInput(remoteInput, cwd, mode),
+  }).catch((error: unknown) => {
+    const { code, debugMessage } = toAppErrorDescriptor(error, 'agent.launch_failed')
+    logAgentLaunchError(
+      'control-surface-mount-remote-launch-failed',
+      'Remote endpoint did not confirm the agent launch.',
+      {
+        mountId: payload.mountId,
+        endpointId: target.endpointId,
+        provider: payload.provider ?? null,
+        mode,
+        errorName: code,
+        errorMessage: debugMessage ?? null,
+        errorStack: null,
+      },
+    )
+    throw publicTerminalSpawnError(error, 'agent.launch_failed')
+  })
+  const remoteSessionId = startedRemoteSessionId('session.launchAgent', launched)
+  const remoteResult = { ...launched, ...getPublicTerminalSpawnCommand(launched) }
 
   const homeSessionId = deps.ptyRuntime.registerRemoteSession({
     endpointId: target.endpointId,

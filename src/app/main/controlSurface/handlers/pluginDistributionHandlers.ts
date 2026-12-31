@@ -64,7 +64,7 @@ export function registerPluginDistributionHandlers(
           return fail(operation.id, error, authority)
         }
       },
-      defaultErrorCode: 'common.invalid_input',
+      defaultErrorCode: 'plugin.operation_failed',
     })
   registerSchema(pluginGitInstallOperation, (value, authority) => service.install(value, authority))
   registerSchema(pluginSourceOperation, value => service.inspect(value))

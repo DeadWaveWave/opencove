@@ -222,6 +222,22 @@ OpenCove 的 SQLite migration 是前向升级链路，不是双向迁移系统�
 - 如果新版本引入了 destructive migration、必填新列、语义搬迁、协议/Worker owner
   变化，旧版本可能读失败、写失败，或写回旧格式导致新版本数据语义丢失。
 
+- 文档里有本版本不认识的窗口类型或 Agent 时（画布、任务记录、角色或已归档的 Space），客户端（Desktop main 和 Web
+  client）拒绝整个文档，不跳过也不转换那个窗口：下一次保存会把它永久删除。原因是
+  `persistence.saved_by_newer_version`，参数为 `part`（`windowType` 或 `agent`）、`name` 和该文档自己的 `language`；
+  启动屏用这个语言说明原因，不提供重试按钮，也不显示进度条，此时客户端不发布任何内容。Worker 太旧时同样没有进度条和自动重试，但保留重试按钮：更新那个
+  Worker（或停止本机的旧 Worker）之后，再问一次就够了，应用不必重启。文档完全读不到时（Worker 太旧、不可用，或存储打不开），
+  用户的语言设置也读不到，启动屏用系统语言；若之前被拒绝的文档说过自己的语言，就继续用那个语言。画布已打开时收到这样的文档，侧边栏说明此后的更改不会被保存（侧边栏收起时，这句话出现在画布下方，`PersistNoticeRow`）；
+  文档重新可读后客户端恢复发布。拒绝之前保存失败、仍在等待重试的更改继续保留，但拒绝期间不计时也不重试，由恢复后的刷新重新发布
+  （`owedRetryDelayMs`；Worker 版本过旧的拒绝同样如此）。规则在 `src/shared/sync/newerDocument.ts`。Worker 原样保存未知类型，不做判断，因为较新的 Desktop 可能连接较旧的
+  Home Worker；因此 CLI 仍可列出其他窗口。
+- 已移除的 Agent（`gemini`）不算更新版本，也不算损坏：写着它的文档照常打开和保存。规则只有一条：还能启动的地方去掉这个名字，说明过去的地方保留它。
+  画布上的 Agent 窗口变成原位置的普通终端，终端的提示和会话绑定清空，角色改用默认 Agent；原来关联那个窗口的任务不再被占用，可以继续别的会话；插件窗口的数据不动
+  （`src/shared/sync/retiredAgentProviders.ts`；Worker 读库、校验和 durable 形式都经过它，所以较旧的 Home 送来的未转换文档也能打开）。任务的
+  会话记录、角色的运行记录和已归档的 Agent 窗口保留名称、提示词和会话 id，界面显示名称但不提供继续
+  （类型 `RecordedAgentProviderId`，`src/shared/contracts/recordedAgentProvider.ts`）。0.6.0 的客户端认识这个名称；0.7.0
+  的客户端会拒绝历史里有它的文档，需要升级。
+
 版本回退规范：
 
 - 默认策略是 `forward-compatible upgrade only`。回退旧版本只能作为 best-effort，不得
@@ -369,7 +385,7 @@ canonical tuple、runtime、activation ID 和单调的 `node_seen`；`nodes.agen
 符合条件的实际启动中接管，不从 provider、verified 或快照推断 ownership。schema repair 只重建表结构，
 不执行 lifecycle adoption。首次接管在同一 activation 事务中比较原未拥有节点的 tuple、runtime、
 执行上下文；UI restoring/结束信息/布局不影响比较。冷恢复在同一事务另拒绝并发 stopped；
-显式 relaunch 不受此冷恢复限制。freeze 不移除既有 ledger 的保护。
+显式 relaunch 不受此冷恢复限制。
 
 最终 app-state writer 在同一事务内纠正 owned tuple 与非空 runtime，保留其他编辑；不兼容的
 agent/kind/provider/route 或 retired ID 拒绝整次写入。真实删除将 ID 写入
@@ -455,6 +471,6 @@ Worker composition 将通知写入有界 buffer，并分别隔离 Desktop 和 SS
 HTTP 不再通过 command 前后读取 revision 来猜测提交；owner 的 attributable callback 按 revision 去重。
 通知只要求重新读取 canonical snapshot，不授予 tuple authority。
 
-pre-W8 Worker 不含 managed ledger tables；用它打开已有 owned rows 的 profile 属于不支持的
-database downgrade。普通 workspace 同步不因 lookup unsupported 失败；PR1+ final writer
+0.5.0 之前的 Worker 不含 managed ledger tables；用它打开已有 owned rows 的 profile 属于不支持的
+database downgrade。普通 workspace 同步不因 lookup unsupported 失败；0.5.0 起的 final writer
 继续强制 ledger gate，客户端能力缺失只限制 ownership-dependent operations。

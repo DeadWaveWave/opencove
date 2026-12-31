@@ -47,7 +47,6 @@ export const zhCNWorktree = {
     archiveTasks_other: '{{count}} 个任务',
     archiveNotes_one: '{{count}} 个便签',
     archiveNotes_other: '{{count}} 个便签',
-    aiSuggestionFailed: 'AI 建议失败：{{message}}',
     refreshFailed: '加载 worktree 信息失败：{{message}}',
     initialCommitRequired:
       '该仓库还没有任何 commit。Git worktree 需要至少一个 commit 才能创建。请先创建首个 commit（例如：git commit --allow-empty -m "Initial commit"），然后重试。',

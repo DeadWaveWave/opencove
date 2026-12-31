@@ -1,21 +1,17 @@
 import type { Node, ReactFlowInstance } from '@xyflow/react'
-import { translate, type TranslateFn } from '@app/renderer/i18n'
-import { AGENT_PROVIDER_LABEL, type AgentProvider } from '@contexts/settings/domain/agentSettings'
-import { resolveSpaceDirectory, type RootCanvasDirectory } from '@contexts/space/application'
+import type { TranslateFn } from '@app/renderer/i18n'
+import { toFailureMessage } from '@app/renderer/shell/utils/format'
+import type { AgentProvider } from '@contexts/settings/domain/agentSettings'
+import { resolveSpaceDirectory } from '@contexts/space/application'
 import { useAppState } from '@app/renderer/appStatePort/appStatePort'
 import {
-  formatAppErrorMessage,
-  isAppErrorDescriptor,
-  OpenCoveAppError,
-} from '@shared/errors/appError'
-import { fileRequestMessageKey } from '@shared/errors/fileRequestError'
-import {
-  isSpaceOutsideWorkerMountError,
-  spaceOutsideWorkerMountMessageKey,
+  outsideMountMessageKey,
+  type OutsideMountMessageKey,
 } from '@shared/errors/terminalSpawnError'
-import type { Point, Size, TaskPriority, TerminalNodeData, WorkspaceSpaceState } from '../../types'
+import type { CanvasDirectories } from '../../store/useProjectMountsStore'
+import type { Point, Size, TerminalNodeData, WorkspaceSpaceState } from '../../types'
+import { isAgentActive } from '../../utils/agentPresentation'
 import { providerTitlePrefix } from '../../utils/agentTitle'
-import { TASK_PRIORITIES } from './constants'
 import { isOtherDirectory, resolveWindowDirectories } from './windowDirectory'
 import type { TrackpadGestureAction, TrackpadGestureTarget } from './types'
 
@@ -280,25 +276,6 @@ export function normalizeTaskTagOptions(raw: unknown): string[] {
   return normalized
 }
 
-export function normalizeTaskPriority(value: unknown): TaskPriority {
-  if (typeof value !== 'string') {
-    return 'medium'
-  }
-
-  const normalized = value.trim().toLowerCase()
-  return TASK_PRIORITIES.includes(normalized as TaskPriority)
-    ? (normalized as TaskPriority)
-    : 'medium'
-}
-
-export function isAgentWorking(status: TerminalNodeData['status']): boolean {
-  return status === 'running' || status === 'restoring'
-}
-
-export function isAgentActive(status: TerminalNodeData['status']): boolean {
-  return status === 'running' || status === 'standby' || status === 'restoring'
-}
-
 /**
  * Why the windows cannot go to a Space, or to the root canvas (`null`), as the message to show. The
  * Space may not exist yet: only its directory counts.
@@ -307,11 +284,11 @@ export function validateSpaceTransfer(
   nodeIds: string[],
   nodes: Array<Node<TerminalNodeData>>,
   targetSpace: Pick<WorkspaceSpaceState, 'directoryPath'> | null,
-  rootDirectory: RootCanvasDirectory | null,
+  canvasDirectories: CanvasDirectories,
   t: TranslateFn,
   options?: {
     allowDirectoryMismatch?: boolean
-    /** A window that runs where the root canvas starts its windows may go there too. */
+    /** A window that runs where the root canvas starts its windows, or did, may go there too. */
     allowRootDirectory?: boolean
   },
 ): string | null {
@@ -321,8 +298,10 @@ export function validateSpaceTransfer(
 
   const nodeById = new Map(nodes.map(node => [node.id, node]))
   const allowedDirectories = [
-    resolveSpaceDirectory(targetSpace, rootDirectory),
-    ...(options?.allowRootDirectory === true ? [rootDirectory] : []),
+    resolveSpaceDirectory(targetSpace, canvasDirectories.root),
+    ...(options?.allowRootDirectory === true
+      ? [canvasDirectories.root, canvasDirectories.unrecorded]
+      : []),
   ]
   const allowDirectoryMismatch = options?.allowDirectoryMismatch === true
 
@@ -332,7 +311,7 @@ export function validateSpaceTransfer(
       continue
     }
 
-    const directories = resolveWindowDirectories(node.data, rootDirectory)
+    const directories = resolveWindowDirectories(node.data, canvasDirectories.unrecorded)
     if (directories) {
       if (
         !allowDirectoryMismatch &&
@@ -356,7 +335,7 @@ export function validateSpaceTransfer(
       ? nodeById.get(node.data.task.linkedAgentNodeId)
       : null
     const hasActiveLinkedAgent =
-      linkedAgentNode?.data.kind === 'agent' && isAgentActive(linkedAgentNode.data.status)
+      linkedAgentNode?.data.kind === 'agent' && isAgentActive(linkedAgentNode.data)
 
     if (node.data.task.status === 'doing' || hasActiveLinkedAgent) {
       return t('messages.taskSpaceMoveBlocked')
@@ -367,86 +346,20 @@ export function validateSpaceTransfer(
 }
 
 /**
- * A launch binding that failed: the refusal for a Space outside its Worker's mount is its own
+ * A launch location that was not found: the refusal of a folder its location does not hold is its own
  * sentence, anything else is a failure to load the mounts.
  */
 export function toMountBindingFailureMessage(
   error: unknown,
   t: (
-    key: 'messages.spaceOutsideWorkerMount' | 'messages.mountListFailed',
+    key: OutsideMountMessageKey | 'messages.mountListFailed',
     options?: { message: string },
   ) => string,
 ): string {
-  return isSpaceOutsideWorkerMountError(error)
-    ? t('messages.spaceOutsideWorkerMount')
-    : t('messages.mountListFailed', { message: toErrorMessage(error) })
-}
-
-export function toErrorMessage(error: unknown): string {
-  if (error instanceof OpenCoveAppError || isAppErrorDescriptor(error)) {
-    const outsideWorkerMountKey = spaceOutsideWorkerMountMessageKey(error)
-    if (outsideWorkerMountKey) {
-      return translate(outsideWorkerMountKey)
-    }
-    const fileRequestKey = fileRequestMessageKey(error)
-    if (fileRequestKey) {
-      return translate(fileRequestKey)
-    }
-    if (error.code === 'agent.managed_launch_commit_failed') {
-      return translate('messages.managedAgentLaunchUncertain')
-    }
-    if (error.code === 'agent.managed_launch_rejected') {
-      const details = error.details as { reason?: string } | undefined
-      return translate(
-        details?.reason === 'resumeBindingDrainExpired'
-          ? 'messages.managedAgentClearSaveUnconfirmed'
-          : details?.reason === 'workerUpgradeRequired'
-            ? 'messages.managedAgentWorkerUpgradeRequired'
-            : details?.reason === 'clientUpgradeRequired'
-              ? 'messages.managedAgentClientUpgradeRequired'
-              : details?.reason === 'writesDisabled'
-                ? 'messages.managedAgentWritesDisabled'
-                : details?.reason === 'resumeUnavailable'
-                  ? 'messages.managedAgentResumeUnavailable'
-                  : 'messages.managedAgentChanged',
-      )
-    }
-  }
-  if (
-    (error instanceof OpenCoveAppError || isAppErrorDescriptor(error)) &&
-    error.code === 'persistence.owned_node_identity_conflict'
-  ) {
-    return translate('messages.managedAgentChanged')
-  }
-  if (error instanceof OpenCoveAppError) {
-    if (error.code === 'terminal.runtime_not_ready') {
-      return translate('common.terminalRuntimeNotReady')
-    }
-
-    return formatAppErrorMessage(error)
-  }
-
-  if (isAppErrorDescriptor(error)) {
-    if (error.code === 'terminal.runtime_not_ready') {
-      return translate('common.terminalRuntimeNotReady')
-    }
-
-    return formatAppErrorMessage(error)
-  }
-
-  if (error instanceof Error && error.message) {
-    return error.message
-  }
-
-  if (typeof error === 'string' && error.length > 0) {
-    return error
-  }
-
-  return translate('common.unknownError')
-}
-
-export function providerLabel(provider: AgentProvider): string {
-  return AGENT_PROVIDER_LABEL[provider]
+  const refusal = outsideMountMessageKey(error)
+  return refusal
+    ? t(refusal)
+    : toFailureMessage(error, message => t('messages.mountListFailed', { message }))
 }
 
 export function normalizeDirectoryPath(workspacePath: string, customDirectory: string): string {

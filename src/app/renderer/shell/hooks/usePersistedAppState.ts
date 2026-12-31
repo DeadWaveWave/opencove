@@ -1,5 +1,4 @@
 import { registerWorkspaceDocumentPersistFlush } from '@contexts/workspace/presentation/renderer'
-import { currentManagedClaudeCompatibilityNotice } from '@contexts/workspace/presentation/renderer/utils/managedClaudeCompatibilityNotice'
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { useTranslation } from '@app/renderer/i18n'
 import type { PersistedAppState } from '@contexts/workspace/presentation/renderer/types'
@@ -57,10 +56,7 @@ export function usePersistedAppState({
         }
         if (result.ok) {
           if (result.level === 'full') {
-            return previous?.kind === 'recovery' ||
-              /* @compat managed-claude-worker-support */ previous?.kind === 'compatibility'
-              ? previous
-              : /* @compat managed-claude-worker-support */ currentManagedClaudeCompatibilityNotice()
+            return previous?.kind === 'recovery' ? previous : null
           }
 
           const message =

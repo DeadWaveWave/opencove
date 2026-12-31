@@ -1,3 +1,4 @@
+import { CLIENT_VERSION_QUERY, OWN_VERSION } from '@shared/contracts/controlSurface/clientVersion'
 import type { WorkspaceDirectory } from '@shared/contracts/dto'
 import { normalizeReadFileBytesResult } from '@shared/contracts/dto/filesystemBytes'
 import { BrowserPtyClient } from './BrowserPtyClient'
@@ -265,6 +266,7 @@ export function installBrowserOpenCoveApi(): void {
       onStateUpdated: listener => {
         const token = new URLSearchParams(window.location.search).get('token')
         const url = new URL('/events', window.location.origin)
+        url.searchParams.set(CLIENT_VERSION_QUERY, OWN_VERSION)
         if (token) {
           url.searchParams.set('token', token)
         }
@@ -353,12 +355,6 @@ export function installBrowserOpenCoveApi(): void {
           id: 'gitWorktree.renameBranch',
           payload,
         }),
-      suggestNames: async payload =>
-        await invokeBrowserControlSurface({
-          kind: 'query',
-          id: 'gitWorktree.suggestNames',
-          payload,
-        }),
     },
     integration: {
       github: {
@@ -398,15 +394,6 @@ export function installBrowserOpenCoveApi(): void {
     },
     agent: {
       ...createBrowserAgentApi(),
-    },
-    task: {
-      suggestTitle: async payload => ({
-        title: payload.requirement.split('\n')[0]?.trim() || 'Task',
-        priority: 'medium',
-        tags: [],
-        provider: payload.provider,
-        effectiveModel: payload.model ?? null,
-      }),
     },
     system: createBrowserSystemApi(),
     worker: {

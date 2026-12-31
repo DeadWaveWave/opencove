@@ -104,6 +104,17 @@ describe('terminal stop --all', () => {
     }
   })
 
+  // session.stopNode of 0.6.0 and 0.7.0 does not read them.
+  it('sends none to a Worker that does not advertise them', async () => {
+    const f = world()
+    f.values['system.capabilities'] = { features: { controlSurfaceInputsV2: true } }
+    expect(await run(['terminal', 'stop', '--title', 'Dev server', '--all'], f.io)).toBe(0)
+    expect(f.sent()).toHaveLength(2)
+    for (const payload of f.sent()) {
+      expect(Object.keys(payload).filter(key => key.startsWith('expected'))).toEqual([])
+    }
+  })
+
   it('reports a terminal the Worker refused as a failed row that was not stopped', async () => {
     const f = world('node-aaaaa01')
     const code = await run(['terminal', 'stop', '--title', 'Dev server', '--all'], f.io)

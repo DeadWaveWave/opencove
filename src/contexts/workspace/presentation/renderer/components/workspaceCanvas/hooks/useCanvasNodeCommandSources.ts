@@ -90,6 +90,14 @@ export function useCanvasNodeCommandsFromSources({
     },
     [retryNodePreparation],
   )
+  const { reloadAgentNode } = agentSupport
+  // The window shows what came of it, so a command has nothing to return.
+  const reloadAgentSession = useCallback<CanvasNodeCommands['terminal']['reloadAgentSession']>(
+    async nodeId => {
+      await reloadAgentNode(nodeId)
+    },
+    [reloadAgentNode],
+  )
   const approveFolder = useCallback<CanvasNodeCommands['terminal']['approveFolder']>(
     async (nodeId, folder) => {
       if (!approveNodeFolder) {
@@ -115,7 +123,7 @@ export function useCanvasNodeCommandsFromSources({
     recordCommandRun: nodeStore.updateTerminalTitle,
     clearAgentOverlay: nodeStore.clearTerminalAgentOverlay,
     renameTerminalTitle: nodeStore.renameTerminalTitle,
-    reloadAgentSession: agentSupport.reloadAgentNode,
+    reloadAgentSession,
     listAgentSessions: agentSupport.listAgentSessionsForNode,
     switchAgentSession: agentSupport.switchAgentNodeSession,
     startNewAgentSession: agentSupport.startNewAgentSession,

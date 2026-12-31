@@ -59,92 +59,109 @@ vi.mock('@xyflow/react', () => {
 })
 
 describe('useWorkspaceCanvasApplyNodeChanges', () => {
-  it('does not leak kill rejection on remove', async () => {
-    const kill = vi.fn(async () => {
-      throw new Error('boom')
-    })
-
-    Object.defineProperty(window, 'opencoveApi', {
-      configurable: true,
-      writable: true,
-      value: {
-        pty: {
-          kill,
-        },
-      },
-    })
-
-    const { useWorkspaceCanvasApplyNodeChanges } =
-      await import('../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useApplyNodeChanges')
-    const { useWorkspaceCanvasNodeDragSession } =
-      await import('../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useNodeDragSession')
-
-    const initialNodes: Node<TerminalNodeData>[] = [
+  it.each<[string, Partial<TerminalNodeData>]>([
+    ['the session of a window', { sessionId: 'session-1' }],
+    [
+      'the session from before of a window that waits for its restore',
       {
-        id: 'node-1',
-        type: 'terminalNode',
-        position: { x: 0, y: 0 },
-        data: {
-          sessionId: 'session-1',
-          title: 't',
-          width: 520,
-          height: 360,
-          kind: 'terminal',
-          status: null,
-          startedAt: null,
-          endedAt: null,
-          exitCode: null,
-          lastError: null,
-          scrollback: null,
-          agent: null,
-          task: null,
-          note: null,
-        },
-        draggable: true,
-        selectable: true,
+        sessionId: '',
+        runtimeSessionBinding: { phase: 'preparing', sessionId: 'session-1' },
       },
-    ]
-
-    // The change path reads the nodes of the document, as the store holds them when a batch runs.
-    createCanvasDocumentHarness({
-      workspaceId: CANVAS_STORE_TEST_WORKSPACE_ID,
-      nodes: initialNodes,
-    })
-
-    function Harness() {
-      const [nodes, setNodes] = useState(initialNodes)
-      const nodeDragSession = useWorkspaceCanvasNodeDragSession({
-        workspaceId: 'workspace-remove',
+    ],
+  ])(
+    'ends %s on remove and leaks no rejection of it',
+    async (_name, held) => {
+      const kill = vi.fn(async () => {
+        throw new Error('boom')
       })
 
-      const { applyChanges: apply } = useWorkspaceCanvasApplyNodeChanges({
-        ...changePathIntoState(setNodes),
-        clearAgentLaunchToken: () => undefined,
-        normalizePosition: (_nodeId, desired) => desired,
-        applyPendingScrollbacks: next => next,
-        nodes,
-        nodeDragSession,
+      Object.defineProperty(window, 'opencoveApi', {
+        configurable: true,
+        writable: true,
+        value: {
+          pty: {
+            kill,
+          },
+        },
       })
 
-      return (
-        <div>
-          <div data-testid="count">{nodes.length}</div>
-          <button type="button" onClick={() => apply([{ type: 'remove', id: 'node-1' } as never])}>
-            Remove
-          </button>
-        </div>
-      )
-    }
+      const { useWorkspaceCanvasApplyNodeChanges } =
+        await import('../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useApplyNodeChanges')
+      const { useWorkspaceCanvasNodeDragSession } =
+        await import('../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useNodeDragSession')
 
-    render(<Harness />, { wrapper: CanvasStoreTestProvider })
+      const initialNodes: Node<TerminalNodeData>[] = [
+        {
+          id: 'node-1',
+          type: 'terminalNode',
+          position: { x: 0, y: 0 },
+          data: {
+            sessionId: '',
+            title: 't',
+            width: 520,
+            height: 360,
+            kind: 'terminal',
+            status: null,
+            startedAt: null,
+            endedAt: null,
+            exitCode: null,
+            lastError: null,
+            scrollback: null,
+            agent: null,
+            task: null,
+            note: null,
+            ...held,
+          },
+          draggable: true,
+          selectable: true,
+        },
+      ]
 
-    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+      // The change path reads the nodes of the document, as the store holds them when a batch runs.
+      createCanvasDocumentHarness({
+        workspaceId: CANVAS_STORE_TEST_WORKSPACE_ID,
+        nodes: initialNodes,
+      })
 
-    expect(kill).toHaveBeenCalledWith({ sessionId: 'session-1' })
-    expect(screen.getByTestId('count')).toHaveTextContent('0')
+      function Harness() {
+        const [nodes, setNodes] = useState(initialNodes)
+        const nodeDragSession = useWorkspaceCanvasNodeDragSession({
+          workspaceId: 'workspace-remove',
+        })
 
-    await Promise.resolve()
-  }, 15_000)
+        const { applyChanges: apply } = useWorkspaceCanvasApplyNodeChanges({
+          ...changePathIntoState(setNodes),
+          clearAgentLaunchToken: () => undefined,
+          normalizePosition: (_nodeId, desired) => desired,
+          applyPendingScrollbacks: next => next,
+          nodes,
+          nodeDragSession,
+        })
+
+        return (
+          <div>
+            <div data-testid="count">{nodes.length}</div>
+            <button
+              type="button"
+              onClick={() => apply([{ type: 'remove', id: 'node-1' } as never])}
+            >
+              Remove
+            </button>
+          </div>
+        )
+      }
+
+      render(<Harness />, { wrapper: CanvasStoreTestProvider })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+
+      expect(kill).toHaveBeenCalledWith({ sessionId: 'session-1' })
+      expect(screen.getByTestId('count')).toHaveTextContent('0')
+
+      await Promise.resolve()
+    },
+    15_000,
+  )
 
   it('requests persist flush when dragging a node with selected spaces', async () => {
     const { useWorkspaceCanvasApplyNodeChanges } =

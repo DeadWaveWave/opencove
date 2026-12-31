@@ -128,15 +128,6 @@ describe('WorkspaceCanvas terminal title mode (OpenCode agent renderer)', () => 
             resumeSessionId: null,
           })),
         },
-        task: {
-          suggestTitle: vi.fn(async () => ({
-            title: 'task-title',
-            priority: 'medium',
-            tags: [],
-            provider: 'opencode',
-            effectiveModel: null,
-          })),
-        },
       },
     })
 

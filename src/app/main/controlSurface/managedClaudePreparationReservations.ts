@@ -13,8 +13,6 @@ export function reserveManagedClaudePreparation(input: {
   owner: ManagedClaudeLaunchOwner
   pendingLaunches: ReadonlyMap<string, unknown>
   preparing: Map<string, ManagedClaudeLaunchAttempt>
-  adoptionEnabled(): boolean
-  writesEnabled?(): boolean
   hasRuntime(id: string): boolean
 }): Map<string, ManagedClaudeLaunchAttempt> | Promise<Map<string, ManagedClaudeLaunchAttempt>> {
   const { ctx, store, owner, preparing } = input
@@ -26,27 +24,14 @@ export function reserveManagedClaudePreparation(input: {
       continue
     }
     const observation = store?.observeManagedClaudeNode?.(id)
-    if (
-      !observation?.binding &&
-      !(
-        input.adoptionEnabled() &&
-        input.writesEnabled?.() !== false &&
-        observation?.context?.provider === 'claude-code'
-      )
-    ) {
+    if (!observation?.binding && observation?.context?.provider !== 'claude-code') {
       continue
     }
     if (observation?.nodeRuntimeSessionId && input.hasRuntime(observation.nodeRuntimeSessionId)) {
       continue
     }
-    if (observation?.binding) {
-      assertManagedClaudeMutationAllowed(ctx, id, input.writesEnabled?.() !== false)
-    }
-    if (
-      /* @compat managed-claude-worker-support */ ctx.clientFeatures?.managedClaudeResumeBindingV1
-    ) {
-      selected.push(id)
-    }
+    assertManagedClaudeMutationAllowed(ctx, id)
+    selected.push(id)
   }
   const entries = selected.map(id => {
     const pending = preparing.get(id)

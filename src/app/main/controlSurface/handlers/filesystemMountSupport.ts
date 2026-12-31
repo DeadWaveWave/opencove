@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import type { ApprovedWorkspaceStore } from '../../../../contexts/workspace/infrastructure/approval/ApprovedWorkspaceStore'
-import { createAppError, OpenCoveAppError } from '../../../../shared/errors/appError'
+import { createAppError } from '../../../../shared/errors/appError'
 import type { ResolveMountTargetResult } from '../../../../shared/contracts/dto'
 import type { WorkerTopologyStore } from '../topology/topologyStore'
 import {
@@ -10,10 +10,7 @@ import {
   type MountUri,
 } from '../topology/fileUriScope'
 import type { ControlSurfaceContext } from '../types'
-import {
-  ControlSurfaceTimeoutError,
-  invokeControlSurface,
-} from '../remote/controlSurfaceHttpClient'
+import { invokeRemoteWorker } from '../remote/invokeRemoteWorker'
 
 type RemoteEndpointConnection = {
   hostname: string
@@ -127,7 +124,9 @@ async function resolveRemoteOrThrow(
   topology: WorkerTopologyStore,
   endpointId: string,
 ): Promise<RemoteEndpointConnection> {
-  const endpoint = await topology.resolveRemoteEndpointConnection(endpointId)
+  const endpoint = await topology.resolveRemoteEndpointConnection(endpointId, {
+    timeoutCode: 'worker.request_timeout',
+  })
   if (!endpoint) {
     throw createAppError('worker.unavailable', {
       debugMessage: `Remote endpoint unavailable: ${endpointId}`,
@@ -161,41 +160,16 @@ export async function invokeRemoteValue<TResult>(options: {
   options.assertActive?.()
 
   try {
-    const { result } = await invokeControlSurface(
+    return await invokeRemoteWorker<TResult>(
       endpoint,
       { kind: options.kind, id: options.id, payload: options.payload },
-      { signal: options.signal, onData: options.onData },
+      { timeoutCode: 'worker.request_timeout', signal: options.signal, onData: options.onData },
     )
-
-    if (!result) {
-      throw createAppError('worker.unavailable', {
-        debugMessage: `Remote control surface unavailable: ${options.endpointId}`,
-      })
-    }
-
-    if (result.ok === false) {
-      throw createAppError(result.error)
-    }
-
-    return result.value as TResult
   } catch (error) {
-    if (error instanceof OpenCoveAppError) {
-      throw error
-    }
+    // A caller that has left ends the request: when it lost its access, that is the error.
     if (options.signal?.aborted) {
       options.assertActive?.()
     }
-    if (error instanceof ControlSurfaceTimeoutError) {
-      throw createAppError('worker.request_timeout', {
-        details: options.kind === 'query' ? { reason: 'read_timeout' } : { outcome: 'unknown' },
-      })
-    }
-
-    throw createAppError('worker.unavailable', {
-      debugMessage:
-        error instanceof Error
-          ? `${error.name}: ${error.message}`
-          : `Remote control surface unavailable: ${options.endpointId}`,
-    })
+    throw error
   }
 }

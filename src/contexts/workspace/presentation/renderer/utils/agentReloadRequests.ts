@@ -4,11 +4,16 @@ import type { WindowIntentOutcome } from '@shared/contracts/dto/windowIntent'
 /** A mounted canvas that can run the header's Reload session for its own agent nodes. */
 export interface AgentReloadExecutor {
   hasAgentNode: (nodeId: string) => boolean
-  /** Runs Reload session and says whether the agent got a new session. */
-  reload: (nodeId: string) => Promise<WindowIntentOutcome>
+  /** Runs Reload session and says whether the agent got a new session; null when it is not known. */
+  reload: (nodeId: string) => Promise<WindowIntentOutcome | null>
 }
 
-export type AgentReloadRequestOutcome = 'not_shown' | 'claimed_elsewhere' | 'reloaded' | 'failed'
+export type AgentReloadRequestOutcome =
+  | 'not_shown'
+  | 'claimed_elsewhere'
+  | 'reloaded'
+  | 'failed'
+  | 'unconfirmed'
 
 /** How this window talks to the Worker about one request; the Worker's ops are internal. */
 export interface AgentReloadChannel {
@@ -49,7 +54,9 @@ export function registerAgentReloadExecutor(
 
 /**
  * The reload's outcome as the node shows it afterwards: the header's Reload session reports a
- * failure only on the node (status `failed`, `lastError`), never by throwing.
+ * failure only on the node, never by throwing. A session that started clears `lastError`; one that
+ * was refused before the old session ended sets it and leaves the status of the agent that runs on.
+ * It is not asked about a reload with a request that got no answer.
  */
 export function readAgentReloadOutcome(
   node: { data: { status: string | null; lastError: string | null } } | null,
@@ -57,8 +64,9 @@ export function readAgentReloadOutcome(
   if (!node) {
     return { ok: false, message: 'The agent window was closed before it restarted.' }
   }
-  if (node.data.status === 'failed') {
-    return { ok: false, message: node.data.lastError?.trim() || 'The agent could not restart.' }
+  const reason = node.data.lastError?.trim()
+  if (reason || node.data.status === 'failed') {
+    return { ok: false, message: reason || 'The agent could not restart.' }
   }
   return { ok: true }
 }
@@ -117,12 +125,16 @@ export async function handleAgentReloadRequest(
   if (!claimed.granted || claimed.nodeId !== request.nodeId) {
     return 'claimed_elsewhere'
   }
-  let outcome: WindowIntentOutcome
+  let outcome: WindowIntentOutcome | null
   try {
     outcome = await executor.reload(request.nodeId)
   } catch (error) {
     const message = error instanceof Error ? error.message.trim() : ''
     outcome = { ok: false, message: message || 'The agent could not restart.' }
+  }
+  if (!outcome) {
+    // Without a completion the Worker and the CLI say themselves that the outcome is not known.
+    return 'unconfirmed'
   }
   await channel.complete(request.requestId, claimed.claimId, outcome)
   return outcome.ok ? 'reloaded' : 'failed'

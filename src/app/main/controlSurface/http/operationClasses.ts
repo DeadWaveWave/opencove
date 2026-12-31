@@ -95,7 +95,6 @@ export const OPERATION_CLASSES = {
   'gitWorktree.renameBranchInMount': 'runtime',
   'gitWorktree.statusSummary': 'read',
   'gitWorktree.statusSummaryInMount': 'read',
-  'gitWorktree.suggestNames': 'read',
   'integration.github.resolvePullRequests': 'read',
   'integration.github.resolvePullRequestsInMount': 'read',
   'mount.create': 'human',

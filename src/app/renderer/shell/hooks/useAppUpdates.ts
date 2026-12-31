@@ -1,4 +1,5 @@
 import React from 'react'
+import { toErrorMessage } from '../utils/format'
 import type { AppUpdateChannel, AppUpdatePolicy, AppUpdateState } from '@shared/contracts/dto'
 
 interface UseAppUpdatesInput {
@@ -11,14 +12,6 @@ function getUpdateApi() {
   return window.opencoveApi?.update
 }
 
-function getErrorMessage(error: unknown): string {
-  if (error instanceof Error && error.message.trim().length > 0) {
-    return error.message
-  }
-
-  return 'Unknown error'
-}
-
 export function useAppUpdates({ policy, channel, onShowMessage }: UseAppUpdatesInput): {
   updateState: AppUpdateState | null
   checkForUpdates: () => Promise<void>
@@ -29,7 +22,7 @@ export function useAppUpdates({ policy, channel, onShowMessage }: UseAppUpdatesI
 
   const handleError = React.useCallback(
     (error: unknown) => {
-      onShowMessage(getErrorMessage(error), 'error')
+      onShowMessage(toErrorMessage(error), 'error')
     },
     [onShowMessage],
   )

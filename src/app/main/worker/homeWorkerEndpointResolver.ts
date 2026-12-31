@@ -5,6 +5,8 @@ import type {
   ControlSurfaceRemoteEndpointResolver,
 } from '../controlSurface/remote/controlSurfaceHttpClient'
 import { resolveControlSurfaceConnectionInfoFromUserData } from '../controlSurface/remote/resolveControlSurfaceConnectionInfo'
+import { createSupportedWorkerGate } from '../controlSurface/remote/supportedWorkerGate'
+import { assertSupportedWorkerVersion } from '../../../shared/compat/peerVersion'
 import { startLocalWorker } from './localWorkerManager'
 import { isWorkerConnectionAlive } from './workerConnectionHealth'
 
@@ -35,22 +37,12 @@ function areEndpointsEqual(
   )
 }
 
-async function resolveLocalWorkerEndpoint(
-  userDataPath: string,
-): Promise<ControlSurfaceRemoteEndpoint | null> {
-  const connection = await resolveControlSurfaceConnectionInfoFromUserData({
-    userDataPath,
-    fileName: WORKER_CONTROL_SURFACE_CONNECTION_FILE,
-  })
-
-  return connection ? toEndpoint(connection) : null
-}
-
 async function recoverLocalWorkerEndpoint(): Promise<ControlSurfaceRemoteEndpoint | null> {
   const status = await startLocalWorker()
   return status.status === 'running' && status.connection ? toEndpoint(status.connection) : null
 }
 
+/** How Desktop reaches its Home Worker. Rejects when that Worker is too old for this version. */
 export function createHomeWorkerEndpointResolver(options: {
   userDataPath: string
   config: HomeWorkerConfigDto
@@ -64,7 +56,14 @@ export function createHomeWorkerEndpointResolver(options: {
   if (options.effectiveMode === 'remote') {
     const endpoint =
       options.initialEndpoint ?? (options.config.remote ? toEndpoint(options.config.remote) : null)
-    return async () => endpoint
+    const assertSupportedWorker = createSupportedWorkerGate()
+    return async check => {
+      if (endpoint) {
+        const name = `${endpoint.hostname}:${endpoint.port}`
+        await assertSupportedWorker({ name, connection: endpoint }, check)
+      }
+      return endpoint
+    }
   }
 
   if (options.effectiveMode === 'local') {
@@ -80,8 +79,11 @@ export function createHomeWorkerEndpointResolver(options: {
     const now = options.now ?? (() => Date.now())
 
     return async () => {
-      const resolved = await resolveLocalWorkerEndpoint(options.userDataPath)
-      const candidateEndpoint = resolved ?? cachedEndpoint
+      const running = await resolveControlSurfaceConnectionInfoFromUserData({
+        userDataPath: options.userDataPath,
+        fileName: WORKER_CONTROL_SURFACE_CONNECTION_FILE,
+      })
+      const candidateEndpoint = running ? toEndpoint(running) : cachedEndpoint
       const checkedAtMs = now()
       if (
         candidateEndpoint &&
@@ -93,6 +95,9 @@ export function createHomeWorkerEndpointResolver(options: {
       }
 
       if (candidateEndpoint && (await isLocalEndpointAlive(candidateEndpoint))) {
+        if (running) {
+          assertSupportedWorkerVersion(null, running.appVersion)
+        }
         cachedEndpoint = candidateEndpoint
         lastHealthyEndpoint = candidateEndpoint
         lastHealthCheckAtMs = checkedAtMs

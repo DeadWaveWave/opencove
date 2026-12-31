@@ -128,7 +128,7 @@ describeWithElectronNativeModules('managed Claude fallback shell custody', () =>
     },
   )
   it.each(routes)(
-    'retains flag-off unowned shell behavior through activity preparation, route=%j',
+    'gives back no shell of an unowned node that another launch took meanwhile, route=%j',
     async route => {
       const entered = deferred<void>(),
         release = deferred<void>()
@@ -140,7 +140,6 @@ describeWithElectronNativeModules('managed Claude fallback shell custody', () =>
         false,
         false,
         {
-          adoptionEnabled: false,
           terminalAgentActivity: {
             prepare: async (input: object) => {
               entered.resolve()
@@ -154,9 +153,11 @@ describeWithElectronNativeModules('managed Claude fallback shell custody', () =>
       await entered.promise
       f.runtime.owner.reserve('agent')
       release.resolve()
-      const shell = (await result).nodes[0].sessionId
-      expect(f.spawn).toHaveBeenCalledTimes(1)
-      expect(f.alive.has(shell)).toBe(true)
+      await expect(result).rejects.toMatchObject({
+        code: 'agent.managed_launch_rejected',
+        details: { reason: 'superseded' },
+      })
+      expect([...f.alive]).toEqual([])
       expect(f.runtime.owner.pendingCleanupRuntimeIds()).toEqual([])
       expect(f.store.observeManagedClaudeNode('agent').binding).toBeNull()
     },

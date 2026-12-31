@@ -2,28 +2,19 @@ import type { ControlSurfaceContext } from './types'
 import type { PersistenceStore } from '../../../platform/persistence/sqlite/PersistenceStore'
 import { createAppError } from '../../../shared/errors/appError'
 
-// @compat managed-claude-bindings-kill-switch
-export function managedClaudeWritesEnabled(): boolean {
-  return process.env.OPENCOVE_MANAGED_CLAUDE_BINDINGS !== '0'
-}
+/**
+ * The Worker keeps which conversation a Claude node resumes. A caller has to say that it knows
+ * this before it launches, recovers or stops such an agent.
+ */
 export function assertManagedClaudeMutationAllowed(
   ctx: ControlSurfaceContext,
   nodeId: string,
-  enabled = true,
 ): void {
-  const reason = /* @compat managed-claude-worker-support */ !ctx.clientFeatures
-    ?.managedClaudeResumeBindingV1
-    ? 'clientUpgradeRequired'
-    : !enabled
-      ? 'writesDisabled'
-      : null
-  if (reason) {
+  // @compat managed-claude-undeclared-client
+  if (!ctx.clientFeatures?.managedClaudeResumeBindingV1) {
     throw createAppError('agent.managed_launch_rejected', {
-      details: { nodeId, reason },
-      debugMessage:
-        reason === 'clientUpgradeRequired'
-          ? 'Update OpenCove and reload this window before controlling this agent.'
-          : 'Managed Claude restarts and saving new resume targets are paused. Existing saved targets remain protected. Ask the Worker administrator to enable updates.',
+      details: { nodeId, reason: 'clientUpgradeRequired' },
+      debugMessage: 'Update OpenCove and reload this window before controlling this agent.',
     })
   }
 }
@@ -66,17 +57,15 @@ export function assertManagedClaudeStopAllowed(
   }
 }
 
-// @compat managed-claude-worker-support
-/** Legacy admission remains fenced across directory and identity awaits without reserving. */
-export function guardLegacyManagedClaudeContext(
+/**
+ * For a launch that keeps no binding, such as one of another provider: while it runs, the node may
+ * be deleted or another launch may take it over.
+ */
+export function guardUnmanagedLaunchContext(
   ctx: ControlSurfaceContext,
   store: PersistenceStore,
-  nodeId: string | null,
-  writesEnabled: () => boolean,
+  nodeId: string,
 ): ControlSurfaceContext {
-  if (!nodeId) {
-    return ctx
-  }
   return {
     ...ctx,
     assertActive: () => {
@@ -88,7 +77,6 @@ export function guardLegacyManagedClaudeContext(
         })
       }
       if (observed?.binding) {
-        assertManagedClaudeMutationAllowed(ctx, nodeId, writesEnabled())
         throw createAppError('agent.managed_launch_rejected', {
           details: { nodeId, reason: 'conflict' },
         })

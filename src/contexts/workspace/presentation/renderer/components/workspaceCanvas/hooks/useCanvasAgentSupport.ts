@@ -34,7 +34,7 @@ export function useWorkspaceCanvasAgentSupport({
     typeof useWorkspaceCanvasAgentLauncher
   >[0]['createNodeForSession']
 }): Omit<ReturnType<typeof useWorkspaceCanvasAgentNodeLifecycle>, 'switchAgentNodeSession'> & {
-  /** Rejects when the window did not end up on the session. */
+  /** Rejects when the window did not end up on the session, or it is not known whether it did. */
   switchAgentNodeSession: (
     nodeId: string,
     summary: Parameters<
@@ -82,11 +82,8 @@ export function useWorkspaceCanvasAgentSupport({
   // Each is one function for as long as its parts are, so the terminal commands built from them
   // keep their identity across renders.
   const reloadAgentNode = useCallback(
-    async (nodeId: string) => {
-      if (!(await reloadOverlayAgent(nodeId))) {
-        await reloadLifecycleAgent(nodeId)
-      }
-    },
+    async (nodeId: string) =>
+      (await reloadOverlayAgent(nodeId)) ? undefined : await reloadLifecycleAgent(nodeId),
     [reloadLifecycleAgent, reloadOverlayAgent],
   )
   const listAgentSessionsForNode = useCallback(
@@ -130,6 +127,7 @@ export function useWorkspaceCanvasAgentSupport({
         {
           spaceId: canvasDocument.spaces.find(space => space.nodeIds.includes(nodeId))?.id ?? null,
           executionDirectory: agent.executionDirectory,
+          workerBinding: node.data.workerBinding ?? null,
           model: agent.model,
         },
       )

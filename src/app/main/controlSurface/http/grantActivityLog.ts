@@ -5,6 +5,7 @@ import type {
   GrantActivityEntry,
   ListActivityInput,
 } from '../../../../shared/contracts/dto/grantActivity'
+import { readUnknownOutcome } from '../../../../shared/errors/unknownOutcome'
 import { operationClass as classOf } from './operationClasses'
 import type { GrantControl } from './sessionGrantControlLevel'
 import type { SessionGrant } from './sessionGrantRegistry'
@@ -483,17 +484,22 @@ export function grantActivityEntry(input: {
 }
 
 /**
- * ok / failed. A call that succeeded but reached no window says so: `delivered: false`
- * (canvas.focus) or, for agent.reload, `accepted: false` (no window took it). A reload a window
+ * ok / failed / unknown: `unknown` when the change may have been made although the call failed (its
+ * answer was lost, or Enter was pressed for a prompt that no turn confirmed). A call that succeeded
+ * but reached no window says so: `delivered: false` (canvas.focus) or, for agent.reload,
+ * `accepted: false` (no window took it). A reload a window
  * took is ok, also while its result has not arrived; one it reported as failed (`completed` and
  * not `ok`) is failed.
  */
 function outcomeOf(
   operationId: string,
-  result: { ok: boolean; value?: unknown },
-): 'ok' | 'failed' | 'not_delivered' {
+  result: { ok: boolean; value?: unknown; error?: { details?: unknown } },
+): NonNullable<GrantActivityEntry['outcome']> {
   if (!result.ok) {
-    return 'failed'
+    const details = isRecord(result.error?.details) ? result.error.details : {}
+    return readUnknownOutcome(result.error) || details.submitDispatchAttempted === true
+      ? 'unknown'
+      : 'failed'
   }
   const value = isRecord(result.value) ? result.value : {}
   if (value.delivered === false) {

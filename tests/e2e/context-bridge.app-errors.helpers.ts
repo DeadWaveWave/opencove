@@ -32,14 +32,6 @@ export async function injectLaunchFailure(
       Object.assign(globalThis, { __bridgeLaunchCalls: calls })
       ipcMain.removeHandler('control-surface:invoke')
       ipcMain.handle('control-surface:invoke', async (event, request) => {
-        if (request.id === 'system.capabilities') {
-          calls.push(request.id)
-          return {
-            __opencoveIpcEnvelope: true,
-            ok: true,
-            value: { features: { managedClaudeResumeBindingDeliveryV1: true } },
-          }
-        }
         if (request.id === 'session.launchAgentInMount') {
           calls.push(request.id)
           if (shouldRepair && calls.filter(id => id === request.id).length === 2) {

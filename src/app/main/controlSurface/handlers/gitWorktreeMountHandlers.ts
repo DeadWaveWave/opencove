@@ -12,7 +12,6 @@ import {
   renameGitBranch,
 } from '../../../../contexts/worktree/infrastructure/git/GitWorktreeService'
 import { getGitDefaultBranch } from '../../../../contexts/worktree/infrastructure/git/GitWorktreeDefaultBranch'
-import { createAppError } from '../../../../shared/errors/appError'
 import { registerGitWorktreeMountReadHandlers } from './gitWorktreeMountReadHandlers'
 import { registerGitWorktreeMountWriteHandlers } from './gitWorktreeMountWriteHandlers'
 
@@ -26,11 +25,6 @@ function createDefaultGitWorktreePort(): GitWorktreePort {
     createWorktree: async input => await createGitWorktree(input),
     removeWorktree: async input => await removeGitWorktree(input),
     renameBranch: async input => await renameGitBranch(input),
-    suggestNames: async () => {
-      throw createAppError('common.invalid_input', {
-        debugMessage: 'gitWorktree.suggestNamesInMount is not supported.',
-      })
-    },
   }
 }
 

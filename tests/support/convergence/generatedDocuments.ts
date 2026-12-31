@@ -38,7 +38,8 @@ const directories = {
 }
 const agentStatus = nullable('running', 'exited')
 const model = { model: optionalText('opus'), effectiveModel: optionalText('opus-2026') }
-const provider = ['claude-code', 'codex'] as const
+/** The last one is an agent OpenCove no longer has: old documents still name it in every place. */
+const provider = ['claude-code', 'codex', 'gemini'] as const
 
 const AGENT: Fields = {
   provider,
@@ -165,7 +166,7 @@ const NODE: Fields = {
     { endpointId: ' local ', mountId: '' },
     { endpointId: 'local', mountId: null },
   ),
-  terminalProviderHint: nullable('codex', 'claude-code'),
+  terminalProviderHint: nullable('codex', 'claude-code', 'gemini'),
   labelColorOverride: nullable('red', 'none'),
   scrollback: nullable('output\n', ''),
   status: agentStatus,

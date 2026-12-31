@@ -5,8 +5,10 @@ import {
 } from '../../../utils/managedClaudeProjection'
 import { useAgentNodeSessionControls } from './useAgentNodeSessionControls'
 import { planManagedClaudeRelaunch } from '@contexts/workspace/application/agentLifecycle/managedClaudeRelaunch'
-import { readManagedClaudeBinding } from '../../../utils/managedClaudeLifecycle'
-import { requireManagedClaudeWorkerSupport } from '../../../utils/managedClaudeWorkerSupport'
+import {
+  isManagedClaudeRuntimeKept,
+  readManagedClaudeBinding,
+} from '../../../utils/managedClaudeLifecycle'
 import type {
   ManagedClaudeLaunchIntent,
   ManagedClaudeLifecycleReceipt,
@@ -21,26 +23,37 @@ import {
   isResumeSessionBindingVerified,
   resolveLaunchedAgentResumeBinding,
 } from '../../../utils/agentResumeBinding'
-import { invalidateCachedTerminalScreenState } from '../../terminalNode/screenStateCache'
-import { toErrorMessage } from '../helpers'
-import { resolveSpaceMountLaunchContext } from './spaceMountLaunchContext'
+import { killPreparedSession } from '../../../utils/terminalPreparationApi'
+import { toErrorMessage, toFailureMessage } from '@app/renderer/shell/utils/format'
+import { isOutcomeUnknown } from '@shared/errors/unansweredRequestMessage'
+import { toMountBindingFailureMessage } from '../helpers'
+import {
+  resolveWorkspaceAgentLaunchBinding,
+  type WorkspaceAgentLaunchBinding,
+} from './useWorkspaceAgentLaunch.shared'
 import {
   buildAgentNodeTitle as formatAgentNodeTitle,
   findLinkedTaskTitleForAgent,
 } from '../../../utils/agentTitle'
 import { useAgentNodeSessionSwitch } from './useAgentNodeSessionSwitch'
 import type { WorkspaceCanvasProps } from '../types'
+import { expectedDirectoryAfterRelaunch } from '../windowDirectory'
 import { useCanvasDocumentCommands, useReadCanvasDocument } from '../../../store/canvasStoreContext'
 import { useCanvasNodeWriter } from './useCanvasNodeWriter'
 import { resolveTerminalDisplayMetrics } from './useTerminalDisplayMetrics'
 import {
+  endSessionBeforeRelaunch,
   preflightAgentRelaunch,
+  setAgentRelaunchRefusal,
+  setAgentSessionUnconfirmed,
   findAgentNode,
   launchAgentRuntime,
   normalizeOptionalString,
   resolveAgentRuntimeLaunchFrameSize,
   type AgentNodeLaunchOverrides,
+  type AgentRuntimeNode,
   type RelaunchAgentNodeOptions,
+  type UnansweredRelaunch,
 } from './useAgentNodeLifecycle.support'
 
 interface UseAgentNodeLifecycleParams {
@@ -107,31 +120,16 @@ export function useWorkspaceCanvasAgentNodeLifecycle({
     [updateNodes],
   )
 
-  const resolveMountId = useCallback(
-    async (nodeId: string): Promise<string | null | undefined> => {
-      const owningSpace =
-        readDocument().spaces.find(space => space.nodeIds.includes(nodeId)) ?? null
-      try {
-        const resolvedMountContext = await resolveSpaceMountLaunchContext({
-          workspaceId,
-          workspacePath,
-          space: owningSpace,
-          commitSpaceRepair: recipe => documentCommands.updateSpaces(recipe, { flush: true }),
-        })
-        if (!resolvedMountContext.withinMount) {
-          setAgentNodeFailure(nodeId, t('messages.spaceOutsideWorkerMount'))
-          return undefined
-        }
-        return resolvedMountContext.mountId
-      } catch (error) {
-        setAgentNodeFailure(
-          nodeId,
-          t('messages.mountListFailed', { message: toErrorMessage(error) }),
-        )
-        return undefined
+  // The relaunch did not begin, so a session that runs goes on: only the reason is new.
+  const refuseRelaunch = useCallback(
+    (node: AgentRuntimeNode, message: string) => {
+      if (node.data.sessionId.length === 0) {
+        setAgentNodeFailure(node.id, message)
+        return
       }
+      setAgentRelaunchRefusal(node.id, message, updateNodes)
     },
-    [documentCommands, readDocument, setAgentNodeFailure, t, workspaceId, workspacePath],
+    [setAgentNodeFailure, updateNodes],
   )
 
   const relaunchAgentNode = useCallback(
@@ -140,11 +138,14 @@ export function useWorkspaceCanvasAgentNodeLifecycle({
       mode,
       executionDirectory,
       expectedDirectory,
+      workerBinding,
       prompt,
       resumeSessionId,
       startedAtOverride,
       intent: explicitIntent,
-    }: RelaunchAgentNodeOptions): Promise<ManagedClaudeLifecycleReceipt | undefined> => {
+    }: RelaunchAgentNodeOptions): Promise<
+      ManagedClaudeLifecycleReceipt | UnansweredRelaunch | undefined
+    > => {
       const node = findAgentNode(nodeId, readDocument().nodes)
       if (!node) {
         return undefined
@@ -158,10 +159,9 @@ export function useWorkspaceCanvasAgentNodeLifecycle({
       }
       let binding
       try {
-        await requireManagedClaudeWorkerSupport(launchData.provider)
         binding = await readManagedClaudeBinding(nodeId, launchData.provider)
       } catch (error) {
-        setAgentNodeFailure(nodeId, toErrorMessage(error))
+        refuseRelaunch(node, toErrorMessage(error))
         return undefined
       }
       const intent: ManagedClaudeLaunchIntent | undefined =
@@ -172,7 +172,6 @@ export function useWorkspaceCanvasAgentNodeLifecycle({
         nodeId,
         launchData.taskId ?? null,
       )
-      const requestedExecutionDirectory = executionDirectory ?? launchData.executionDirectory
       const requestedExpectedDirectory =
         expectedDirectory === undefined ? launchData.expectedDirectory : expectedDirectory
       const requestedResumeSessionId =
@@ -184,21 +183,34 @@ export function useWorkspaceCanvasAgentNodeLifecycle({
           : null
 
       if (mode === 'resume' && !requestedResumeSessionId && !binding) {
-        setAgentNodeFailure(nodeId, t('messages.resumeSessionMissing'))
+        refuseRelaunch(node, t('messages.resumeSessionMissing'))
         return undefined
       }
 
       if (mode === 'new' && launchData.prompt.trim().length === 0) {
-        setAgentNodeFailure(nodeId, t('messages.agentPromptRequired'))
+        refuseRelaunch(node, t('messages.agentPromptRequired'))
         return undefined
       }
-      const mountId =
-        binding && node.data.workerBinding
-          ? node.data.workerBinding.mountId
-          : await resolveMountId(nodeId)
-      if (mountId === undefined) {
+      const previousRun = {
+        directory: executionDirectory ?? launchData.executionDirectory,
+        workerBinding: workerBinding === undefined ? node.data.workerBinding : workerBinding,
+      }
+      let location: WorkspaceAgentLaunchBinding
+      try {
+        // Decided here, before the running session is ended below.
+        location = await resolveWorkspaceAgentLaunchBinding({
+          workspaceId,
+          workspacePath,
+          targetSpace: readDocument().spaces.find(space => space.nodeIds.includes(nodeId)) ?? null,
+          previousRun,
+          ownedBinding: binding ? node.data.workerBinding : null,
+          updateSpaces: documentCommands.updateSpaces,
+        })
+      } catch (error) {
+        refuseRelaunch(node, toMountBindingFailureMessage(error, t))
         return undefined
       }
+      const { mountId, executionDirectory: requestedExecutionDirectory } = location
       const env = resolveEnabledEnvForAgent({
         rows: settings.agentEnvByProvider[launchData.provider] ?? [],
       })
@@ -211,22 +223,37 @@ export function useWorkspaceCanvasAgentNodeLifecycle({
           ? { ...env, ...environmentVariables }
           : env
       const launchToken = bumpAgentLaunchToken(nodeId)
-      const launchFrameSize = resolveAgentRuntimeLaunchFrameSize(node)
-      if (!mountId && launchData.shouldCreateDirectory && launchData.directoryMode === 'custom') {
-        await window.opencoveApi.workspace.ensureDirectory({ path: requestedExecutionDirectory })
-
-        if (!isAgentLaunchTokenCurrent(nodeId, launchToken)) {
-          return undefined
-        }
+      // The restore, or another client, can give the window a session while this launch runs. The
+      // old one was ended before the launch; nothing else ends or keeps this one.
+      const readSessionTakenMeanwhile = (): string | null => {
+        const current = findAgentNode(nodeId, readDocument().nodes)?.data.sessionId ?? ''
+        return current === node.data.sessionId ? null : normalizeOptionalString(current)
       }
+      const launchFrameSize = resolveAgentRuntimeLaunchFrameSize(node)
+      try {
+        if (!mountId && launchData.shouldCreateDirectory && launchData.directoryMode === 'custom') {
+          await window.opencoveApi.workspace.ensureDirectory({ path: requestedExecutionDirectory })
 
-      if (!binding && node.data.sessionId.length > 0) {
-        invalidateCachedTerminalScreenState(nodeId, node.data.sessionId)
-        await window.opencoveApi.pty.kill({ sessionId: node.data.sessionId })
-
-        if (!isAgentLaunchTokenCurrent(nodeId, launchToken)) {
-          return undefined
+          if (!isAgentLaunchTokenCurrent(nodeId, launchToken)) {
+            return undefined
+          }
         }
+
+        if (!binding) {
+          await endSessionBeforeRelaunch(node)
+        }
+      } catch (error) {
+        if (isOutcomeUnknown(error)) {
+          setAgentSessionUnconfirmed(
+            nodeId,
+            toErrorMessage(error),
+            { oldSessionEnded: false },
+            updateNodes,
+          )
+          return { unanswered: error }
+        }
+        refuseRelaunch(node, toErrorMessage(error))
+        return undefined
       }
 
       if (!isAgentLaunchTokenCurrent(nodeId, launchToken)) {
@@ -322,6 +349,7 @@ export function useWorkspaceCanvasAgentNodeLifecycle({
           return undefined
         }
 
+        const replacedSessionId = readSessionTakenMeanwhile()
         updateNodes(
           prevNodes =>
             prevNodes.map(item => {
@@ -346,7 +374,10 @@ export function useWorkspaceCanvasAgentNodeLifecycle({
                 effectiveModel: launched.effectiveModel,
                 executionDirectory: launched.executionDirectory,
                 expectedDirectory: mountId
-                  ? launched.executionDirectory
+                  ? expectedDirectoryAfterRelaunch(requestedExpectedDirectory, {
+                      previous: previousRun.directory,
+                      launched: launched.executionDirectory,
+                    })
                   : requestedExpectedDirectory,
                 ...resolveLaunchedAgentResumeBinding(
                   launchData.provider,
@@ -364,6 +395,8 @@ export function useWorkspaceCanvasAgentNodeLifecycle({
                 data: {
                   ...runtimeData,
                   sessionId: launched.sessionId,
+                  runtimeSessionBinding: undefined,
+                  agentRuntimeObservation: null,
                   profileId: launched.profileId,
                   runtimeKind: launched.runtimeKind,
                   terminalGeometry: launched.terminalGeometry,
@@ -403,31 +436,59 @@ export function useWorkspaceCanvasAgentNodeLifecycle({
             }),
           { syncLayout: false },
         )
+        if (
+          replacedSessionId &&
+          replacedSessionId !== launched.sessionId &&
+          !launched.managedClaudeLifecycle
+        ) {
+          void killPreparedSession(replacedSessionId).catch(() => undefined)
+        }
         return launched.managedClaudeLifecycle
       } catch (error) {
+        const isUnknown = isOutcomeUnknown(error)
+        const isOldSessionKept =
+          !isUnknown &&
+          binding !== null &&
+          (await isManagedClaudeRuntimeKept(binding, launchData.provider))
         if (!isAgentLaunchTokenCurrent(nodeId, launchToken)) {
           return undefined
         }
 
-        setAgentNodeFailure(
-          nodeId,
-          t('messages.agentLaunchFailed', { message: toErrorMessage(error) }),
-        )
+        if (isUnknown) {
+          setAgentSessionUnconfirmed(
+            nodeId,
+            toErrorMessage(error),
+            { oldSessionEnded: !binding && !readSessionTakenMeanwhile() },
+            updateNodes,
+          )
+          return { unanswered: error }
+        }
+        if (isOldSessionKept || readSessionTakenMeanwhile()) {
+          setAgentRelaunchRefusal(nodeId, toErrorMessage(error), updateNodes, node.data)
+        } else {
+          setAgentNodeFailure(
+            nodeId,
+            toFailureMessage(error, message => t('messages.agentLaunchFailed', { message })),
+          )
+        }
         return undefined
       }
     },
     [
       buildAgentNodeTitle,
       bumpAgentLaunchToken,
+      documentCommands,
       environmentVariables,
       isAgentLaunchTokenCurrent,
       readAgentSettings,
       readDocument,
-      resolveMountId,
+      refuseRelaunch,
       setAgentNodeFailure,
       t,
       readTerminalDisplayCalibration,
       updateNodes,
+      workspaceId,
+      workspacePath,
     ],
   )
 
@@ -439,24 +500,26 @@ export function useWorkspaceCanvasAgentNodeLifecycle({
   )
 
   const reloadAgentNode = useCallback(
-    async (nodeId: string) => {
+    async (nodeId: string): Promise<UnansweredRelaunch | undefined> => {
       const node = findAgentNode(nodeId, readDocument().nodes)
       if (!node) {
-        return
+        return undefined
       }
 
       try {
         const binding = await readManagedClaudeBinding(nodeId, node.data.agent.provider)
-        await relaunchAgentNode({
+        const result = await relaunchAgentNode({
           nodeId,
           mode: binding || isResumeSessionBindingVerified(node.data.agent) ? 'resume' : 'new',
           ...(binding ? { intent: { kind: 'resumeCurrent' } } : {}),
         })
+        return result && 'unanswered' in result ? result : undefined
       } catch (error) {
-        setAgentNodeFailure(nodeId, toErrorMessage(error))
+        refuseRelaunch(node, toErrorMessage(error))
+        return undefined
       }
     },
-    [readDocument, relaunchAgentNode, setAgentNodeFailure],
+    [readDocument, relaunchAgentNode, refuseRelaunch],
   )
 
   const switchAgentNodeSession = useAgentNodeSessionSwitch({ relaunchAgentNode })

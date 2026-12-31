@@ -186,10 +186,10 @@ true after a write was sent unless the Worker itself says so. See [Output](OUTPU
 | --- | --- |
 | 0 | Success |
 | 1 | The operation failed or was refused |
-| 2 | Invalid input; nothing was sent |
+| 2 | Invalid input; nothing was changed |
 | 3 | No Worker answered |
 | 4 | Not allowed for this caller |
-| 5 | The Worker is older than this CLI and lacks the operation or option |
+| 5 | The Worker does not have the operation or option, in most cases because it is older than this CLI |
 | 6 | A selector matched several targets |
 | 10 | An agent is waiting for the user |
 | 11 | The target exited during a wait |
@@ -343,7 +343,8 @@ for them. More: `opencove skill coordinate`, `opencove skill wait`, `opencove sk
   `policyVersion`; offline or with an older Worker `access` is `unknown`. `api schema <id>`
   prints the input JSON Schema plus the same access and `rejectedFields`; a field in the
   schema does not grant permission to use it. `api call <id> --input-file request.json`
-  uses the same validation and connection path.
+  uses the same validation and connection path; `--bytes base64` prints the
+  [bytes of a file](OUTPUT.md#bytes-of-a-file) as base64.
 
 ```sh
 opencove api ops --domains --fields domain,operations,commandOperations
@@ -370,14 +371,20 @@ parts or `$variables` is treated as a synopsis and skipped.
 
 ## Compatibility
 
-- The CLI and the Worker may be different versions. When the Worker is older than the
-  CLI and does not know an option's input field, the CLI refuses before sending anything:
-  exit 5, for example "This Worker is older than this CLI and does not support --dry-run on
-  space create. Nothing was changed." The list of such options is `GATED_INPUT_FIELDS` in
-  `src/app/cli/core/wireFeatures.ts`.
+- The CLI works with Workers of its own minor version and the two before it, and refuses
+  an older one before it does anything
+  ([Versions that work together](CONNECTION.md#versions-that-work-together)).
+- Within that range the versions may differ. When the Worker is older than the
+  CLI and does not know an input field, the CLI refuses before sending anything: exit 5, for
+  example "This Worker is older than this CLI and does not support the expectedTitles input of
+  session.stopNode. Nothing was changed." The list of such fields is `GATED_INPUT_FIELDS` in
+  `src/app/cli/core/wireFeatures.ts`. All options of 0.6.0 work with every supported Worker.
 - A whole operation missing from an older Worker also exits 5; restart or update OpenCove
-  and retry. Features negotiated through `system.capabilities` (for example near placement
-  and agent creation from agent terminals) refuse with exit 5 before any write.
+  and retry. A few operations are not for every Worker: `worker.config.get`, for example, exists
+  only on the one that the desktop app starts. `api call` of it exits 5 on any other Worker too,
+  and the message says which Worker offers it. Features negotiated through `system.capabilities`
+  (for example near placement and agent creation from agent terminals) refuse with exit 5 before
+  any write.
 - Older Workers may omit newer result fields such as `blockedSummary` and `lineageQuota`.
   Against a Worker that does not keep a closed window's replies, `agent stop` adds a
   stderr notice that they may not stay readable; the exit code is unchanged.
@@ -385,5 +392,11 @@ parts or `$variables` is treated as a synopsis and skipped.
   and is deprecated. The envelope no longer repeats `details.retryable`; read the
   top-level `retryable`.
 - `--timeout` on commands that do not wait is the earlier spelling of `--request-timeout`.
+- `api ops --contract` has no use any more, because every operation has a schema. It is still
+  accepted, prints one line on stderr and will be removed in a later version, together with the
+  `contract` field and the `schema` column. An option that is retired like this is marked `retired`
+  in its `OptionSpec`: no help page or correction names it.
+- `api call filesystem.readFileBytes` (and `…InMount`) without `--bytes base64` prints one JSON key
+  per byte, as before, and one line on stderr: a later version prints base64.
 - Old command spellings have no aliases; `project list` no longer reports `activeProjectId`
   and `project get` no `active` (which project a window shows is per-window view state).

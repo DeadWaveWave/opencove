@@ -7,6 +7,7 @@ import { useScrollbackStore } from '../../../store/useScrollbackStore'
 import { useWebsiteWindowStore } from '../../../store/useWebsiteWindowStore'
 import { findNearestFreePosition } from '../../../utils/collision'
 import { cleanupNodeRuntimeArtifacts } from '../../../utils/nodeRuntimeCleanup'
+import { resolvedRuntimeSessionId } from '../../../utils/resolvedRuntimeSessionId'
 import {
   resolveAgentNodeMinSize,
   resolveCanonicalNodeMinSize,
@@ -90,9 +91,9 @@ export function useWorkspaceCanvasNodesStore({
       if (
         target &&
         (target.data.kind === 'terminal' || target.data.kind === 'agent') &&
-        target.data.sessionId.length > 0
+        resolvedRuntimeSessionId(target.data)
       ) {
-        cleanupNodeRuntimeArtifacts(nodeId, target.data.sessionId)
+        cleanupNodeRuntimeArtifacts(nodeId, resolvedRuntimeSessionId(target.data))
         void killUnownedNodeRuntime(target).catch(() => undefined)
       }
       if (target?.data.kind === 'image' && target.data.image) {

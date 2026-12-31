@@ -154,10 +154,10 @@ started or were asked to close, and read their reply first. Plugin `host.agents.
 `host.terminals.stop` end the session and keep the window.
 
 `agent restart` does what Reload session in the agent's header does: the agent starts
-again, resuming its conversation when OpenCove can. An OpenCove window showing the
-agent's project performs it (`agent.restart_unavailable` when none does); the result is
-`{changed, nodeId, previousSessionId, sessionId, warnings}`. After a timeout, do not
-repeat it. Restarting your own agent needs `--including-self`.
+again where it ran, on the same machine, resuming its conversation when OpenCove can. An
+OpenCove window showing the agent's project performs it (`agent.restart_unavailable` when
+none does); the result is `{changed, nodeId, previousSessionId, sessionId, warnings}`.
+After a timeout, do not repeat it. Restarting your own agent needs `--including-self`.
 
 Give a window a stable name with `node create agent --title "Reviewer"`; rename it with
 `opencove node update Reviewer --title "Lead"`. Names are saved and shown literally.

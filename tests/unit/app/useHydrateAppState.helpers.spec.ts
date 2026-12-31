@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest'
+import { applyUiLanguage } from '../../../src/app/renderer/i18n'
 import {
   mergeHydratedNode,
+  prepareRuntimeNode,
   prepareWorkspaceRuntimeNodes,
 } from '../../../src/app/renderer/shell/hooks/useHydrateAppState.helpers'
 import { repairRuntimeNodeFrame } from '../../../src/app/renderer/shell/hooks/runtimeNodeFrameRepair'
@@ -198,6 +200,57 @@ describe('mergeHydratedNode', () => {
     expect(hydrated?.data.terminalAgentBinding).toBeNull()
     expect(hydrated?.data.agentOverlay).toBeNull()
     expect(hydrated?.data.lastError).toBeNull()
+  })
+
+  it('tells in the language of the app that the Worker of a window is too old', async () => {
+    const node = createRuntimeNode({ sessionId: 'gone' })
+    Object.defineProperty(window, 'opencoveApi', {
+      configurable: true,
+      value: {
+        controlSurface: {
+          invoke: async () => ({
+            workspaceId: 'workspace-1',
+            nodes: [
+              {
+                ...node.data,
+                nodeId: node.id,
+                recoveryState: 'fallback_terminal',
+                sessionId: '',
+                isLiveSessionReattach: false,
+                lastError: 'The Worker Studio runs OpenCove 0.5.3.',
+                refusal: {
+                  code: 'common.protocol_incompatible',
+                  details: {
+                    reason: 'worker_too_old',
+                    worker: 'Studio',
+                    workerVersion: '0.5.3',
+                    ownVersion: '0.8.0',
+                    oldestVersion: '0.6.0',
+                  },
+                },
+              },
+            ],
+          }),
+        },
+      },
+    })
+    await applyUiLanguage('zh-CN')
+    try {
+      const prepared = await prepareRuntimeNode({
+        workspaceId: 'workspace-1',
+        workspacePath: '/repo',
+        node,
+        agentSettings: {} as never,
+        shouldRequireWorker: true,
+      })
+      expect(prepared?.data).toMatchObject({
+        sessionId: '',
+        lastError: expect.stringMatching(/Studio.*0\.5\.3.*会话/su),
+        recoveryIssue: null,
+      })
+    } finally {
+      await applyUiLanguage('en')
+    }
   })
 })
 

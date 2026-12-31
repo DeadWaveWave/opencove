@@ -1,5 +1,6 @@
 import type { Node } from '@xyflow/react'
-import { resolveSpaceDirectory, type RootCanvasDirectory } from '@contexts/space/application'
+import { resolveSpaceDirectory } from '@contexts/space/application'
+import type { CanvasDirectories } from '../../../store/useProjectMountsStore'
 import type { TerminalNodeData, WorkspaceSpaceRect, WorkspaceSpaceState } from '../../../types'
 import { pushAwayLayout, type LayoutItem } from '../../../utils/spaceLayout'
 import { expectDirectoryForNodes } from '../windowDirectory'
@@ -346,15 +347,15 @@ export function computePushedPositionsToClearPinnedNodes({
 export function applyDirectoryExpectationForDrop({
   nodeIds,
   targetSpace,
-  rootDirectory,
+  directories,
   updateNodes,
 }: {
   nodeIds: string[]
   targetSpace: WorkspaceSpaceState | null
-  rootDirectory: RootCanvasDirectory | null
+  directories: CanvasDirectories
   updateNodes: CanvasNodeWriter['updateNodes']
 }): void {
-  const expectedDirectory = resolveSpaceDirectory(targetSpace, rootDirectory)
+  const expectedDirectory = resolveSpaceDirectory(targetSpace, directories.root)
   if (nodeIds.length === 0 || expectedDirectory === null) {
     return
   }
@@ -365,7 +366,7 @@ export function applyDirectoryExpectationForDrop({
       expectDirectoryForNodes(prevNodes, {
         nodeIds: nodeIdSet,
         expectedDirectory,
-        fallbackExecutionDirectory: rootDirectory,
+        fallbackExecutionDirectory: directories.unrecorded,
       }),
     { syncLayout: false },
   )

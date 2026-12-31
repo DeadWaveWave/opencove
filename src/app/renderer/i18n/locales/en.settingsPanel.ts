@@ -409,13 +409,6 @@ export const enSettingsPanel = {
   },
   tasks: {
     title: 'Task Configuration',
-    titleProviderLabel: 'Title Provider',
-    titleProviderHelp: 'Provider used when OpenCove generates a title for a new task.',
-    followDefaultAgent: 'Follow Default Agent ({{provider}})',
-    titleModelLabel: 'Title Model',
-    titleModelHelp: 'Optional override for task title generation.',
-    effectiveProviderLabel: 'Effective Provider',
-    effectiveProviderHelp: 'Resolved provider after applying the default fallback.',
     tagsLabel: 'Task Tags',
     tagsHelp: 'Common tags used to categorize and filter tasks.',
     addTagPlaceholder: 'Add tag',

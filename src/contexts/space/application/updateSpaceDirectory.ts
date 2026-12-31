@@ -34,8 +34,8 @@ export interface SpaceDirectoryUpdateResult<TSpace extends SpaceDirectoryRecord>
   archiveSpace: boolean
   markNodeDirectoryMismatch: boolean
   targetNodeIds: Set<string>
-  /** `null`: the Space had no directory of its own and that of the root canvas is not known. */
-  previousEffectiveDirectory: string | null
+  /** `null`: the Space had no directory of its own. */
+  previousDirectoryPath: string | null
   nextDirectoryPath: string
 }
 
@@ -107,7 +107,7 @@ export function computeSpaceDirectoryUpdate<TSpace extends SpaceDirectoryRecord>
     archiveSpace,
     markNodeDirectoryMismatch,
     targetNodeIds,
-    previousEffectiveDirectory,
+    previousDirectoryPath: targetSpace.directoryPath.trim() ? targetSpace.directoryPath : null,
     nextDirectoryPath: directoryPath,
   }
 }

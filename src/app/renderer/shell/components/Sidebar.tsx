@@ -279,6 +279,21 @@ export function Sidebar({
       : null
   const className = `workspace-sidebar workspace-sidebar--${variant}${isMobile ? ' workspace-sidebar--mobile' : ''}`
 
+  // Also without a project: after a reset of the database there is none. The live region is there
+  // before its text, because many screen readers do not read out one that comes with it.
+  const persistAlert = (
+    <div aria-live="polite">
+      {persistNotice ? (
+        <div
+          className={`workspace-sidebar__persist-alert workspace-sidebar__persist-alert--${persistNotice.tone}`}
+        >
+          <strong>{t('sidebar.persistence')}</strong>
+          <span>{persistNotice.message}</span>
+        </div>
+      ) : null}
+    </div>
+  )
+
   return (
     <aside
       className={className}
@@ -403,14 +418,7 @@ export function Sidebar({
                     }))
                   }
                 />
-                {persistNotice ? (
-                  <div
-                    className={`workspace-sidebar__persist-alert workspace-sidebar__persist-alert--${persistNotice.tone}`}
-                  >
-                    <strong>{t('sidebar.persistence')}</strong>
-                    <span>{persistNotice.message}</span>
-                  </div>
-                ) : null}
+                {persistAlert}
                 <div className="workspace-sidebar__tree-scroll">
                   <SidebarAttentionInbox
                     items={waitingAgents}
@@ -451,7 +459,10 @@ export function Sidebar({
                 </div>
               </>
             ) : (
-              <p className="workspace-sidebar__empty">{t('sidebar.noProjectYet')}</p>
+              <>
+                {persistAlert}
+                <p className="workspace-sidebar__empty">{t('sidebar.noProjectYet')}</p>
+              </>
             )}
           </div>
         }

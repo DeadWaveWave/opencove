@@ -216,7 +216,7 @@ binding, with a source sequence newer than the one captured before Enter and a c
 earlier numerically than the timestamp captured immediately before the Enter write.
 
 The shipped relay records `Date.now()` before reading stdin or argv. Codex lifecycle
-hooks use stdin; legacy notify uses argv. Both carry `x-opencove-hook-emitted-at`,
+hooks use stdin; notify uses argv. Both carry `x-opencove-hook-emitted-at`,
 but notify can never serve as a submission receipt. However, the receiver
 authenticates possession of the session's hook token; it does not authenticate the
 relay executable or independently verify when the event occurred. Any holder of
@@ -257,7 +257,7 @@ and bracketed-paste mode inside the reserved input operation. Readiness requires
 retained selected, non-degraded Claude `Stop` or `StopFailure`, or Codex `Stop`
 turn-end receipt, current idle state from that source and no active turn. A later
 qualifying same-source idle refresh preserves that receipt but cannot establish it.
-Codex legacy notify is ignored when lifecycle hooks own the invocation. A Stop from an argv launch prompt establishes
+Codex notify is ignored when lifecycle hooks own the invocation. A Stop from an argv launch prompt establishes
 readiness even without an observed turn start; it does not fabricate a completed-turn
 event. New turns, lifecycle resets, unavailable observations and source changes revoke
 the receipt; another qualifying Stop is needed. A notify `done`, SessionEnd, launch baseline or file observation never establishes prompt readiness.

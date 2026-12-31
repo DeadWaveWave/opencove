@@ -136,7 +136,6 @@ function stubOpencoveApi(extraWorkspace: Record<string, unknown> = {}): void {
       },
       workspace: { ensureDirectory: vi.fn(async () => undefined), ...extraWorkspace },
       agent: { launch: vi.fn() },
-      task: { suggestTitle: vi.fn() },
     },
   })
 }

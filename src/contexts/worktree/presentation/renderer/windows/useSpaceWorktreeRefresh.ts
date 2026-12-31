@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 import { useTranslation } from '@app/renderer/i18n'
 import type { GitWorktreeInfo } from '@shared/contracts/dto'
-import { toErrorMessage } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/helpers'
+import { toFailureMessage } from '@app/renderer/shell/utils/format'
 import { getWorktreeApiMethod, type WorktreeApiClient } from './spaceWorktree.shared'
 
 export function useSpaceWorktreeRefresh({
@@ -64,7 +64,7 @@ export function useSpaceWorktreeRefresh({
         return branchesResult.current ?? previous
       })
     } catch (fetchError) {
-      setError(t('worktree.refreshFailed', { message: toErrorMessage(fetchError) }))
+      setError(toFailureMessage(fetchError, message => t('worktree.refreshFailed', { message })))
     } finally {
       setIsLoading(false)
     }

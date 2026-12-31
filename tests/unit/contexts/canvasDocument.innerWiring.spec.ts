@@ -256,7 +256,7 @@ describe('Inner composes the host and the effects in the order the camera needs'
     const props = source.slice(start, source.indexOf('/>', start))
     expect(props).toMatch(/\bexpandNode=\{collapse\.expandNode\}/)
     expect(props).toMatch(/\bfocusSpaceInViewport=\{spacesApi\.focusSpaceInViewport\}/)
-    expect(props).toMatch(/\brequestNodeClose=\{taskUi\.requestNodeClose\}/)
+    expect(props).toMatch(/\brequestShortcutClose=\{taskUi\.requestShortcutClose\}/)
     expect(props).toMatch(/\brequestNodeDelete=\{taskUi\.requestNodeDelete\}/)
     expect(props).toMatch(/\blistAgentSessions=\{agentSupport\.listAgentSessionsForNode\}/)
     expect(props).toMatch(

@@ -1,5 +1,5 @@
-import { spawn } from 'node:child_process'
-import { mkdir, mkdtemp, readdir, rm, stat } from 'node:fs/promises'
+import { spawn, spawnSync } from 'node:child_process'
+import { mkdir, mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { expect, test } from '@playwright/test'
@@ -11,7 +11,7 @@ async function exists(file: string): Promise<boolean> {
   )
 }
 
-test('worker start without --user-data starts the channel profile and leaves the other untouched', async () => {
+test('worker start without --user-data starts the channel profile once and leaves the other untouched', async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'opencove-e2e-worker-profile-'))
   const home = path.join(root, 'home')
   // Electron's appData on each platform: macOS reads it from HOME, Windows from APPDATA and Linux
@@ -32,35 +32,52 @@ test('worker start without --user-data starts the channel profile and leaves the
       delete env[key]
     }
   }
-  const child = spawn(
-    process.execPath,
-    [path.resolve('out/cli/opencove.mjs'), 'worker', 'start', '--stream-progress'],
-    {
-      env: {
-        ...env,
-        HOME: home,
-        USERPROFILE: home,
-        ...(process.platform === 'darwin' ? {} : { XDG_CONFIG_HOME: appData, APPDATA: appData }),
-        OPENCOVE_DEV_USE_SHARED_USER_DATA: '1',
-        NODE_ENV: 'test',
-      },
-      stdio: 'pipe',
-      windowsHide: true,
+  const options = {
+    env: {
+      ...env,
+      HOME: home,
+      USERPROFILE: home,
+      ...(process.platform === 'darwin' ? {} : { XDG_CONFIG_HOME: appData, APPDATA: appData }),
+      OPENCOVE_DEV_USE_SHARED_USER_DATA: '1',
+      NODE_ENV: 'test',
     },
-  )
+    windowsHide: true,
+  }
+  const start = [path.resolve('out/cli/opencove.mjs'), 'worker', 'start']
+  const child = spawn(process.execPath, [...start, '--stream-progress'], {
+    ...options,
+    stdio: 'pipe',
+  })
   const logs: string[] = []
   child.stdout.on('data', chunk => logs.push(String(chunk)))
   child.stderr.on('data', chunk => logs.push(String(chunk)))
   const exited = new Promise<void>(resolve => child.once('close', () => resolve()))
 
+  const connectionFile = path.join(stable, 'worker-control-surface.json')
   try {
     await expect
-      .poll(async () => await exists(path.join(stable, 'worker-control-surface.json')), {
-        timeout: 60_000,
-        message: logs.join(''),
-      })
+      .poll(async () => await exists(connectionFile), { timeout: 60_000, message: logs.join('') })
       .toBe(true)
     expect(await readdir(dev)).toEqual([])
+
+    const { pid, port, token } = JSON.parse(await readFile(connectionFile, 'utf8'))
+    const worker = { pid, port, userDataPath: stable }
+    const running = { status: 'running', started: false, reason: 'already_running', worker }
+    const second = spawnSync(process.execPath, start, { ...options, encoding: 'utf8' })
+    expect(second.status, second.stderr).toBe(0)
+    expect(JSON.parse(second.stdout)).toMatchObject(running)
+    expect(second.stdout + second.stderr).not.toContain(token)
+    const other = spawnSync(process.execPath, [...start, '--port', '0'], {
+      ...options,
+      encoding: 'utf8',
+    })
+    expect(other.status, other.stderr).toBe(1)
+    expect(other.stdout).toBe('')
+    expect(JSON.parse(other.stderr).error).toMatchObject({
+      code: 'worker.already_running',
+      details: { ...running, notApplied: ['--port'] },
+    })
+    expect(child.exitCode).toBeNull()
   } finally {
     child.kill('SIGTERM')
     const forced = setTimeout(() => child.kill('SIGKILL'), 20_000)

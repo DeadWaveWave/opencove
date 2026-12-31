@@ -176,6 +176,35 @@ it.each([...domains])('names the field in what %s operations refuse', (_domain, 
   expect([...new Set(ids.flatMap(unnamedRefusals))]).toEqual([])
 })
 
+/** The refusals that leave open whether the input or the operation is at fault. */
+function unclearRefusals(id: string): string[] {
+  const payloads = operationPayloads[id].flatMap(({ payload, only, also }) => [
+    ...rootPayloads.map(({ payload: changed }) => changed),
+    ...[...mutations(payload, only)].map(({ payload: changed }) => changed),
+    ...Object.values(also ?? {}),
+  ])
+  return payloads.flatMap(payload => {
+    try {
+      handlers[id].validate(payload)
+      return []
+    } catch (error) {
+      const refusal = toAppErrorDescriptor(error, handlers[id].defaultErrorCode)
+      const issues = (refusal.details as { issues?: unknown[] } | undefined)?.issues
+      const clear = refusal.code === 'common.invalid_input' || !!issues?.length
+      return clear && !refusal.debugMessage?.startsWith('Error: ')
+        ? []
+        : [`${id} ${refusal.code}: ${refusal.debugMessage}`]
+    }
+  })
+}
+
+it.each([...domains])(
+  'says that the input is at fault when %s operations refuse',
+  (_domain, ids) => {
+    expect([...new Set(ids.flatMap(unclearRefusals))]).toEqual([])
+  },
+)
+
 it('has a case for every operation outside the list of older ones', () => {
   const missing = CONTROL_SURFACE_OPERATIONS.map(({ id }) => id).filter(
     id => !Object.hasOwn(operationPayloads, id),

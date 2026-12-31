@@ -219,26 +219,6 @@ export const operationPayloads: Record<string, readonly PayloadSeed[]> = {
   ],
   'gitWorktree.statusSummary': [{ payload: { repoPath: '/tmp/repo' } }],
   'gitWorktree.statusSummaryInMount': [{ payload: { mountId: 'mount-1', uri } }],
-  'gitWorktree.suggestNames': [
-    {
-      payload: {
-        provider: 'codex',
-        cwd: '/tmp/repo',
-        spaceName: 'Feature',
-        spaceNotes: 'Implement feature',
-        model: '',
-        tasks: [{ title: 'Task', requirement: 'Add coverage' }],
-      },
-      also: {
-        'ignored task fields': {
-          provider: 'codex',
-          cwd: '/tmp/repo',
-          spaceName: 'Feature',
-          tasks: [{ title: 1, requirement: null }, { title: 'keep' }],
-        },
-      },
-    },
-  ],
   'integration.github.resolvePullRequests': [
     {
       payload: { repoPath: '/repo', branches: [' main ', 'feature', ''] },

@@ -166,7 +166,7 @@
     "src/app/renderer/styles/settings-panel.search.css": 6,
     "src/app/renderer/styles/settings-panel.sidebar.css": 12,
     "src/app/renderer/styles/space-archives-window.css": 21,
-    "src/app/renderer/styles/task-node.css": 15,
+    "src/app/renderer/styles/task-node.css": 14,
     "src/app/renderer/styles/terminal-links.css": 7,
     "src/app/renderer/styles/terminal-node.css": 12,
     "src/app/renderer/styles/terminal-node.recovery.css": 3,

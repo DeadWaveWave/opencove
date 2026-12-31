@@ -225,8 +225,12 @@ it.each([
   'src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useCanvasNodeTypes.ts',
 ])('includes all plugin and website-window lifetimes when %s changes', path => {
   const chosen = select(path).tests
-  const views = readdirSync(resolve(root, 'tests/e2e')).filter(name =>
-    /^(plugins(?:\..*)?|workspace-canvas\.website-window(?:\..*)?)\.spec\.ts$/.test(name),
+  // The files of one platform run in the CI job of that platform, which picks them by name. One of
+  // them photographs the screen: on a person's own computer that needs a permission of the system.
+  const views = readdirSync(resolve(root, 'tests/e2e')).filter(
+    name =>
+      /^(plugins(?:\..*)?|workspace-canvas\.website-window(?:\..*)?)\.spec\.ts$/.test(name) &&
+      !/\.(?:mac|windows)\.spec\.ts$/.test(name),
   )
   expect(views.length).toBeGreaterThan(0)
   for (const file of views) {

@@ -1,9 +1,11 @@
 import React, { useState } from 'react'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_AGENT_SETTINGS } from '../../../src/contexts/settings/domain/agentSettings'
 import { installMockStorage } from '../../support/persistenceTestStorage'
-import { useAppStore } from '../../../src/app/renderer/shell/store/useAppStore'
+import { useAppStore, type AppStoreState } from '../../../src/app/renderer/shell/store/useAppStore'
+
+type CanvasNode = AppStoreState['workspaces'][number]['nodes'][number]
 
 beforeEach(() => {
   useAppStore.setState(useAppStore.getInitialState(), true)
@@ -376,5 +378,85 @@ describe('useHydrateAppState worker prepare', () => {
     expect(screen.getByTestId('agent-session-id')).toHaveTextContent('')
     expect(spawn).not.toHaveBeenCalled()
     expect(launch).not.toHaveBeenCalled()
+  })
+
+  describe('a window that no longer takes what the Worker prepared for it', () => {
+    /** Starts the app, changes the nodes while the Worker prepares, and says what was ended. */
+    async function changeWhilePreparing(
+      change: (nodes: CanvasNode[]) => CanvasNode[],
+      isLiveSessionReattach: boolean,
+    ): Promise<unknown[]> {
+      const state = createPersistedState()
+      installMockStorage().setItem('opencove:m0:workspace-state', JSON.stringify(state))
+      const answer = createDeferred<unknown>()
+      const invoke = vi.fn(() => answer.promise)
+      const kill = vi.fn(async () => undefined)
+      Object.defineProperty(window, 'opencoveApi', {
+        configurable: true,
+        writable: true,
+        value: {
+          meta: { runtime: 'electron', platform: 'darwin', isTest: true, windowsPty: null },
+          controlSurface: { invoke },
+          pty: { kill },
+        },
+      })
+      const { useHydrateAppState } =
+        await import('../../../src/app/renderer/shell/hooks/useHydrateAppState')
+      render(React.createElement(createHarness(useHydrateAppState)))
+      await waitFor(() => expect(invoke).toHaveBeenCalledTimes(1))
+
+      act(() => {
+        useAppStore.setState(({ workspaces }) => ({
+          workspaces: workspaces.map(workspace => ({
+            ...workspace,
+            nodes: change(workspace.nodes),
+          })),
+        }))
+      })
+      const [node] = state.workspaces[0].nodes
+      await act(async () => {
+        answer.resolve({
+          workspaceId: 'workspace-1',
+          nodes: [
+            {
+              ...node,
+              nodeId: node.id,
+              recoveryState: isLiveSessionReattach ? 'live' : 'revived',
+              sessionId: 'prepared-session',
+              isLiveSessionReattach,
+            },
+          ],
+        })
+      })
+      await waitFor(() => expect(screen.getByTestId('hydrated')).toHaveTextContent('true'))
+      return kill.mock.calls.flat()
+    }
+    const relaunched = (sessionId: string) => (nodes: CanvasNode[]) =>
+      nodes.map(node => ({ ...node, data: { ...node.data, sessionId } }))
+
+    it.each([
+      ['started', false],
+      ['found running', true],
+    ])('ends the session that was %s for a window that is closed by then', async (_how, live) => {
+      expect(await changeWhilePreparing(() => [], live)).toEqual([
+        { sessionId: 'prepared-session' },
+      ])
+    })
+
+    it('ends the session that was started when the window runs another one by then', async () => {
+      expect(await changeWhilePreparing(relaunched('relaunched-session'), false)).toEqual([
+        { sessionId: 'prepared-session' },
+      ])
+      expect(screen.getByTestId('agent-session-id')).toHaveTextContent('relaunched-session')
+    })
+
+    it('ends nothing when the window runs that very session by then', async () => {
+      expect(await changeWhilePreparing(relaunched('prepared-session'), false)).toEqual([])
+    })
+
+    it('ends nothing when the window takes the session', async () => {
+      expect(await changeWhilePreparing(nodes => nodes, false)).toEqual([])
+      expect(screen.getByTestId('agent-session-id')).toHaveTextContent('prepared-session')
+    })
   })
 })

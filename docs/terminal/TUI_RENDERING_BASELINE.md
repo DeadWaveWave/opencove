@@ -96,8 +96,7 @@ Current tactical baseline:
 4. keep Worker geometry transaction as the canonical writer; PTY runtime success precedes
    `TerminalPresentationSession` commit/broadcast
 5. settle the renderer output gate on accepted, rejected, superseded, failed and timeout paths
-6. keep old clients compatible: legacy `revision` remains accepted, but cannot provide modern
-   operation correlation or authority fencing
+6. settle a resize only by the `resize_result` of its operation id, never by a `geometry` broadcast
 7. keep Find and appearance refresh outside the geometry writer set; appearance application has one
    final-wins owner and publishes a revision only after that revision is applied/refreshed
 8. keep placeholder-only local fit explicit. Once a live session has canonical geometry, suppressed

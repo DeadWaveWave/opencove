@@ -20,13 +20,18 @@ import {
 } from '../../../platform/process/workerSingleInstanceLockFile'
 import { withProfileOwnerLock } from './profileOwnerGate'
 import { createAppError } from '../../../shared/errors/appError'
+import { assertSupportedWorkerVersion } from '../../../shared/compat/peerVersion'
 import {
   isReusableLocalWorkerConnection,
   resolveLocalWorkerReusePolicy,
 } from './localWorkerCompatibility'
 import { parseWorkerReadyPayload } from './workerReadyPayload'
 import { LOCAL_WORKER_READY_TIMEOUT_MS } from './localWorkerReadyTimeout'
-import { LocalWorkerStartError, formatStartAttemptLine } from './localWorkerStartAttempt'
+import {
+  LocalWorkerStartError,
+  formatStartAttemptLine,
+  workerExitedBeforeReady,
+} from './localWorkerStartAttempt'
 import { readRuntimeAppVersion } from '../controlSurface/runtimeAppVersion'
 import {
   buildLocalWorkerSpawnArgs,
@@ -92,9 +97,18 @@ let activeWorkerChild: WorkerChildProcess | null = null
 let activeWorkerChildReady = false
 let startLocalWorkerPromise: Promise<WorkerStatusResult> | null = null
 let localWorkerShutdownRequested = false
+/** The end of what each child wrote to stderr, for the one who has to say why it did not start. */
+const workerOutputTails = new WeakMap<WorkerChildProcess, string>()
+const WORKER_OUTPUT_TAIL_CHARS = 4_000
 
 function stoppedWorkerStatus(): WorkerStatusResult {
   return { status: 'stopped', connection: null }
+}
+
+/** A live Worker that is too old is refused, never replaced: its sessions go on. */
+function otherRunningWorker(connection: WorkerConnectionInfoDto): WorkerStatusResult {
+  assertSupportedWorkerVersion(null, connection.appVersion)
+  return { status: 'running', connection }
 }
 
 export function beginLocalWorkerShutdown(): void {
@@ -340,6 +354,8 @@ function spawnWorkerChild(args: string[], userDataPath: string): WorkerChildProc
 
   child.stderr.on('data', chunk => {
     process.stderr.write(chunk)
+    const output = `${workerOutputTails.get(child) ?? ''}${String(chunk)}`
+    workerOutputTails.set(child, output.slice(-WORKER_OUTPUT_TAIL_CHARS))
   })
 
   return child
@@ -348,6 +364,7 @@ function spawnWorkerChild(args: string[], userDataPath: string): WorkerChildProc
 async function waitForWorkerReadyPayload(
   child: WorkerChildProcess,
 ): Promise<WorkerConnectionInfoDto> {
+  const readWorkerOutput = (): string => workerOutputTails.get(child) ?? ''
   return await new Promise<WorkerConnectionInfoDto>((resolvePromise, rejectPromise) => {
     const rl = createInterface({ input: child.stdout })
     // Closing readline pauses its input. Continue draining after the private ready handshake:
@@ -363,7 +380,9 @@ async function waitForWorkerReadyPayload(
       settled = true
       rl.close()
       rejectPromise(
-        new LocalWorkerStartError('timeout', 'Timed out waiting for worker ready payload'),
+        new LocalWorkerStartError('timeout', 'Timed out waiting for worker ready payload', {
+          readWorkerOutput,
+        }),
       )
     }, LOCAL_WORKER_READY_TIMEOUT_MS)
 
@@ -403,12 +422,10 @@ async function waitForWorkerReadyPayload(
       }
     })
 
-    child.once('exit', code => {
-      rejectReady(
-        new LocalWorkerStartError('exited', `Worker exited before ready (code=${code ?? 1})`, {
-          exitCode: code ?? 1,
-        }),
-      )
+    // The system refused to start the process: there is no exit event then.
+    child.once('error', rejectReady)
+    child.once('exit', (code, signal) => {
+      rejectReady(workerExitedBeforeReady(code, signal ?? null, readWorkerOutput))
     })
   })
 }
@@ -513,7 +530,7 @@ async function startLocalWorkerInternal(): Promise<WorkerStatusResult> {
       return { status: 'running', connection: existing }
     }
     if (await isReusableLocalWorkerConnection(existing)) {
-      return { status: 'running', connection: existing }
+      return otherRunningWorker(existing)
     }
 
     await requireSafeWorkerRepair(userDataPath, existing.pid)
@@ -564,8 +581,9 @@ async function startLocalWorkerInternal(): Promise<WorkerStatusResult> {
       return stoppedWorkerStatus()
     }
     if (recoveredConnection) {
+      const recovered = otherRunningWorker(recoveredConnection)
       writeStartAttemptLine({ kind: 'raced', pid: recoveredConnection.pid })
-      return { status: 'running', connection: recoveredConnection }
+      return recovered
     }
 
     writeStartAttemptLine({ kind: 'retrying' })
@@ -618,5 +636,11 @@ export async function stopLocalWorker(): Promise<WorkerStatusResult> {
 }
 
 export async function getLocalWorkerWebUiUrl(): Promise<string | null> {
-  return await resolveLocalWorkerWebUiUrl(async () => await resolveConnectionFromUserData())
+  return await resolveLocalWorkerWebUiUrl(async () => {
+    const connection = await resolveConnectionFromUserData()
+    if (connection) {
+      assertSupportedWorkerVersion(null, connection.appVersion)
+    }
+    return connection
+  })
 }

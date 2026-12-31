@@ -66,6 +66,22 @@ it('marks previews in the table and keeps dryRun in JSON', async () => {
   expect(real).toMatch(/allowed\s+ok\s+/)
 })
 
+it('shows an outcome it does not know as the Worker wrote it', async () => {
+  const f = identityFixture()
+  f.values['activity.list'] = {
+    entries: ['unknown', 'of_a_newer_worker'].map(outcome => ({
+      ...entry,
+      operationId: 'node.create',
+      decision: 'allowed',
+      outcome,
+    })),
+  }
+  expect(await run(['activity', 'list', '-o', 'table'], f.io)).toBe(0)
+  const [, unknown, newer] = f.out().trimEnd().split('\n')
+  expect(unknown).toMatch(/allowed\s+unknown\s/)
+  expect(newer).toMatch(/allowed\s+of_a_newer_worker\s/)
+})
+
 it('says in the table why a call was refused', async () => {
   const f = identityFixture()
   f.values['activity.list'] = {

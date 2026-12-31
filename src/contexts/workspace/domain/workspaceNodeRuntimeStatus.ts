@@ -43,7 +43,8 @@ export function canObserveAgentRunState(data: RuntimeStatusNodeData): boolean {
 /**
  * A window's runtime status as it is shown: the live run state while an Agent runs in it (that it
  * waits for an approval or an answer lives only there), otherwise the durable status. The Agent
- * chrome, the sidebar and Arrange all read it from here, so GUI and CLI agree.
+ * chrome, the sidebar, the task card, Arrange and the close shortcut read it from here, so GUI and
+ * CLI agree.
  */
 export function resolveLiveRuntimeStatus<S extends string>(
   data: RuntimeStatusNodeData<S>,
@@ -52,6 +53,27 @@ export function resolveLiveRuntimeStatus<S extends string>(
     return data.status ?? null
   }
   return data.agentRuntimeObservation?.status ?? data.agentOverlay?.status ?? data.status ?? null
+}
+
+/** Whether an Agent runs in the window now, at work or not: its session is there and has not ended. */
+export function hostsRunningAgent(data: RuntimeStatusNodeData & { sessionId: string }): boolean {
+  return (
+    data.sessionId !== '' &&
+    canObserveAgentRunState(data) &&
+    resolveLiveRuntimeStatus(data) !== 'exited'
+  )
+}
+
+/** A run that is still under way: the Agent works, or waits for an answer or an approval. */
+export type UnfinishedAgentRun = 'running' | 'waiting'
+
+/** The unfinished run a window holds, which ends with the window; null when nothing is lost. */
+export function resolveUnfinishedAgentRun(data: RuntimeStatusNodeData): UnfinishedAgentRun | null {
+  if (!canObserveAgentRunState(data)) {
+    return null
+  }
+  const status = resolveLiveRuntimeStatus(data)
+  return status === 'running' || status === 'waiting' ? status : null
 }
 
 /**

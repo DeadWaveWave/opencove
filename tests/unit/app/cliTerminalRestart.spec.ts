@@ -291,6 +291,105 @@ describe('terminal restart', () => {
     })
   })
 
+  // A terminal can be moved to a Space of another computer when the folder has the same path there.
+  describe('the computer the new terminal starts on', () => {
+    const onEndpoint = (id: string, frame: typeof OLD_FRAME, endpointId?: string) => {
+      const node = terminalNode(id, frame, {})
+      return { ...node, data: { ...node.data, ...(endpointId ? { endpointId } : {}) } }
+    }
+    const moved = (options: { old?: string; created?: string; mounts: unknown[] }) => {
+      const f = fixture({
+        handlers: {
+          'node.get': payload =>
+            payload.nodeId === OLD
+              ? { node: onEndpoint(OLD, OLD_FRAME, options.old) }
+              : { node: onEndpoint(NEW, NEAR_FRAME, options.created) },
+          'space.get': () => ({
+            projectId: who.projectId,
+            activeSpaceId: who.spaceId,
+            space: {
+              id: who.spaceId,
+              name: 'Front',
+              directoryPath: '/repo',
+              targetMountId: 'here',
+              nodeIds: [OLD],
+              nodes: [],
+            },
+          }),
+          'node.create': () => ({
+            revision: 8,
+            projectId: who.projectId,
+            spaceId: who.spaceId,
+            node: onEndpoint(NEW, NEAR_FRAME, options.created),
+          }),
+        },
+      })
+      f.values['mount.list'] = { mounts: options.mounts }
+      f.values['endpoint.list'] = {
+        endpoints: [
+          { endpointId: 'local', displayName: 'Local' },
+          { endpointId: 'worker-1', displayName: 'Build server' },
+        ],
+      }
+      return f
+    }
+    const here = { mountId: 'here', rootPath: '/repo', endpointId: 'local' }
+    const there = { mountId: 'there', rootPath: '/repo', endpointId: 'worker-1' }
+
+    it('--dry-run names both computers when the path is the same', async () => {
+      const f = moved({ old: 'worker-1', mounts: [there, here] })
+      expect(await run(['terminal', 'restart', OLD, '--dry-run', '-o', 'json'], f.io)).toBe(0)
+      expect(JSON.parse(f.out())).toMatchObject({
+        cwd: '/repo',
+        worker: { endpointId: 'local', displayName: 'Local' },
+        replaced: {
+          cwd: '/repo',
+          worker: { endpointId: 'worker-1', displayName: 'Build server' },
+        },
+        warnings: ['worker_changes'],
+      })
+      expect(f.err()).toBe(
+        'Dry run: would stop terminal "Dev server" and run "npm run dev" in shell "/bin/sh" again in a new terminal that takes its place, on Worker "Local" (it ran on "Build server"). Nothing was changed.\n',
+      )
+    })
+
+    it('the real run warns that the new terminal runs on another computer', async () => {
+      const f = moved({ old: 'worker-1', created: 'local', mounts: [here] })
+      expect(await run(['terminal', 'restart', OLD, '-o', 'json'], f.io)).toBe(0)
+      expect(JSON.parse(f.out())).toMatchObject({
+        worker: { endpointId: 'local' },
+        replaced: { worker: { endpointId: 'worker-1' } },
+        warnings: ['worker_changed'],
+      })
+      expect(f.err()).toContain(
+        `Notice: ${NEW} runs on Worker "Local"; the old terminal ran on "Build server".`,
+      )
+    })
+
+    it.each([
+      ['on the same computer', { old: 'local', created: 'local', mounts: [here] }],
+      ['when an older Worker does not say where they run', { mounts: [here] }],
+      [
+        'when the reads do not say in which location it starts',
+        {
+          old: 'worker-1',
+          created: 'worker-1',
+          mounts: [
+            { mountId: 'other', rootPath: '/other', endpointId: 'local' },
+            { mountId: 'there', rootPath: '/repo', endpointId: 'worker-1' },
+          ],
+        },
+      ],
+    ])('warns of nothing %s', async (_name, options) => {
+      for (const flags of [['--dry-run'], []]) {
+        const f = moved(options)
+        expect(await run(['terminal', 'restart', OLD, ...flags, '-o', 'json'], f.io)).toBe(0)
+        expect(JSON.parse(f.out()).warnings).toEqual([])
+        expect(f.err()).not.toContain('on Worker')
+      }
+    })
+  })
+
   it('names, for every fact node get reports about a terminal, whether a restart carries it', () => {
     const old = terminalNode(OLD, OLD_FRAME, {})
     const full = {

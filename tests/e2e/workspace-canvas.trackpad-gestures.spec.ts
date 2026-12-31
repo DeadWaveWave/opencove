@@ -596,7 +596,7 @@ test.describe('Workspace Canvas - Trackpad Gestures', () => {
       expect(Math.abs(flowAfter.x - invariants.flowBefore.x)).toBeLessThan(0.6)
       expect(Math.abs(flowAfter.y - invariants.flowBefore.y)).toBeLessThan(0.6)
 
-      // A swipe moves the windows by the same distance on screen above and below 100% (#988).
+      // A swipe moves the windows as far as the fingers ask, above and below 100% zoom (#988).
       const terminal = window.locator('.terminal-node').first()
       const swipe = async (): Promise<{ x: number; y: number; zoom: number }> => {
         const before = await readLocatorClientRect(terminal)
@@ -613,8 +613,8 @@ test.describe('Workspace Canvas - Trackpad Gestures', () => {
       expect(zoomedOut.zoom).toBeLessThan(0.7)
 
       for (const moved of [zoomedIn, zoomedOut]) {
-        expect(Math.abs(moved.x + 60)).toBeLessThan(1)
-        expect(Math.abs(moved.y + 30)).toBeLessThan(1)
+        expect(Math.abs(moved.x + 120)).toBeLessThan(1)
+        expect(Math.abs(moved.y + 60)).toBeLessThan(1)
       }
     } finally {
       await electronApp.close()

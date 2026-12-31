@@ -20,6 +20,7 @@ import {
 import { getPersistencePort } from '@contexts/workspace/presentation/renderer/utils/persistence/port'
 import { resolveCanvasCanonicalBucketFromViewport } from '@contexts/workspace/presentation/renderer/utils/workspaceNodeSizing'
 import { useAppStore } from '../store/useAppStore'
+import { placePreparedNode } from './placePreparedNode'
 import {
   mergeHydratedNode,
   prepareWorkspaceRuntimeNodes,
@@ -232,18 +233,15 @@ export function useHydrateAppState({
             return
           }
           const baseline = persistedWorkspace.nodes.find(node => node.id === hydratedNode.id)
-          mergeHydratedNodes(workspaceId, nodes =>
-            nodes.map(node => {
-              if (node.id !== hydratedNode.id) {
-                return node
-              }
-              const currentSessionId = node.data.sessionId.trim()
-              if (currentSessionId && currentSessionId !== baseline?.sessionId) {
-                return node
-              }
-              return mergeHydratedNode(node, hydratedNode)
-            }),
-          )
+          void placePreparedNode({
+            workspaceId,
+            prepared: hydratedNode,
+            canTake: ({ data }) => {
+              const currentSessionId = data.sessionId.trim()
+              return !currentSessionId || currentSessionId === baseline?.sessionId
+            },
+            merge: mergeHydratedNode,
+          })
         },
       })
     },
@@ -347,9 +345,7 @@ export function useHydrateAppState({
         return
       }
 
-      if (persisted) {
-        await applyUiLanguage(resolvedSettings.language)
-      }
+      await applyUiLanguage(resolvedSettings.language)
 
       if (!isSnapshotCurrent()) {
         return

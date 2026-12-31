@@ -8,6 +8,7 @@ import { useCanvasDocument } from '../../store/canvasStoreContext'
 import { useRootCanvasDirectory } from '../../store/useProjectMountsStore'
 import type { WorkspaceDocument } from '../../store/workspaceDocument'
 import type { LabelColor } from '@shared/types/labelColor'
+import { resolveAgentPresentation } from '../../utils/agentPresentation'
 import { resolveAgentDisplayTitle } from '../../utils/agentTitle'
 import { useCanvasNodeCommands } from './nodeTypes.context'
 
@@ -84,7 +85,8 @@ export function WorkspaceCanvasTaskNodeType({
             preferFallbackTitle: linkedAgentNode.data.titlePinnedByUser === true,
           }),
           provider: linkedAgentNode.data.agent.provider,
-          status: linkedAgentNode.data.status,
+          // The live state its own window shows: the stored one never says that the Agent waits.
+          status: resolveAgentPresentation(linkedAgentNode.data).status,
           startedAt: linkedAgentNode.data.startedAt,
         }
       : null
@@ -96,7 +98,6 @@ export function WorkspaceCanvasTaskNodeType({
       status={data.task.status}
       priority={data.task.priority}
       tags={data.task.tags}
-      isEnriching={data.task.isEnriching === true}
       lastError={data.lastError}
       linkedAgentNode={linkedAgentSummary}
       agentSessions={data.task.agentSessions ?? []}

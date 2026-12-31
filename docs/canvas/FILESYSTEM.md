@@ -29,7 +29,7 @@ OpenCove 文件系统能力以 `uri + provider + guardrails` 建模。Desktop、
 - `filesystem.renameEntry`
 - `filesystem.stat`
 - `filesystem.readDirectory`
-- `filesystem.canonicalPath`：返回一个已批准目录的真实路径；传入路径和真实路径都必须已批准，否则 `common.approved_path_required`，所以它不会透露已批准目录里的符号链接指向哪里。
+- `filesystem.canonicalPath`：返回一个已批准目录的真实路径；传入路径和真实路径都必须已批准，否则 `common.approved_path_required`，所以它不会透露已批准目录里的符号链接指向哪里。目录已不存在时返回 `filesystem.stat_failed`（`params.reason: not_found`），与其他文件操作一致，不是意外错误。
 
 Mount-aware 文件操作：
 

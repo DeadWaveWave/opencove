@@ -83,7 +83,7 @@ Then run "opencove api ops --prefix node --fields id,cliCommand" to explore one 
 Run "opencove api ops" only when you need the full catalog.
 
 Commands:
-  ops     List Control Surface operations with their kind, contract and CLI command
+  ops     List Control Surface operations with their kind and CLI command
   schema  Show the input JSON Schema for an operation
   call    Invoke a registered operation
 
@@ -103,11 +103,13 @@ Invoke a registered operation
 Examples:
   opencove api call project.list
   opencove api call node.create --input-file ./new-note.json
+  opencove api call filesystem.readFileBytes --input '{"uri":"file:///repo/logo.png"}' --bytes base64
 
 Options:
   --input <json>, --input-file <path|->  Pass the operation input as JSON
+  --bytes <base64>          Print file bytes as base64
 
-The input is sent as-is: IDs must be full IDs; @self, names and ID prefixes work only in the dedicated commands (node get --node "@self" --fields id resolves one).
+The input is sent as-is: use full IDs; @self, names and ID prefixes work only in dedicated commands (node get --node "@self" --fields id resolves one).
 
 Result: the operation output as JSON; --fields takes raw dot paths.
 
@@ -117,22 +119,21 @@ More: opencove help output | errors | options
 
 exports[`command help snapshots: api ops --domains 1`] = `
 "Usage: opencove api ops [options]
-List Control Surface operations with their kind, contract and CLI command
+List Control Surface operations with their kind and CLI command
 
 Examples:
   opencove api ops --domains
   opencove api ops --search create
   opencove api ops --prefix node --fields id,cliCommand
-  opencove api ops --kind query --contract schema
+  opencove api ops --kind query --fields id,summary
 
 Options:
-  --domains                 Count operations, schema contracts and command-kind operations by domain
-  --search <text>           Match operation IDs or summaries, ignoring case
-  --prefix <domain>         Filter by operation domain, such as node or filesystem
-  --kind <query|command>    Filter by operation kind
-  --contract <schema|legacy>  Filter by input contract availability
+  --domains               Count operations and command-kind operations by domain
+  --search <text>         Match operation IDs or summaries, ignoring case
+  --prefix <domain>       Filter by operation domain, such as node or filesystem
+  --kind <query|command>  Filter by operation kind
 
-The full catalog is large, about 35 KB: start with --domains (rows: domain, operations, schema, commandOperations), then --prefix or --search with --fields. Inside OpenCove access is your Worker policy: allowed, denied or constrained; offline it is unknown.
+The full catalog is large, about 34 KB: start with --domains (rows: domain, operations, schema, commandOperations), then --prefix or --search with --fields. Inside OpenCove access is your Worker policy: allowed, denied or constrained; offline it is unknown.
 
 Result: {id, kind, contract, summary, cliCommand, scope, access, allowed, reason, policyVersion, rejectedFields, class}; -o table
 
@@ -142,22 +143,21 @@ More: opencove help output | errors | options
 
 exports[`command help snapshots: api ops 1`] = `
 "Usage: opencove api ops [options]
-List Control Surface operations with their kind, contract and CLI command
+List Control Surface operations with their kind and CLI command
 
 Examples:
   opencove api ops --domains
   opencove api ops --search create
   opencove api ops --prefix node --fields id,cliCommand
-  opencove api ops --kind query --contract schema
+  opencove api ops --kind query --fields id,summary
 
 Options:
-  --domains                 Count operations, schema contracts and command-kind operations by domain
-  --search <text>           Match operation IDs or summaries, ignoring case
-  --prefix <domain>         Filter by operation domain, such as node or filesystem
-  --kind <query|command>    Filter by operation kind
-  --contract <schema|legacy>  Filter by input contract availability
+  --domains               Count operations and command-kind operations by domain
+  --search <text>         Match operation IDs or summaries, ignoring case
+  --prefix <domain>       Filter by operation domain, such as node or filesystem
+  --kind <query|command>  Filter by operation kind
 
-The full catalog is large, about 35 KB: start with --domains (rows: domain, operations, schema, commandOperations), then --prefix or --search with --fields. Inside OpenCove access is your Worker policy: allowed, denied or constrained; offline it is unknown.
+The full catalog is large, about 34 KB: start with --domains (rows: domain, operations, schema, commandOperations), then --prefix or --search with --fields. Inside OpenCove access is your Worker policy: allowed, denied or constrained; offline it is unknown.
 
 Result: {id, kind, contract, summary, cliCommand, scope, access, allowed, reason, policyVersion, rejectedFields, class}; -o table
 

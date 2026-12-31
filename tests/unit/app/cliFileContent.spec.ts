@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { byKeyLength } from '../../../src/app/cli/commands/fileBytesByKey'
 import { run } from '../../../src/app/cli/core/run'
 import {
   COMMAND_OUTCOME_UNKNOWN_HINT,
@@ -10,10 +11,12 @@ import { CliError } from '../../../src/app/cli/core/errors'
 import { errorRetryable } from '../../../src/app/cli/core/errorPresentation'
 import { identityFixture } from './cliIdentity.helpers'
 
-// #999: the CLI asks for file bytes in their short form and prints them as it always did.
+// #999: the CLI asks for file bytes in their short form. It prints them as it always did, or as
+// base64 for a caller that asks for that.
 
 const uri = 'file:///example/picture.png'
-const bytes = Uint8Array.from({ length: 300 }, (_, index) => index % 256)
+// Never the byte's own index, so a key printed in place of its byte is seen.
+const bytes = Uint8Array.from({ length: 300 }, (_, index) => (index * 7 + 3) % 256)
 const answer = (value: unknown) =>
   JSON.stringify({ __opencoveControlEnvelope: true, ok: true, value })
 const earlierForm = answer({ bytes: Object.fromEntries(bytes.entries()) })
@@ -22,31 +25,30 @@ const base64Form = answer({ bytes: { base64: Buffer.from(bytes).toString('base64
 afterEach(() => vi.useRealTimers())
 
 /** What `opencove api call` prints for an answer of the Worker, and what it asked for. */
-async function printed(raw: string, args: string[] = []) {
+async function printed(raw: string, args: string[] = [], id = 'filesystem.readFileBytes') {
   const f = identityFixture(false)
   const requests: Array<{ id: string; clientFeatures?: unknown }> = []
   let stdout = ''
+  let stderr = ''
   f.io.stdout = { isTTY: false, write: text => void (stdout += text) }
+  f.io.stderr = { isTTY: false, write: text => void (stderr += text) }
   const original = f.io.fetch!
   f.io.fetch = async (url, init) => {
     const request = JSON.parse(String(init?.body ?? '{}'))
-    if (request.id !== 'filesystem.readFileBytes') {
+    if (request.id !== id) {
       return await original(url, init)
     }
     requests.push(request)
     return new Response(raw)
   }
   const params = JSON.stringify({ uri })
-  const exit = await run(
-    ['api', 'call', 'filesystem.readFileBytes', '--input', params, ...args],
-    f.io,
-  )
-  return { exit, stdout, requests }
+  const exit = await run(['api', 'call', id, '--input', params, ...args], f.io)
+  return { exit, stdout, stderr, requests }
 }
 
 describe('the bytes of a file', () => {
   it.each([[[]], [['--pretty']], [['--fields', 'bytes']]])(
-    'are printed as they always were, %j',
+    'are printed as they always were, with a notice, %j',
     async args => {
       const earlier = await printed(earlierForm, args)
       const now = await printed(base64Form, args)
@@ -54,9 +56,91 @@ describe('the bytes of a file', () => {
       expect(now.exit).toBe(0)
       expect(now.stdout).toBe(earlier.stdout)
       expect(now.stdout).toContain('"299"')
+      expect(now.stderr).toBe('This form will change to base64. Use --bytes base64.\n')
       expect(now.requests[0].clientFeatures).toMatchObject({ fileContentV1: true })
     },
   )
+
+  // A Worker from before 0.8.0 sends one key per byte whatever the CLI asks for.
+  it.each([
+    ['base64', base64Form],
+    ['one key per byte', earlierForm],
+  ])('are base64 with --bytes base64 when the Worker sent %s', async (_form, raw) => {
+    const { exit, stdout, stderr } = await printed(raw, ['--bytes', 'base64'])
+
+    expect(exit).toBe(0)
+    expect(stdout).toBe(`{"bytes":{"base64":"${Buffer.from(bytes).toString('base64')}"}}\n`)
+    expect(stderr).toBe('')
+  })
+
+  it('are printed in the same two forms for a file in a mounted folder', async () => {
+    const id = 'filesystem.readFileBytesInMount'
+
+    expect(await printed(base64Form, ['--bytes', 'base64'], id)).toMatchObject({
+      stdout: (await printed(base64Form, ['--bytes', 'base64'])).stdout,
+      stderr: '',
+    })
+    expect(await printed(base64Form, [], id)).toMatchObject({
+      stdout: (await printed(base64Form)).stdout,
+      stderr: 'This form will change to base64. Use --bytes base64.\n',
+    })
+  })
+
+  it('are complete for a file whose earlier form is longer than any text can be', async () => {
+    const file = Buffer.alloc(48 * 1024 * 1024, bytes)
+    const raw = answer({ bytes: { base64: file.toString('base64') } })
+    const { exit, stdout } = await printed(raw, ['--bytes', 'base64'])
+
+    expect(exit).toBe(0)
+    const printedFile = Buffer.from(JSON.parse(stdout).bytes.base64, 'base64')
+    expect(printedFile.equals(file)).toBe(true)
+  })
+
+  it('are refused at once when no text can hold them with one key per byte', async () => {
+    const raw = answer({ bytes: { base64: Buffer.alloc(48_000_000, bytes).toString('base64') } })
+    const { exit, stdout, stderr } = await printed(raw)
+
+    expect(stdout).toBe('')
+    expect(JSON.parse(stderr).error).toEqual({
+      code: 'cli.usage',
+      retryable: false,
+      message:
+        'The file has 48.0 MB, which is too much to print with one JSON key per byte. Use --bytes base64.',
+      hint: 'It prints the bytes as base64, for every file the Worker reads.',
+      next: [
+        `opencove api call filesystem.readFileBytes --input '${JSON.stringify({ uri })}' --bytes base64`,
+      ],
+    })
+    expect(exit).toBe(2)
+  })
+
+  it.each([0, 1, 9, 10, 11, 99, 100, 101, 1_000, 12_345])(
+    'are measured to the character before they are written: %i bytes',
+    count => {
+      const result = { bytes: Uint8Array.from({ length: count }, (_, index) => (index * 7) % 256) }
+
+      expect(byKeyLength(result, false)).toBe(JSON.stringify(result).length)
+      expect(byKeyLength(result, true)).toBe(JSON.stringify(result, null, 2).length)
+    },
+  )
+})
+
+it.each([
+  [
+    ['system.ping', '--bytes', 'base64'],
+    '--bytes is for the operations that read the bytes of a file: filesystem.readFileBytes, filesystem.readFileBytesInMount.',
+  ],
+  [['filesystem.readFileBytes', '--bytes', 'hex'], 'Invalid --bytes "hex": expected one of base64'],
+  [['filesystem.readBytes', '--bytes', 'base64'], 'Unknown operation: filesystem.readBytes'],
+])('refuses --bytes where it says nothing, before connecting: %j', async (args, message) => {
+  const f = identityFixture(false)
+  let stderr = ''
+  f.io.stderr = { isTTY: false, write: text => void (stderr += text) }
+  f.io.fetch = vi.fn()
+
+  expect(await run(['api', 'call', ...args], f.io)).toBe(2)
+  expect(JSON.parse(stderr).error).toMatchObject({ code: 'cli.usage', message })
+  expect(f.io.fetch).not.toHaveBeenCalled()
 })
 
 describe('the time limit of a read of file content', () => {

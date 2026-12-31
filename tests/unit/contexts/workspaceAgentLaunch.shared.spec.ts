@@ -64,8 +64,6 @@ describe('workspaceAgentLaunch.shared', () => {
     const binding = await resolveWorkspaceAgentLaunchBinding({
       workspaceId: 'workspace-1',
       workspacePath: '/project',
-      currentMountId: null,
-      executionDirectory: '/project/apps/api',
       targetSpace: apiSpace(),
       updateSpaces,
     })
@@ -94,8 +92,6 @@ describe('workspaceAgentLaunch.shared', () => {
     const binding = await resolveWorkspaceAgentLaunchBinding({
       workspaceId: 'workspace-1',
       workspacePath: '/project',
-      currentMountId: null,
-      executionDirectory: '/external/worktrees/feature-a',
       targetSpace: external,
       updateSpaces,
     })
@@ -121,8 +117,6 @@ describe('workspaceAgentLaunch.shared', () => {
     const binding = resolveWorkspaceAgentLaunchBinding({
       workspaceId: 'workspace-1',
       workspacePath: '/project',
-      currentMountId: null,
-      executionDirectory: '/project/apps/api',
       targetSpace: apiSpace(),
       updateSpaces,
     })
@@ -156,8 +150,6 @@ describe('workspaceAgentLaunch.shared', () => {
     const binding = await resolveWorkspaceAgentLaunchBinding({
       workspaceId: 'workspace-1',
       workspacePath: '/project',
-      currentMountId: 'mount-api',
-      executionDirectory: '/project/apps/api',
       targetSpace: apiSpace({ targetMountId: 'mount-api' }),
       updateSpaces,
     })
@@ -171,8 +163,6 @@ describe('workspaceAgentLaunch.shared', () => {
     await resolveWorkspaceAgentLaunchBinding({
       workspaceId: 'workspace-1',
       workspacePath: '/project',
-      currentMountId: null,
-      executionDirectory: '/project/apps/api',
       targetSpace: apiSpace({ targetMountId: 'mount-api' }),
       updateSpaces,
     })
@@ -190,8 +180,6 @@ describe('workspaceAgentLaunch.shared', () => {
     const binding = await resolveWorkspaceAgentLaunchBinding({
       workspaceId: 'workspace-1',
       workspacePath: '/project',
-      currentMountId: null,
-      executionDirectory: '/project/apps/api',
       targetSpace: apiSpace(),
     })
 
@@ -213,8 +201,6 @@ describe('workspaceAgentLaunch.shared', () => {
     const binding = await resolveWorkspaceAgentLaunchBinding({
       workspaceId: 'workspace-1',
       workspacePath: '/project',
-      currentMountId: null,
-      executionDirectory: '/project/apps/api',
       targetSpace: apiSpace(),
       updateSpaces,
     })
@@ -234,8 +220,6 @@ describe('workspaceAgentLaunch.shared', () => {
     const binding = resolveWorkspaceAgentLaunchBinding({
       workspaceId: 'workspace-1',
       workspacePath: '/project',
-      currentMountId: null,
-      executionDirectory: '/project/apps/api',
       targetSpace: apiSpace(),
       updateSpaces,
     })
@@ -262,8 +246,6 @@ describe('workspaceAgentLaunch.shared', () => {
     await resolveWorkspaceAgentLaunchBinding({
       workspaceId: 'workspace-1',
       workspacePath: '/project',
-      currentMountId: null,
-      executionDirectory: '/project/apps/api',
       targetSpace: null,
       updateSpaces,
     })
@@ -539,8 +521,6 @@ describe('workspaceAgentLaunch.shared', () => {
     const binding = resolveWorkspaceAgentLaunchBinding({
       workspaceId: 'workspace-a',
       workspacePath: '/project',
-      currentMountId: null,
-      executionDirectory: '/project/apps/api',
       targetSpace: spaceOf('space-a', null),
       updateSpaces: updateSpacesOfA,
     })
@@ -590,12 +570,7 @@ it.each(['unknown', 'superseded', 'nodeGone', 'conflict', 'afterSpawn', 'corrupt
               }
             : { code: 'agent.managed_launch_rejected', details: { reason } },
     )
-    const invoke = vi.fn().mockImplementation(async request => {
-      if (request.id === 'system.capabilities') {
-        return { features: { managedClaudeResumeBindingDeliveryV1: true } }
-      }
-      throw error
-    })
+    const invoke = vi.fn().mockRejectedValue(error)
     window.opencoveApi = { controlSurface: { invoke } } as unknown as typeof window.opencoveApi
     const retry = vi.fn()
     await expect(
@@ -619,10 +594,7 @@ it.each(['unknown', 'superseded', 'nodeGone', 'conflict', 'afterSpawn', 'corrupt
         retryResolveMountBinding: retry,
       }),
     ).rejects.toBe(error)
-    expect(invoke.mock.calls.map(([request]) => request.id)).toEqual([
-      'system.capabilities',
-      'session.launchAgentInMount',
-    ])
+    expect(invoke.mock.calls.map(([request]) => request.id)).toEqual(['session.launchAgentInMount'])
     expect(retry).not.toHaveBeenCalled()
   },
 )

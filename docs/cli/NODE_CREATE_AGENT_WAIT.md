@@ -142,8 +142,7 @@ Unicode 提示保持原文。不要使用默认输出 UTF-16LE 的 `>` 重定向
 
 批量创建在第一项派发前使用 Worker 同一套提示策略检查全部输入。provider 来自私有默认设置时，
 采用保守检查；需要 provider 专属字面提示时请显式指定 `--provider`。连接发现或目标解析期间
-中断也会保留所有已解析的未启动条目。旧 Worker 的 tree 视图在 TTY 上先显示已知配额摘要，
-再提示更新；JSON 错误仍保留原计数。
+中断也会保留所有已解析的未启动条目。
 
 ### Preflight failures and terminal text
 

@@ -9,9 +9,11 @@
 // condition it could not evaluate, an imported identifier included.
 import ts from 'typescript6'
 import { compareRatchet, formatRatchetIssues, serializeRatchet } from './ratchet.mjs'
+import { brokenMockTargets } from './test-mock-targets.mjs'
 
 // Ratchet rule: skipped tests, frozen per file in `scripts/test-gates-ratchet.json`. The hard
-// rules (`platform-gate-suffix`, `focused-test`, `renderer-bound-text`) have no baseline, they are 0.
+// rules (`platform-gate-suffix`, `focused-test`, `renderer-bound-text`, `mock-target`) have no
+// baseline, they are 0.
 export const TEST_GATES_RULES = ['unconditional-skip']
 
 export const PLATFORMS = ['linux', 'darwin', 'win32']
@@ -398,9 +400,9 @@ export function rendererBoundTextLine(filePath, source) {
  * Applies the hard rules to `files` (`[{ path, content }]`). `findings` are `{ file, line, rule,
  * message }` and fail the check; `counts` are the per-file ratchet counts and `skipLines` the lines
  * of each file's skip declarations; `totals` and `ignored`
- * are for the report.
+ * are for the report. `fileExists` answers whether a mocked source file is there.
  */
-export function evaluateTestGates(files) {
+export function evaluateTestGates(files, fileExists = () => true) {
   const findings = []
   const ignored = []
   const skipCounts = {}
@@ -457,6 +459,17 @@ export function evaluateTestGates(files) {
         rule: 'renderer-bound-text',
         message:
           '`.xterm-rows` exists only while the DOM renderer draws the terminal; macOS and Windows draw with WebGL. Read the text with `readTerminalText` (tests/e2e/terminal-text.helpers.ts), or assert `data-cove-terminal-renderer` first when the DOM renderer is the subject.',
+      })
+    }
+    for (const mock of brokenMockTargets(path, file.content ?? '', fileExists)) {
+      findings.push({
+        file: path,
+        line: mock.line,
+        rule: 'mock-target',
+        message:
+          mock.target === null
+            ? `\`${mock.call}(${mock.specifier})\` computes its path, so nothing can check that the file exists. Write the path as one string.`
+            : `\`${mock.call}('${mock.specifier}')\` names no file (${mock.target}), so it replaces nothing and the test runs without it. Name the file that holds the module now, or delete the mock.`,
       })
     }
     if (scan.skips.length > 0) {

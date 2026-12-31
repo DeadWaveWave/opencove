@@ -1,15 +1,34 @@
-import { errorEvidence } from '../../../../shared/errors/systemErrorFields'
-import { writeDiagnosticLine } from '../diagnosticLine'
+import { errorEvidence, systemErrorFields } from '../../../../shared/errors/systemErrorFields'
+import { createRuntimeFailureLog, type RuntimeFailureLog } from '../runtimeFailureLog'
 
 export type TerminalSpawnFailureStage = 'prepare' | 'spawn'
 
 const PTY_HOST_PREFIX = '[pty-host] '
 
 /**
+ * A spawn error whose message, argv and environment stay private: it carries on only what the log may
+ * say about it.
+ */
+export class PrivateSpawnError extends Error {
+  public override readonly name = 'Error'
+
+  public readonly ptyHost: string | undefined
+
+  public constructor(message: string, error: unknown) {
+    super(message)
+    this.ptyHost = ptyHostReason(error)
+    Object.assign(this, systemErrorFields(error))
+  }
+}
+
+/**
  * The PTY host's own fixed reason, such as "spawn timeout after 5000ms" or "exited with code 1",
  * cut before the first colon: what follows a colon can name a command or a path.
  */
 function ptyHostReason(error: unknown): string | undefined {
+  if (error instanceof PrivateSpawnError) {
+    return error.ptyHost
+  }
   const message = error instanceof Error ? error.message : undefined
   if (!message?.startsWith(PTY_HOST_PREFIX)) {
     return undefined
@@ -32,6 +51,14 @@ export function terminalSpawnFailureEvidence(
 }
 
 /** Where a spawn error becomes `terminal.spawn_failed`, write why (#947). */
-export function logTerminalSpawnFailure(stage: TerminalSpawnFailureStage, error: unknown): void {
-  writeDiagnosticLine('terminal.spawn_failed', terminalSpawnFailureEvidence(stage, error))
+export function logTerminalSpawnFailure(
+  stage: TerminalSpawnFailureStage,
+  error: unknown,
+  log: RuntimeFailureLog = createRuntimeFailureLog(),
+): void {
+  log({
+    label: 'terminal.spawn_failed',
+    event: 'terminal-spawn-failed',
+    fields: terminalSpawnFailureEvidence(stage, error),
+  })
 }

@@ -1,5 +1,4 @@
-import { createAppError } from '../../../src/shared/errors/appError'
-import { withWorkerCompatibility } from '../../support/workerCompatibilityFetch'
+import { unsupportedWorkerError } from '../../../src/shared/compat/peerVersion'
 import { EventEmitter } from 'node:events'
 import { Readable } from 'node:stream'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -59,7 +58,7 @@ describe('worker sync bridge', () => {
         body: secondBody,
       })
 
-    vi.stubGlobal('fetch', withWorkerCompatibility(fetchMock as typeof fetch))
+    vi.stubGlobal('fetch', fetchMock)
     const fromWebSpy = vi
       .spyOn(Readable, 'fromWeb')
       .mockImplementation(body => body as unknown as Readable)
@@ -117,7 +116,7 @@ describe('worker sync bridge', () => {
     vi.useFakeTimers()
 
     const fetchMock = vi.fn()
-    vi.stubGlobal('fetch', withWorkerCompatibility(fetchMock as typeof fetch))
+    vi.stubGlobal('fetch', fetchMock)
 
     let attempts = 0
     const bridge = registerWorkerSyncBridge(async () => {
@@ -142,9 +141,7 @@ describe('worker sync bridge', () => {
     vi.spyOn(Readable, 'fromWeb').mockImplementation(value => value as unknown as Readable)
     const bridge = registerWorkerSyncBridge(async () => {
       if (!upgraded) {
-        throw createAppError('agent.managed_launch_rejected', {
-          details: { reason: 'workerUpgradeRequired' },
-        })
+        throw unsupportedWorkerError(null, '0.5.3')
       }
       return { hostname: 'localhost', port: 4310, token: 'test' }
     })
@@ -154,7 +151,9 @@ describe('worker sync bridge', () => {
           IPC_CHANNELS.syncStateUpdated,
           expect.objectContaining({
             type: 'connection_refused',
-            error: expect.objectContaining({ details: { reason: 'workerUpgradeRequired' } }),
+            error: expect.objectContaining({
+              details: expect.objectContaining({ reason: 'worker_too_old' }),
+            }),
           }),
         ),
       )

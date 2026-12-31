@@ -2,8 +2,7 @@ export type PtySize = { cols: number; rows: number }
 
 export type InitialTerminalNodeGeometryCommitResult = PtySize & {
   changed: boolean
-  // @compat pty-geometry-legacy-revision
-  // Correlated Worker result; unknown/legacy commits keep strict size matching.
+  // From the Worker's result; without one the snapshot has to match in size.
   geometryRevision?: number | null
 }
 

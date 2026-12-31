@@ -78,6 +78,8 @@ const AUDITED_TERMINAL_FILES: Record<string, string> = {
     'configures appearance, renderer, zoom or size; writes nothing',
   'contexts/workspace/presentation/renderer/components/terminalNode/terminalAppearance.ts':
     'configures appearance, renderer, zoom or size; writes nothing',
+  'contexts/workspace/presentation/renderer/components/terminalNode/terminalFitProposal.ts':
+    'reads or observes the terminal (buffer, geometry, title, links); writes nothing',
   'contexts/workspace/presentation/renderer/components/terminalNode/terminalGeometryCommitAck.ts':
     'reads or observes the terminal (buffer, geometry, title, links); writes nothing',
   'contexts/workspace/presentation/renderer/components/terminalNode/terminalGeometryCoordinator.ts':

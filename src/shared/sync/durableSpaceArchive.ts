@@ -17,7 +17,7 @@ import {
   normalizeNodeFrame,
   normalizeOptionalNumber,
   normalizeOptionalString,
-  normalizeProvider,
+  normalizeRecordedProvider,
   normalizeRecordList,
   normalizeRect,
   normalizeStringList,
@@ -57,7 +57,7 @@ const ARCHIVE_NODE_NORMALIZERS: {
     ...normalizeRunFields(record),
   }),
   agent: (record, base) => {
-    const provider = normalizeProvider(record.provider)
+    const provider = normalizeRecordedProvider(record.provider)
     return {
       kind: 'agent',
       ...base,

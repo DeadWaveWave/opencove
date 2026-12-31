@@ -13,7 +13,7 @@ const cleanups: Array<() => void> = []
 function mountCanvas(
   projectId: string,
   nodeIds: string[],
-  outcome: () => Promise<WindowIntentOutcome> = async () => ({ ok: true }),
+  outcome: () => Promise<WindowIntentOutcome | null> = async () => ({ ok: true }),
 ) {
   const reload = vi.fn(outcome)
   cleanups.push(
@@ -101,6 +101,14 @@ describe('agent reload requests in a window', () => {
     expect(c.complete).toHaveBeenCalledWith('request-1', 'claim-1', { ok: true })
   })
 
+  it('reports nothing when it is not known whether the agent restarted', async () => {
+    mountCanvas('project-a', ['node-123'], async () => null)
+    const c = channel()
+    expect(await handleAgentReloadRequest(request, c)).toBe('unconfirmed')
+    // The Worker and the CLI then say so themselves: not "did not restart".
+    expect(c.complete).not.toHaveBeenCalled()
+  })
+
   it('reports a failed reload with its message', async () => {
     mountCanvas('project-a', ['node-123'], async () => ({ ok: false, message: 'Resume missing' }))
     const c = channel()
@@ -150,6 +158,10 @@ describe('readAgentReloadOutcome', () => {
       ok: false,
       message: 'No binary',
     })
+    // Refused before the running session was ended: the agent runs on, and the caller is told why.
+    expect(
+      readAgentReloadOutcome({ data: { status: 'running', lastError: 'Outside the mount' } }),
+    ).toEqual({ ok: false, message: 'Outside the mount' })
     expect(readAgentReloadOutcome(null)).toMatchObject({ ok: false })
   })
 })

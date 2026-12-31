@@ -170,7 +170,7 @@ export function identityFixture(inside = true, { foreignNext = false } = {}) {
         boundedAgentSpawningV1: true,
         eventStreamV1: true,
         nodeNearPlacementV1: true,
-        controlSurfaceInputsV2: true,
+        controlSurfaceInputsV3: true,
       },
     },
     'system.whoami': inside ? who : { kind: 'bearer', scopeTier: 'admin' },

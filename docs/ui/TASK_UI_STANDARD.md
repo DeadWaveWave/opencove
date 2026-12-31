@@ -20,7 +20,7 @@
   - 对多行文本支持 `Ctrl/Cmd + Enter` 保存。
 
 ### 1.2 全量编辑入口（Modal as advanced editor）
-- 完整编辑弹窗保留，用于编辑低频字段（优先级、标签、自动生成策略等）。
+- 完整编辑弹窗保留，用于编辑低频字段（优先级、标签等）。
 - 弹窗必须通过显式入口触发（如铅笔图标），避免误触。
 - 删除操作保持二次确认。
 
@@ -53,10 +53,15 @@
 - **标签**：优先级是像素小旗（颜色随优先级）加文字，后面是标签，再后面是编辑按钮（打开完整
   编辑弹窗）。标签最先让位：放不下的标签换到被裁掉的第二行，单个过长的标签以省略号结尾。
 - **要求**：占满中间，没有「任务要求」标签；为空时显示占位文字。
-- **会话**：一排 26px 像素头像，关联的 Agent 窗口在前，其余按最近运行排序；运行中的头像带
-  绿色指示灯，按 `steps(1)` 闪烁，减少动态效果时静止。点关联头像聚焦它的窗口，点历史会话
+- **会话**：一排 26px 像素头像，关联的 Agent 窗口在前，其余按最近运行排序，每个头像带一个指示灯。
+  关联 Agent 的状态与它的窗口、侧边栏和整理共用一处来源（`resolveAgentPresentation` →
+  `resolveLiveRuntimeStatus`），不读存储的状态（它从不说 Agent 在等人）：工作中是绿灯，按
+  `steps(1)` 闪烁，减少动态效果时静止；等回答或等批准是琥珀色灯，显示「需要你回复」，摘要里写在最前面；
+  空闲是灰灯「待命」。只有工作中的 Agent 计入「在跑」，任务到 Agent 的连线（`useTaskAgentEdges`，
+  角色的连线相同）也只在它工作时流动。点关联头像聚焦它的窗口，点历史会话
   打开菜单（恢复 / 删除记录），右键在指针处打开同一菜单；放不下的折进最后一格「+N」。头像
-  后面的会话摘要最先让位，放不下时整段隐去，不显示残字。
+  后面的会话摘要最先让位：行尾以省略号结尾，剩下不到 56px 时整段隐去（默认宽度的卡有三个或更多
+  会话时就是这样，这时只有琥珀色灯说明 Agent 在等人）。
 - **运行**：右下角的主按钮，2px 上亮下暗，按下时反过来。
 - **窄卡**：任务窗口默认两列宽（约 250px），一行放不下进度和标签。底板宽度小于 320px 时
   （容器查询 `task-card`），标签换到进度下面单独一行，编辑按钮在行尾。
@@ -72,12 +77,12 @@
 - 基础实现优先复用 `cove-window-*` 通用窗口类。
 
 ### 3.1 信息层级
-- 标题 > provider/meta > 字段组 > 错误信息 > 操作按钮。
+- 标题 > 字段组 > 错误信息 > 操作按钮。
 - 使用一致的间距体系（建议 6/8/10/12/14/18）。
 
 ### 3.2 按钮语义分层
 - `ghost`：取消/关闭；
-- `secondary`：AI 生成等辅助动作；
+- `secondary`：辅助动作；
 - `primary`：Create/Save/Apply 主动作。
 
 ### 3.3 输入框可用性
@@ -116,6 +121,7 @@
   3. 删除确认流程；
   4. 默认宽度下卡片不溢出、控件命中区不小于 24px、进度格可点可用方向键、标题单击改名而按住或
      拖动移动窗口、运行中的指示灯在减少动态效果时静止（`workspace-canvas.tasks.card.spec.ts`）；
+     Agent 等人与空闲时卡片跟着变（`workspace-canvas.claude-hook.spec.ts`）；
   5. 归档回放以只读任务卡呈现（`space-archives.task-card.spec.ts`）。
 
 ## 6. 当前实现锚点（便于追踪）
@@ -126,7 +132,8 @@
 - 样式：`src/app/renderer/styles/task-node.card.css`（任务卡）、`task-node.agent-sessions.css`
   （会话头像）、`task-node.css`（标题栏）、`node-title-editor.css`（可拖动的标题）；弹窗复用
   `cove-window.css`
-- 单元测试：`tests/unit/contexts/taskNode.card.spec.tsx`、`InlineNodeTitleEditor.spec.tsx`、
+- 单元测试：`tests/unit/contexts/taskNode.card.spec.tsx`、`taskCard.liveAgentStatus.spec.tsx`、
+  `InlineNodeTitleEditor.spec.tsx`、
   `SpaceArchiveReplayTaskNode.spec.tsx`
 - E2E：`tests/e2e/workspace-canvas.tasks.edit-delete.spec.ts`、`workspace-canvas.tasks.card.spec.ts`、
   `space-archives.task-card.spec.ts`

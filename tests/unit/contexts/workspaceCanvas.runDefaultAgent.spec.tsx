@@ -156,13 +156,6 @@ describe('WorkspaceCanvas run default agent', () => {
         agent: {
           launch: vi.fn(),
         },
-        task: {
-          suggestTitle: vi.fn(async () => ({
-            title: 't',
-            provider: 'codex',
-            effectiveModel: null,
-          })),
-        },
       },
     })
 
@@ -315,13 +308,6 @@ describe('WorkspaceCanvas run default agent', () => {
           launch: vi.fn(),
           listInstalledProviders,
         },
-        task: {
-          suggestTitle: vi.fn(async () => ({
-            title: 't',
-            provider: 'codex',
-            effectiveModel: null,
-          })),
-        },
       },
     })
 
@@ -416,13 +402,6 @@ describe('WorkspaceCanvas run default agent', () => {
             resumeSessionId: null,
           })),
           listInstalledProviders,
-        },
-        task: {
-          suggestTitle: vi.fn(async () => ({
-            title: 't',
-            provider: 'codex',
-            effectiveModel: null,
-          })),
         },
       },
     })

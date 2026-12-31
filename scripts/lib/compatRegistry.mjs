@@ -54,6 +54,46 @@ export function nextMinorVersion(version, count = 1) {
   return `${major}.${minor + count}.0`
 }
 
+// A release works with peers of its own minor version and of this many minor versions before it.
+export const PEER_MINOR_DISTANCE = 2
+
+/** The oldest peer that a release of `version` works with; null when its major is too young. */
+export function oldestPeerOf(version) {
+  const [major, minor] = parseVersion(version)
+  return minor < PEER_MINOR_DISTANCE ? null : `${major}.${minor - PEER_MINOR_DISTANCE}.0`
+}
+
+/**
+ * Rule g. A release must name exactly the peer the policy gives it. Between two releases the
+ * number may already be the next minor release's, because the paths for older peers are deleted
+ * before `package.json` changes; anything older or newer than those two is a mistake.
+ */
+export function findPeerSupportIssues({ peerSupport, packageVersion, release }) {
+  const issue = message => [{ rule: 'peer-support', message }]
+  const oldest = peerSupport?.oldest
+  if (parseVersion(oldest) === null || !isFilled(peerSupport.decidedIn)) {
+    return issue(
+      `The registry needs \`peerSupport\` with \`oldest\`, a version like "0.6.0" (got ${JSON.stringify(oldest)}), and \`decidedIn\`.`,
+    )
+  }
+  const judged = release ?? packageVersion
+  const lowest = oldestPeerOf(judged)
+  const highest = release ? lowest : oldestPeerOf(nextMinorVersion(packageVersion))
+  if (lowest === null || highest === null) {
+    return issue(
+      `The rule counts minor versions and ${judged} has fewer than ${PEER_MINOR_DISTANCE} before it (or its next minor has): decide which peers it works with and extend the rule.`,
+    )
+  }
+  if (compareVersions(oldest, lowest) >= 0 && compareVersions(oldest, highest) <= 0) {
+    return []
+  }
+  return issue(
+    release
+      ? `peerSupport.oldest is ${oldest}, but release ${release} works with ${lowest} and later: set ${lowest}.`
+      : `peerSupport.oldest is ${oldest}, but after ${packageVersion} it must be ${lowest}, or ${highest} once the paths for older peers are deleted.`,
+  )
+}
+
 // A far-future `until` would silence an entry, so it may reach at most this many minors ahead.
 export const MAX_UNTIL_MINOR_DISTANCE = 3
 

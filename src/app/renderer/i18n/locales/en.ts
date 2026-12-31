@@ -61,7 +61,6 @@ export const en = {
     delete: 'Delete',
     edit: 'Edit',
     error: 'Error',
-    generateByAi: 'Generate by AI',
     generating: 'Generating...',
     info: 'Info',
     loading: 'Loading...',
@@ -75,7 +74,6 @@ export const en = {
     warning: 'Warning',
     defaultFollowCli: 'Default (Follow CLI)',
     defaultModel: 'default model',
-    followCliDefault: 'Follow CLI default',
     unknownError: 'Unknown error',
     terminalRuntimeNotReady:
       'Terminal recovery is still in progress. Please wait a moment and try again.',
@@ -227,6 +225,8 @@ export const en = {
   },
   appStartupState: {
     title: 'Opening your workspace',
+    newerDocumentTitle: 'This workspace needs a newer OpenCove',
+    refusedWorkerTitle: 'OpenCove cannot use this Worker',
     description: 'Restoring projects, spaces, and terminals…',
   },
   appMessage: {
@@ -380,6 +380,10 @@ export const en = {
   websiteNode: enWebsiteNode,
   terminalNode: {
     agentStartFailedTitle: 'The agent could not start',
+    agentNotReloadedTitle: 'The agent was not reloaded',
+    agentSessionGoesOn: 'Its session goes on.',
+    agentUnconfirmedTitle: 'It is not known whether the agent is running',
+    terminalUnconfirmed: 'It is not known whether the terminal is running. {{reason}}',
     copyError: 'Copy error',
     errorCopied: 'Copied',
     showErrorDetails: 'Show all',
@@ -423,8 +427,7 @@ export const en = {
   },
   terminalNodeHeader: {
     directoryMismatch: 'DIR MISMATCH',
-    directoryMismatchTitle:
-      'Bound directory: {{executionDirectory}}\nCurrent directory: {{expectedDirectory}}',
+    directoryMismatchTitle: 'Runs in: {{executionDirectory}}\nExpected here: {{expectedDirectory}}',
     copyLastMessage: 'Copy last agent message',
     copyingLastMessage: 'Copying last agent message',
     reloadSession: 'Reload session',
@@ -466,6 +469,13 @@ export const en = {
     nodeDescriptionPrefix: 'This will permanently remove this {{kind}}:',
     emptySpaceWarningSingle: 'Deleting this last node will leave the space empty.',
     emptySpaceWarningMultiple: 'Deleting these last nodes will leave the space empty.',
+    closeWindowQuestion: 'Close Window?',
+    closeDescription: {
+      running: '“{{title}}” is still working. Closing the window stops it.',
+      waiting: '“{{title}}” is waiting for your answer. Closing the window stops it.',
+    },
+    keepOpen: 'Keep open',
+    closeWindow: 'Close window',
   },
   ...enWorkspaceCanvas,
   spaceExplorer: enSpaceExplorer,
@@ -482,15 +492,11 @@ export const en = {
     defaultTaskTitle: 'New task',
     taskRequirementPrompt: 'Task Requirement (Prompt to Agent)',
     requirementPlaceholder: 'Describe what needs to be done...',
-    autoTaskProvider: 'Auto-task provider: {{provider}} · Model: {{model}}',
-    taskNameOptional: 'Task Name (optional)',
     taskName: 'Task Name',
-    leaveEmptyAutoGenerate: 'Leave empty to auto-generate',
     enterTaskName: 'Enter task name',
     priority: 'Priority',
     tagsPreset: 'Tags (select from presets)',
     noTaskTagsConfigured: 'No task tags configured. Add tags in Settings.',
-    autoGenerateWhenEmpty: 'Auto-generate title/priority/tags when title is empty',
   },
   ...enRole,
   taskPromptTemplates: {

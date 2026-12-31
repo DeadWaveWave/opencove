@@ -446,18 +446,6 @@ export const CORE_SEARCH_ENTRY_DEFINITIONS: Array<CoreSettingsSearchEntryDefinit
     keywords: ['phrase', 'snippet', 'insert', '短语'],
   },
   {
-    id: 'tasks.title-generation',
-    pageId: 'task-configuration',
-    titleKey: 'settingsPanel.tasks.titleProviderLabel',
-    descriptionKey: 'settingsPanel.tasks.titleProviderHelp',
-    anchorId: 'settings-task-title-provider',
-    keywordKeys: [
-      'settingsPanel.tasks.titleModelLabel',
-      'settingsPanel.tasks.effectiveProviderLabel',
-    ],
-    keywords: ['task title', 'ai naming', '任务', '标题'],
-  },
-  {
     id: 'tasks.tags',
     pageId: 'task-configuration',
     titleKey: 'settingsPanel.tasks.tagsLabel',

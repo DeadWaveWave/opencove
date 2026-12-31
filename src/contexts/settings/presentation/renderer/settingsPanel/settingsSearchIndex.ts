@@ -3,7 +3,6 @@ import type { WorkspaceState } from '@contexts/workspace/presentation/renderer/t
 import { getFolderName, getWorkspacePageId, type SettingsPageId } from '../SettingsPanel.shared'
 import { resolveSettingsPage } from './settingsPageRegistry'
 import { AGENT_PROVIDER_LABEL, type AgentProvider } from '@contexts/settings/domain/agentSettings'
-import { AI_NAMING_FEATURES } from '@shared/featureFlags/aiNaming'
 import { CORE_SEARCH_ENTRY_DEFINITIONS } from './settingsSearchIndex.definitions'
 import type { CoreSettingsSearchEntryDefinition } from './settingsSearchTypes'
 
@@ -93,10 +92,7 @@ export function createSettingsSearchEntries(options: {
   workspaces: WorkspaceState[]
 }): SettingsSearchEntry[] {
   const { t, workspaces } = options
-  const coreEntries = CORE_SEARCH_ENTRY_DEFINITIONS.filter(
-    definition =>
-      AI_NAMING_FEATURES.taskTitleGeneration || definition.id !== 'tasks.title-generation',
-  ).map(definition => resolveEntry(definition, t))
+  const coreEntries = CORE_SEARCH_ENTRY_DEFINITIONS.map(definition => resolveEntry(definition, t))
 
   const workspaceEntries = workspaces.map(workspace => {
     const workspaceLabel =

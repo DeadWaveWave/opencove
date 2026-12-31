@@ -125,13 +125,6 @@ describe('WorkspaceCanvas create terminal standard sizing', () => {
         agent: {
           launch: vi.fn(),
         },
-        task: {
-          suggestTitle: vi.fn(async () => ({
-            title: 't',
-            provider: 'codex',
-            effectiveModel: null,
-          })),
-        },
       },
     })
 

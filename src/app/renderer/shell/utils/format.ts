@@ -3,10 +3,15 @@ import { taskClaimErrorPresentation } from '@shared/errors/taskClaimError'
 import type { AgentProvider } from '@contexts/settings/domain/agentSettings'
 import { agentSpawnErrorPresentation } from '@shared/errors/agentSpawnError'
 import { nodeParentErrorPresentation } from '@shared/errors/nodeParentError'
+import { newerDocumentErrorPresentation } from '@shared/errors/newerDocumentError'
 import { initialPromptErrorPresentation } from '@shared/errors/initialPromptFeedback'
 import { getActiveUiLanguage, translate } from '@app/renderer/i18n'
-import { fileRequestMessageKey } from '@shared/errors/fileRequestError'
-import { spaceOutsideWorkerMountMessageKey } from '@shared/errors/terminalSpawnError'
+import {
+  isOutcomeUnknown,
+  unansweredRequestMessageKey,
+} from '@shared/errors/unansweredRequestMessage'
+import { outsideMountMessageKey } from '@shared/errors/terminalSpawnError'
+import { readWorkerTooOld, translateWorkerTooOld } from '@shared/errors/workerTooOldError'
 import {
   formatAppErrorMessage,
   isAppErrorDescriptor,
@@ -45,19 +50,26 @@ function getDateTimeFormatter(language: string): Intl.DateTimeFormat {
 }
 
 export function toErrorMessage(error: unknown): string {
+  const unansweredKey = unansweredRequestMessageKey(error)
+  if (unansweredKey) {
+    return translate(unansweredKey)
+  }
+  const workerTooOld = readWorkerTooOld(error)
+  if (workerTooOld) {
+    return translateWorkerTooOld(workerTooOld, translate)
+  }
   if (error instanceof OpenCoveAppError || isAppErrorDescriptor(error)) {
     const initialPrompt = initialPromptErrorPresentation(error)
     if (initialPrompt) {
       const options = { token: initialPrompt.token }
       return `${translate(`messages.${initialPrompt.key}`, options)} ${translate(`messages.${initialPrompt.key}Hint`, options)}`
     }
-    const outsideWorkerMountKey = spaceOutsideWorkerMountMessageKey(error)
-    if (outsideWorkerMountKey) {
-      return translate(outsideWorkerMountKey)
+    const outsideMountKey = outsideMountMessageKey(error)
+    if (outsideMountKey) {
+      return translate(outsideMountKey)
     }
-    const fileRequestKey = fileRequestMessageKey(error)
-    if (fileRequestKey) {
-      return translate(fileRequestKey)
+    if (error.code === 'worker.unavailable') {
+      return translate('messages.workerUnavailable')
     }
     if (error.code === 'common.invalid_input') {
       const reason = (error.details as { reason?: string } | undefined)?.reason
@@ -91,15 +103,13 @@ export function toErrorMessage(error: unknown): string {
       return translate(
         details?.reason === 'resumeBindingDrainExpired'
           ? 'messages.managedAgentClearSaveUnconfirmed'
-          : details?.reason === 'workerUpgradeRequired'
-            ? 'messages.managedAgentWorkerUpgradeRequired'
-            : details?.reason === 'clientUpgradeRequired'
-              ? 'messages.managedAgentClientUpgradeRequired'
-              : details?.reason === 'writesDisabled'
-                ? 'messages.managedAgentWritesDisabled'
-                : details?.reason === 'resumeUnavailable'
-                  ? 'messages.managedAgentResumeUnavailable'
-                  : 'messages.managedAgentChanged',
+          : details?.reason === 'clientUpgradeRequired'
+            ? 'messages.managedAgentClientUpgradeRequired'
+            : /* @compat managed-claude-paused-worker */ details?.reason === 'writesDisabled'
+              ? 'messages.managedAgentWritesDisabled'
+              : details?.reason === 'resumeUnavailable'
+                ? 'messages.managedAgentResumeUnavailable'
+                : 'messages.managedAgentChanged',
       )
     }
     const spawn = agentSpawnErrorPresentation(error)
@@ -116,6 +126,15 @@ export function toErrorMessage(error: unknown): string {
     const parent = nodeParentErrorPresentation(error)
     if (parent) {
       return `${translate(`messages.${parent.key}`)} ${translate(`messages.${parent.key}Hint`)}`
+    }
+    const newerDocument = newerDocumentErrorPresentation(error)
+    if (newerDocument) {
+      return translate(
+        newerDocument.part === 'windowType'
+          ? 'messages.newerDocumentWindowType'
+          : 'messages.newerDocumentAgent',
+        { name: newerDocument.name },
+      )
     }
     if (error.code === 'persistence.owned_node_identity_conflict') {
       return translate('messages.managedAgentChanged')
@@ -156,6 +175,15 @@ export function toErrorMessage(error: unknown): string {
   }
 
   return translate('common.unknownError')
+}
+
+/**
+ * The message for an action that failed: `sentence` names the action and gets the reason. When it is not
+ * known what became of the action, the reason stands alone: "… failed" would contradict it.
+ */
+export function toFailureMessage(error: unknown, sentence: (message: string) => string): string {
+  const message = toErrorMessage(error)
+  return isOutcomeUnknown(error) ? message : sentence(message)
 }
 
 export function toAgentNodeTitle(provider: AgentProvider, model: string | null): string {

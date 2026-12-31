@@ -24,10 +24,13 @@ export function startTestCrashReporter(): void {
   crashReporter.start({ uploadToServer: false, ignoreSystemCrashHandler: true })
 }
 
+export function resolveRuntimeDiagnosticsLogPath(): string {
+  return resolve(app.getPath('userData'), 'logs', 'runtime-diagnostics.log')
+}
+
 function appendRuntimeDiagnosticsFile(line: string): void {
   try {
-    const filePath = resolve(app.getPath('userData'), 'logs', 'runtime-diagnostics.log')
-    appendBoundedRuntimeDiagnosticsLine(filePath, line)
+    appendBoundedRuntimeDiagnosticsLine(resolveRuntimeDiagnosticsLogPath(), line)
   } catch {
     // Diagnostics logging must never affect app runtime behavior.
   }

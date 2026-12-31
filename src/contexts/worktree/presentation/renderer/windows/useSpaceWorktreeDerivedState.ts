@@ -18,7 +18,6 @@ import {
   type SpaceWorktreeViewMode,
 } from './spaceWorktree.shared'
 import { getSpaceArchiveCounts, resolveSpaceWorktreeStatusPath } from './spaceWorktreeWindowState'
-import { resolveSpaceTasks } from './resolveSpaceTasks'
 
 export function useSpaceWorktreeDerivedState({
   spaceId,
@@ -95,7 +94,6 @@ export function useSpaceWorktreeDerivedState({
     [currentWorktree, isSpaceOnWorkspaceRoot, space?.directoryPath, worktreeRepoRootPath],
   )
 
-  const spaceTasks = useMemo(() => resolveSpaceTasks(space, nodes), [nodes, space])
   const ownWorktree = useMemo(
     () =>
       resolveSpaceOwnWorktree({
@@ -147,7 +145,6 @@ export function useSpaceWorktreeDerivedState({
     resolvedInitialViewMode: initialViewMode,
     resolvedWorktreesRoot,
     space,
-    spaceTasks,
     statusPath,
     worktreeEligibility,
     worktreeApi,

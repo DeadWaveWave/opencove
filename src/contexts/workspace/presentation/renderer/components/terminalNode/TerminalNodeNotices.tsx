@@ -1,5 +1,7 @@
 import React, { useState, type JSX } from 'react'
+import { toErrorMessage } from '@app/renderer/shell/utils/format'
 import type { AgentRecoveryIssue } from '@shared/contracts/dto'
+import { OUTSIDE_MOUNT_MESSAGE_KEYS } from '@shared/errors/terminalSpawnError'
 import { TerminalNodeAgentErrorNotice } from './TerminalNodeAgentLifecycle'
 
 interface TerminalNodeNoticesProps {
@@ -7,6 +9,8 @@ interface TerminalNodeNoticesProps {
   /** The frame's translator; the frame owns the i18n dependency. */
   t: (key: string, options?: Record<string, string>) => string
   sessionId: string
+  /** Whether the agent runs in the window now, so an error did not end it. */
+  isAgentRunning: boolean
   lastError: string | null
   recoveryIssue: AgentRecoveryIssue | null
   /** The folder `onApproveFolder` approves; named in the message. */
@@ -14,7 +18,7 @@ interface TerminalNodeNoticesProps {
   onReloadSession?: () => Promise<void>
   /** Approves the folder the window starts in (the human-only approval); offered with `approved_path_required`. */
   onApproveFolder?: () => Promise<void>
-  /** Prepares the window again; offered with `approved_path_required`. */
+  /** Prepares the window again; offered when it has no session and a reload cannot start one. */
   onRetryPreparation?: () => Promise<void>
   /** The last notice of the stack (the geometry notice). */
   children?: React.ReactNode
@@ -37,7 +41,7 @@ function RecoveryAction({
         // A failed action says why, in the window; it is never a swallowed promise.
         void onAction().then(
           () => onFailure?.(''),
-          (error: unknown) => onFailure?.(error instanceof Error ? error.message : String(error)),
+          (error: unknown) => onFailure?.(toErrorMessage(error)),
         )
       }}
     >
@@ -56,6 +60,7 @@ export function TerminalNodeNotices({
   isAgentNode,
   t,
   sessionId,
+  isAgentRunning,
   lastError,
   recoveryIssue,
   approvalFolder,
@@ -68,14 +73,39 @@ export function TerminalNodeNotices({
   const showsApprovalPrompt = recoveryIssue === 'approved_path_required'
   // A terminal that did not start for another reason says why too, never a silent blank.
   const showsLaunchFailure =
-    !isAgentNode && !showsApprovalPrompt && sessionId.trim().length === 0 && Boolean(lastError)
+    !isAgentNode && !showsApprovalPrompt && sessionId.trim().length === 0 && !!lastError
+
+  const outcome =
+    recoveryIssue === 'session_unconfirmed'
+      ? 'unconfirmed'
+      : isAgentRunning && recoveryIssue === null
+        ? 'not_reloaded'
+        : 'not_started'
+  // A reload that is refused for its location gives the reason as the agent's error. An error about
+  // anything else says nothing of the location, so this stays beside it.
+  const showsOutsideLocation =
+    (recoveryIssue === 'space_outside_worker_mount' ||
+      recoveryIssue === 'directory_outside_worker_mount') &&
+    !(isAgentNode && Object.values(OUTSIDE_MOUNT_MESSAGE_KEYS).some(key => t(key) === lastError))
+  const prepareAgain =
+    onRetryPreparation &&
+    (() =>
+      onRetryPreparation().then(
+        () => setActionError(''),
+        (error: unknown) => setActionError(toErrorMessage(error)),
+      ))
 
   return (
     <>
       {isAgentNode && lastError ? (
         <TerminalNodeAgentErrorNotice
           message={lastError}
-          onRetry={recoveryIssue === null ? onReloadSession : undefined}
+          outcome={outcome}
+          onRetry={
+            outcome === 'unconfirmed' || (outcome === 'not_started' && recoveryIssue === null)
+              ? (prepareAgain ?? onReloadSession)
+              : undefined
+          }
         />
       ) : null}
       {isAgentNode && recoveryIssue === 'codex_writer_locked' ? (
@@ -94,10 +124,16 @@ export function TerminalNodeNotices({
           ) : null}
         </div>
       ) : null}
-      {recoveryIssue === 'space_outside_worker_mount' ? (
+      {showsOutsideLocation ? (
         // The Worker may be fine: nothing to reconnect or retry, only a mount or a folder to change.
         <div className="terminal-node__recovery-issue" role="status">
-          <span>{t('messages.spaceOutsideWorkerMount')}</span>
+          <span>
+            {t(
+              recoveryIssue === 'space_outside_worker_mount'
+                ? 'messages.spaceOutsideWorkerMount'
+                : 'messages.directoryOutsideWorkerMount',
+            )}
+          </span>
         </div>
       ) : null}
       {showsApprovalPrompt ? (
@@ -129,7 +165,11 @@ export function TerminalNodeNotices({
       ) : null}
       {showsLaunchFailure ? (
         <div className="terminal-node__recovery-issue" role="status">
-          <span>{lastError}</span>
+          <span>
+            {outcome === 'unconfirmed'
+              ? t('terminalNode.terminalUnconfirmed', { reason: lastError })
+              : lastError}
+          </span>
           {onRetryPreparation ? (
             <RecoveryAction
               label={t('terminalNode.retryStart')}

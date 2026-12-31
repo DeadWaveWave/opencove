@@ -260,7 +260,6 @@ export async function faultHarness(config: FaultCase) {
     latest.clear()
     runtime = createManagedClaudeLaunchRuntime({
       getPersistenceStore: async () => store,
-      adoptionEnabled: () => config.initial === 'adoption',
       hasRuntime: id => models.some(value => value.alive.has(id)),
       killExactRuntime: async id => {
         const value = byRuntime(id)

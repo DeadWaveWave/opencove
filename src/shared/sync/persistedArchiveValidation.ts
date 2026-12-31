@@ -9,7 +9,7 @@ import {
   isFiniteNumber,
   isNodeFrameOrNull,
   isNodeLabelColorOverride,
-  isNullableAgentProvider,
+  isNullableRecordedAgentProvider,
   isNullableAgentRuntimeStatus,
   isNullableExecutionDirectoryMode,
   isNullableFiniteNumber,
@@ -89,7 +89,7 @@ const ARCHIVE_NODE_VALIDATORS = {
     isOptionalNullableString(value.lastError),
   agent: value =>
     (value.status === undefined || isNullableAgentRuntimeStatus(value.status)) &&
-    (value.provider === undefined || isNullableAgentProvider(value.provider)) &&
+    (value.provider === undefined || isNullableRecordedAgentProvider(value.provider)) &&
     (value.prompt === undefined || typeof value.prompt === 'string') &&
     isOptionalNullableString(value.model) &&
     isOptionalNullableString(value.effectiveModel) &&
@@ -125,7 +125,7 @@ const ARCHIVE_NODE_VALIDATORS = {
     isOptionalNullableString(value.mountId),
 } satisfies Record<ArchiveNodeKind, (value: Record<string, unknown>) => boolean>
 
-function isArchiveNodeKind(value: unknown): value is ArchiveNodeKind {
+export function isArchiveNodeKind(value: unknown): value is ArchiveNodeKind {
   return typeof value === 'string' && Object.hasOwn(ARCHIVE_NODE_VALIDATORS, value)
 }
 

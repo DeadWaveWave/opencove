@@ -1,5 +1,5 @@
 import {
-  getPendingPublication,
+  owedRetryDelayMs,
   persistenceScope,
   subscribePendingPublication,
   type PendingPublication,
@@ -8,7 +8,6 @@ import { requestCanonicalRefresh } from './canonicalRefresh'
 import type { PersistedAppState } from '../../types'
 import { DEFAULT_PERSIST_WRITE_DEBOUNCE_MS } from './constants'
 import type { PersistWriteResult } from './types'
-import { retryDelayMs } from './publicationRetry'
 import { writePersistedState } from './write'
 
 const SYNC_PERSIST_WRITE_DEBOUNCE_MS = 120
@@ -96,7 +95,7 @@ function armWriteTimer(debounceMs: number = resolveDefaultPersistWriteDebounceMs
   if (scheduledPersistedStateTimer !== null) {
     return
   }
-  const hold = retryDelayMs(getPendingPublication()?.retry)
+  const hold = owedRetryDelayMs()
   scheduledPersistedStateHeld = hold !== null
   scheduledPersistedStateTimer = window.setTimeout(() => {
     scheduledPersistedStateTimer = null
@@ -131,7 +130,7 @@ export function schedulePersistedStateWrite(
  * settled pending cancels the hold, and nothing stays armed while nothing is pending.
  */
 function followPendingPublication(next: PendingPublication | null): void {
-  const hold = retryDelayMs(next?.retry)
+  const hold = owedRetryDelayMs(next)
   if (hold === null) {
     if (!scheduledPersistedStateHeld) {
       return
@@ -192,10 +191,7 @@ export function flushScheduledPersistedStateWrite(options: { timer?: true } = {}
       if (!result.ok) {
         failedWriteCount += 1
         // Keep the producer: if the failure owes a retry, it is published again after the backoff.
-        if (
-          !scheduledPersistedStateProducer &&
-          retryDelayMs(getPendingPublication()?.retry) !== null
-        ) {
+        if (!scheduledPersistedStateProducer && owedRetryDelayMs() !== null) {
           scheduledPersistedStateProducer = producer
           scheduledPersistedStateScope = scope
           scheduledPersistedStateOnResult = onResult
@@ -218,7 +214,7 @@ export function flushScheduledPersistedStateWrite(options: { timer?: true } = {}
       persistFlushRequested = false
 
       if (scheduledPersistedStateProducer) {
-        if (!explicit && retryDelayMs(getPendingPublication()?.retry) !== null) {
+        if (!explicit && owedRetryDelayMs() !== null) {
           armWriteTimer()
           resolveFlushPromiseIfIdle()
         } else {

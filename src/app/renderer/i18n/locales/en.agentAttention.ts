@@ -25,4 +25,11 @@ export const enAgentAttention = {
     region: 'Agents that need you',
     project: 'Project',
   },
+  agentAccessNotice: {
+    label: 'What agents may change',
+    text: 'Agents on your canvas can change anything in OpenCove, in every project (Operator).',
+    keepOperator: 'Keep Operator',
+    useCollaborator: 'Use Collaborator',
+    openSettings: 'Open settings',
+  },
 } as const

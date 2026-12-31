@@ -13,7 +13,7 @@ their output and types into them. A terminal stays on the canvas after its comma
 | `terminal read --node <selector> [--lines <n>] [--scrollback]` | Rendered lines without ANSI codes: the visible screen (40 lines) or, with `--scrollback`, history and screen (200; at most 5000). Works after the command exited; when the Worker no longer holds the session it reads the window's saved output (`source: "saved"`). |
 | `terminal wait --node <selector> [--until exit\|output:<regex>\|quiet:<duration>] [--after <cursor>] [--timeout <duration>]` | Blocks until the session exits or a rendered line matches: the output so far or printed next (see "What an output wait counts"). Resumable. |
 | `terminal send --node <selector> (--text <text> [--enter] \| --text-file <path\|-> \| --keys <keys>) [--until output:<regex>\|quiet:<duration>] [--timeout <duration>]` | Types input (at most 32 KiB). Keys: `ctrl-c`, `ctrl-d`, `ctrl-z`, `ctrl-l`, `enter`, `tab`, `esc`, `backspace`, `up`, `down`, `left`, `right`. With `--until`, waits for a line printed after the input. |
-| `terminal stop --node <selector>` | Ends the session and keeps the window, its saved output and run record (`stopped: true`, `exitCode: null`). An exited or unobservable terminal returns `changed: false`. Several terminals: repeat `--node` or filter with `--all`, with `--dry-run`. A dry run is answered by the Worker, so it is refused where the stop would be. Your own terminal needs `--including-self`. To remove the window, use `node delete`; to run the command again, `terminal restart`. |
+| `terminal stop --node <selector>` | Ends the session and keeps the window, its saved output and run record (`stopped: true`, `exitCode: null`). An exited or unobservable terminal returns `changed: false`. A stop that another Worker did not confirm fails with `terminal.kill_failed` (`details.reason: "stop_not_confirmed"`) unless the terminal is seen to have ended. Several terminals: repeat `--node` or filter with `--all`, with `--dry-run`. A dry run is answered by the Worker, so it is refused where the stop would be. Your own terminal needs `--including-self`. To remove the window, use `node delete`; to run the command again, `terminal restart`. |
 | `terminal restart --node <selector> [--wait \| --until exit\|output:<regex>\|quiet:<duration>] [--timeout <duration>] [--dry-run] [-q]` | Runs a terminal's command again in a new terminal that takes its place (see "Restart"). |
 
 The command is one argument: quote it (`terminal run 'npm test' --space Main`), or put it after
@@ -49,7 +49,12 @@ the old terminal's last 20 lines. `cwd` is where the new terminal runs: the dire
 is in now (or of the project's first mount on the root canvas), so a terminal moved into a Space of
 another directory runs there; `replaced.cwd` is where the old one ran (null when not recorded), and
 when the two differ `warnings` holds `cwd_changed` and stderr says `Notice: <new id> runs in
-"<cwd>"; the old terminal ran in "<old cwd>".`. `shell` and `profile` appear when the old terminal recorded them:
+"<cwd>"; the old terminal ran in "<old cwd>".`. A folder can have the same path on two computers: when
+the new terminal runs on another Worker than the old one, `warnings` holds `worker_changed`, `worker`
+and `replaced.worker` name both (`{endpointId, displayName}`), and stderr says `Notice: <new id> runs
+on Worker "<name>"; the old terminal ran on "<old name>".`. Both come from `data.endpointId` in `node
+get` (`local`: the Worker that answers); an older Worker does not report it, and then nothing is said.
+`shell` and `profile` appear when the old terminal recorded them:
 the new terminal runs with them although the caller did not type them, so the dry run shows them
 too. `--wait` and `--until` wait on the new terminal exactly as `terminal run` does (same fields,
 same exit codes, 124 with a `terminal wait` `next`). `-q` prints the new node ID; otherwise stderr
@@ -60,7 +65,8 @@ would stop terminal "<title>" and run "<command>" again in a new terminal that t
 Nothing was changed.` (with ` in shell "<shell>"` after the command when a shell is recorded). Its
 `cwd` is where the new terminal would start, read from its Space (`space get`) or the project's
 mounts (`mount list`), or null when the Worker does not say; when it differs from `replaced.cwd`,
-`warnings` holds `cwd_changes` and the sentence ends `…, in "<cwd>" (it ran in "<old cwd>")`.
+`warnings` holds `cwd_changes` and the sentence ends `…, in "<cwd>" (it ran in "<old cwd>")`. For
+another Worker it is `worker_changes` and `…, on Worker "<name>" (it ran on "<old name>")`.
 
 A step that fails is told, never rolled back by guessing: a failed stop tries nothing else; a create
 the Worker refused says the old terminal is still there (stopped) and `next` is the `terminal run … --near`
@@ -77,20 +83,30 @@ exists: if it is gone (the reply was lost), the restart goes on; if it is still 
 terminal running. A move refused by the layout guard keeps the new terminal where it was placed,
 with `warnings: ["kept_near"]`.
 
-When the answer to the creation is lost (a timeout, a reset connection, an unreadable response: the
-error carries `details.outcome: "unknown"`), the Worker may have started the command. Each restart
-sends one `attemptId` with `replaces`, so it asks again with the same input, up to two more times
-after a short pause: the Worker answers with the terminal the first request started (`repeated:
-true`, nothing is started again) or creates it now if the first request never arrived, and the
-restart goes on as usual. When no answer comes at all, it exits with the transport error's code and
-exit code, says that the Worker did not answer whether it started the new terminal that takes the
-old one's place (and that the old terminal was stopped, when it was), keeps
-`details.outcome: "unknown"`, and `next` is the `terminal list` of the Space (or of the root
-canvas), never `terminal run`: read the terminals before running the command again. An interrupt
-(Ctrl-C, exit 130) after the creation was sent is the same unknown outcome, and the creation is
-not asked again. Once an answer was lost, no later message of that restart says that it started
-nothing. A lost answer to the delete of the old terminal is not called a failed delete: the
-restart reads the old terminal again and says that no answer came on whether it was deleted.
+When the answer to the creation is lost, the error carries `details.outcome: "unknown"` and the command
+may run. What the restart does depends on the link on which the answer was lost (`details.lostAnswer`,
+see [OUTPUT.md](OUTPUT.md)):
+
+- **Between the CLI and Home** (`cli_to_home`: a timeout, a reset connection, an unreadable response).
+  Each restart sends one `attemptId` with `replaces`, so it asks again with the same input, up to two
+  more times after a short pause: Home answers with the terminal the first request started (`repeated:
+  true`, nothing is started again) or creates it now if the first request never arrived, and the
+  restart goes on as usual. An interrupt (Ctrl-C, exit 130) after the creation was sent is the same
+  unknown outcome, and the creation is not asked again.
+- **Between Home and the Worker that runs the terminal** (`home_to_worker`). That Worker does not know
+  the `attemptId`, so nothing is asked again: the restart ends at once with `worker.unavailable`, exit 1,
+  and says that the other Worker was asked to start the new terminal and gave no answer. Home remembers
+  the attempt and starts nothing for it any more.
+
+When no answer comes at all, the restart exits with the error's code and exit code, says that it is not
+known whether the new terminal that takes the old one's place started (and that the old terminal was
+stopped, when it was), and `next` is the `terminal list` of the Space (or of the root canvas), never
+`terminal run`: read the terminals before running the command again. A terminal that started on the other
+Worker without an answer has no window here, so the list does not show it: the hint says to look on that
+machine. `terminal run` says the same of a start that the other Worker did not answer. Once an answer was
+lost, no later message of that restart says that it started nothing. A lost answer to the delete of the
+old terminal is not called a failed delete: the restart reads the old terminal again and says that no
+answer came on whether it was deleted.
 
 Single-terminal results share one shape:
 `{node: {id, title, projectId, spaceId}, sessionId, state, exitCode, startedAt, endedAt, command}`.

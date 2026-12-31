@@ -86,7 +86,7 @@ export function resolveAgentRunStateAuthority(
   const hookSignal = input.lastHookSignal
   if (!hookSignal) {
     // Installation is not an observation. Before the first signal there is no working lease
-    // to expire (legacy notify can stay silent for an entire turn).
+    // to expire (a notify bridge without hooks can stay silent for an entire turn).
     return selectSessionFile(input.lastSessionFileSignal, input.lastLaunchSignal ?? null, {
       degraded: false,
       hookHealth: 'pending',

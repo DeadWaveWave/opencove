@@ -30,11 +30,7 @@ prompt tickets, the invocation's highest qualified ordinal, and unresolved rebin
 checkpoint and a user-to-assistant UUID parent chain. The ledger remains the only restart authority.
 No new persisted schema, provider-observation write path, or public query authority is introduced.
 
-To pause adoption, managed restarts, and saving new resume targets, restart the actual Worker with
-`OPENCOVE_MANAGED_CLAUDE_BINDINGS=0`. Remove the override and restart the Worker to resume updates.
-Existing saved targets remain protected; freeze is not a database downgrade procedure.
-An enabled retiring Worker may finish previously admitted saves during graceful shutdown.
-A frozen replacement admits no new clear qualifications. A same-ID clear resets
+A retiring Worker may finish previously admitted saves during graceful shutdown. A same-ID clear resets
 occurrence evidence; equality with the durable target alone makes its eventual binding a no-op.
 Unqualified newer occurrences do not cancel admitted earlier reads. Qualified higher ordinals win,
 including after their commit. Retired-ID reuse and ambiguous provenance cannot mint B4b authority.

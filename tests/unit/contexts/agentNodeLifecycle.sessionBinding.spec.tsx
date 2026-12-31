@@ -96,9 +96,7 @@ describe('agent relaunch session binding', () => {
                         retired: false,
                         executionDirectory: '/repo',
                       }
-                    : request.id === 'system.capabilities'
-                      ? { features: { managedClaudeResumeBindingDeliveryV1: true } }
-                      : { mounts: [] },
+                    : { mounts: [] },
                 ),
               },
             }

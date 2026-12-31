@@ -28,8 +28,9 @@ export interface SchemaOperation<
   normalize: (wire: z.output<Wire>) => Input
   errors: readonly AppErrorCode[]
   /**
-   * The code of a request that `input` refuses; `common.invalid_input` unless given. Callers branch
-   * on it. A function, for an operation whose code depends on what is wrong with the request.
+   * The code of a request that `input`, or `normalize` with a plain error, refuses;
+   * `common.invalid_input` unless given. Callers branch on it. A function, for an operation whose
+   * code depends on what is wrong with the request.
    */
   invalidInputCode?: AppErrorCode | ((payload: unknown) => AppErrorCode)
 }

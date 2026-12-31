@@ -126,8 +126,6 @@ describe('workspace persistence (read/normalize)', () => {
         'claude-code': ['claude-opus-4-6'],
         codex: ['gpt-5.2-codex'],
       },
-      taskTitleProvider: 'codex',
-      taskTitleModel: 'gpt-5.2-codex',
       taskTagOptions: ['feature', 'bug'],
       focusNodeOnClick: false,
       focusNodeTargetZoom: 1.25,
@@ -161,8 +159,6 @@ describe('workspace persistence (read/normalize)', () => {
       'claude-opus-4-6',
     ])
     expect(restored?.settings.customModelOptionsByProvider.codex).toEqual(['gpt-5.2-codex'])
-    expect(restored?.settings.taskTitleProvider).toBe('codex')
-    expect(restored?.settings.taskTitleModel).toBe('gpt-5.2-codex')
     expect(restored?.settings.taskTagOptions).toEqual(['feature', 'bug'])
     expect(restored?.settings.focusNodeOnClick).toBe(false)
     expect(restored?.settings.focusNodeTargetZoom).toBe(1.25)
@@ -234,8 +230,6 @@ describe('workspace persistence (read/normalize)', () => {
     expect(restored?.settings.customModelByProvider['claude-code']).toBe('')
     expect(restored?.settings.customModelOptionsByProvider['claude-code']).toEqual([])
     expect(restored?.settings.customModelOptionsByProvider.codex).toEqual([])
-    expect(restored?.settings.taskTitleProvider).toBe('default')
-    expect(restored?.settings.taskTitleModel).toBe('')
     expect(restored?.settings.taskTagOptions).toEqual([
       'feature',
       'bug',

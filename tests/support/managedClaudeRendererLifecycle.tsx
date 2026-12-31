@@ -75,9 +75,6 @@ export function rendererLifecycleFixture(mounted: boolean, persisted = true) {
     async (_request: Parameters<typeof window.opencoveApi.agent.launch>[0]) => response,
   )
   const invoke = vi.fn(async request => {
-    if (request.id === 'system.capabilities') {
-      return { features: { managedClaudeResumeBindingDeliveryV1: true } }
-    }
     if (request.id === 'node.get') {
       if (!persisted) {
         throw createAppError('node.not_found')

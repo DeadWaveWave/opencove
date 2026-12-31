@@ -262,8 +262,11 @@ Current geometry transaction:
   per-session FIFO. Attach acknowledgement is emitted only after its queued role/epoch transition;
   controller departure may promote only a still-live client that previously expressed controller
   intent, never an explicit read-only viewer.
-- A modern resize request carries `operationId`, `baseGeometryRevision` and `authorityEpoch`.
-- `operationId` correlates exactly one requester response; `baseGeometryRevision` is optimistic
+- A resize request carries `operationId`, `baseGeometryRevision` and `authorityEpoch`. The Web shell
+  sends none of them and does not read the result; the Worker then makes the operation id itself.
+- `operationId` correlates exactly one requester response, and only the `resize_result` with that id
+  settles the request: a `geometry` broadcast may come from another viewer and is never the answer,
+  and an `error` that names the session belongs to another message. `baseGeometryRevision` is optimistic
   concurrency control; `authorityEpoch` fences a client that lost control while awaiting async work.
 - Resize reason is `frame_commit` or `appearance_commit`.
 - The Worker validates authority and base revision, awaits the local/remote PTY runtime ACK, and only
@@ -291,6 +294,12 @@ Current geometry transaction:
 - Stable geometry measurement is derived from the terminal container and xterm cell metrics. Current
   text, progress frames, `.xterm-rows` bounds, glyph overhang and scroll width are renderer output,
   not geometry observations.
+- A measurement depends on the frame and the font alone, never on the size the terminal has: measuring
+  an unchanged frame again must give the same rows and columns. FitAddon divides by the CSS cell, which
+  the DOM renderer derives from a canvas rounded for the current size; `terminalFitProposal.ts` gives it
+  the exact layout cell instead (with 780 px and the default 13 px font: 100 columns, not 99 and then 100).
+  The size that the renderer has laid out decides, not that of the terminal: xterm lays a hidden
+  terminal out later.
 - On initial attach and live reattach, the client records the snapshot `geometryRevision` as its accepted baseline.
   Ordinary terminal controllers measure the mounted frame even when launch or persisted rows/columns
   exist: those dimensions seed hydration and cannot prove that the current font and frame fit.
@@ -313,12 +322,11 @@ Current geometry transaction:
   row, then it waits for the next committed state), and flushes retained and failed entries before the
   store closes at shutdown. A renderer writes the field only as the launch input of a session it starts
   (create, launch, relaunch, resume, the prepare/publish projection, hydration's prepared value), never
-  from an observation. Renderers neither change
-  the document nor save on a `geometry` event while the Worker advertises
-  `features.terminalGeometryObservationV1`; against an older Worker the compat writer
-  (`legacyTerminalGeometryWriter.ts`) keeps the old write.
-- Legacy `revision` input remains compatibility-only. New clients order work through operation id,
-  base revision and authority epoch.
+  from an observation: a renderer neither changes the document nor saves on a `geometry` event. The
+  Worker still advertises `features.terminalGeometryObservationV1`, because a window of 0.6.0 or 0.7.0
+  writes the field itself without it.
+- `hello_ack` still carries `geometryCommitAck: 1`, because without it a client of 0.6.0 or 0.7.0 takes a
+  `geometry` broadcast with the revision it expects for its answer. Current clients do not read it.
 - Any transaction that actually changes Worker presentation marks terminal recovery dirty, including
   a correction result whose public status is not `accepted`. Shutdown freezes ingress, drains the
   complete per-session FIFO (including queued attach/detach/control/write/resize work), then takes the
@@ -336,6 +344,7 @@ Constraints:
   issue, action error, geometry notice), must not change the terminal body's measured height or emit
   a PTY resize. Find and the notices share one absolute overlay stack inside
   `.terminal-node__body`; the notices are capped at 40% of the body and scroll inside the cap.
+  The buttons of a notice stay in sight while its text scrolls.
 - PTY output, DOM text overhang and glyph proximity to the scrollbar must not resize local xterm or
   the PTY. Visual overflow is owned by stable CSS/renderer policy and cannot make geometry depend on
   which characters are currently visible.
@@ -361,7 +370,11 @@ closes all admission, and an out-of-order older completion cannot reopen it.
 For a cold Agent/Terminal replacement, the node-owned `endpointId + mountId` is the route authority.
 Recovery resolves that binding before the owning Space and uses Space `targetMountId` only for legacy
 nodes without a binding. If the persisted remote endpoint or mount is unavailable, recovery returns
-`fallback_terminal` with `remote_worker_unavailable`, retains the binding, and creates no Home PTY.
+`fallback_terminal` with `remote_worker_unavailable`, retains the binding, and creates no Home PTY. The
+same holds for a Worker that is too old, whose window shows the refusal instead. A start that got no
+answer from that Worker returns `session_unconfirmed`: every window shows that state, and none starts a
+second session for the node by itself until Home restarts, because Home keeps this in memory. A window
+drops its recovery issue when another client gives the node a session, and shows that session.
 
 ## Renderer Cache And Placeholder
 
@@ -370,7 +383,7 @@ Allowed:
 - Skeleton/recovering UI before worker state is available.
 - Selection, local scroll, zoom and viewport preference.
 - Same-renderer handoff cache as UX optimization.
-- Cached serialized screen for plain terminal placeholder while worker truth is pending. The rolling buffer is a local cache only: it is never uploaded for a node bound to a session the connected Worker holds. A node with no live session, or an older Worker without `terminalScrollbackCheckpointV1`, still uploads (compat `terminal-scrollback-renderer-writer`).
+- Cached serialized screen for plain terminal placeholder while worker truth is pending. The rolling buffer is a local cache only: it is never uploaded for a node bound to a session the connected Worker holds. A node with no live session still uploads, and so does a window whose Worker does not advertise `terminalScrollbackCheckpointV1` because its terminal recovery is off or failed to start.
 
 Forbidden:
 

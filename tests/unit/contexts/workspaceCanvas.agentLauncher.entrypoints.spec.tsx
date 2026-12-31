@@ -144,9 +144,8 @@ describe('shared Agent launcher entrypoints', () => {
     expect(resolveWorkspaceAgentLaunchBinding).toHaveBeenCalledWith(
       expect.objectContaining({
         workspaceId: 'project-a',
-        currentMountId: 'mount-a',
-        executionDirectory: '/repo/worktree',
         targetSpace: SPACE,
+        previousRun: null,
       }),
     )
     const bindingOptions = vi.mocked(resolveWorkspaceAgentLaunchBinding).mock.calls[0][0]
@@ -247,6 +246,26 @@ describe('shared Agent launcher entrypoints', () => {
     await act(() => result.current.launchAgentAtFlowPosition({ x: 400, y: 300 }))
     expect(resolveWorkspaceAgentLaunchBinding).toHaveBeenCalledWith(
       expect.objectContaining({ targetSpace: SPACE }),
+    )
+  })
+
+  it('starts a session beside a window in its folder and on its computer', async () => {
+    const params = fixture()
+    const { result } = renderHookWithCanvasStore(() => useWorkspaceCanvasAgentLauncher(params))
+    const workerBinding = { endpointId: 'worker-1', mountId: 'worker' }
+    await act(() =>
+      result.current.launchAgentAtFlowPosition({ x: 400, y: 300 }, 'codex', {
+        model: null,
+        executionDirectory: '/srv/project/api',
+        workerBinding,
+        spaceId: null,
+      }),
+    )
+    expect(resolveWorkspaceAgentLaunchBinding).toHaveBeenCalledWith(
+      expect.objectContaining({
+        targetSpace: null,
+        previousRun: { directory: '/srv/project/api', workerBinding },
+      }),
     )
   })
 

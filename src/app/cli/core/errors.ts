@@ -210,7 +210,8 @@ export function validationError(
         : typeof item.message === 'string' && item.message !== 'The request was invalid.'
           ? item.message
           : 'invalid value'
-    return `${path || 'input'}: ${message}`
+    // An issue of the whole input that is no wrong type (`custom`) is a sentence on its own.
+    return path || item.code !== 'custom' ? `${path || 'input'}: ${message}` : message
   })
   return new CliError(
     code,

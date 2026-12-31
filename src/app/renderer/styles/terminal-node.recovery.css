@@ -13,6 +13,14 @@
   font-size: calc(11px * var(--cove-ui-font-scale));
 }
 
+/* A long reason in a small window scrolls under the stack's cap: what to do about it stays in sight. */
+.terminal-node__recovery-issue-actions,
+.terminal-node__recovery-issue-action {
+  position: sticky;
+  top: 6px;
+  bottom: 6px;
+}
+
 .terminal-node__recovery-issue-actions {
   display: flex;
   flex: none;

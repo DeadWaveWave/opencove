@@ -220,8 +220,9 @@ export const taskNoteCommands = [
   kindUpdateCommand('task', {
     path: ['task', 'done'],
     fixed: { status: 'done' },
-    summary: 'Mark a task done, as its status steps in the app do',
-    description: 'task update --status done: sets the status only; a linked agent keeps running.',
+    summary: 'Mark a task done and release its agent',
+    description:
+      'task update --status done; the agent keeps running. Only the holder, an agent that started it, or a person ends a task in doing.',
     examples: ['opencove task done "Fix login"', 'opencove task done node-123 --dry-run'],
   }),
   kindUpdateCommand('note', {

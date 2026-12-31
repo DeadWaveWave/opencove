@@ -1,18 +1,11 @@
 import React from 'react'
+import { toErrorMessage } from '../utils/format'
 import type { AppUpdateState, ReleaseNotesCurrentResult } from '@shared/contracts/dto'
 import type { UiLanguage } from '@contexts/settings/domain/agentSettings'
 import type { AgentSettings } from '@contexts/settings/domain/agentSettings'
 
 function getReleaseNotesApi() {
   return window.opencoveApi?.releaseNotes
-}
-
-function getErrorMessage(error: unknown): string {
-  if (error instanceof Error && error.message.trim().length > 0) {
-    return error.message
-  }
-
-  return 'Unknown error'
 }
 
 export function useWhatsNew({
@@ -108,7 +101,7 @@ export function useWhatsNew({
           return
         }
 
-        setError(getErrorMessage(fetchError))
+        setError(toErrorMessage(fetchError))
       })
       .finally(() => {
         if (active) {

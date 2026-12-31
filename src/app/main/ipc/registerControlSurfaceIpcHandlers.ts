@@ -60,6 +60,13 @@ function normalizeInvokeRequestPayload(payload: unknown): ControlSurfaceInvokeRe
   }
 }
 
+/** Without a clear answer a command may have made its change; a read changed nothing and says so. */
+function unclearAnswerError(kind: ControlSurfaceInvokeRequest['kind']): OpenCoveAppError {
+  return kind === 'query'
+    ? createAppError('worker.unavailable', { debugMessage: 'Home worker gave no clear answer.' })
+    : createAppError('common.unexpected', { details: { reason: 'transportFailure' } })
+}
+
 export function registerControlSurfaceIpcHandlers(
   options: RegisterControlSurfaceIpcHandlersOptions = {},
 ): IpcRegistrationDisposable {
@@ -157,7 +164,7 @@ export function registerControlSurfaceIpcHandlers(
           typeof result.ok !== 'boolean' ||
           (result.ok === false && !isAppErrorDescriptor(result.error))
         ) {
-          throw createAppError('common.unexpected', { details: { reason: 'transportFailure' } })
+          throw unclearAnswerError(request.kind)
         }
 
         if (result.ok === false) {
@@ -217,12 +224,11 @@ export function registerControlSurfaceIpcHandlers(
         if (error instanceof OpenCoveAppError) {
           throw error
         }
-        // A read changed nothing, so its caller can be told what happened and ask again.
         if (error instanceof ControlSurfaceTimeoutError && request.kind === 'query') {
           throw createAppError('worker.request_timeout', { details: { reason: 'read_timeout' } })
         }
 
-        throw createAppError('common.unexpected', { details: { reason: 'transportFailure' } })
+        throw unclearAnswerError(request.kind)
       }
     },
     { defaultErrorCode: 'common.unexpected' },

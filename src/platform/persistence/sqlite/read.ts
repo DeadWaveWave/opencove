@@ -14,6 +14,7 @@ import {
   normalizeTerminalGeometry,
 } from '../../../shared/sync/durableFields'
 import { MAX_PULL_REQUEST_BASE_BRANCHES } from '../../../shared/sync/durableWorkspace'
+import { retireRemovedAgent } from '../../../shared/sync/retiredAgentProviders'
 import {
   managedClaudeResumeBindings,
   agentNodePlaceholderScrollback,
@@ -26,7 +27,6 @@ import {
   workspaces,
 } from './schema'
 import { safeJsonParse } from './utils'
-import { retireRemovedAgentProvider } from './retiredAgentProviders'
 
 export function readAppStateFromDb(db: BetterSQLite3Database): NormalizedPersistedAppState | null {
   const metaRows = db.select().from(appMeta).all()
@@ -94,7 +94,7 @@ export function readAppStateFromDb(db: BetterSQLite3Database): NormalizedPersist
     activeWorkspaceId: activeWorkspaceIdRaw.length > 0 ? activeWorkspaceIdRaw : null,
     workspaces: workspaceRows.map(workspace => {
       const workspaceNodes = (nodesByWorkspaceId.get(workspace.id) ?? []).map(node =>
-        retireRemovedAgentProvider({
+        retireRemovedAgent({
           id: node.id,
           ...(ownership.has(node.id)
             ? { managedClaudeResumeBindingOwnership: ownership.get(node.id) }

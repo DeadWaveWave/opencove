@@ -4,6 +4,7 @@ import type {
   TerminalAgentReexecResult,
   TerminalGeometryAuthority,
 } from '../../../../shared/contracts/dto'
+import { createAppError } from '../../../../shared/errors/appError'
 import { TerminalAgentReexecResultCoordinator } from '../../../../shared/runtime/terminalAgentReexecResultCoordinator'
 import { TERMINAL_AGENT_REEXEC_RESULT_TIMEOUT_MS } from '../../../../shared/runtime/terminalAgentReexec'
 
@@ -38,26 +39,20 @@ export class RemotePtyRuntimeAgentReexecCoordinator {
       throw new Error('Remote terminal Agent re-exec requires current controller authority.')
     }
     const operationId = input.operationId?.trim() || randomUUID()
-    const pending = this.acknowledgements.waitFor({
+    return await this.acknowledgements.request({
       sessionId: input.sessionId,
       operationId,
       timeoutMs: Math.max(timeoutMs, TERMINAL_AGENT_REEXEC_RESULT_TIMEOUT_MS),
+      send: () =>
+        send({
+          type: 'agent_reexec',
+          ...input,
+          operationId,
+          authorityEpoch: attached.authorityEpoch,
+        }),
+      unanswered: () =>
+        createAppError('common.unexpected', { details: { reason: 'transportFailure' } }),
     })
-    try {
-      await send({
-        type: 'agent_reexec',
-        ...input,
-        operationId,
-        authorityEpoch: attached.authorityEpoch,
-      })
-    } catch (error) {
-      this.acknowledgements.reject(
-        input.sessionId,
-        operationId,
-        error instanceof Error ? error : new Error(String(error)),
-      )
-    }
-    return await pending
   }
 
   public rejectSession(sessionId: string, error: Error): void {

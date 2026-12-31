@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { toErrorMessage } from '@app/renderer/shell/utils/format'
 import type { PerformanceDiagnosticsSnapshotResult } from '@shared/contracts/dto'
 import { rendererDiagnosticsEngine } from './rendererDiagnosticsEngine'
 import { useRendererDiagnostics } from './useRendererDiagnostics'
@@ -82,7 +83,7 @@ export function usePerformanceDiagnosticsSnapshot({
       if (!mountedRef.current || requestId !== requestIdRef.current) {
         return
       }
-      setError(nextError instanceof Error ? nextError.message : String(nextError))
+      setError(toErrorMessage(nextError))
     } finally {
       if (mountedRef.current && requestId === requestIdRef.current) {
         setIsLoading(false)

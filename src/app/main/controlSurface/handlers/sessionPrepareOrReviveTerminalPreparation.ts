@@ -8,6 +8,7 @@ import type { ControlSurfacePtyRuntime } from './sessionPtyRuntime'
 import { normalizeOptionalString } from './sessionLaunchPayloadSupport'
 import {
   formatRecoverableError,
+  remoteNodeNotStarted,
   resolveNodeProfileId,
   resolveNodeRuntimeKind,
   resolvePreparedScrollback,
@@ -60,7 +61,7 @@ export async function prepareTerminalNode(options: {
       endedAt: null,
       exitCode: null,
       lastError: null,
-      recoveryIssue: 'space_outside_worker_mount',
+      recoveryIssue: launchContext.reason,
       scrollback,
       terminalGeometry: options.node.terminalGeometry,
       workerBinding: options.node.workerBinding,
@@ -145,15 +146,14 @@ export async function prepareTerminalNode(options: {
       startedAt: null,
       endedAt: null,
       exitCode: null,
-      lastError:
-        remoteUnavailable || approvedPathRequired
-          ? null
-          : formatRecoverableError('Terminal launch failed', error),
-      recoveryIssue: remoteUnavailable
-        ? 'remote_worker_unavailable'
-        : approvedPathRequired
-          ? 'approved_path_required'
-          : null,
+      ...(remoteUnavailable
+        ? remoteNodeNotStarted(error)
+        : {
+            lastError: approvedPathRequired
+              ? null
+              : formatRecoverableError('Terminal launch failed', error),
+            recoveryIssue: approvedPathRequired ? 'approved_path_required' : null,
+          }),
       scrollback,
       terminalGeometry: options.node.terminalGeometry,
       workerBinding: launchContext.workerBinding,

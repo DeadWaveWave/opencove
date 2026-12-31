@@ -22,7 +22,7 @@ describe.each([sessionLaunchAgentOperation, sessionLaunchAgentInMountOperation])
     function invoke(intent: unknown, mirrors = {}) {
       const surface = createControlSurface()
       registerOperation(surface, operation as typeof sessionLaunchAgentOperation, {
-        defaultErrorCode: 'common.invalid_input',
+        defaultErrorCode: 'agent.launch_failed',
         handle: async (_ctx, payload) => payload,
       })
       return surface.invoke(context, {

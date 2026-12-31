@@ -115,6 +115,22 @@ describe('node store successful closure', () => {
     expect(kill).toHaveBeenCalledTimes(1)
   })
 
+  // Its restore got no answer, so no result comes that would end the session after the close.
+  it('ends the session from before of a window that is closed while it waits for its restore', async () => {
+    const kill = vi.fn(async () => undefined)
+    Object.defineProperty(window, 'opencoveApi', { configurable: true, value: { pty: { kill } } })
+    const view = renderStore([
+      pixelNode({
+        sessionId: '',
+        runtimeSessionBinding: { phase: 'preparing', sessionId: 'before' },
+      }),
+    ])
+
+    await act(() => view.result.current.closeNode('terminal-1'))
+    expect(documentNodes()).toEqual([])
+    expect(kill).toHaveBeenCalledWith({ sessionId: 'before' })
+  })
+
   it.each(['image', 'website'] as const)(
     'notifies %s removal only after its existing cleanup completes',
     async kind => {

@@ -472,7 +472,6 @@ describe('createMultiEndpointPtyRuntime', () => {
         operationId: 'home-operation-revision-2',
         baseGeometryRevision: 2,
         authorityEpoch: 4,
-        revision: 3,
       }),
     ).resolves.toMatchObject({
       sessionId: homeSessionId,
@@ -490,7 +489,6 @@ describe('createMultiEndpointPtyRuntime', () => {
     })
     expect(downstreamInput).not.toHaveProperty('baseGeometryRevision')
     expect(downstreamInput).not.toHaveProperty('authorityEpoch')
-    expect(downstreamInput).not.toHaveProperty('revision')
 
     runtime.dispose()
   })

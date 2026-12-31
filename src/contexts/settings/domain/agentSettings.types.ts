@@ -10,7 +10,7 @@ import type {
   AgentCustomModelOptionsByProvider,
 } from './agentSettings.customModels'
 import type { AgentExecutablePathOverrideByProvider } from './agentSettings.executables'
-import type { AgentProvider, TaskTitleAgentProvider } from './agentSettings.providers'
+import type { AgentProvider } from './agentSettings.providers'
 import type { BrowserSearchEngineId } from './browserSettings'
 import type { SidebarViewSettings } from './sidebarViewSettings'
 import type {
@@ -35,7 +35,6 @@ import type { TerminalDisplayReference } from './terminalDisplayCalibration'
 import type { UiLanguage, UiTheme } from './uiSettings'
 import type { PluginContributionPreferences } from './pluginSettings'
 
-export type TaskTitleProvider = 'default' | TaskTitleAgentProvider
 export type TerminalProfileId = string | null
 
 export interface PixelEffectSettings {
@@ -107,8 +106,6 @@ export interface AgentSettings
   customModelEnabledByProvider: AgentCustomModelEnabledByProvider<AgentProvider>
   customModelByProvider: AgentCustomModelByProvider<AgentProvider>
   customModelOptionsByProvider: AgentCustomModelOptionsByProvider<AgentProvider>
-  taskTitleProvider: TaskTitleProvider
-  taskTitleModel: string
   taskTagOptions: string[]
   taskPromptTemplates: TaskPromptTemplate[]
   taskPromptTemplatesByWorkspaceId: TaskPromptTemplatesByWorkspaceId

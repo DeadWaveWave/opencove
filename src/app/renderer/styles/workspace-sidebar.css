@@ -118,6 +118,7 @@
   background: var(--cove-warning-surface);
   font-size: calc(11px * var(--cove-ui-font-scale));
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .workspace-sidebar__persist-alert--error {

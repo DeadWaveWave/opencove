@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { Page } from '@playwright/test'
 import { TerminalNodeHeader } from '@contexts/workspace/presentation/renderer/components/terminalNode/TerminalNodeHeader'
 import { toShellWorkspaceState } from '@app/renderer/shell/hooks/useHydrateAppState.helpers'
-import { updateWorkspacesWithAgentExit } from '@app/renderer/shell/hooks/legacyAgentExitWriter'
+import { withRecordedAgentExit } from '../../support/recordedAgentExit'
 import { toShellWorkspaceStateForSync } from '@app/renderer/shell/hooks/workerSync/mergeWorkspaceStateForSync'
 import type { TerminalNodeData } from '@contexts/workspace/presentation/renderer/types'
 import { fixture } from '../../support/convergence/fixture'
@@ -126,12 +126,11 @@ it.each(['browser', 'electron'] as const)(
     await expectConversation(page, 'agent', 'A')
     expect(screen.queryByTestId('terminal-node-session-menu')).toBeNull()
     const original = workspace.nodes[0].data
-    workspace = updateWorkspacesWithAgentExit({
-      workspaces: [workspace],
+    workspace = withRecordedAgentExit(workspace, {
       sessionId: 'runtime',
       exitCode: 0,
-      now: '2026-11-12T00:00:00Z',
-    }).nextWorkspaces[0]
+      endedAt: '2026-11-12T00:00:00Z',
+    })
     expect(workspace.nodes[0].data.agent).toBe(original.agent)
     expect(workspace.nodes[0].data.managedClaudeResumeBindingOwnership).toBe(
       original.managedClaudeResumeBindingOwnership,

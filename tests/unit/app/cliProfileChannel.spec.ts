@@ -85,7 +85,7 @@ describe('createCliIoForRuntime', () => {
     it('connects through the injected variables without reading a runtime or a profile', async () => {
       const f = quietIo()
       const fetchMock = vi.fn(
-        async () => new Response(JSON.stringify({ ok: true, value: { pong: true } })),
+        async () => new Response(JSON.stringify({ ok: true, value: { appVersion: '0.7.0' } })),
       )
       f.io.fetch = fetchMock as unknown as typeof fetch
       f.io.env = { OPENCOVE_CONTROL_URL: 'http://127.0.0.1:1', OPENCOVE_CONTROL_TOKEN: 't' }

@@ -118,13 +118,6 @@ describe('WorkspaceCanvas task agent session record', () => {
         workspace: {
           ensureDirectory: vi.fn(async () => undefined),
         },
-        task: {
-          suggestTitle: vi.fn(async () => ({
-            title: 't',
-            provider: 'codex',
-            effectiveModel: null,
-          })),
-        },
       },
     })
 

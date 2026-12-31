@@ -25,4 +25,11 @@ export const zhCNAgentAttention = {
     region: '需要你的 Agent',
     project: '项目',
   },
+  agentAccessNotice: {
+    label: 'Agent 可以更改什么',
+    text: '画布上的 Agent 可以更改 OpenCove 中的任何内容，所有项目都包括在内（操作员）。',
+    keepOperator: '保持操作员',
+    useCollaborator: '改用协作者',
+    openSettings: '打开设置',
+  },
 } as const

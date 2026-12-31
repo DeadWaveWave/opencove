@@ -94,8 +94,11 @@ profile) and deletes the old one. The result is `terminal run`'s plus `replaced`
 `outputTail` keeps the old last lines); `-q` prints the new ID; `--wait`/`--until` wait as
 `terminal run` does. A shell without a command is refused: there is nothing to run again. The
 terminal you run in is refused (exit 2, `restart_self`): restart it from another terminal. `node delete` removes the window and ends its process.
-A restart that fails with `details.outcome: "unknown"` may have started the new terminal: run its
-`next` (`terminal list`) and look for one with the same title and command before running anything.
+A `terminal restart` or `terminal run` that fails with `details.outcome: "unknown"` may have started its
+command: run its `next` (`terminal list`) and look for one with the same title and command before
+running anything. With `details.lostAnswer: "home_to_worker"` the terminal is on another machine and may
+run there without a window here: tell the user instead of running it again. A stop that fails with
+`stop_not_confirmed` may have left the terminal running: read it before stopping it again.
 
 ## Terminals and agents
 

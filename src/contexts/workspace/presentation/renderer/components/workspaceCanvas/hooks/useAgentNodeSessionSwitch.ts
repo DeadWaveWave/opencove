@@ -7,7 +7,11 @@ import {
 } from '../../../utils/agentSessionHistory'
 import { isResumeSessionBindingVerified } from '../../../utils/agentResumeBinding'
 import { useCanvasDocumentCommands, useReadCanvasDocument } from '../../../store/canvasStoreContext'
-import { findAgentNode, type RelaunchAgentNodeOptions } from './useAgentNodeLifecycle.support'
+import {
+  findAgentNode,
+  type RelaunchAgentNodeOptions,
+  type UnansweredRelaunch,
+} from './useAgentNodeLifecycle.support'
 import { useCanvasNodeWriter } from './useCanvasNodeWriter'
 
 export function useAgentNodeSessionSwitch({
@@ -15,10 +19,10 @@ export function useAgentNodeSessionSwitch({
 }: {
   relaunchAgentNode: (
     options: RelaunchAgentNodeOptions,
-  ) => Promise<void | ManagedClaudeLifecycleReceipt>
+  ) => Promise<void | ManagedClaudeLifecycleReceipt | UnansweredRelaunch>
 }): (nodeId: string, summary: AgentSessionSummary) => Promise<boolean> {
   // Resolves false when the window is still there but does not run `summary`'s session: a relaunch
-  // that failed reports its failure on the window.
+  // that failed reports its failure on the window. Rejects when it is not known which session runs.
   const readDocument = useReadCanvasDocument()
   const { updateNodes } = useCanvasNodeWriter()
   const { requestPersistFlush } = useCanvasDocumentCommands()
@@ -50,7 +54,7 @@ export function useAgentNodeSessionSwitch({
         ? createTaskAgentSessionRecord(node, switchedAt)
         : null
 
-      const receipt = await relaunchAgentNode({
+      const relaunched = await relaunchAgentNode({
         nodeId,
         mode: 'resume',
         executionDirectory: summary.cwd,
@@ -59,9 +63,14 @@ export function useAgentNodeSessionSwitch({
         startedAtOverride: summary.startedAt ?? undefined,
       })
 
+      if (relaunched && 'unanswered' in relaunched) {
+        requestPersistFlush()
+        throw relaunched.unanswered
+      }
+
       const switchedNode = findAgentNode(nodeId, readDocument().nodes)
-      const switchCommitted = receipt
-        ? receipt.binding.tuple.resumeSessionId === summary.sessionId
+      const switchCommitted = relaunched
+        ? relaunched.binding.tuple.resumeSessionId === summary.sessionId
         : switchedNode !== null &&
           isResumeSessionBindingVerified(switchedNode.data.agent) &&
           switchedNode.data.agent.resumeSessionId === summary.sessionId &&

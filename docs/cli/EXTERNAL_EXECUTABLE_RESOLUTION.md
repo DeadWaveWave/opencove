@@ -2,7 +2,7 @@
 
 OpenCove 需要启动外部 CLI，例如 `codex`、`claude`、`opencode` 和 `gh`。GUI app 从 Finder、Dock 或系统入口启动时，进程环境经常不同于用户交互 shell，因此外部可执行文件和交互式终端启动必须有明确 owner，不能在各调用点散落 `which` / `where.exe`。
 
-本问题不是“如何多补几个 PATH 目录”，而是“谁拥有 command runtime environment”。如果 `availability`、`model list`、`launch`、`session locator`、`task/worktree AI helper` 分别各自读取不同的 PATH 或 shell 状态，就会出现：
+本问题不是“如何多补几个 PATH 目录”，而是“谁拥有 command runtime environment”。如果 `availability`、`model list`、`launch`、`session locator` 分别各自读取不同的 PATH 或 shell 状态，就会出现：
 
 - 找得到 `codex`，但真正执行时 shebang 里的 `node` 找不到；
 - provider availability 显示可用，但 model list 失败；
@@ -104,7 +104,7 @@ Agent provider availability 将这些状态映射为：
 
 OpenCove 区分两类 owner：
 
-1. `CommandEnvironmentService` 是宿主侧 executable discovery、model list、session locator、task/worktree helper 的 env owner。它决定：
+1. `CommandEnvironmentService` 是宿主侧 executable discovery、model list、session locator 的 env owner。它决定：
 
 - 哪份 env 才是本次 app session 的 authoritative runtime env；
 - executable discovery 应该看哪份 PATH；
@@ -123,8 +123,6 @@ OpenCove 区分两类 owner：
 - provider availability
 - provider model list
 - session locator / session list
-- task title generation
-- worktree name suggestion
 
 以下交互式路径必须共享 `TerminalProfileResolver`：
 
@@ -185,7 +183,7 @@ Agent settings 支持 provider 级 executable override：
 
 ## Invariants
 
-1. Availability、model list、session locator、task/worktree helper 必须共享 host command env owner。
+1. Availability、model list、session locator 必须共享 host command env owner。
 2. Agent launch / resume 必须共享 terminal profile owner，不能先用 host resolver 硬拦截。
 3. 用户 override 优先于默认 provider command。
 4. Resolver 失败必须返回 diagnostics，不能只给模糊错误。
@@ -197,9 +195,9 @@ Agent settings 支持 provider 级 executable override：
 
 - Agent providers 已接入统一 resolver。
 - Agent launch 已接入 terminal-profile launch resolver。
-- task title / worktree name suggestion 也应复用同一 command env owner。
 - `gh` 和 workspace path openers 仍有各自探测代码；触达这些路径时应保持诊断清晰，并优先复用统一 resolver。
 - Resolver 不负责安装外部 CLI，也不管理 `nvm`、`asdf`、`mise` 等版本管理器生命周期。
+- Resolver 不检查外部 CLI 的版本。每个工具的最低版本只写在 [Agent Runtime](../agent/README.md#external-tool-versions) 的表里。
 
 ## Review Checklist
 

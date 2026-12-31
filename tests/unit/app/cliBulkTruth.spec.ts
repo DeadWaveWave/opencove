@@ -276,16 +276,6 @@ it('drops --space and --root-canvas from the whole-project command', async () =>
   ])
 })
 
-/** A released Worker: it does not advertise the input fields added since. */
-const withReleasedWorker = (f: ReturnType<typeof fixture>) => {
-  const capabilities = f.values['system.capabilities'] as { features: Record<string, boolean> }
-  f.values['system.capabilities'] = {
-    ...capabilities,
-    features: { ...capabilities.features, controlSurfaceInputsV2: false },
-  }
-  return f
-}
-
 it.each([[['--title', 'Review']], [['--x', '5000', '--y', '0']], [['--text', 'Draft']]])(
   'node update --dry-run on one node keeps the single form for %j',
   async options => {
@@ -299,14 +289,6 @@ it.each([[['--title', 'Review']], [['--x', '5000', '--y', '0']], [['--text', 'Dr
     expect(JSON.parse(f.out()).results).toBeUndefined()
   },
 )
-
-it('node update --dry-run on one node exits 5 on a Worker without the preview, sending nothing', async () => {
-  const f = withReleasedWorker(fixture([task('node-aaaaaa1')]))
-  expect(
-    await run(['node', 'update', '--node', 'node-aaaaaa1', '--title', 'R', '--dry-run'], f.io),
-  ).toBe(5)
-  expect(f.sent('node.update')).toEqual([])
-})
 
 it('node update without a target asks for --node, whatever the options', async () => {
   const f = fixture([])

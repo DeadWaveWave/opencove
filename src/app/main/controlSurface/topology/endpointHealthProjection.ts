@@ -1,4 +1,5 @@
 import type {
+  AppErrorDescriptor,
   WorkerEndpointDto,
   WorkerEndpointHealthActionDto,
   WorkerEndpointHealthStatusDto,
@@ -30,6 +31,7 @@ export function buildOverview(
     runtime?: ProbedRuntime
     operation?: WorkerEndpointOverviewDto['operation']
     summary?: string
+    error?: AppErrorDescriptor
   },
 ): WorkerEndpointOverviewDto {
   return {
@@ -56,6 +58,7 @@ export function buildOverview(
         } satisfies Record<WorkerEndpointHealthStatusDto, string>
       )[options.status],
     details: options.details ?? [],
+    ...(options.error ? { error: options.error } : {}),
     checkedAt: options.checkedAt ?? new Date().toISOString(),
     recommendedAction: options.recommendedAction,
     isManaged: access.access?.kind === 'managed_ssh',

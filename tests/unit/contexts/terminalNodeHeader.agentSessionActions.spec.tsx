@@ -149,7 +149,7 @@ describe('TerminalNodeHeader agent session actions', () => {
       expect(onSessionSwitched).toHaveBeenCalledWith({
         target,
         previous: current,
-        failure: 'resume refused',
+        failure: 'Could not switch: resume refused',
       })
     })
   })

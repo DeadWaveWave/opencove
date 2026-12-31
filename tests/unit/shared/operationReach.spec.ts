@@ -41,7 +41,6 @@ const HOST_OPERATIONS = [
   'gitWorktree.remove',
   'gitWorktree.renameBranch',
   'gitWorktree.statusSummary',
-  'gitWorktree.suggestNames',
   'integration.github.resolvePullRequests',
   'plugin.details',
   'plugin.discover',

@@ -169,7 +169,7 @@ filesystem.readDirectory
     uri | "file://host/a" -> uri: "file://host/a"
     uri | "file:///a%ZZ" -> uri: "file:///a%ZZ"
     maxEntries | missing | undefined -> maxEntries: undefined
-    maxEntries | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.unexpected
+    maxEntries | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
 
 filesystem.readDirectoryInMount
   {maxEntries:100,mountId:"mount-1",uri:"file:///tmp/repo/a.txt"}
@@ -187,7 +187,7 @@ filesystem.readDirectoryInMount
     uri | "file://host/a" -> uri: "file://host/a"
     uri | "file:///a%ZZ" -> uri: "file:///a%ZZ"
     maxEntries | missing | undefined -> maxEntries: undefined
-    maxEntries | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.unexpected
+    maxEntries | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
 
 filesystem.readFileBytes
   {uri:"file:///tmp/repo/a.txt"}
@@ -229,7 +229,7 @@ filesystem.readFileText
     uri | "file://host/a" -> uri: "file://host/a"
     uri | "file:///a%ZZ" -> uri: "file:///a%ZZ"
     maxBytes | missing | undefined -> maxBytes: undefined
-    maxBytes | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.unexpected
+    maxBytes | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
 
 filesystem.readFileTextInMount
   {maxBytes:1024,mountId:"mount-1",uri:"file:///tmp/repo/a.txt"}
@@ -247,7 +247,7 @@ filesystem.readFileTextInMount
     uri | "file://host/a" -> uri: "file://host/a"
     uri | "file:///a%ZZ" -> uri: "file:///a%ZZ"
     maxBytes | missing | undefined -> maxBytes: undefined
-    maxBytes | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.unexpected
+    maxBytes | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
 
 filesystem.renameEntry
   {sourceUri:"file:///tmp/repo/a.txt",targetUri:"file:///tmp/repo/b.txt"}

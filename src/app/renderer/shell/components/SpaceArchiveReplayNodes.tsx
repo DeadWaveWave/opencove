@@ -1,7 +1,6 @@
 import React from 'react'
 import type { NodeProps, Node as ReactFlowNode } from '@xyflow/react'
 import { useTranslation } from '@app/renderer/i18n'
-import type { AgentProvider } from '@contexts/settings/domain/agentSettings'
 import type { LabelColor, NodeLabelColorOverride } from '@shared/types/labelColor'
 import type {
   AgentRuntimeStatus,
@@ -9,7 +8,10 @@ import type {
   SpaceArchiveRecord,
   SpaceArchiveSpaceSnapshot,
 } from '@contexts/workspace/presentation/renderer/types'
-import { providerLabel } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/helpers'
+import {
+  recordedAgentProviderLabel,
+  type RecordedAgentProviderId,
+} from '@shared/contracts/recordedAgentProvider'
 import { getStatusPillTone } from '@contexts/workspace/presentation/renderer/components/terminalNode/status'
 import { StatusPill } from '@app/renderer/components/ui/StatusPill'
 import { ArchivedTaskNode, type ArchivedTaskNodeType } from './SpaceArchiveReplayTaskNode'
@@ -26,7 +28,7 @@ type TerminalLikeNodeData =
       title: string
       status: AgentRuntimeStatus | null
       labelColor: LabelColor | null
-      provider: AgentProvider | null
+      provider: RecordedAgentProviderId | null
       model: string | null
       effectiveModel: string | null
       resumeSessionId: string | null
@@ -137,7 +139,7 @@ function ArchivedTerminalLikeNode({ data }: NodeProps<TerminalLikeNode>): React.
                 {t('spaceArchivesWindow.fields.provider')}
               </span>
               <span className="space-archive-replay__agent-meta-value nodrag nopan space-archive-replay__selectable">
-                {data.provider ? providerLabel(data.provider) : '—'}
+                {data.provider ? recordedAgentProviderLabel(data.provider) : '—'}
               </span>
             </div>
 

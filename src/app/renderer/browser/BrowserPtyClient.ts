@@ -1,3 +1,4 @@
+import { ptyStreamClient } from '@shared/contracts/controlSurface/clientVersion'
 import type {
   AttachTerminalInput,
   AttachTerminalResult,
@@ -21,6 +22,7 @@ import type {
   TerminalSessionStateEvent,
   WriteTerminalInput,
 } from '@shared/contracts/dto'
+import { createAppError } from '@shared/errors/appError'
 import { normalizeWindowsPty } from '@shared/terminal/windowsPtyMeta'
 import { invokeBrowserControlSurface } from './browserControlSurface'
 import { BrowserPtyGeometryAckCoordinator } from './BrowserPtyGeometryAckCoordinator'
@@ -48,7 +50,7 @@ export class BrowserPtyClient {
       send({
         type: 'hello',
         protocolVersion: 1,
-        client: { kind: 'web', version: null },
+        client: ptyStreamClient('web'),
       })
       this.sessionAuthority.onConnected(lease, send)
     },
@@ -97,7 +99,6 @@ export class BrowserPtyClient {
     if (type === 'hello_ack') {
       this.sessionAuthority.noteHelloAck(lease)
       this.agentReexec.noteHelloAck(record)
-      this.geometryAcks.noteHelloAck(record)
       return
     }
 
@@ -132,13 +133,6 @@ export class BrowserPtyClient {
           state.authorityEpoch = result.authority.epoch
         }
       }
-      return
-    }
-
-    if (type === 'error') {
-      const message = typeof record.message === 'string' ? record.message : 'PTY resize failed'
-      // @compat pty-geometry-legacy-revision
-      this.geometryAcks.rejectLegacySession(sessionId, message)
       return
     }
 
@@ -182,12 +176,6 @@ export class BrowserPtyClient {
           ? record.reason
           : null
       const revision = normalizeBrowserPtyPositiveInt(record.revision)
-      const state = this.attachedSessions.get(sessionId)
-      if (state && revision !== null) {
-        // @compat pty-geometry-legacy-revision
-        state.nextLegacyRevision = Math.max(state.nextLegacyRevision, revision)
-      }
-
       if (cols <= 0 || rows <= 0 || !reason) {
         return
       }
@@ -199,19 +187,6 @@ export class BrowserPtyClient {
         reason,
         ...(revision !== null ? { revision } : {}),
       })
-      if (revision !== null) {
-        // @compat pty-geometry-legacy-revision
-        this.geometryAcks.resolveLegacyGeometry({
-          sessionId,
-          cols,
-          rows,
-          revision,
-          authority:
-            state && state.authorityEpoch !== null
-              ? { role: state.role, epoch: state.authorityEpoch }
-              : null,
-        })
-      }
       return
     }
 
@@ -310,7 +285,7 @@ export class BrowserPtyClient {
       authorityEpoch: attached.result.authority.epoch,
       send: async message => {
         if (!this.socketLifecycle.sendIfCurrent(attached.lease, message)) {
-          throw new Error('PTY stream socket changed before terminal Agent re-exec')
+          throw createAppError('worker.unavailable')
         }
       },
     })
@@ -321,17 +296,9 @@ export class BrowserPtyClient {
       this.socketLifecycle,
       payload.sessionId,
     )
-    const state = this.attachedSessions.get(payload.sessionId)
-    // @compat pty-geometry-legacy-revision
-    const legacyRevision =
-      this.geometryAcks.typedAckSupported === false && state
-        ? (state.nextLegacyRevision += 1)
-        : null
     const pending = this.geometryAcks.begin({
       sessionId: payload.sessionId,
       operationId: payload.operationId,
-      // @compat pty-geometry-legacy-revision
-      legacyRevision,
     })
 
     try {
@@ -347,12 +314,6 @@ export class BrowserPtyClient {
             ? { baseGeometryRevision: payload.baseGeometryRevision }
             : {}),
           authorityEpoch: attached.result.authority.epoch,
-          // @compat pty-geometry-legacy-revision
-          ...(legacyRevision !== null
-            ? { revision: legacyRevision }
-            : typeof payload.revision === 'number' && Number.isFinite(payload.revision)
-              ? { revision: payload.revision }
-              : {}),
         })
       ) {
         throw new Error('PTY stream socket changed before terminal geometry commit')
@@ -432,11 +393,6 @@ export class BrowserPtyClient {
     const existing = this.attachedSessions.get(payload.sessionId)
     if (existing) {
       existing.lastSeq = Math.max(existing.lastSeq, snapshot.appliedSeq)
-      // @compat pty-geometry-legacy-revision
-      existing.nextLegacyRevision = Math.max(
-        existing.nextLegacyRevision,
-        snapshot.geometryRevision ?? 0,
-      )
     }
 
     return snapshot

@@ -17,6 +17,7 @@ import type { IpcRegistrationDisposable } from './types'
 import { registerHandledIpc } from '../../../platform/ipc/registerHandledIpc'
 import { WebsiteWindowManager } from '../websiteWindow/WebsiteWindowManager'
 import { registerWebsiteWindowManager } from '../websiteWindow/websiteWindowManagerRegistry'
+import { hearModifierKeysOfApp } from '../websiteWindow/websiteWindowModifierKeys'
 import type { BrowserProfileStore } from '../../../contexts/browser/infrastructure/main/BrowserProfileStore'
 
 type BrowserProfileStoreResolver = () => Promise<BrowserProfileStore>
@@ -52,6 +53,7 @@ function resolveManager(
 
   const nextManager = new WebsiteWindowManager(targetWindow, getBrowserProfileStore)
   const unregisterManager = registerWebsiteWindowManager(nextManager)
+  hearModifierKeysOfApp(targetWindow)
   ;(
     targetWindow as unknown as { __opencoveWebsiteWindowManager?: WebsiteWindowManager }
   ).__opencoveWebsiteWindowManager = nextManager

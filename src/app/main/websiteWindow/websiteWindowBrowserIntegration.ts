@@ -56,14 +56,6 @@ export class WebsiteWindowBrowserIntegration {
       .catch(() => undefined)
   }
 
-  public handlePermissionCheck(
-    _contents: WebContents | null,
-    _permission: string,
-    _origin: string,
-  ): boolean {
-    return false
-  }
-
   public handleDownload(contents: WebContents, item: DownloadItem): void {
     const runtime = findWebsiteWindowRuntimeByContents(this.options.getRuntimes(), contents)
     const downloadId = randomUUID()

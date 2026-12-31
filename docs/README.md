@@ -47,7 +47,7 @@
 
 ## Agent
 
-- `agent/README.md`：Agent runtime、session 恢复与外部 CLI 解析的当前公开入口。
+- `agent/README.md`：Agent runtime、session 恢复与外部 CLI 解析的当前公开入口，以及外部工具的最低版本表。
 
 ## UI
 

@@ -2,6 +2,7 @@ import type { WebsiteWindowBounds, WebsiteWindowEventPayload } from '../../../sh
 import type { WebsiteWindowRuntime } from './websiteWindowRuntime'
 import { resolveWebsiteWindowRuntimeWebContents } from './websiteWindowNavigationOps'
 import { syncWebsiteWindowDeviceMetrics } from './websiteWindowDeviceMetrics'
+import { resolveWebsiteHostBounds } from './websiteWindowHostClip'
 import { syncWebsiteWindowScrollbarStyle } from './websiteWindowScrollbarStyle'
 import { normalizeWebsiteCanvasZoom, resolveWebsiteViewBorderRadius } from './websiteWindowView'
 
@@ -223,6 +224,11 @@ export function applyWebsiteWindowViewportMetrics({
     viewportBounds && viewportBounds.width > 0 && viewportBounds.height > 0
       ? viewportBounds
       : bounds
+  const hostBounds = resolveWebsiteHostBounds(bounds, resolvedViewportBounds)
+  if (!hostBounds) {
+    applyWebsiteWindowBounds(runtime, { ...bounds, width: 0, height: 0 })
+    return
+  }
 
   try {
     const contents = view.webContents
@@ -248,18 +254,11 @@ export function applyWebsiteWindowViewportMetrics({
       })
     }
 
-    // Ensure the view is clipped to the hostView bounds when viewportBounds is offset
-    // (e.g. when the node is partially outside the workspace viewport). Without an
-    // explicit clip, child views can paint outside the host bounds and cover app chrome.
-    if (typeof hostView.setBorderRadius === 'function') {
-      hostView.setBorderRadius(1)
-    }
-
     view.setBorderRadius(resolveWebsiteViewBorderRadius(normalizedCanvasZoom))
 
     view.setBounds({
-      x: resolvedViewportBounds.x - bounds.x,
-      y: resolvedViewportBounds.y - bounds.y,
+      x: resolvedViewportBounds.x - hostBounds.x,
+      y: resolvedViewportBounds.y - hostBounds.y,
       width: resolvedViewportBounds.width,
       height: resolvedViewportBounds.height,
     })
@@ -267,5 +266,5 @@ export function applyWebsiteWindowViewportMetrics({
   } catch {
     // ignore - view may already be destroyed during shutdown
   }
-  applyWebsiteWindowBounds(runtime, bounds)
+  applyWebsiteWindowBounds(runtime, hostBounds)
 }

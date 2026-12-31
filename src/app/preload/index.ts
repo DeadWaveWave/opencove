@@ -63,10 +63,6 @@ import type {
   SnapshotTerminalResult,
   SpawnTerminalInput,
   SpawnTerminalResult,
-  SuggestTaskTitleInput,
-  SuggestTaskTitleResult,
-  SuggestWorktreeNamesInput,
-  SuggestWorktreeNamesResult,
   TerminalDataEvent,
   TerminalAgentReexecInput,
   TerminalAgentReexecResult,
@@ -283,8 +279,6 @@ const opencoveApi: OpenCoveApi = {
       invokeIpc(IPC_CHANNELS.worktreeRemove, payload),
     renameBranch: (payload: RenameGitBranchInput): Promise<void> =>
       invokeIpc(IPC_CHANNELS.worktreeRenameBranch, payload),
-    suggestNames: (payload: SuggestWorktreeNamesInput): Promise<SuggestWorktreeNamesResult> =>
-      invokeIpc(IPC_CHANNELS.worktreeSuggestNames, payload),
   },
   integration: {
     github: {
@@ -442,10 +436,6 @@ const opencoveApi: OpenCoveApi = {
       payload: ResolveAgentResumeSessionInput,
     ): Promise<ResolveAgentResumeSessionResult> =>
       invokeIpc(IPC_CHANNELS.agentResolveResumeSession, payload),
-  },
-  task: {
-    suggestTitle: (payload: SuggestTaskTitleInput): Promise<SuggestTaskTitleResult> =>
-      invokeIpc(IPC_CHANNELS.taskSuggestTitle, payload),
   },
   system: createSystemPreloadApi(),
   worker: {

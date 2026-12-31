@@ -6,6 +6,7 @@ import type {
 } from '@shared/contracts/dto'
 import { isAgentProviderId } from '@shared/contracts/dto/agent'
 import { CANVAS_IMAGE_MIME_TYPES } from '@shared/contracts/dto/workspace'
+import { isRecordedAgentProviderId } from '@shared/contracts/recordedAgentProvider'
 import {
   PERSISTED_WORKSPACE_NODE_KINDS,
   type PersistedAgentRuntimeStatus,
@@ -69,6 +70,10 @@ export function isStringRecord(value: unknown): value is Record<string, string> 
 
 export function isAgentProvider(value: unknown): boolean {
   return isAgentProviderId(value)
+}
+
+export function isNullableRecordedAgentProvider(value: unknown): boolean {
+  return value === null || isRecordedAgentProviderId(value)
 }
 
 export function isNullableAgentProvider(value: unknown): boolean {

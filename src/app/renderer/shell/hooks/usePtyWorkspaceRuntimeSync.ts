@@ -10,16 +10,10 @@ import { formatProcessExitNotice } from '@shared/terminal/localTerminalText'
 import { truncateScrollback } from '@contexts/workspace/presentation/renderer/components/terminalNode/scrollback'
 import { useScrollbackStore } from '@contexts/workspace/presentation/renderer/store/useScrollbackStore'
 import { publishTerminalScrollback } from '@contexts/workspace/presentation/renderer/utils/persistence/terminalScrollbackPublication'
-import {
-  applyRuntimeObservation,
-  createWorkerCapabilitiesReader,
-} from '@contexts/workspace/presentation/renderer'
-import { logRuntimeDiagnostics } from '@app/renderer/debug/runtimeDiagnostics'
+import { applyRuntimeObservation } from '@contexts/workspace/presentation/renderer'
 import { getPtyEventHub } from '../utils/ptyEventHub'
 import { useAppStore } from '../store/useAppStore'
 import { isAgentTreatedNode } from '@contexts/workspace/presentation/renderer/utils/terminalAgentOverlay'
-import { createLegacyAgentExitWriter } from './legacyAgentExitWriter'
-import { createLegacyTerminalGeometryWriter } from './legacyTerminalGeometryWriter'
 import { createTerminalAgentWatcherOwner } from '../utils/terminalAgentWatcherOwner'
 import { createTerminalAgentOverlayReconciliationOwner } from '../utils/terminalAgentOverlayReconciliationOwner'
 import {
@@ -278,43 +272,9 @@ export function usePtyWorkspaceRuntimeSync(): void {
     reconcileActivitySnapshots()
     const unsubscribeActivityReconciliation = useAppStore.subscribe(reconcileActivitySnapshots)
 
-    // @compat terminal-geometry-renderer-writer
-    const geometryWriter = createLegacyTerminalGeometryWriter({
-      readCapabilities: createWorkerCapabilitiesReader(),
-    })
-    // The Worker records committed geometry; only a Worker that cannot gets the renderer's write.
-    const reportGeometryWriteFailure = (error: unknown): void => {
-      try {
-        void Promise.resolve(
-          logRuntimeDiagnostics({
-            source: 'renderer-persistence',
-            level: 'error',
-            event: 'terminal-geometry-write-failed',
-            message: 'Writing a terminal geometry from the renderer failed.',
-            details: { error: error instanceof Error ? error.message : String(error) },
-          }),
-        ).catch(() => undefined)
-      } catch {
-        // Reporting must never raise into the PTY event hub.
-      }
-    }
-    const unsubscribeGeometry = ptyEventHub.onGeometry(event => {
-      try {
-        void Promise.resolve(geometryWriter.onGeometry(event)).catch(reportGeometryWriteFailure)
-      } catch (error) {
-        reportGeometryWriteFailure(error)
-      }
-    })
-
-    // @compat agent-exit-renderer-writer
-    const exitWriter = createLegacyAgentExitWriter({
-      readCapabilities: createWorkerCapabilitiesReader(),
-    })
+    // The Worker records the exit and the geometry of a session; a window only shows them.
     const unsubscribeExit = ptyEventHub.onExit(event => {
       appendInactiveTerminalChunk(event.sessionId, formatProcessExitNotice(event.exitCode))
-
-      // The Worker records the exit; only a Worker that cannot gets the renderer's write.
-      void exitWriter.onExit(event)
     })
 
     return () => {
@@ -322,7 +282,6 @@ export function usePtyWorkspaceRuntimeSync(): void {
       unsubscribeState()
       activityBaselineOwner.dispose()
       unsubscribeActivityReconciliation()
-      unsubscribeGeometry()
       unsubscribeExit()
       overlayReconciliationOwner.dispose()
     }

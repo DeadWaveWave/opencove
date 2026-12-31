@@ -30,6 +30,40 @@ error envelope with `common.protocol_incompatible` and params `{ client, server 
 received header string and server version number), before operation dispatch or persistence
 access. Missing headers retain existing behavior. Desktop IPC is unaffected.
 
+#### Versions of the two sides
+
+A release works with peers of its own minor version and the two before it; the policy, its one
+number and its check are in [Compatibility expiry](../development/COMPATIBILITY_EXPIRY.md#0-支持政策).
+
+A Worker that is too old is refused before any work, by the version that it reports. The refusal is
+`common.protocol_incompatible` with `details` `{ reason: "worker_too_old", worker, workerVersion,
+ownVersion, oldestVersion }`; `worker` is null for the Worker on this computer, and `workerVersion` is
+null when it names no version. One function makes it (`src/shared/compat/peerVersion.ts`), and one
+writes its text (`src/shared/errors/workerTooOldError.ts`); a window gets these details through
+`toRendererAppErrorDescriptor` and shows the translated text, as the startup dialog does. It is asked where a Worker is first met:
+
+| Who | Where | Source of the version |
+| --- | --- | --- |
+| Desktop, local Worker | `localWorkerManager.ts` when it reuses a running Worker or loses a start race, and `homeWorkerEndpointResolver.ts` | the connection file of a Worker that is alive |
+| Desktop, remote Home | `homeWorkerEndpointResolver.ts` | `system.capabilities` |
+| Home, remote endpoint | `resolveRemoteEndpointConnection` in `controlSurfaceHttpRuntime.ts`, the only way from Home to another Worker | `system.capabilities` |
+| CLI | `requireSupportedWorker` in `src/app/cli/core/supportedWorker.ts`, before the command starts | the connection file, else `system.capabilities` |
+
+The two rows with `system.capabilities` share `createSupportedWorkerGate`: a good answer holds for a
+minute, a refusal is never remembered, so an updated Worker is usable at once. A Worker that cannot be
+asked is not usable either and gives `worker.unavailable`; a new terminal stream gives this question the
+time that its socket has. The endpoint overview shows the refusal as `version_mismatch` with the
+descriptor in `error`. `session.prepareOrRevive` gives it for every window of such a Worker: the
+descriptor in `refusal`, its English text in `lastError` and no `recoveryIssue`. A start without an answer
+is told the same way, with `recoveryIssue: "session_unconfirmed"`. `opencove worker status`
+and `worker stop` are not checked, so that an old Worker can be stopped.
+
+Every client sends its own version, which no Worker acts on yet; a Worker may refuse clients that are too
+old from 0.10.0 on. Requests and event streams carry the header `x-opencove-client-version`, a browser
+`EventSource` the query field `clientVersion`, and a PTY stream `hello.client.version`. Older Workers
+ignore all three. `src/shared/contracts/controlSurface/clientVersion.ts` owns the names; a new client
+takes them from there.
+
 `system.capabilities.features.operationRegistry` is `true`. The read-scope schema query
 `system.operations` accepts `{}` and returns `{ protocolVersion, operations }`, sorted by id.
 Each entry contains `id`, `kind`, `scope`, `availability`, `contract` and `summary`. Only
@@ -55,13 +89,37 @@ leaves the right one missing. The CLI checks payloads with the same function
 `invalidInputCode`: older callers branch on `plugin.operation_failed`, `common.unavailable` or
 `worker.unavailable` for some operations, so a new operation should not declare one.
 
+`normalize` runs after the schema and before the handler, so what it refuses is refused input too.
+`registerOperation` answers a plain `Error` of it with the same code and one issue at the root
+(`path: []`, `code: "custom"`, the sentence as `message`). It adds that issue as well to a refusal
+that has a code other than `common.invalid_input` and no details (`plugin.operation_failed`), and
+leaves one with details of its own as it is. The CLI exits with 2 for the code `common.invalid_input`
+and for any error with `details.issues`. An error of another class (`TypeError`) is a fault of the
+check, not a refusal: it is answered as any other exception, as described below.
+
+A new handler does not answer `common.invalid_input` for what it finds (not found, wrong state,
+conflict), so that the CLI exits with 1. Older handlers that do so keep the code, because callers read
+it, and may use it only before they change anything. The default code of a handler cannot be
+`common.invalid_input`: a failure that nobody foresaw is not the fault of the input, and the type of
+`registerOperation` refuses it.
+
 A handler answers a known failure with an application error. For any other exception the caller gets
 the handler's default code, and `invoke` writes one `[opencove] unexpected operation error` line to
 stderr with the operation id, that code and the error's name, `code`, `errno` and `syscall`. The line
 never holds the message or the payload: either can carry paths, prompts or credentials. The abort of a
 request whose caller left is no failure and writes none. A managed SSH Worker keeps the line in
-`managed-worker.log`; the local Worker's line only reaches the stderr of Desktop, so an issue report
-does not hold it.
+`managed-worker.log`.
+
+A terminal that could not be started is an answer (`terminal.spawn_failed`), so its reason has a line
+of its own, `[opencove] terminal.spawn_failed` (`terminalSpawnFailureLog.ts`): the stage, the same
+fields of the error and the fixed reason of the PTY host. An error on its way there may hold the
+command and its environment: where it must not travel on, `PrivateSpawnError` keeps these fields only.
+
+The same fields also go to `logs/runtime-diagnostics.log` in the data folder of the Worker
+(`createRuntimeFailureLog`, events `unexpected-operation-error` and `terminal-spawn-failed`), which is
+limited in size. The same failure is written there at most once in 60 seconds, and the next line says
+in `suppressedCount` how many were left out. An issue report carries the file of the local Worker; the file
+of another Worker stays on its machine.
 
 Desktop main, the Worker and the PTY host outlive the reader of their output, so each calls
 `surviveLostOutputReader()` at its start. Node reports a failed write to stdout or stderr as an
@@ -78,9 +136,13 @@ no bytes, so a transport encodes them (#999):
   meanwhile. Home, Desktop, the Web client and the CLI ask for it and hand on a `Uint8Array`.
 - Any other caller gets the earlier form, one key per byte (`{ "bytes": { "0": 137, "1": 80 } }`): about
   13 times the file, and above about 36 MB more text than the runtime can build (compatibility path
-  `file-content-without-feature`). `opencove api call` prints this form whatever crossed the line.
+  `file-content-without-feature`).
 - A file above 256 MiB is refused before it is read: `filesystem.read_file_bytes_failed` with
   `params.reason: "too_large"`.
+
+What `opencove api call` prints does not depend on the form that crossed the line: base64 with `--bytes
+base64`, else one key per byte and a line on stderr that this will change (compatibility path
+`api-call-bytes-by-key`). See [CLI output](../cli/OUTPUT.md#bytes-of-a-file).
 
 A handler returns a `Uint8Array` and never encodes it. `registerOperation` refuses, by type, a result that
 holds bytes when its operation is not listed; a result typed `unknown` is not seen by that check. An input
@@ -95,14 +157,37 @@ blank before its own answer about once a second, for callers that send `fileCont
 ignores the blanks. A read in a mount ends when its caller leaves, and so does its request to the other
 Worker.
 
-**Errors.** A file, Git or GitHub operation in a mount whose Worker did not answer in time fails with
-`worker.request_timeout`: `details.reason: "read_timeout"` for a query, `details.outcome: "unknown"` for a
-command, which may have been applied. `worker.unavailable` stays the code of a Worker that cannot be
-reached, and of terminal, session and endpoint operations for both cases, because their callers decide on
-it. Desktop Main starts its own 15 s before Home starts its, so in the Desktop window Main speaks first: a
-query gets the same new code, and a command stays a `RendererTransportError`, which has no code because
-nothing proves what became of it, and asks to check. `details.outcome: "unknown"` reaches the Web client and
-the CLI.
+**A lost answer.** Every change to a terminal, a session, files or Git that Home asks another Worker for
+goes through `invokeRemoteWorker`, so one place decides what a missing answer means. When time runs out,
+the connection breaks or the answer cannot be read, the change may have been made, and the error carries
+`details: { outcome: "unknown", lostAnswer: "home_to_worker" }` (`shared/errors/unknownOutcome.ts`), for
+terminals, sessions, files and Git alike. It carries no mark only when the change certainly was not sent:
+the endpoint has no address, or the connection was refused. A command that is the same done twice
+(`workspace.approveRoot`) needs no mark, and what goes over the terminal stream (input, size) is no
+request and has no answer to lose. The restart of an agent inside a terminal does have one: a client that
+sent it and gets no result treats it as a command without a clear answer
+(`TerminalAgentReexecResultCoordinator.request`). Home asks another Worker with the same function and passes
+a lost answer on as the status `unanswered`; a client that does not know this status waits until its own time
+runs out.
+
+- The code is `worker.unavailable`, because the callers of terminals and sessions decide on it. A file,
+  Git or GitHub operation in a mount that ran out of time has its own code, `worker.request_timeout`, with
+  `details.reason: "read_timeout"` for a query.
+- `lostAnswer` tells a caller whether it may ask again. The CLI sets `cli_to_home` for an answer lost
+  between it and Home. Home recognises a restart by its `attemptId`, so that one can be repeated; Home does
+  not send the identity on, so a repeat after `home_to_worker` could start a command twice. Home keeps the
+  error of such an attempt and answers a repeat with it (`TerminalReplacements`).
+- A function that shortens an error keeps the mark (`publicTerminalSpawnError`,
+  `toRendererAppErrorDescriptor`, which passes `outcome` alone).
+
+Desktop Main starts its own 15 s before Home starts its, so in the Desktop window Main speaks first. A
+command without a clear answer is a `RendererTransportError`, which has no code because nothing proves what
+became of it. Its text is English, for logs: a window shows the translated sentence for a change without a
+clear answer (`unansweredRequestMessageKey`), as it does for `worker.unavailable` with the mark. A query
+never gets that sentence, because it changed nothing: it ends with `worker.request_timeout` when time ran
+out, else with `worker.unavailable`. The Web client follows the same rule for an answer that cannot be read
+and for a connection that breaks; a browser does not say whether the connection was refused, so a command
+that could not be sent counts as one without a clear answer there.
 
 ### Runtime And Listener Lifecycle
 
@@ -119,9 +204,9 @@ Web enable、port、LAN 和 password 变化不构成 Worker restart boundary。�
 本地 Worker 连接文件是 private listener 的运行时发现文件，不是 durable truth。连接文件必须写入
 `appVersion`、`startedBy`（`cli`、`desktop` 或 `managed`）、pid、host、port 和 token。Desktop 只允许复用
 `startedBy: "desktop"` 且 `appVersion` 等于当前 Desktop 的 Worker；缺失或不一致表示
-升级后旧 Worker 仍存活，必须重启并重写连接文件。CLI-started/remote Worker 仍以
-`system.capabilities.protocolVersion` 和功能探测作为兼容边界，避免 Desktop 自动接管用户
-显式管理的 Worker。`managed` 是托管部署（managed runtime）启动的 Worker：Desktop 不复用它，
+升级后旧 Worker 仍存活，必须重启并重写连接文件。CLI-started/remote Worker 的版本
+不必相同：太旧的按“Versions of the two sides”拒绝，其余再看 `system.capabilities.protocolVersion`
+和能力标记，Desktop 不自动接管用户显式管理的 Worker。`managed` 是托管部署（managed runtime）启动的 Worker：Desktop 不复用它，
 `opencove worker stop` 不带 `--force` 时拒绝停止它。
 
 ## Authentication
@@ -407,7 +492,9 @@ The person chooses the **agent control level** in Settings → Agent → Permiss
 
 The operations whose decision depends on the level are the `configure` and `human` operations and
 the constrained ones below; an Operator-level grant may also write every setting, including
-`agentControlLevel`.
+`agentControlLevel`. What an agent must not decide for the person is therefore no setting: whether the
+person answered the one-time notice about the level is kept in the storage of the desktop window
+(`agentAccessNoticeStore.ts`), which no operation reaches.
 
 **Plugin code starts only by a person or an Operator-level grant.** A plugin backend runs
 unsandboxed and starts with the Worker, so making new plugin code run needs `mayStartCode`. Whether
@@ -532,7 +619,9 @@ constrained operations also omit `allowed`.
 HTTP admission appends one JSON line per grant call that was refused (any class) or admitted as a
 mutation (`canvas`, `runtime`, `coordinate`, `configure`) to `<userData>/grant-activity.jsonl`
 (`http/grantActivityLog.ts`, owned by the Worker; no SQLite change). Each entry holds `at`,
-`operationId`, `class`, `decision` (`allowed` or `denied`), `outcome` (`ok`/`failed`, allowed only),
+`operationId`, `class`, `decision` (`allowed` or `denied`), `outcome` (allowed only: `ok`, `failed`,
+`not_delivered`, or `unknown` for a failed call whose change may have been made; readers show a value
+they do not know as it is),
 `reason` (denied only), `level` (when the request resolved it), `dryRun: true` (when the request input carried `dryRun: true`, so the call only previewed and wrote nothing; read generically from the input, absent otherwise), the caller's `nodeId`, `sessionId`,
 `projectId`, and `target`: only known id fields of the request (`nodeId`, `spaceId`, `pluginId`, …),
 never prompt text, file contents or setting values. The file is capped at 1 MiB and rotates once
@@ -713,20 +802,16 @@ launches receive migration guidance before CLI selector resolution, including te
 invoke envelope 可包含 `clientFeatures: { managedClaudeResumeBindingV1: true }`。
 该声明由实际支持协议的客户端发出，经 HTTP、IPC 和专用 launch adapter 校验/传递；
 nested in-process invocation 继承声明。它不是认证，也不授予 ownership。
-owned runtime 的 public kill/stop 和 managed restart 均在副作用及 reserve 前检查声明；
-拒绝使用 typed `agent.managed_launch_rejected`，reason 为 `clientUpgradeRequired`、
-`workerUpgradeRequired` 或 `writesDisabled`，分别指向窗口升级、Worker 升级或管理员解除冻结。
-
-客户端在可能产生 adoption 的操作开始时统一协商 Worker delivery 能力，不能只检查已 owned 的节点。
-新建节点在旧 Worker 上省略 managed intent，继续使用 legacy session；Claude 节点的重启、显式会话切换、
-task reuse 和 cold prepare 在缺少能力时报告 Worker 升级提示，保留原节点与会话数据，在升级后可重试。
-这些检查先于旧 runtime 清理、task 关系修改或 prepare 请求；workspace 的打开、保存和刷新始终不受该检查影响。
+owned runtime 的 public kill/stop，以及带 node ID 的 Claude launch 和 cold prepare（无论是否已 owned），
+均在副作用及 reserve 前检查声明；缺少时以 typed `agent.managed_launch_rejected`、reason
+`clientUpgradeRequired` 拒绝。原节点与会话数据保留，更新客户端后可重试。
+支持的 Worker 都实现 managed Claude，客户端不协商，每次都发送声明与 intent；
+0.6.0 或 0.7.0 的 Worker 在被暂停时以 `writesDisabled` 拒绝，见 [Recovery](RECOVERY_MODEL.md)。
 本段沿用现有边界与 allowlist：no executable-rule impact。
 
 每次 SSE 连接先注册 subscription 和关闭清理，再严格读取 atomic snapshot 的 durable tip，
 无条件发送 `resync_required`，包括 cursor 相等、超前、缺失与 Worker 重启后的空 buffer。
-读取失败关闭连接；撤销/断开后的完成结果作废。Desktop bridge 不因缺少 ownership 协议拒绝连接，
-Web 的 `open` 也向现有 canonical refresh coordinator 发出请求。低 revision 只触发丢弃与重读，
+读取失败关闭连接；撤销/断开后的完成结果作废。Web 的 `open` 也向现有 canonical refresh coordinator 发出请求。低 revision 只触发丢弃与重读，
 不能据此推断 store replacement 或自动重建 baseline。
 
 synthetic rebind 仅用于 continuity 验收：需要 test mode、显式测试开关及 private bearer；

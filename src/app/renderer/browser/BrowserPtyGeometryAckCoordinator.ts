@@ -4,8 +4,6 @@ import { TERMINAL_GEOMETRY_ACK_TIMEOUT_MS } from '@shared/runtime/terminalGeomet
 type PendingResize = {
   sessionId: string
   operationId: string
-  // @compat pty-geometry-legacy-revision
-  legacyRevision: number | null
   resolve: (result: TerminalGeometryCommitResult) => void
   reject: (error: Error) => void
   timer: number
@@ -79,26 +77,11 @@ function parseGeometryCommitResult(
 
 export class BrowserPtyGeometryAckCoordinator {
   private readonly pendingBySessionId = new Map<string, Map<string, PendingResize>>()
-  private ackSupported: boolean | null = null
 
-  public get typedAckSupported(): boolean | null {
-    return this.ackSupported
-  }
-
-  public noteHelloAck(record: Record<string, unknown>): void {
-    const capabilities =
-      record.capabilities && typeof record.capabilities === 'object'
-        ? (record.capabilities as Record<string, unknown>)
-        : null
-    this.ackSupported = capabilities?.geometryCommitAck === 1
-  }
-
-  public begin(input: {
-    sessionId: string
-    operationId?: string | null
-    // @compat pty-geometry-legacy-revision
-    legacyRevision: number | null
-  }): { operationId: string; result: Promise<TerminalGeometryCommitResult> } {
+  public begin(input: { sessionId: string; operationId?: string | null }): {
+    operationId: string
+    result: Promise<TerminalGeometryCommitResult>
+  } {
     const operationId = input.operationId?.trim() || createGeometryOperationId()
     const pendingByOperationId =
       this.pendingBySessionId.get(input.sessionId) ?? new Map<string, PendingResize>()
@@ -115,8 +98,6 @@ export class BrowserPtyGeometryAckCoordinator {
       pendingByOperationId.set(operationId, {
         sessionId: input.sessionId,
         operationId,
-        // @compat pty-geometry-legacy-revision
-        legacyRevision: input.legacyRevision,
         resolve,
         reject,
         timer,
@@ -137,49 +118,6 @@ export class BrowserPtyGeometryAckCoordinator {
     }
     pending.resolve(result)
     return result
-  }
-
-  // @compat pty-geometry-legacy-revision
-  public rejectLegacySession(sessionId: string, message: string): void {
-    if (this.ackSupported === true) {
-      return
-    }
-    const pending = this.pendingBySessionId.get(sessionId)?.values().next().value
-    if (pending) {
-      this.reject(sessionId, pending.operationId, new Error(message))
-    }
-  }
-
-  // @compat pty-geometry-legacy-revision
-  public resolveLegacyGeometry(input: {
-    sessionId: string
-    cols: number
-    rows: number
-    revision: number
-    authority: TerminalGeometryCommitResult['authority']
-  }): void {
-    if (this.ackSupported !== false) {
-      return
-    }
-    const pending = [...(this.pendingBySessionId.get(input.sessionId)?.values() ?? [])].find(
-      candidate => candidate.legacyRevision === input.revision,
-    )
-    if (!pending) {
-      return
-    }
-    const taken = this.take(input.sessionId, pending.operationId)
-    taken?.resolve({
-      sessionId: input.sessionId,
-      operationId: pending.operationId,
-      status: 'accepted',
-      changed: true,
-      geometry: {
-        cols: input.cols,
-        rows: input.rows,
-        revision: input.revision,
-      },
-      authority: input.authority,
-    })
   }
 
   public reject(sessionId: string, operationId: string, error: Error): void {

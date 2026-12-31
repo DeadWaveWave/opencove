@@ -103,12 +103,6 @@ export function installWorktreeApi(overrides?: Record<string, unknown>): {
     statusSummary: vi.fn(async () => ({
       changedFileCount: 3,
     })),
-    suggestNames: vi.fn(async () => ({
-      branchName: 'space/demo',
-      worktreeName: 'demo',
-      provider: 'codex',
-      effectiveModel: 'gpt-5.2-codex',
-    })),
     create,
     remove,
     ...overrides,

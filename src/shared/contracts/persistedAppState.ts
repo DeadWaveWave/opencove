@@ -9,6 +9,7 @@ import type {
   TerminalRuntimeKind,
   WebsiteWindowSessionMode,
 } from '@shared/contracts/dto'
+import type { RecordedAgentProviderId } from '@shared/contracts/recordedAgentProvider'
 import type { LabelColor, NodeLabelColorOverride } from '@shared/types/labelColor'
 import type { NodeWorkerBinding } from '@shared/types/nodeWorkerBinding'
 import type { ProjectIconId } from '@shared/types/projectIcon'
@@ -62,7 +63,7 @@ export type PersistedSpaceRect = PersistedPoint & PersistedSize
 
 export interface PersistedTaskAgentSessionRecord {
   id: string
-  provider: AgentProviderId
+  provider: RecordedAgentProviderId
   resumeSessionId?: string | null
   resumeSessionIdVerified?: boolean
   prompt: string
@@ -123,7 +124,7 @@ export interface PersistedRoleRunRecord {
   input?: string
   prompt?: string
   outputFormat?: string
-  provider?: AgentProviderId | null
+  provider?: RecordedAgentProviderId | null
   agentNodeId?: string | null
   sessionId?: string | null
   createdAt: string
@@ -307,7 +308,7 @@ export interface PersistedSpaceArchiveTerminalSnapshot extends PersistedSpaceArc
 export interface PersistedSpaceArchiveAgentSnapshot extends PersistedSpaceArchiveNodeSnapshotBase {
   kind: 'agent'
   status?: PersistedAgentRuntimeStatus | null
-  provider?: AgentProviderId | null
+  provider?: RecordedAgentProviderId | null
   prompt?: string
   model?: string | null
   effectiveModel?: string | null

@@ -45,7 +45,7 @@ export interface CanvasEffectsProps {
   focusRequest?: CanvasFocusRequest | null
   expandNode: (id: string) => Node<TerminalNodeData> | undefined
   focusSpaceInViewport: (spaceId: string) => boolean
-  requestNodeClose: (nodeId: string) => Promise<void>
+  requestShortcutClose: (nodeId: string) => Promise<void>
   requestNodeDelete: (nodeIds: readonly string[]) => void
   listAgentSessions: (nodeId: string, limit?: number) => Promise<AgentSessionSummary[]>
   /** From the change path: ends a node drag whose grabbed window is not in the nodes any more. */
@@ -77,7 +77,7 @@ export function CanvasEffects({
   focusRequest,
   expandNode,
   focusSpaceInViewport,
-  requestNodeClose,
+  requestShortcutClose,
   requestNodeDelete,
   listAgentSessions,
   abortDragIfGrabbedWindowGone,
@@ -119,7 +119,7 @@ export function CanvasEffects({
   })
 
   useWorkspaceCanvasShortcutActions({
-    closeNode: requestNodeClose,
+    closeNode: requestShortcutClose,
     enabled: shortcutsEnabled,
     workspaceId,
     activeSpaceId,

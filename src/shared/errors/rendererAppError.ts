@@ -1,8 +1,9 @@
 import { APP_ERROR_CODES, type AppErrorDescriptor } from '../contracts/dto/error'
 import { OPEN_TARGET_FAILURE_REASONS } from '../contracts/dto/workspace'
 import { createAppError } from './appError'
+import { NEWER_DOCUMENT_PARTS } from './newerDocumentError'
 import { RendererTransportError } from './rendererTransportError'
-import { projectConfigurationSnapshot, ownValue } from './rendererErrorFields'
+import { projectConfigurationSnapshot, projectWorkerTooOld, ownValue } from './rendererErrorFields'
 
 /** Only plugin.operation_failed may carry bounded author diagnostics. */
 export type RendererAppErrorDescriptor = AppErrorDescriptor
@@ -11,8 +12,8 @@ const reasons: Record<string, readonly string[]> = {
   'common.unexpected': ['transportFailure'],
   'worker.request_timeout': ['read_timeout'],
   'agent.managed_launch_rejected': [
+    // @compat managed-claude-paused-worker
     'writesDisabled',
-    'workerUpgradeRequired',
     'clientUpgradeRequired',
     'resumeBindingDrainExpired',
     'resumeUnavailable',
@@ -22,7 +23,11 @@ const reasons: Record<string, readonly string[]> = {
     'identityConflict',
   ],
   'agent.launch_failed': ['mountUnavailable'],
-  'common.invalid_input': ['space_outside_worker_mount'],
+  'common.invalid_input': [
+    'space_outside_worker_mount',
+    'directory_outside_worker_mount',
+    'directory_outside_local_mount',
+  ],
   'persistence.owned_node_identity_conflict': [
     'retired',
     'conflict',
@@ -120,8 +125,15 @@ export function toRendererAppErrorDescriptor(
       idField(details, input, 'activationId')
       enumField(details, input, 'outcome', ['unknown', 'notCommitted'])
     }
-    if (code === 'worker.request_timeout') {
+    if (
+      code === 'worker.request_timeout' ||
+      code === 'worker.unavailable' ||
+      code === 'terminal.kill_failed'
+    ) {
       enumField(details, input, 'outcome', ['unknown'])
+    }
+    if (code === 'common.protocol_incompatible') {
+      Object.assign(details, projectWorkerTooOld(input))
     }
     if (code === 'task.already_claimed') {
       idField(details, input, 'taskNodeId')
@@ -179,6 +191,11 @@ export function toRendererAppErrorDescriptor(
     }
     if (code.startsWith('filesystem.') || code === 'common.approved_path_required') {
       enumField(params, ownValue(error, 'params'), 'reason', filesystemReasons)
+    }
+    if (code === 'persistence.saved_by_newer_version') {
+      enumField(params, ownValue(error, 'params'), 'part', NEWER_DOCUMENT_PARTS)
+      idField(params, ownValue(error, 'params'), 'name')
+      idField(params, ownValue(error, 'params'), 'language')
     }
     return {
       code: code as AppErrorDescriptor['code'],

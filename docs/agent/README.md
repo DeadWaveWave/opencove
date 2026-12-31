@@ -5,11 +5,12 @@ Agent nodes launch external AI CLIs through the Worker/session runtime. The publ
 ## Current Capabilities
 
 - Providers: `claude-code`, `codex`, `opencode`, `pi`, `kimi`, `antigravity` (Gemini CLI was
-  removed; its saved agent windows load as plain terminal windows)
+  removed; its saved agent windows load as plain terminal windows, and the history of tasks, roles
+  and archived Spaces keeps its name)
   (the Antigravity CLI, `agy`; experimental).
 - Provider executable discovery uses `AgentExecutableResolver`.
-- Provider model list, session discovery, and AI helper CLI paths use host executable
-  diagnostics from `AgentExecutableResolver`.
+- Provider model list and session discovery use host executable diagnostics from
+  `AgentExecutableResolver`.
 - Interactive agent launch uses the selected terminal profile, matching terminal shell
   startup semantics for PowerShell, Git Bash, and WSL.
 - Provider-level executable override is passed to both diagnostics/model-list paths and
@@ -25,6 +26,33 @@ Agent nodes launch external AI CLIs through the Worker/session runtime. The publ
   processes. On Windows, WSL profiles and `wsl.exe` launches intentionally fail open to the exact
   untouched spawn: host loopback credentials, host paths, and PowerShell scripts are not injected
   into the Linux guest.
+
+## External Tool Versions
+
+This table is the one place for the minimum version of each tool that OpenCove starts but does not
+ship. It leaves out shells, programs of the operating system and the applications of **Open in**. A
+minimum is written only when a test or a published change of the tool proves it. OpenCove does not
+check these versions and does not refuse an older tool. A branch that is kept for a tool older than
+its minimum is registered and goes when the minimum rises, see
+[the support policy](../development/COMPATIBILITY_EXPIRY.md#04-第三方工具每个工具一个最低版本).
+
+| Tool | Minimum version | Why |
+| --- | --- | --- |
+| Pi (`pi`) | 0.80.5 | First version with the `agent_settled` event, see [Pi Native Observation Contract](#pi-native-observation-contract) |
+| Claude Code (`claude`) | No minimum known | |
+| Codex (`codex`) | No minimum known | |
+| OpenCode (`opencode`) | No minimum known | |
+| Kimi (`kimi`) | No minimum known | |
+| Antigravity CLI (`agy`) | No minimum known | |
+| Git (`git`) | No minimum known | |
+| GitHub CLI (`gh`) | No minimum known | |
+| OpenSSH client (`ssh`) | No minimum known | |
+| npm, pnpm and Node.js, to install an agent CLI or build a plugin | No minimum known | |
+
+[Initial prompts](INITIAL_PROMPTS.md) names the agent versions whose argument handling was checked.
+Those are versions that work, not minimums.
+
+## Invocation Registry
 
 The Worker invocation registry is runtime-only. It assigns generations, monotonic source and
 aggregate revisions, retains the current invocation plus at most eight still-live superseded
@@ -95,11 +123,16 @@ fork) and ephemeral mode can revoke the previous binding; an unpersisted new con
 not silently resume the old conversation after a cold restart. Claude/Codex identity fences remain
 unchanged. Invocation exit, extension shutdown, and turn completion are separate facts.
 
-`agent_settled` supplies completion; a deferred affirmative `isIdle` check after `agent_end` is the
-compatibility path. Blocking extension UI supplies waiting. Working snapshots renew the existing
-lease every 60 seconds; quiet states do not poll. Delivery permits one active filesystem/network
-operation and one latest pending snapshot, with a one-second HTTP deadline. Shutdown disposes
-requests/timers without emitting a fabricated completion. Monitoring never waits on Pi's event path.
+Pi 0.80.5 or newer is required for a correct status: `agent_settled`, which Pi sends since that
+version, is the only evidence of completion. An older Pi is not refused and works, but its window
+stays on Working after a run, and a wait for the end of that run ends only with its timeout. The
+former npm package `@mariozechner/pi-coding-agent` stops at 0.73.1, so it is always too old; newer
+versions come only in `@earendil-works/pi-coding-agent`, which OpenCove installs.
+
+Blocking extension UI supplies waiting. Working snapshots renew the existing lease every 60 seconds;
+quiet states do not poll. Delivery permits one active filesystem/network operation and one latest
+pending snapshot, with a one-second HTTP deadline. Shutdown disposes requests/timers without
+emitting a fabricated completion. Monitoring never waits on Pi's event path.
 
 A credential-owned `PiSessionObservationWatcher` watches only the exact current transcript, not
 cwd/time neighbours. Conversation-tagged observations fence stale fallback/replay; unavailable
@@ -124,8 +157,8 @@ OPENCOVE_TEST_REAL_PI=1 OPENCOVE_REAL_PI_EXECUTABLE="$(command -v pi)" \
 
 The real-model test requires POSIX and network access and may incur model usage. It waits for the
 rendered Pi editor as well as the native startup snapshot before typing; native `session_start`
-alone does not establish input readiness. It does not establish older-Pi, Windows, Linux, or full
-reference lifecycle parity.
+alone does not establish input readiness. It does not establish Windows, Linux, or full reference
+lifecycle parity.
 
 ## Antigravity CLI Observation Contract
 
@@ -239,7 +272,7 @@ The receiver owns credentials and validation; the launch artifact scope owns tem
 - The generated command selects `ELECTRON_RUN_AS_NODE=1` at the relay boundary. Agent and terminal
   environments remain sanitized; forwarding Electron control variables through the provider is not
   a launch contract. A hook must never enter the desktop application's startup path.
-- Codex command hooks, its legacy notify argument vector, and Claude exec hooks share the same relay
+- Codex command hooks, its notify argument vector, and Claude exec hooks share the same relay
   launcher. POSIX uses `env`; Windows uses a private PowerShell launcher with explicit native argument
   quoting and an explicit byte stream for stdin (the Windows Electron executable cannot rely on
   inherited console input). Paths and notify JSON are data, including spaces, Unicode, quotes and
@@ -285,7 +318,8 @@ header. Run state never writes durable node status; persistence strips runtime o
 lifecycle of an agent window is recorded by the Worker that sees its process exit: `exited` (code 0) or
 `failed` (non-zero) with `exitCode` and `endedAt`, also while no renderer is connected. `stopped` means
 recovery could not resume the conversation and the window hosts a shell. An agent that exited but was
-not closed is resumed at the next start; closing its window is the only stop.
+not closed is resumed at the next start; closing its window is the only stop. The close shortcut asks
+first while the agent works or waits (`docs/ui/APPLICATION_SHORTCUTS.md`).
 The current run-state protocol has five states: `working`, `waiting`, `idle`, `exited`, `unknown`,
 plus active turn identity and `lastEndedTurn` for the latest observed end.
 
@@ -343,8 +377,8 @@ and the effective control level (`collaborator` or `operator`; plugins and setti
 only at `operator`). Titles, names and other user- or agent-controlled text are never included;
 an ID that is not a short host-style identifier renders as `unknown`. A unit test holds the text
 to at most 1,100 characters with 64-character IDs, far below provider caps (Claude Code: 10,000).
-The control level is read through `resolveResidentControlLevel`; an absent or unknown
-`agentControlLevel` is `collaborator`.
+The control level is the saved setting, read through `normalizeAgentControlLevel`: an absent
+`agentControlLevel` is `operator`, an unknown value `collaborator`.
 
 In **Settings → Agent → Tell agents about OpenCove**, choose **Suggest** (default) or **Off**.
 The executing Worker's setting is read when the primer is produced; Off cannot remove text
@@ -392,14 +426,15 @@ a newer Desktop can reuse an older Worker and does not change its configuration.
 After `/clear` and a confirmed completed reply, restarting resumes the new conversation. Clearing
 without completing a reply keeps the previous saved target. See [Claude clear recovery](CLAUDE_CLEAR_RECOVERY.md).
 
-To pause adoption, managed restarts, and saving new resume targets, restart the Worker with
-`OPENCOVE_MANAGED_CLAUDE_BINDINGS=0`. Existing saved bindings, layout edits, live input and compatible
-explicit Stop remain available. Remove the override and restart the Worker to resume updates.
-Freeze does not make a profile safe for an older binary without ledger enforcement; use freeze and
-fix forward. PR1/PR2 storage protection alone does not promise current recovery behavior.
+Up to 0.7.0, a Worker started with `OPENCOVE_MANAGED_CLAUDE_BINDINGS=0` pauses these restarts and new
+resume targets, and a window connected to it says so. Since 0.8.0 the variable does nothing; remove
+it from the service of the Worker.
+A window or script that does not say that it knows about saved resume targets cannot start, recover or
+stop a Claude agent window; it is asked to update OpenCove instead.
 
 符合条件的本地 Claude 智能体窗口默认保护已保存的恢复目标。现有窗口会在下次实际启动 Claude
 进程时加入，包括正常冷恢复；仅重新附着存活进程不会接管。升级时请升级并重启实际 Worker，
 仅更新 Desktop 不会改变已运行 Worker 的行为。清空后完成并确认新响应，才保存新恢复目标。
-以 `OPENCOVE_MANAGED_CLAUDE_BINDINGS=0` 重启 Worker 可暂停接管、重启和新目标保存；
-移除该设置并重启后恢复。已保存目标仍受保护，冻结不代表可以安全降级数据库。
+0.7.0 及更早版本的 Worker 若以 `OPENCOVE_MANAGED_CLAUDE_BINDINGS=0` 启动，会暂停这些重启和新目标的保存，
+连接它的窗口会给出说明。自 0.8.0 起该变量没有作用，请从 Worker 的服务配置中移除。
+没有声明支持恢复目标的窗口或脚本不能启动、恢复或停止 Claude 智能体窗口，会收到更新 OpenCove 的提示。

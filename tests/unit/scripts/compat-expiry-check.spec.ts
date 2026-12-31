@@ -43,6 +43,9 @@ interface FixtureOptions {
   baseline?: unknown
 }
 
+// What the next minor release needs, so the fixture also passes with `--at` that release.
+const oldestPeerAfter = (version: string) => `0.${Number(version.split('.')[1]) - 1}.0`
+
 // A repository whose registry has one valid entry `old-wire` that one marker uses.
 function createFixture(options: FixtureOptions = {}): string {
   const root = createGitRepository()
@@ -60,6 +63,7 @@ function createFixture(options: FixtureOptions = {}): string {
         reviewBy: options.reviewBy ?? '0.7.0',
         decidedIn: '#642',
       },
+      peerSupport: { oldest: oldestPeerAfter(options.version ?? '0.5.0'), decidedIn: '#642' },
       entries: options.entries ?? { 'old-wire': entry() },
     }),
   )

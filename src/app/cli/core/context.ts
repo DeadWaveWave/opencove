@@ -4,6 +4,8 @@ import { CliError, usage } from './errors'
 export interface Connection {
   endpoint: string
   token: string
+  /** What the connection file of the profile names, or null; absent for an address. */
+  profileWorkerVersion?: string | null
 }
 export async function resolveConnection(
   options: Record<string, unknown>,
@@ -114,6 +116,7 @@ async function readLiveProfile(
         candidates.push({
           endpoint: `http://${value.hostname}:${value.port}`,
           token: String(options.token ?? value.token),
+          profileWorkerVersion: typeof value.appVersion === 'string' ? value.appVersion : null,
           userData,
           pid: value.pid,
           startedBy: value.startedBy ?? 'unknown',

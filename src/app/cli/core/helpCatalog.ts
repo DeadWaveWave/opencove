@@ -30,7 +30,7 @@ export const commandExamples: Record<string, string[]> = {
     'opencove api ops --domains',
     'opencove api ops --search create',
     'opencove api ops --prefix node --fields id,cliCommand',
-    'opencove api ops --kind query --contract schema',
+    'opencove api ops --kind query --fields id,summary',
   ],
   'api schema': [
     'opencove api schema node.create',
@@ -40,6 +40,7 @@ export const commandExamples: Record<string, string[]> = {
   'api call': [
     'opencove api call project.list',
     'opencove api call node.create --input-file ./new-note.json',
+    `opencove api call filesystem.readFileBytes --input '{"uri":"file:///repo/logo.png"}' --bytes base64`,
   ],
 }
 /** Labels for nested groups in group help ("create <note|task|…>"). */

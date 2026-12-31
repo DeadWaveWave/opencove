@@ -1,5 +1,4 @@
 import { readCallerLineageQuota } from '../agentSpawnContext'
-import { managedClaudeWritesEnabled } from '../managedClaudeCompatibility'
 import { registerOperationIntrospectionHandlers } from './operationIntrospectionHandlers'
 import {
   systemCapabilitiesOperation,
@@ -112,22 +111,29 @@ export function registerSystemHandlers(
             (await deps.hasBoundedAgentSpawning?.()) && (await deps.hasNodeLineage?.()),
           ),
           operationRegistry: true,
-          // Accepts every input field added to existing operations since the last release (the
-          // CLI's GATED_INPUT_FIELDS); an older Worker refuses or silently drops them.
+          // Accepts every input field added to existing operations after 0.7.0 (the CLI's
+          // GATED_INPUT_FIELDS); an older Worker refuses or silently drops them.
+          controlSurfaceInputsV3: true,
+          // @compat feature-marks-for-older-clients
+          // A CLI of 0.6.0 or 0.7.0 refuses its previews and filters without this mark.
           controlSurfaceInputsV2: true,
           eventStreamV1: deps.hasEventStream === true,
-          // The Worker records agent exits; a renderer must not write exit fields beside it.
+          // @compat feature-marks-for-older-clients
+          // A window of 0.6.0 or 0.7.0 writes agent exits and terminal geometry beside the Worker
+          // unless it finds these two marks.
           agentExitObservationV1: true,
-          // The Worker records each committed terminal geometry; a renderer must not write it beside it.
           terminalGeometryObservationV1: true,
           // Recovery checkpoints every session-bound plain terminal from its first commit, so a
           // renderer must not upload that scrollback beside it. False when recovery is off.
           terminalScrollbackCheckpointV1: (await deps.hasTerminalScrollbackCheckpoint?.()) ?? false,
           // Closing a window keeps its replies readable by node ID; an older Worker revokes them.
           agentHistoryAfterCloseV1: true,
+          // @compat feature-marks-for-older-clients
+          // A window of 0.6.0 or 0.7.0 starts Claude agents without a binding and refuses to restart
+          // one unless it finds DeliveryV1. WritesEnabled takes away its notice that they are paused.
           managedClaudeResumeBindingV1: true,
           managedClaudeResumeBindingDeliveryV1: true,
-          managedClaudeResumeBindingWritesEnabled: managedClaudeWritesEnabled(),
+          managedClaudeResumeBindingWritesEnabled: true,
           nodeLineageV1:
             controlSurface.hasOperation('node.resolveCallerSelector') &&
             ((await deps.hasNodeLineage?.()) ?? false),

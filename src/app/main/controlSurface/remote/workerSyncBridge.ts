@@ -1,4 +1,5 @@
-import { isWorkerConnectionRefusal } from '../../../../shared/sync/managedClaudeWorkerCompatibility'
+import { CLIENT_VERSION_HEADERS } from '../../../../shared/contracts/controlSurface/clientVersion'
+import { isWorkerConnectionRefusal } from '../../../../shared/sync/workerConnectionRefusal'
 import { toAppErrorDescriptor } from '../../../../shared/errors/appError'
 import { webContents } from 'electron'
 import { Readable } from 'node:stream'
@@ -50,6 +51,7 @@ export function registerWorkerSyncBridge(endpointResolver: ControlSurfaceRemoteE
       method: 'GET',
       headers: {
         authorization: `Bearer ${endpoint.token}`,
+        ...CLIENT_VERSION_HEADERS,
       },
       signal: abortController.signal,
     })

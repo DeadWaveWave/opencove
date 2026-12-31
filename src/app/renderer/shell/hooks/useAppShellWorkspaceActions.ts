@@ -5,7 +5,7 @@ import type { WorkspaceState } from '@contexts/workspace/presentation/renderer/t
 import type { ListMountsResult } from '@shared/contracts/dto'
 import { useAgentAttentionStore } from '../store/useAgentAttentionStore'
 import { useAppStore } from '../store/useAppStore'
-import { toErrorMessage } from '../utils/format'
+import { toFailureMessage } from '../utils/format'
 import { isAbsolutePath } from '../utils/pathHelpers'
 import { removeWorkspace } from '../utils/removeWorkspace'
 
@@ -185,7 +185,9 @@ export function useAppShellWorkspaceActions({
           await openPath({ path: pathToOpen, openerId: 'finder' })
         } catch (error) {
           showMessage(
-            t('messages.projectOpenInFileManagerFailed', { message: toErrorMessage(error) }),
+            toFailureMessage(error, message =>
+              t('messages.projectOpenInFileManagerFailed', { message }),
+            ),
             'error',
           )
         }

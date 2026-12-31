@@ -9,7 +9,6 @@ import {
   renameGitBranch,
 } from './GitWorktreeService'
 import { getGitDefaultBranch } from './GitWorktreeDefaultBranch'
-import { suggestWorktreeNames } from './WorktreeNameSuggester'
 
 export function createGitWorktreePort(): GitWorktreePort {
   return {
@@ -21,6 +20,5 @@ export function createGitWorktreePort(): GitWorktreePort {
     createWorktree: async input => await createGitWorktree(input),
     removeWorktree: async input => await removeGitWorktree(input),
     renameBranch: async input => await renameGitBranch(input),
-    suggestNames: async input => await suggestWorktreeNames(input),
   }
 }

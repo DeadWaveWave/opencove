@@ -3,6 +3,7 @@ import {
   LocalWorkerStartError,
   describeStartFailure,
   formatStartAttemptLine,
+  lastWorkerMessage,
 } from '../../../src/app/main/worker/localWorkerStartAttempt'
 
 describe('describeStartFailure', () => {
@@ -13,6 +14,9 @@ describe('describeStartFailure', () => {
     expect(describeStartFailure(new LocalWorkerStartError('exited', 'x', { exitCode: 3 }))).toBe(
       'exited before ready (code=3)',
     )
+    expect(
+      describeStartFailure(new LocalWorkerStartError('exited', 'x', { exitSignal: 'SIGKILL' })),
+    ).toBe('exited before ready (signal=SIGKILL)')
     expect(describeStartFailure(new LocalWorkerStartError('exited', 'x'))).toBe(
       'exited before ready (code=1)',
     )
@@ -45,5 +49,28 @@ describe('formatStartAttemptLine', () => {
         elapsedSinceSpawnMs: 99,
       }),
     ).toBe('[opencove] local worker start attempt 1 failed after 99 ms: boom\n')
+  })
+})
+
+describe('lastWorkerMessage', () => {
+  it('prefers the line the Worker wrote on purpose', () => {
+    expect(
+      lastWorkerMessage(
+        '[opencove-worker] first\nwarning\n[opencove-worker] Error: file is not a database\n(node:1) note\n',
+      ),
+    ).toBe('Error: file is not a database')
+  })
+
+  it('takes the error line of a crash, not the end of its stack', () => {
+    expect(
+      lastWorkerMessage(
+        "node:internal/modules:1\n\nError: Cannot find module 'x'\n    at a (b.js:1:1)\n\nNode.js v24\r\n",
+      ),
+    ).toBe("Error: Cannot find module 'x'")
+  })
+
+  it('falls back to the last line, and to nothing', () => {
+    expect(lastWorkerMessage('Illegal instruction\n')).toBe('Illegal instruction')
+    expect(lastWorkerMessage(' \n')).toBeNull()
   })
 })

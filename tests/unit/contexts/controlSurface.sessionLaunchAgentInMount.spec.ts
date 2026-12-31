@@ -242,6 +242,7 @@ describe('control surface session.launchAgentInMount', () => {
           rows: 41,
         }),
       }),
+      expect.any(Object),
     )
   })
 

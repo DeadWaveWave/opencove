@@ -346,11 +346,6 @@
     "delegated": "denied",
     "read": "allowed"
   },
-  "gitWorktree.suggestNames": {
-    "local": "allowed",
-    "delegated": "allowed",
-    "read": "denied"
-  },
   "integration.github.resolvePullRequests": {
     "local": "allowed",
     "delegated": "allowed",

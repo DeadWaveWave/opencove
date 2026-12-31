@@ -109,6 +109,11 @@ export function I18nProvider({ children }: { children: React.ReactNode }): React
     }
   }, [])
 
+  // The language of the text on the page, also before the settings are read.
+  useEffect(() => {
+    document.documentElement.lang = language
+  }, [language])
+
   const value = useMemo(
     () => ({
       language,

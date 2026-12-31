@@ -1,9 +1,13 @@
 import type { AgentRunSnapshot } from '../../../shared/contracts/dto/agentRunState'
 import type { ListSpacesResult } from '../../../shared/contracts/dto'
-import type { CanvasNodeSummaryDto } from '../../../shared/contracts/dto/nodeControl'
+import type {
+  CanvasNodeSummaryDto,
+  UnlistedNodeDto,
+} from '../../../shared/contracts/dto/nodeControl'
 import { shellWord } from '../core/shellWord'
 import { visibleText } from '../core/visibleText'
 import { displayWidth, padEndDisplay, truncateDisplay } from '../core/displayWidth'
+import { unlistedNodesResult } from './unlistedNodes'
 
 type Frame = { x: number; y: number; width: number; height: number }
 export interface TreeNode {
@@ -41,6 +45,8 @@ export interface TreeResult {
   rootNodes?: TreeNode[]
   /** Only when other projects exist. */
   otherProjects?: { id: string; name: string }[]
+  /** Windows of a kind this version does not know, in the Spaces shown; only when there are any. */
+  unlistedNodes?: UnlistedNodeDto[]
 }
 export interface TreeInput {
   project: { id: string; name: string; path: string }
@@ -48,6 +54,7 @@ export interface TreeInput {
   otherProjects?: { id: string; name: string }[]
   spaces: ListSpacesResult['spaces']
   nodes: CanvasNodeSummaryDto[]
+  unlistedNodes?: UnlistedNodeDto[]
   agents: AgentRunSnapshot[]
   selfNodeId: string | null
   spaceId?: string
@@ -165,12 +172,20 @@ export function buildTree(input: TreeInput): TreeResult {
   const selected = input.spaceId ? input.spaces.filter(space => space.id === input.spaceId) : null
   const top = selected ?? children.get(null) ?? []
   const rootNodes = selected ? [] : nodesIn(null)
+  const within = (spaces: ListSpacesResult['spaces']): string[] =>
+    spaces.flatMap(space => [space.id, ...within(children.get(space.id) ?? [])])
+  const shown = new Set(selected ? within(selected) : [])
   return {
     project: { ...input.project, shortId: projectShort },
     spaces: top.map(space => toSpace(space, 1)),
     rootNodeCount: rootNodes.length,
     ...(depth > 1 ? { rootNodes } : {}),
     ...(input.otherProjects?.length ? { otherProjects: input.otherProjects } : {}),
+    ...unlistedNodesResult(
+      (input.unlistedNodes ?? []).filter(
+        node => !selected || (node.spaceId !== null && shown.has(node.spaceId)),
+      ),
+    ),
   }
 }
 
@@ -308,7 +323,10 @@ export function treeText(tree: TreeResult, options: { full?: boolean } = {}): st
         const own = entry.space
         const next = indent + (last ? '   ' : '│  ')
         if (!own.nodes!.length && !own.spaces!.length) {
-          lines.push(`${next}└─ (empty)`)
+          const unlisted = tree.unlistedNodes?.filter(node => node.spaceId === own.id).length ?? 0
+          lines.push(
+            `${next}└─ (${unlisted ? `${plural(unlisted, 'window')} not listed` : 'empty'})`,
+          )
         } else {
           children(own.spaces!, own.nodes, own.directoryPath, next)
         }

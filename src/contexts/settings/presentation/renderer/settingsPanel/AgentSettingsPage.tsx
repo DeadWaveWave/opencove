@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from '@app/renderer/i18n'
-import { toErrorMessage } from './workerSectionUtils'
+import { toErrorMessage } from '@app/renderer/shell/utils/format'
 import {
   normalizeSelectableAgentProviderOrder,
   resolveDefaultFirstAgentProviderOrder,

@@ -7,8 +7,6 @@ import { CLAUDE_ROOT_COMMANDS } from '../utils/claudeRootCommands.generated'
 // a provider without an entry is a compile error (see docs/architecture/ARCHITECTURE.md).
 
 export interface AgentProviderCapabilities {
-  readonly taskTitle: boolean
-  readonly worktreeNameSuggestion: boolean
   /** `program-status`: the CLI reports its own run state on its PTY (OSC 7501). */
   readonly runtimeObservation: 'jsonl' | 'provider-api' | 'program-status' | 'none'
   readonly experimental: boolean
@@ -51,8 +49,6 @@ export const AGENT_PROVIDER_DESCRIPTORS = {
       denyGrantSkillReferences: false,
     },
     capabilities: {
-      taskTitle: true,
-      worktreeNameSuggestion: true,
       runtimeObservation: 'jsonl',
       experimental: false,
       terminalActivityShim: true,
@@ -70,8 +66,6 @@ export const AGENT_PROVIDER_DESCRIPTORS = {
       denyGrantSkillReferences: true,
     },
     capabilities: {
-      taskTitle: true,
-      worktreeNameSuggestion: true,
       runtimeObservation: 'jsonl',
       experimental: false,
       terminalActivityShim: true,
@@ -89,8 +83,6 @@ export const AGENT_PROVIDER_DESCRIPTORS = {
       denyGrantSkillReferences: false,
     },
     capabilities: {
-      taskTitle: false,
-      worktreeNameSuggestion: false,
       runtimeObservation: 'provider-api',
       experimental: false,
       terminalActivityShim: true,
@@ -108,8 +100,6 @@ export const AGENT_PROVIDER_DESCRIPTORS = {
       denyGrantSkillReferences: false,
     },
     capabilities: {
-      taskTitle: false,
-      worktreeNameSuggestion: false,
       runtimeObservation: 'jsonl',
       experimental: false,
       terminalActivityShim: true,
@@ -127,8 +117,6 @@ export const AGENT_PROVIDER_DESCRIPTORS = {
       denyGrantSkillReferences: false,
     },
     capabilities: {
-      taskTitle: false,
-      worktreeNameSuggestion: false,
       runtimeObservation: 'jsonl',
       experimental: false,
       terminalActivityShim: true,
@@ -146,8 +134,6 @@ export const AGENT_PROVIDER_DESCRIPTORS = {
       denyGrantSkillReferences: false,
     },
     capabilities: {
-      taskTitle: false,
-      worktreeNameSuggestion: false,
       runtimeObservation: 'program-status',
       experimental: true,
       terminalActivityShim: true,

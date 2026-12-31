@@ -7,6 +7,7 @@ import type {
 } from '../../../shared/contracts/dto'
 import type { IpcRegistrationDisposable } from './types'
 import { registerHandledIpc } from '../../../platform/ipc/registerHandledIpc'
+import { relaunchAfterExit } from '../startup/relaunchAfterExit'
 import { createHomeWorkerConfigurationRouter } from '../worker/homeWorkerConfigurationRouter'
 
 export function registerWorkerClientIpcHandlers(): IpcRegistrationDisposable {
@@ -48,7 +49,7 @@ export function registerWorkerClientIpcHandlers(): IpcRegistrationDisposable {
       if (process.env.NODE_ENV === 'test') {
         return
       }
-      app.relaunch()
+      relaunchAfterExit()
       app.exit(0)
     },
     { defaultErrorCode: 'common.unexpected' },

@@ -78,6 +78,7 @@ export const QUICK_E2E_GROUPS = {
       e2e('workspace-canvas.website-window.freeze'),
       e2e('workspace-canvas.website-window.fullscreen'),
       e2e('workspace-canvas.website-window.iframe'),
+      e2e('workspace-canvas.website-window.permission-state'),
       e2e('workspace-canvas.website-window.project-switch'),
       e2e('workspace-canvas.website-window.cli'),
       e2e('workspace-canvas.far-view'),
@@ -108,8 +109,7 @@ export const QUICK_E2E_GROUPS = {
       ),
   },
   managedClaude: {
-    reason:
-      'Default Claude adoption, qualified clear recovery, convergence and restart-based freeze.',
+    reason: 'Claude adoption, qualified clear recovery and convergence.',
     tests: [
       e2e('recovery.managed-claude-launch-lifecycle'),
       e2e('recovery.managed-claude-convergence'),

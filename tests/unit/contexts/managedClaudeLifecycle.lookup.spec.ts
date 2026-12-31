@@ -1,7 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, vi } from 'vitest'
 import { registerNodeControlHandlers } from '../../../src/app/main/controlSurface/handlers/nodeControlHandlers'
-import { registerOperationIntrospectionHandlers } from '../../../src/app/main/controlSurface/handlers/operationIntrospectionHandlers'
 import {
   readManagedClaudeBinding,
   killUnownedNodeRuntime,
@@ -14,21 +13,12 @@ const node = {
   id: 'agent',
   data: { kind: 'agent', sessionId: 'live', agent: { provider: 'claude-code' } },
 }
-function fixture(legacy = false, compatible = true) {
+function fixture() {
   const f = compatibilityFixture({ persisted: false })
-  f.surface.register('system.capabilities', {
-    kind: 'query',
-    validate: x => x,
-    handle: () => ({ features: { managedClaudeResumeBindingDeliveryV1: compatible } }),
-    defaultErrorCode: 'common.unexpected',
+  registerNodeControlHandlers(f.surface, {
+    getPersistenceStore: f.getPersistenceStore,
+    topology: {} as never,
   })
-  registerOperationIntrospectionHandlers(f.surface)
-  if (!legacy) {
-    registerNodeControlHandlers(f.surface, {
-      getPersistenceStore: f.getPersistenceStore,
-      topology: {} as never,
-    })
-  }
   const kill = vi.fn(async () => {})
   window.opencoveApi = {
     pty: { kill },
@@ -45,26 +35,7 @@ function fixture(legacy = false, compatible = true) {
   return { ...f, kill }
 }
 describe('managed Claude ownership lookup without persisted nodes', () => {
-  it('requires a Worker upgrade when ownership lookup is unsupported', async () => {
-    const f = fixture(true)
-    try {
-      expect(f.surface.hasOperation('node.managedClaudeBinding')).toBe(false)
-      await expect(killUnownedNodeRuntime(node)).rejects.toMatchObject({
-        details: { reason: 'workerUpgradeRequired' },
-      })
-      await expect(readManagedClaudeBinding('agent', 'claude-code')).rejects.toMatchObject({
-        details: { reason: 'workerUpgradeRequired' },
-      })
-      await expect(readManagedClaudeExecutionContext('agent', 'claude-code')).rejects.toMatchObject(
-        { details: { reason: 'workerUpgradeRequired' } },
-      )
-      expect(f.kill).not.toHaveBeenCalled()
-      expect(f.store.readAppState).not.toHaveBeenCalled()
-    } finally {
-      f.runtime.dispose()
-    }
-  })
-  it('proves ledger absence and preserves legacy cleanup for an unpersisted node', async () => {
+  it('proves ledger absence and stops the runtime of an unpersisted node', async () => {
     const f = fixture()
     try {
       await expect(killUnownedNodeRuntime(node)).resolves.toBeUndefined()
@@ -110,7 +81,7 @@ describe('managed Claude ownership lookup without persisted nodes', () => {
       f.runtime.dispose()
     }
   })
-  it('retains an invalid-input failure when the registry advertises ownership support', async () => {
+  it('does not treat a refused ownership read as absence', async () => {
     const f = fixture()
     f.store.observeManagedClaudeNode.mockImplementation(() => {
       throw createAppError('common.invalid_input')
@@ -138,22 +109,4 @@ it('does not treat an omitted binding field as definitive absence', async () => 
     code: 'persistence.unavailable',
   })
   expect(kill).not.toHaveBeenCalled()
-})
-
-it('requires upgrading a Worker that has lookup but lacks safe delivery for existing ownership', async () => {
-  const f = fixture(false, false)
-  await f.store.activateManagedClaudeRuntime({
-    nodeId: 'agent',
-    activationId: 'owned',
-    runtimeSessionId: 'live',
-    tuple: { resumeSessionId: 'B', resumeSessionIdVerified: true },
-  })
-  try {
-    await expect(killUnownedNodeRuntime(node)).rejects.toMatchObject({
-      details: { reason: 'workerUpgradeRequired' },
-    })
-    expect(f.kill).not.toHaveBeenCalled()
-  } finally {
-    f.runtime.dispose()
-  }
 })

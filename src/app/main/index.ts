@@ -45,16 +45,35 @@ import {
 } from '../../contexts/agent/infrastructure/cleanupLegacyManagedHooksAtStartup'
 import { stripParentAgentSessionEnv } from '../../shared/runtime/stripParentAgentSessionEnv'
 import { surviveLostOutputReader } from '../../shared/runtime/lostOutputReader'
+import { createDesktopStartup } from './startup/desktopStartup'
+import { createDesktopStartupHost } from './startup/desktopStartupHost'
 
 surviveLostOutputReader()
-stripParentAgentSessionEnv(process.env)
 
+let isAppQuitInProgress = false
 let ipcDisposable: ReturnType<typeof registerIpcHandlers> | null = null
+
+// Before every statement that can fail.
+const desktopStartup = createDesktopStartup(
+  createDesktopStartupHost({ isQuitting: () => isAppQuitInProgress, abandonStart }),
+)
+stripParentAgentSessionEnv(process.env)
 
 function disconnectRuntimeClients(): void | Promise<void> {
   const disposable = ipcDisposable
   ipcDisposable = null
   return disposable?.dispose()
+}
+
+async function abandonStart(): Promise<void> {
+  beginLocalWorkerShutdown()
+  BrowserWindow.getAllWindows().forEach(window => window.destroy())
+  const workerStopped = stopOwnedLocalWorker()
+  // The clients end with this process in any case, so nothing waits for them.
+  void Promise.resolve()
+    .then(disconnectRuntimeClients)
+    .catch(() => undefined)
+  await workerStopped
 }
 
 let workerEndpointResolverForContextMenu: ReturnType<
@@ -63,7 +82,6 @@ let workerEndpointResolverForContextMenu: ReturnType<
 const OPENCOVE_APP_USER_MODEL_ID = 'dev.deadwave.opencove'
 const OPENCOVE_DEV_APP_USER_MODEL_ID = 'dev.deadwave.opencove.dev'
 const WINDOW_CLOSE_PERSIST_FLUSH_TIMEOUT_MS = 1_500
-let isAppQuitInProgress = false
 const closingWindows = new Set<BrowserWindow>()
 let pendingWindowActivation = false
 
@@ -86,8 +104,13 @@ function activateMainWindow(): void {
 
 // A second launch on this profile only brings the first window forward; E2E modes never steal focus.
 function focusPrimaryWindow(): void {
-  // A launch during our own start-up needs no help: the first window is about to appear.
-  if (isAppQuitInProgress || !app.isReady()) {
+  if (isAppQuitInProgress) {
+    return
+  }
+  // Before the start is over, the first window is about to appear. After a failed start no window
+  // can work, and the dialog is what the user is looking for.
+  if (desktopStartup.phase() !== 'running') {
+    desktopStartup.showFailureAgain()
     return
   }
 
@@ -341,11 +364,7 @@ function resolveAppUserModelId(): string {
 }
 
 // Electron ready: create browser windows & IPC.
-void app.whenReady().then(async () => {
-  if (!isPrimaryInstance) {
-    return
-  }
-
+async function startDesktop(): Promise<void> {
   // @compat legacy-cli-launchers
   // Best effort and non-blocking: launcher migration must never delay or break startup.
   void repairLegacyCliLaunchers().catch(() => undefined)
@@ -475,10 +494,23 @@ void app.whenReady().then(async () => {
   createWindow()
 
   app.on('activate', activateMainWindow)
+}
+
+void app.whenReady().then(async () => {
+  if (!isPrimaryInstance) {
+    return
+  }
+
+  await desktopStartup.run(startDesktop)
 })
 
 // Quit when all windows are closed (tests must exit on macOS, otherwise Playwright can leave Electron running).
 app.on('window-all-closed', () => {
+  // The dialog about a failed start has no window of its own and must outlive the last one.
+  if (desktopStartup.phase() === 'failed') {
+    return
+  }
+
   const shouldKeepTestAppAliveAfterWindowClose =
     process.env.NODE_ENV === 'test' &&
     isTruthyEnv(process.env['OPENCOVE_TEST_KEEP_APP_ALIVE_ON_WINDOW_ALL_CLOSED'])

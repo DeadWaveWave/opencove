@@ -5,8 +5,8 @@ import type { PersistenceStore } from '../../../platform/persistence/sqlite/Pers
 
 export interface LaunchScope {
   attempt: ManagedClaudeLaunchAttempt
-  // @compat managed-claude-worker-support
-  phase: 'candidate' | 'managed' | 'legacy'
+  /** `unmanaged`: the session runs without a binding, for example on another machine. */
+  phase: 'candidate' | 'managed' | 'unmanaged'
   owner: ManagedClaudeLaunchOwner
   launching?: boolean
   spawnStarted?: boolean

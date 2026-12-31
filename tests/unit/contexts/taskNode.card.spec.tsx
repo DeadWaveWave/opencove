@@ -48,7 +48,6 @@ function renderTaskCard(
     status: 'doing',
     priority: 'high',
     tags: ['release'],
-    isEnriching: false,
     linkedAgentNode: null,
     agentSessions: [],
     currentDirectory: '/repo',

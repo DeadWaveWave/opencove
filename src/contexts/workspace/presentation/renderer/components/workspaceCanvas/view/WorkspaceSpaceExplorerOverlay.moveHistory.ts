@@ -2,7 +2,7 @@ import React from 'react'
 import type { TranslateFn } from '@app/renderer/i18n'
 import type { FileSystemEntry } from '@shared/contracts/dto'
 import type { ShowWorkspaceCanvasMessage } from '../types'
-import { toErrorMessage } from '../helpers'
+import { toErrorMessage } from '@app/renderer/shell/utils/format'
 import {
   isSameFileUri,
   isWithinDirectoryUri,

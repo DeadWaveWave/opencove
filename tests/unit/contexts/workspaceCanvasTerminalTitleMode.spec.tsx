@@ -165,15 +165,6 @@ describe('WorkspaceCanvas terminal title mode', () => {
             resumeSessionId: null,
           })),
         },
-        task: {
-          suggestTitle: vi.fn(async () => ({
-            title: 'task-title',
-            priority: 'medium',
-            tags: [],
-            provider: 'codex',
-            effectiveModel: null,
-          })),
-        },
       },
     })
 
@@ -277,15 +268,6 @@ describe('WorkspaceCanvas terminal title mode', () => {
             resumeSessionId: null,
           })),
         },
-        task: {
-          suggestTitle: vi.fn(async () => ({
-            title: 'task-title',
-            priority: 'medium',
-            tags: [],
-            provider: 'codex',
-            effectiveModel: null,
-          })),
-        },
       },
     })
 
@@ -377,15 +359,6 @@ describe('WorkspaceCanvas terminal title mode', () => {
             launchMode: 'new',
             effectiveModel: null,
             resumeSessionId: null,
-          })),
-        },
-        task: {
-          suggestTitle: vi.fn(async () => ({
-            title: 'task-title',
-            priority: 'medium',
-            tags: [],
-            provider: 'codex',
-            effectiveModel: null,
           })),
         },
       },

@@ -10,18 +10,13 @@ import { admitManagedClaudeLaunch } from '../../src/app/main/controlSurface/mana
 import type { PtyStreamHub } from '../../src/app/main/controlSurface/ptyStream/ptyStreamHub'
 import { terminalSpawnHandlerFixture } from './terminalSpawnHandlerFixture'
 
-/** Execute the actual legacy prepare and a concurrent capable adoption on one Worker. */
-export async function checkLegacyPreparationInterleaving(input: {
-  adoption: boolean
-  client: string
+/** A second launch takes the node over while a recovery of it is under way on the same Worker. */
+export async function checkPreparationInterleaving(input: {
+  client: 'Desktop' | 'Web'
   phase: 'mount' | 'fallback'
-  capable?: boolean
   route?: 'plain' | 'mount'
 }) {
-  const f = compatibilityFixture({
-    enabled: input.adoption,
-    hasRuntime: id => id === 'replacement',
-  })
+  const f = compatibilityFixture({ hasRuntime: id => id === 'replacement' })
   const node = f.state.workspaces[0].nodes[0]
   node.status = 'stopped'
   node.workerBinding = { endpointId: 'local', mountId: 'pending-mount' }
@@ -69,39 +64,25 @@ export async function checkLegacyPreparationInterleaving(input: {
     payload: { workspaceId: 'workspace', nodeIds: ['agent'] },
   }
   const request = input.client === 'Web' ? JSON.parse(JSON.stringify(wire)) : wire
-  const preparing = f.surface.invoke(
-    { ...context, clientFeatures: input.capable ? context.clientFeatures : undefined },
-    request,
-  )
+  const preparing = f.surface.invoke(context, request)
   try {
     await entered.promise
     expect(await f.launch({ intent: { kind: 'launchNew', expected: absent } })).toMatchObject({
       ok: true,
     })
     const owned = f.store.observeManagedClaudeNode('agent').binding
-    expect(Boolean(owned)).toBe(input.adoption)
+    expect(owned).toMatchObject({ runtimeSessionId: 'replacement' })
     f.kill.mockClear()
     gate.resolve()
-    if (input.adoption) {
-      expect(await preparing).toMatchObject({
-        ok: false,
-        error: {
-          code: 'agent.managed_launch_rejected',
-          details: { reason: input.capable ? 'superseded' : 'clientUpgradeRequired' },
-        },
-      })
-      expect(pty.spawn).not.toHaveBeenCalled()
-      expect(pty.commit).not.toHaveBeenCalled()
-      expect(pty.metadata).not.toHaveBeenCalled()
-      expect(f.store.observeManagedClaudeNode('agent').binding).toEqual(owned)
-      expect(f.kill).not.toHaveBeenCalled()
-    } else {
-      expect(await preparing).toMatchObject({
-        ok: true,
-        value: { nodes: [{ sessionId: 'extra-shell' }] },
-      })
-      expect(pty.spawn).toHaveBeenCalledOnce()
-    }
+    expect(await preparing).toMatchObject({
+      ok: false,
+      error: { code: 'agent.managed_launch_rejected', details: { reason: 'superseded' } },
+    })
+    expect(pty.spawn).not.toHaveBeenCalled()
+    expect(pty.commit).not.toHaveBeenCalled()
+    expect(pty.metadata).not.toHaveBeenCalled()
+    expect(f.store.observeManagedClaudeNode('agent').binding).toEqual(owned)
+    expect(f.kill).not.toHaveBeenCalled()
   } finally {
     gate.resolve()
     await preparing

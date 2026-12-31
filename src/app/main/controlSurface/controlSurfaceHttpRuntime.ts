@@ -20,6 +20,8 @@ import { randomUUID } from 'node:crypto'
 import { ManagedSshEndpointOperationOwner } from '../../../contexts/topology/application/ManagedSshEndpointOperationOwner'
 import { createManagedSshOperationDiagnosticSink } from './topology/managedSshOperationDiagnostics'
 import type { ServerResponse } from 'node:http'
+import { createRuntimeFailureLog } from './runtimeFailureLog'
+import { createUnexpectedErrorLog } from './unexpectedErrorLog'
 import { createControlSurface } from './controlSurface'
 import { WebSessionManager } from './http/webSessionManager'
 import { createControlToken } from './http/createControlToken'
@@ -42,6 +44,8 @@ import { initializeTerminalRuntimeAvailability } from './terminalRecovery/termin
 import { createControlSurfaceHttpServerContext } from './controlSurfaceHttpServerContext'
 import { createTerminalAgentActivityRuntime } from './terminalAgentActivityRuntime'
 import { normalizeControlSurfaceAppVersion } from './controlSurfaceHttpServer.contract'
+import { OWN_VERSION } from '../../../shared/contracts/controlSurface/clientVersion'
+import { createSupportedWorkerGate } from './remote/supportedWorkerGate'
 import type {
   ControlSurfaceHttpListener,
   ControlSurfaceHttpRuntime,
@@ -66,7 +70,8 @@ export function createControlSurfaceHttpRuntime(
     persistence.getPersistenceStore(),
   )
   agentRuns.subscribeProjections(projection => options.desktopPtyStateSink?.(projection))
-  const appVersion = normalizeControlSurfaceAppVersion(options.appVersion)
+  // Another Worker, an app or a CLI refuses a Worker that does not name its version.
+  const appVersion = normalizeControlSurfaceAppVersion(options.appVersion) ?? OWN_VERSION
   const pluginFiles = new LocalPluginFiles(options.userDataPath, process.platform, appVersion)
   const plugins = new PluginInstallationManager({
     files: pluginFiles,
@@ -105,6 +110,7 @@ export function createControlSurfaceHttpRuntime(
     now: Date.now,
     diagnosticSink: createManagedSshOperationDiagnosticSink(options.userDataPath),
   })
+  const assertSupportedWorker = createSupportedWorkerGate()
   const topologyStore = createWorkerTopologyStore({
     userDataPath: options.userDataPath,
     disposeManagedSshEndpointRuntime: async access => {
@@ -130,25 +136,31 @@ export function createControlSurfaceHttpRuntime(
         input.endpointId,
         async () => await topologyStore.removeEndpoint(input),
       ),
-    resolveRemoteEndpointConnection: async endpointId => {
+    resolveRemoteEndpointConnection: async (endpointId, checkOptions) => {
       const assertAdmission = managedSshOperations.captureAdmission(endpointId)
       const access = await topologyStore.resolveEndpointRuntimeAccess(endpointId)
       assertAdmission()
-      if (!access) {
+      if (
+        !access ||
+        (access.kind !== 'manual' && managedSshOperations.hasActiveOperation(endpointId))
+      ) {
         return null
       }
-      if (access.kind === 'manual') {
-        return access.connection
+      const name = access.endpoint.displayName
+      const connection =
+        access.kind === 'manual'
+          ? access.connection
+          : await managedSshRuntime.resolveConnection({
+              endpointId,
+              displayName: name,
+              token: access.token,
+              ssh: access.managedSsh,
+            })
+      if (connection) {
+        await assertSupportedWorker({ name, connection, endpointId }, checkOptions)
+        assertAdmission()
       }
-      if (managedSshOperations.hasActiveOperation(endpointId)) {
-        return null
-      }
-      return await managedSshRuntime.resolveConnection({
-        endpointId,
-        displayName: access.endpoint.displayName,
-        token: access.token,
-        ssh: access.managedSsh,
-      })
+      return connection
     },
   }
   const endpointHealth = createEndpointHealthService({
@@ -315,7 +327,9 @@ export function createControlSurfaceHttpRuntime(
     terminalRuntimeAvailability,
     getPersistenceStore,
   })
+  const runtimeFailureLog = createRuntimeFailureLog(options.userDataPath)
   const controlSurface = createControlSurface({
+    onUnexpectedError: createUnexpectedErrorLog(runtimeFailureLog),
     run: (...args) => spawnRuntime.observeRequests(() => canvasSpawnRunner(...args)),
     enter: id =>
       maintenance &&
@@ -363,6 +377,7 @@ export function createControlSurfaceHttpRuntime(
     isReady: () => runtimeReady,
     approvedWorkspaces: options.approvedWorkspaces,
     userDataPath: options.userDataPath,
+    runtimeFailureLog,
     topology,
     webSessions,
     getPersistenceStore,

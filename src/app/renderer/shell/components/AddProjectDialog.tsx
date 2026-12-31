@@ -5,7 +5,7 @@ import type { WorkspaceDirectory } from '@shared/contracts/dto'
 import { toFileUri } from '@contexts/filesystem/domain'
 import { recoverNodesAwaitingApproval } from '../hooks/terminalPreparationRecovery'
 import { invokeBrowserControlSurface } from '@app/renderer/browser/browserControlSurface'
-import { toErrorMessage } from '../utils/format'
+import { toFailureMessage } from '../utils/format'
 import { Dialog } from '@app/renderer/components/ui/Dialog'
 import { WindowHeading } from '@app/renderer/components/WindowHeading'
 import { LayoutIcon } from '@app/renderer/components/ui/pixelIcons'
@@ -97,7 +97,7 @@ export function AddProjectDialog({
         path: trimmedPath,
       })
     } catch (submitError) {
-      setError(t('addProjectDialog.failed', { message: toErrorMessage(submitError) }))
+      setError(toFailureMessage(submitError, message => t('addProjectDialog.failed', { message })))
     } finally {
       setIsSubmitting(false)
     }

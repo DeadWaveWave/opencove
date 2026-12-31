@@ -1,4 +1,4 @@
-import { isWorkerConnectionRefusal } from '@shared/sync/managedClaudeWorkerCompatibility'
+import { isWorkerConnectionRefusal } from '@shared/sync/workerConnectionRefusal'
 import { rebaseConnectMetadata } from './workerSync/workspaceRefreshProjection'
 import { applyWorkerSyncState } from './workerSync/applyWorkerSyncState'
 import {

@@ -40,7 +40,6 @@ import { registerOperation } from '../registerOperation'
 import { invokeControlSurface } from '../remote/controlSurfaceHttpClient'
 import type { EndpointHealthService } from '../topology/endpointHealthService'
 import type { WorkerTopologyStore } from '../topology/topologyStore'
-import { isUnknownControlSurfaceOperationError } from './topologyHandlerPayloads'
 export function registerTopologyHandlers(
   controlSurface: ControlSurface,
   deps: {
@@ -120,7 +119,9 @@ export function registerTopologyHandlers(
         }
       }
 
-      const endpoint = await deps.topology.resolveRemoteEndpointConnection(payload.endpointId)
+      const endpoint = await deps.topology.resolveRemoteEndpointConnection(payload.endpointId, {
+        timeoutMs: payload.timeoutMs ?? undefined,
+      })
       if (!endpoint) {
         const { endpoints } = await deps.topology.listEndpoints()
         const known = endpoints.some(candidate => candidate.endpointId === payload.endpointId)
@@ -134,8 +135,8 @@ export function registerTopologyHandlers(
       }
 
       try {
-        const primaryRequest = { kind: 'query' as const, id: 'system.ping', payload: null }
-        const { result } = await invokeControlSurface(endpoint, primaryRequest, {
+        const request = { kind: 'query' as const, id: 'system.ping', payload: null }
+        const { result } = await invokeControlSurface(endpoint, request, {
           timeoutMs: payload.timeoutMs ?? undefined,
         })
 
@@ -146,30 +147,6 @@ export function registerTopologyHandlers(
         }
 
         if (result.ok === false) {
-          if (isUnknownControlSurfaceOperationError(result.error, primaryRequest.id)) {
-            const fallbackRequest = { kind: 'query' as const, id: 'project.list', payload: null }
-            const fallback = await invokeControlSurface(endpoint, fallbackRequest, {
-              timeoutMs: payload.timeoutMs ?? undefined,
-            })
-
-            if (!fallback.result) {
-              throw createAppError('worker.unavailable', {
-                debugMessage: `Remote control surface unavailable: ${payload.endpointId}`,
-              })
-            }
-
-            if (fallback.result.ok === false) {
-              throw createAppError(fallback.result.error)
-            }
-
-            return {
-              ok: true,
-              endpointId: payload.endpointId,
-              now: ctx.now().toISOString(),
-              pid: 0,
-            }
-          }
-
           throw createAppError(result.error)
         }
 
@@ -230,14 +207,6 @@ export function registerTopologyHandlers(
         }
 
         if (result.ok === false) {
-          if (isUnknownControlSurfaceOperationError(result.error, request.id)) {
-            return {
-              endpointId: payload.endpointId,
-              platform: 'unknown',
-              homeDirectory: '/',
-            }
-          }
-
           throw createAppError(result.error)
         }
 
@@ -288,12 +257,11 @@ export function registerTopologyHandlers(
       }
 
       try {
-        const approveRequest = {
-          kind: 'command' as const,
+        const approve = await invokeControlSurface(endpoint, {
+          kind: 'command',
           id: 'workspace.approveRoot',
           payload: { path: payload.path },
-        }
-        const approve = await invokeControlSurface(endpoint, approveRequest)
+        })
 
         if (!approve.result) {
           throw createAppError('worker.unavailable', {
@@ -302,9 +270,7 @@ export function registerTopologyHandlers(
         }
 
         if (approve.result.ok === false) {
-          if (!isUnknownControlSurfaceOperationError(approve.result.error, approveRequest.id)) {
-            throw createAppError(approve.result.error)
-          }
+          throw createAppError(approve.result.error)
         }
 
         const { result } = await invokeControlSurface(endpoint, {

@@ -1,4 +1,3 @@
-import type { AgentProviderId } from './agent'
 import type { AppErrorDescriptor } from './error'
 
 export interface GitWorktreeInfo {
@@ -103,23 +102,4 @@ export interface RenameGitBranchInput {
   worktreePath: string
   currentName: string
   nextName: string
-}
-
-export interface SuggestWorktreeNamesInput {
-  provider: AgentProviderId
-  cwd: string
-  spaceName: string
-  spaceNotes?: string | null
-  tasks: Array<{
-    title: string
-    requirement: string
-  }>
-  model?: string | null
-}
-
-export interface SuggestWorktreeNamesResult {
-  branchName: string
-  worktreeName: string
-  provider: AgentProviderId
-  effectiveModel: string | null
 }

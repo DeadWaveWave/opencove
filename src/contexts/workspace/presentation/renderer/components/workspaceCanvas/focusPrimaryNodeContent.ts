@@ -5,7 +5,8 @@ const SHORTCUT_TARGETS = [
   '[data-testid="task-node-inline-requirement-input"]',
   '[data-testid="note-node-textarea"]',
   '[data-testid="document-node-editor-input"]',
-  'textarea, input, [contenteditable="true"]',
+  // Monaco's hidden helper textarea takes focus, but its text never reaches the document.
+  'textarea:not([aria-hidden="true"]), input, [contenteditable="true"]',
 ] as const
 
 const CREATION_TARGETS: Partial<Record<WorkspaceNodeKind, string>> = {

@@ -10,7 +10,7 @@ import {
   normalizeSpawnTerminalPayload,
 } from '../sessionStreamingNormalize'
 import { sessionAddressSchema, normalizeSessionAddress } from '../sessionAddress'
-import { codeFrom, defineOperation } from '../defineOperation'
+import { defineOperation } from '../defineOperation'
 import { noInput, normalizeNoInput } from '../noInput'
 import * as z from 'zod'
 import { nodeTargetExpectationsInput } from './nodeTargetExpectations'
@@ -329,7 +329,6 @@ export const sessionStopNodeOperation = defineOperation({
       .describe(expectedSpaceIds.description!),
   }),
   normalize: normalizeStopNode,
-  invalidInputCode: codeFrom(normalizeStopNode, 'terminal.kill_failed'),
   errors: [
     'common.invalid_input',
     'common.forbidden',
@@ -365,7 +364,7 @@ export const sessionWriteNodeOperation = defineOperation({
     data: z.string().describe('Terminal input, at most 32 KiB'),
   }),
   normalize: normalizeWriteNode,
-  errors: ['session.not_found'],
+  errors: ['session.not_found', 'terminal.write_failed'],
   id: 'session.writeNode',
   kind: 'command',
   scope: 'interact',

@@ -2,10 +2,9 @@ import { spawnForbiddenDetails } from '../../../../shared/errors/agentSpawnError
 import { getPublicTerminalSpawnCommand } from '../../../../platform/terminal/publicTerminalSpawnCommand'
 import { ptySpawnInMountOperation } from '../../../../shared/contracts/controlSurface/operations/domains/pty'
 import { COMPLETED_SPAWN_CLIENT_FEATURES } from '../../../../shared/contracts/controlSurface/clientFeatures'
-import type { ControlSurfaceInvokeRequest } from '../../../../shared/contracts/controlSurface'
 import { registerOperation } from '../registerOperation'
 import type { ApprovedWorkspaceStore } from '../../../../contexts/workspace/infrastructure/approval/ApprovedWorkspaceStore'
-import { createAppError, OpenCoveAppError } from '../../../../shared/errors/appError'
+import { createAppError } from '../../../../shared/errors/appError'
 import type { SpawnTerminalInput, SpawnTerminalResult } from '../../../../shared/contracts/dto'
 import { TerminalProfileResolver } from '../../../../platform/terminal/TerminalProfileResolver'
 import type { ControlSurface } from '../controlSurface'
@@ -15,8 +14,9 @@ import { mountUriPath } from '../topology/fileUriScope'
 import { fenceMountUriOrThrow } from './filesystemMountSupport'
 import type { MultiEndpointPtyRuntime } from '../ptyStream/multiEndpointPtyRuntime'
 import type { PtyStreamHub } from '../ptyStream/ptyStreamHub'
-import { invokeControlSurface } from '../remote/controlSurfaceHttpClient'
+import { invokeRemoteWorker, startedRemoteSessionId } from '../remote/invokeRemoteWorker'
 import type { TerminalAgentActivityEnvironmentService } from '../../../../contexts/agent/infrastructure/terminal-activity/TerminalAgentActivityEnvironmentService'
+import type { RuntimeFailureLog } from '../runtimeFailureLog'
 import { composeTerminalSpawnGuard, spawnTerminalWithActivity } from './terminalAgentActivitySpawn'
 const terminalProfileResolver = new TerminalProfileResolver()
 
@@ -33,41 +33,6 @@ function normalizeOptionalString(value: unknown): string | null {
   return trimmed.length > 0 ? trimmed : null
 }
 
-async function invokeRemoteValue<TResult>(options: {
-  endpoint: { hostname: string; port: number; token: string }
-  id: string
-  kind: 'query' | 'command'
-  payload: unknown
-  clientFeatures?: ControlSurfaceInvokeRequest['clientFeatures']
-}): Promise<TResult> {
-  try {
-    const { result } = await invokeControlSurface(options.endpoint, {
-      kind: options.kind,
-      id: options.id,
-      payload: options.payload,
-      clientFeatures: options.clientFeatures,
-    })
-
-    if (!result) {
-      throw createAppError('worker.unavailable')
-    }
-
-    if (result.ok === false) {
-      throw createAppError(result.error)
-    }
-
-    return result.value as TResult
-  } catch (error) {
-    if (error instanceof OpenCoveAppError) {
-      throw error
-    }
-
-    throw createAppError('worker.unavailable', {
-      debugMessage: error instanceof Error ? `${error.name}: ${error.message}` : undefined,
-    })
-  }
-}
-
 export function registerPtyMountHandlers(
   controlSurface: ControlSurface,
   deps: {
@@ -77,6 +42,7 @@ export function registerPtyMountHandlers(
     ptyStreamHub: PtyStreamHub
     terminalSpawnAdmission: TerminalSpawnAdmission
     terminalAgentActivity?: TerminalAgentActivityEnvironmentService
+    runtimeFailureLog?: RuntimeFailureLog
   },
 ): void {
   registerOperation(controlSurface, ptySpawnInMountOperation, {
@@ -150,6 +116,7 @@ export function registerPtyMountHandlers(
           // @compat completed-terminal-spawn-answer
           acceptCompleted: ctx.clientFeatures?.completedSpawnV1,
           activity: deps.terminalAgentActivity,
+          failureLog: deps.runtimeFailureLog,
           args: resolvedSpawn.args,
           cols,
           command: resolvedSpawn.command,
@@ -197,8 +164,7 @@ export function registerPtyMountHandlers(
       }
 
       composeTerminalSpawnGuard(ctx)()
-      const remoteResult = await invokeRemoteValue<SpawnTerminalResult>({
-        endpoint,
+      const remoteResult = await invokeRemoteWorker<SpawnTerminalResult>(endpoint, {
         kind: 'command',
         id: 'pty.spawn',
         payload: remoteSpawnPayload,
@@ -208,12 +174,7 @@ export function registerPtyMountHandlers(
           : undefined,
       })
 
-      const remoteSessionId = normalizeOptionalString(remoteResult.sessionId)
-      if (!remoteSessionId) {
-        throw createAppError('worker.unavailable', {
-          debugMessage: 'Remote pty.spawn returned an invalid session id.',
-        })
-      }
+      const remoteSessionId = startedRemoteSessionId('pty.spawn', remoteResult)
 
       const homeSessionId = deps.ptyRuntime.registerRemoteSession({
         endpointId: target.endpointId,

@@ -45,7 +45,6 @@ export class ClaudeClearResumeBinding {
       runtimeSessionId: string
       credential: object
       isCurrent(): boolean
-      enabled(): boolean
       createId(): string
       now(): number
       read(
@@ -56,7 +55,7 @@ export class ClaudeClearResumeBinding {
     },
   ) {}
   observe({ event, action }: ClaudeClearEvidence): void {
-    if (this.closed || !this.deps.enabled() || !this.deps.isCurrent()) {
+    if (this.closed || !this.deps.isCurrent()) {
       return
     }
     const now = this.deps.now()

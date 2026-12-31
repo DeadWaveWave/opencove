@@ -8,6 +8,7 @@ export type TerminalRenderDimensions = {
   }
   device?: {
     canvas?: { width?: number; height?: number }
+    cell?: { width?: number; height?: number }
   }
 }
 

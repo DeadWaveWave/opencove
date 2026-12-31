@@ -1,13 +1,8 @@
 import { useCallback } from 'react'
 import type { Node } from '@xyflow/react'
 import { useTranslation } from '@app/renderer/i18n'
-import {
-  resolveTaskTitleModel,
-  resolveTaskTitleProvider,
-  type AgentSettings,
-} from '@contexts/settings/domain/agentSettings'
-import type { TaskPriority, TaskRuntimeStatus, TerminalNodeData } from '../../../types'
-import { normalizeTaskPriority, normalizeTaskTagSelection } from '../helpers'
+import type { AgentSettings } from '@contexts/settings/domain/agentSettings'
+import type { TaskRuntimeStatus, TerminalNodeData } from '../../../types'
 import type { CreateNodeInput, WorkspaceCanvasProps } from '../types'
 import { resumeTaskAgentSessionAction, runTaskAgentAction } from './useTaskActions.agentSession'
 import { useCanvasDocumentCommands, useReadCanvasDocument } from '../../../store/canvasStoreContext'
@@ -34,14 +29,13 @@ interface UseTaskActionsParams {
   workspaceId: string
   workspacePath: string
   environmentVariables?: Record<string, string>
-  taskTagOptions: string[]
 }
 
 /**
- * The task family's commands (S7 of #647) and the title suggestion of the task editor. A command
- * keeps the workspace, the document reader and the writer of the render that made it, so an action
- * that started in A and finishes after the switch to B writes A. It reads the settings and the
- * display calibration once, when it starts, and never again after an await.
+ * The task family's commands (S7 of #647). A command keeps the workspace, the document reader and
+ * the writer of the render that made it, so an action that started in A and finishes after the
+ * switch to B writes A. It reads the settings and the display calibration once, when it starts, and
+ * never again after an await.
  */
 export function useWorkspaceCanvasTaskActions({
   readAgentSettings,
@@ -52,7 +46,6 @@ export function useWorkspaceCanvasTaskActions({
   workspaceId,
   workspacePath,
   environmentVariables,
-  taskTagOptions,
 }: UseTaskActionsParams): {
   runTaskAgent: (nodeId: string) => Promise<void>
   resumeTaskAgentSession: (taskNodeId: string, recordId: string) => Promise<void>
@@ -60,9 +53,6 @@ export function useWorkspaceCanvasTaskActions({
   updateTaskStatus: (nodeId: string, status: TaskRuntimeStatus) => void
   quickUpdateTaskTitle: (nodeId: string, title: string) => void
   quickUpdateTaskRequirement: (nodeId: string, requirement: string) => void
-  suggestTaskTitle: (
-    requirement: string,
-  ) => Promise<{ title: string; priority: TaskPriority; tags: string[] }>
 } {
   const { t } = useTranslation()
   const documentCommands = useCanvasDocumentCommands()
@@ -265,32 +255,6 @@ export function useWorkspaceCanvasTaskActions({
     [updateNodes],
   )
 
-  const suggestTaskTitle = useCallback(
-    async (
-      requirement: string,
-    ): Promise<{ title: string; priority: TaskPriority; tags: string[] }> => {
-      // A callback of the task editor, not a command: it reads the settings when it runs.
-      const settings = readAgentSettings()
-      const provider = resolveTaskTitleProvider(settings)
-      const model = resolveTaskTitleModel(settings)
-
-      const suggested = await window.opencoveApi.task.suggestTitle({
-        provider,
-        cwd: workspacePath,
-        requirement,
-        model,
-        availableTags: taskTagOptions,
-      })
-
-      return {
-        title: suggested.title,
-        priority: normalizeTaskPriority(suggested.priority),
-        tags: normalizeTaskTagSelection(suggested.tags, taskTagOptions),
-      }
-    },
-    [readAgentSettings, taskTagOptions, workspacePath],
-  )
-
   return {
     runTaskAgent,
     resumeTaskAgentSession,
@@ -298,6 +262,5 @@ export function useWorkspaceCanvasTaskActions({
     updateTaskStatus,
     quickUpdateTaskTitle,
     quickUpdateTaskRequirement,
-    suggestTaskTitle,
   }
 }

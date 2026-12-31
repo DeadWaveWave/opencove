@@ -6,6 +6,7 @@ import type {
   WorkerEndpointHealthStatusDto,
   WorkerEndpointOverviewDto,
 } from '@shared/contracts/dto'
+import { toErrorMessage } from './format'
 
 export type EndpointStatusTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger'
 
@@ -37,6 +38,10 @@ export function getEndpointStatusSummary(
 
   if (overview.endpoint.endpointId === 'local') {
     return t('common.remoteEndpoints.summary.local')
+  }
+
+  if (overview.error) {
+    return toErrorMessage(overview.error)
   }
 
   if (overview.isManaged && overview.status === 'disconnected') {
@@ -141,7 +146,8 @@ export function getEndpointAccessTarget(endpoint: WorkerEndpointDto): string | n
 }
 
 export function getEndpointTechnicalDetails(overview: WorkerEndpointOverviewDto): string[] {
-  if (overview.operation) {
+  // The summary already says what `error` is about.
+  if (overview.operation || overview.error) {
     return []
   }
   return overview.details.filter(detail => {

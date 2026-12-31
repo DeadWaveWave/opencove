@@ -7,8 +7,10 @@ import {
 describe('remote project agent launch', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  function mockMounts(mounts: Array<{ mountId: string; rootPath: string }>) {
-    const invoke = vi.fn().mockResolvedValue({ mounts })
+  function mockMounts(mounts: Array<{ mountId: string; rootPath: string; endpointId?: string }>) {
+    const invoke = vi.fn().mockResolvedValue({
+      mounts: mounts.map(mount => ({ endpointId: 'worker-1', ...mount })),
+    })
     vi.stubGlobal('window', { opencoveApi: { controlSurface: { invoke } } })
     return invoke
   }
@@ -16,8 +18,6 @@ describe('remote project agent launch', () => {
   const projectOptions = {
     workspaceId: 'project-remote',
     workspacePath: '/local/user-data/projects/project-remote',
-    executionDirectory: '/local/user-data/projects/project-remote',
-    currentMountId: null,
     targetSpace: null,
   }
 
@@ -27,15 +27,11 @@ describe('remote project agent launch', () => {
   ])('resolves the default mount for a placeholder on either host platform: %s', async path => {
     mockMounts([{ mountId: 'remote-mount', rootPath: '/remote/project' }])
     await expect(
-      resolveWorkspaceAgentLaunchBinding({
-        ...projectOptions,
-        workspacePath: path,
-        executionDirectory: path,
-      }),
+      resolveWorkspaceAgentLaunchBinding({ ...projectOptions, workspacePath: path }),
     ).resolves.toEqual({ mountId: 'remote-mount', executionDirectory: '/remote/project' })
   })
 
-  it('preserves an explicitly selected mount over the project default', async () => {
+  it('preserves the mount of the Space over the project default', async () => {
     mockMounts([
       { mountId: 'default', rootPath: '/remote/default' },
       { mountId: 'selected', rootPath: '/remote/selected' },
@@ -43,50 +39,84 @@ describe('remote project agent launch', () => {
     await expect(
       resolveWorkspaceAgentLaunchBinding({
         ...projectOptions,
-        currentMountId: 'selected',
+        targetSpace: {
+          id: 'space-1',
+          name: 'space-1',
+          directoryPath: '',
+          targetMountId: 'selected',
+          labelColor: null,
+          nodeIds: [],
+          rect: null,
+        },
       }),
     ).resolves.toEqual({ mountId: 'selected', executionDirectory: '/remote/selected' })
   })
 
-  it.each(['/external/worktree', '/remote/project/subdir'])(
-    'preserves explicit execution directory %s',
-    async directory => {
-      mockMounts([{ mountId: 'remote-mount', rootPath: '/remote/project' }])
-      await expect(
-        resolveWorkspaceAgentLaunchBinding({
-          ...projectOptions,
-          executionDirectory: directory,
-        }),
-      ).resolves.toEqual({
-        mountId: directory.startsWith('/remote/project') ? 'remote-mount' : null,
-        executionDirectory: directory,
-      })
-    },
-  )
-
-  it('does not mistake an ordinary local project for an allocated placeholder', async () => {
+  it('goes on in the folder of the session before', async () => {
     mockMounts([{ mountId: 'remote-mount', rootPath: '/remote/project' }])
     await expect(
       resolveWorkspaceAgentLaunchBinding({
         ...projectOptions,
-        workspacePath: '/local/project',
-        executionDirectory: '/local/project',
+        previousRun: { directory: '/remote/project/subdir' },
       }),
-    ).resolves.toEqual({ mountId: null, executionDirectory: '/local/project' })
+    ).resolves.toEqual({ mountId: 'remote-mount', executionDirectory: '/remote/project/subdir' })
+  })
+
+  // It started on this computer before, where that folder is not the Worker's.
+  it('refuses a folder that no location of the project holds', async () => {
+    mockMounts([{ mountId: 'remote-mount', rootPath: '/remote/project' }])
+    await expect(
+      resolveWorkspaceAgentLaunchBinding({
+        ...projectOptions,
+        previousRun: { directory: '/external/worktree' },
+      }),
+    ).rejects.toMatchObject({
+      code: 'common.invalid_input',
+      details: { reason: 'directory_outside_worker_mount' },
+    })
+  })
+
+  // The default location decides, also in a project with a local folder.
+  it.each([
+    {
+      name: 'its default location',
+      mounts: [
+        { mountId: 'remote-mount', rootPath: '/remote/project' },
+        { mountId: 'local-mount', rootPath: '/local/project', endpointId: 'local' },
+      ],
+      expected: { mountId: 'remote-mount', executionDirectory: '/remote/project' },
+    },
+    {
+      name: 'its own folder without a location',
+      mounts: [],
+      expected: { mountId: null, executionDirectory: '/local/project' },
+    },
+  ])('starts a session of a project with a local folder in $name', async ({ mounts, expected }) => {
+    mockMounts(mounts)
+    await expect(
+      resolveWorkspaceAgentLaunchBinding({ ...projectOptions, workspacePath: '/local/project' }),
+    ).resolves.toEqual(expected)
   })
 
   it('rejects a missing default mount instead of launching from a local placeholder', async () => {
     mockMounts([])
     await expect(resolveWorkspaceAgentLaunchBinding(projectOptions)).rejects.toThrow(
-      'No default mount',
+      'Project has no mounts yet',
     )
   })
 
-  it('propagates mount lookup failures even with the legacy ignore policy', async () => {
+  it('propagates mount lookup failures', async () => {
     mockMounts([]).mockRejectedValue(new Error('Worker unavailable'))
     await expect(resolveWorkspaceAgentLaunchBinding(projectOptions)).rejects.toThrow(
       'Worker unavailable',
     )
+  })
+
+  it('never takes the own folder of a project when its locations could not be listed', async () => {
+    mockMounts([]).mockRejectedValue(new Error('Worker unavailable'))
+    await expect(
+      resolveWorkspaceAgentLaunchBinding({ ...projectOptions, workspacePath: '/local/project' }),
+    ).rejects.toThrow('Worker unavailable')
   })
 
   it('routes a project canvas launch to the remote mount instead of its local placeholder', async () => {
@@ -114,10 +144,7 @@ describe('remote project agent launch', () => {
     const binding = await resolveWorkspaceAgentLaunchBinding({
       workspaceId: 'project-remote',
       workspacePath,
-      executionDirectory: workspacePath,
-      currentMountId: null,
       targetSpace: null,
-      mountQueryFailurePolicy: 'throw',
     })
     const launched = await launchWorkspaceAgentSession({
       ...binding,

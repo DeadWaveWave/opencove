@@ -1,3 +1,5 @@
+import { CLIENT_VERSION_HEADERS } from '@shared/contracts/controlSurface/clientVersion'
+import { createAppError } from '@shared/errors/appError'
 import { reviveRendererAppError } from '@shared/errors/rendererAppError'
 import { RendererTransportError } from '@shared/errors/rendererTransportError'
 import type {
@@ -50,6 +52,7 @@ function fetchInvokeResponse(
 async function postInvoke(body: string): Promise<{ raw: string; status: number }> {
   const headers: Record<string, string> = {
     'content-type': 'application/json',
+    ...CLIENT_VERSION_HEADERS,
   }
 
   const token = resolveQueryToken()
@@ -57,17 +60,36 @@ async function postInvoke(body: string): Promise<{ raw: string; status: number }
     headers.authorization = `Bearer ${token}`
   }
 
-  const response = await fetch('/invoke', {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers,
-    body,
-  })
-
-  return { raw: await response.text(), status: response.status }
+  try {
+    const response = await fetch('/invoke', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers,
+      body,
+    })
+    return { raw: await response.text(), status: response.status }
+  } catch {
+    // A browser does not tell a refused connection from one that broke after the request was sent.
+    throw new RendererTransportError()
+  }
 }
 
 export async function invokeBrowserControlSurface<TValue>(
+  request: ControlSurfaceInvokeRequest,
+  validateValue?: (value: unknown) => boolean,
+): Promise<TValue> {
+  try {
+    return await requestValue(request, validateValue)
+  } catch (error) {
+    // Only a command may have made a change: a read without a clear answer is a missing answer.
+    if (request.kind === 'query' && error instanceof RendererTransportError) {
+      throw createAppError('worker.unavailable')
+    }
+    throw error
+  }
+}
+
+async function requestValue<TValue>(
   request: ControlSurfaceInvokeRequest,
   validateValue?: (value: unknown) => boolean,
 ): Promise<TValue> {

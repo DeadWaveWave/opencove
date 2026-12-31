@@ -1,6 +1,7 @@
 import { useCallback, useRef } from 'react'
 import type { Node } from '@xyflow/react'
 import { useTranslation } from '@app/renderer/i18n'
+import { toFailureMessage } from '@app/renderer/shell/utils/format'
 import type { AgentSessionSummary, TerminalAgentActivityFence } from '@shared/contracts/dto'
 import type { TerminalNodeData } from '../../../types'
 import {
@@ -123,8 +124,10 @@ export function useTerminalAgentSessionActions(options: {
           { syncLayout: false, flush: true },
         )
       } catch (error) {
-        const message = error instanceof Error ? error.message : t('common.unknownError')
-        onShowMessage?.(t('messages.terminalAgentReexecFailed', { message }), 'error')
+        onShowMessage?.(
+          toFailureMessage(error, message => t('messages.terminalAgentReexecFailed', { message })),
+          'error',
+        )
       } finally {
         reexecInFlight.current.delete(nodeId)
       }

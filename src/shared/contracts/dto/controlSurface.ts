@@ -4,6 +4,7 @@ import type {
   ManagedClaudeBindingObservation,
 } from '../managedClaudeLaunch'
 import type { AgentProviderId } from './agent'
+import type { AppErrorDescriptor } from './error'
 import type { PersistedWorkspaceNodeKind } from '../persistedAppState'
 import type { TerminalPtyGeometry, TerminalRuntimeKind } from './terminal'
 import type { PresentationSnapshotTerminalResult } from './terminal'
@@ -41,20 +42,27 @@ export interface ControlSurfaceCapabilitiesResult {
   protocolVersion: number
   appVersion: string | null
   features: {
+    // @compat feature-marks-for-older-clients
     agentExitObservationV1?: boolean
+    // @compat feature-marks-for-older-clients
     terminalGeometryObservationV1?: boolean
     terminalScrollbackCheckpointV1?: boolean
     agentHistoryAfterCloseV1?: boolean
+    // @compat feature-marks-for-older-clients
     managedClaudeResumeBindingV1?: boolean
+    // @compat feature-marks-for-older-clients
     managedClaudeResumeBindingDeliveryV1?: boolean
+    // @compat feature-marks-for-older-clients
     managedClaudeResumeBindingWritesEnabled?: boolean
     eventStreamV1?: boolean
     nodeLineageV1?: boolean
     nodeNearPlacementV1?: boolean
     boundedAgentSpawningV1?: boolean
     operationRegistry?: boolean
-    /** Input fields added to existing operations after the last release are accepted. */
+    // @compat feature-marks-for-older-clients
     controlSurfaceInputsV2?: boolean
+    /** Input fields added to existing operations after 0.7.0 are accepted. */
+    controlSurfaceInputsV3?: boolean
     webShell: boolean
     sync: {
       state: boolean
@@ -127,10 +135,6 @@ export interface ListProjectsResult {
     worktreesRoot: string
     activeSpaceId: string | null
   }>
-}
-
-export interface ListSpacesInput {
-  projectId?: string | null
 }
 
 export interface ListSpacesResult {
@@ -239,10 +243,6 @@ export interface SpaceGrownRow {
   name: string
   from: { x: number; y: number; width: number; height: number }
   to: { x: number; y: number; width: number; height: number }
-}
-
-export interface ListWorktreesInput {
-  projectId?: string | null
 }
 
 export interface ListWorktreesResult {
@@ -433,6 +433,8 @@ export interface GetSessionPresentationSnapshotResult extends PresentationSnapsh
 export interface PrepareOrReviveSessionInput {
   workspaceId: string
   nodeIds?: string[] | null
+  /** A person asks again for a window whose start got no answer (`session_unconfirmed`). */
+  startAgain?: boolean
 }
 
 export interface PreparedRuntimeAgentResult {
@@ -459,12 +461,17 @@ export interface PreparedRuntimeAgentResult {
  * workspace root yet (#427); it starts after the folder is approved. `space_outside_worker_mount`: the
  * Space is bound to a Worker whose mount does not hold the Space's folder; the Worker may be fine, so
  * there is nothing to retry or reconnect, and no Worker binding is written for the node.
+ * `directory_outside_worker_mount`: the same for the folder of a window outside every Space.
+ * `session_unconfirmed`: the request to start it (or, on a reload, to end the old session) got no
+ * answer, so it may run: nothing starts in its place, and only a person starts it again.
  */
 export type AgentRecoveryIssue =
   | 'codex_writer_locked'
   | 'remote_worker_unavailable'
   | 'space_outside_worker_mount'
+  | 'directory_outside_worker_mount'
   | 'approved_path_required'
+  | 'session_unconfirmed'
 
 export interface PreparedRuntimeNodeResult {
   managedClaudeBinding?: ManagedClaudeBindingObservation
@@ -482,6 +489,8 @@ export interface PreparedRuntimeNodeResult {
   endedAt: string | null
   exitCode: number | null
   lastError: string | null
+  /** The refusal that `lastError` tells in English, for a window that translates it. */
+  refusal?: AppErrorDescriptor
   recoveryIssue?: AgentRecoveryIssue | null
   scrollback: string | null
   executionDirectory: string | null

@@ -11,7 +11,6 @@ import { createRemotePersistenceStore } from '../../../src/app/main/controlSurfa
 import { createApprovedWorkspaceStoreForPath } from '../../../src/contexts/workspace/infrastructure/approval/ApprovedWorkspaceStoreCore'
 import { createStateRootApprover } from '../../../src/platform/persistence/sqlite/stateRootApproval'
 import type { PersistenceStore } from '../../../src/platform/persistence/sqlite/PersistenceStore'
-import { withWorkerCompatibility } from '../../support/workerCompatibilityFetch'
 
 // #427: the renderer's own write never approves a root. In Worker mode it travels Main's remote
 // store -> sync.writeState on the Worker, the route that once approved. Wired end to end here with
@@ -53,7 +52,7 @@ async function createWorkerFixture() {
     const result = await surface.invoke(ctx, request)
     return new Response(JSON.stringify({ __opencoveControlEnvelope: true, ...result }))
   })
-  vi.stubGlobal('fetch', withWorkerCompatibility(fetchMock as unknown as typeof fetch))
+  vi.stubGlobal('fetch', fetchMock)
 
   const mainStore = createRemotePersistenceStore(async () => ({
     hostname: '127.0.0.1',

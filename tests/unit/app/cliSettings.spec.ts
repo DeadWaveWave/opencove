@@ -89,9 +89,9 @@ it.each([
 
 it('reads the value from a file or standard input without its final newline', async () => {
   const f = settingsFixture()
-  f.io.readStdinText = vi.fn(async () => 'Review\n')
-  expect(await run(['settings', 'set', 'taskTitleModel', '--value-file', '-'], f.io)).toBe(0)
-  expect(f.requests.at(-1)).toMatchObject({ payload: { key: 'taskTitleModel', value: 'Review' } })
+  f.io.readStdinText = vi.fn(async () => 'Mono\n')
+  expect(await run(['settings', 'set', 'terminalFontFamily', '--value-file', '-'], f.io)).toBe(0)
+  expect(f.requests.at(-1)).toMatchObject({ payload: { key: 'terminalFontFamily', value: 'Mono' } })
 })
 
 it.each([

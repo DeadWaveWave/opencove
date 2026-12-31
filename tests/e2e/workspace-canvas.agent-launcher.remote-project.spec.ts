@@ -8,16 +8,22 @@ import { createTestUserDataDir, launchApp, removePathWithRetry } from './workspa
 import { createRemoteOnlyProjectViaWizard } from './m6.endpoints-mounts.addProjectWizard.steps'
 import { verifyRemoteOnlyProjectDefaultMount } from './m6.endpoints-mounts.remoteOnly.steps'
 import { verifyRemoteRootCanvasDirectory } from './workspace-canvas.root-canvas-directory.steps'
+import {
+  verifyDefaultLocationOfLocalProject,
+  verifyRootAgentReloadsOnItsWorker,
+} from './workspace-canvas.launch-location.steps'
 import { verifyRemoteSpaceDefaultTarget } from './workspace-canvas.space-target-default.steps'
 import { startRemoteWorker, stopRemoteWorker } from './m6.endpoints-mounts.integration.helpers'
 
 test('remote project context menu launches terminal and agents in its default remote mount', async () => {
-  test.setTimeout(120_000)
+  test.setTimeout(180_000)
   const remoteToken = `m6-e2e-${randomUUID()}`
   const remoteHost = '127.0.0.1'
   const remoteBaseDir = await mkdtemp(path.join(tmpdir(), 'opencove-e2e-m6-remote-'))
   const remoteOnlyDir = path.join(remoteBaseDir, 'remote-only')
+  const localDir = path.join(remoteBaseDir, 'on-this-computer')
   await mkdir(remoteOnlyDir, { recursive: true })
+  await mkdir(localDir, { recursive: true })
   await writeFile(path.join(remoteOnlyDir, 'space-target.txt'), 'remote Space target verified')
   const remoteOnlyDirCanonical = await realpath(remoteOnlyDir).catch(() => remoteOnlyDir)
   const remoteOnlyDirHashes = new Set([
@@ -93,6 +99,17 @@ test('remote project context menu launches terminal and agents in its default re
       await test.info().attach('remote-project-agent-launch', {
         body: await window.screenshot(),
         contentType: 'image/png',
+      })
+      await verifyRootAgentReloadsOnItsWorker({
+        window,
+        endpointId: remoteEndpointId,
+        rootPath: remoteOnlyDir,
+      })
+      await verifyDefaultLocationOfLocalProject({
+        window,
+        localRootPath: localDir,
+        endpointId: remoteEndpointId,
+        remoteRootPath: remoteOnlyDir,
       })
     } finally {
       await electronApp.close()

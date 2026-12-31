@@ -9,6 +9,7 @@ import type { JSX } from 'react'
 import { Handle, Position } from '@xyflow/react'
 import { useTranslation } from '@app/renderer/i18n'
 import { AGENT_PROVIDER_LABEL, type AgentProvider } from '@contexts/settings/domain/agentSettings'
+import { recordedAgentProviderLabel } from '@shared/contracts/recordedAgentProvider'
 import type { NodeFrame, Point, RoleNodeData } from '../types'
 import { NodeResizeHandles } from './shared/NodeResizeHandles'
 import { useNodeFrameResize } from '../utils/nodeFrameResize'
@@ -286,7 +287,7 @@ export function RoleNode({
         disabled={isDefinitionMissing}
         onRun={run}
         onLocateAgent={agentNodeId => onLocateAgent?.(agentNodeId)}
-        formatProvider={provider => AGENT_PROVIDER_LABEL[provider]}
+        formatProvider={recordedAgentProviderLabel}
       />
 
       <NodeResizeHandles

@@ -7,7 +7,6 @@ import {
   HomeIcon,
   StarIcon,
 } from '@app/renderer/components/ui/pixelIcons'
-import { Checkbox } from '@app/renderer/components/ui/Checkbox'
 import { useTranslation } from '@app/renderer/i18n'
 import type {
   BrowserBookmark,
@@ -25,6 +24,7 @@ import {
   type WebsiteNodeBrowserPanelKind,
 } from './WebsiteNode.browserPanel'
 import { mergeBrowserDownloadRecords } from './WebsiteNode.browserDownloads'
+import { WebsiteNodePermissionBar } from './WebsiteNode.permissionBar'
 
 type BrowserPanel = WebsiteNodeBrowserPanelKind | null
 
@@ -102,7 +102,6 @@ export function WebsiteNodeBrowserTools({
   const [findOpen, setFindOpen] = useState(false)
   const [findQuery, setFindQuery] = useState('')
   const findInputRef = useRef<HTMLInputElement | null>(null)
-  const [rememberPermission, setRememberPermission] = useState(true)
 
   const loadPanel = useCallback(
     async (panel: BrowserPanel) => {
@@ -241,20 +240,6 @@ export function WebsiteNodeBrowserTools({
     findInputRef.current?.select()
   }, [findOpen])
 
-  const respondPermission = useCallback(
-    (promptId: string, decision: 'allow' | 'deny') => {
-      if (!browserApi) {
-        return
-      }
-
-      void browserApi
-        .respondPermission({ promptId, decision, remember: rememberPermission })
-        .catch(() => undefined)
-    },
-    [browserApi, rememberPermission],
-  )
-
-  const permissionPrompt = permissionPrompts[0] ?? null
   const visibleDownloads = useMemo(
     () => mergeBrowserDownloadRecords(downloadRecords, downloads),
     [downloadRecords, downloads],
@@ -406,42 +391,10 @@ export function WebsiteNodeBrowserTools({
         />
       ) : null}
 
-      {permissionPrompt ? (
-        <div
-          key={permissionPrompt.promptId}
-          className="website-node__permission nodrag"
-          role="dialog"
-          aria-modal="false"
-        >
-          <div className="website-node__permission-title">{t('websiteNode.permissionRequest')}</div>
-          <div className="website-node__permission-detail">
-            {permissionPrompt.origin} · {permissionPrompt.permission}
-          </div>
-          <Checkbox
-            className="website-node__permission-remember"
-            checked={rememberPermission}
-            onCheckedChange={setRememberPermission}
-          >
-            {t('websiteNode.rememberPermission')}
-          </Checkbox>
-          <div className="website-node__permission-actions">
-            <button
-              type="button"
-              className="website-node__panel-action"
-              onClick={() => respondPermission(permissionPrompt.promptId, 'deny')}
-            >
-              {t('websiteNode.denyPermission')}
-            </button>
-            <button
-              type="button"
-              className="website-node__panel-action website-node__panel-action--primary"
-              onClick={() => respondPermission(permissionPrompt.promptId, 'allow')}
-            >
-              {t('websiteNode.allowPermission')}
-            </button>
-          </div>
-        </div>
-      ) : null}
+      <WebsiteNodePermissionBar
+        prompt={permissionPrompts[0] ?? null}
+        onAnswer={answer => void browserApi?.respondPermission(answer).catch(() => undefined)}
+      />
     </>
   )
 }

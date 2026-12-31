@@ -1,3 +1,4 @@
+import { ptyStreamClient } from '../../../shared/contracts/controlSurface/clientVersion'
 import WebSocket from 'ws'
 import { defineCommand } from '../core/command'
 import { CliError } from '../core/errors'
@@ -65,7 +66,7 @@ export const ptyAttach = defineCommand({
           JSON.stringify({
             type: 'hello',
             protocolVersion: 1,
-            client: { kind: 'cli', version: null },
+            client: ptyStreamClient('cli'),
           }),
         ),
       )

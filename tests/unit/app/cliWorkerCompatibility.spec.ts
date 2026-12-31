@@ -5,7 +5,23 @@ import { invoke } from '../../../src/app/cli/core/transport'
 import { sendAgentPrompt } from '../../../src/app/cli/core/agentPromptRequest'
 import type { CommandContext } from '../../../src/app/cli/core/command'
 import { createControlSurface } from '../../../src/app/main/controlSurface/controlSurface'
+import type { ControlSurfaceContext } from '../../../src/app/main/controlSurface/types'
 import { identityFixture } from './cliIdentity.helpers'
+
+const context: ControlSurfaceContext = {
+  now: () => new Date(),
+  capabilities: {
+    webShell: false,
+    sync: { state: false, events: false },
+    sessionStreaming: {
+      enabled: false,
+      ptyProtocolVersion: 1,
+      replayWindowMaxBytes: 1,
+      roles: { viewer: false, controller: false },
+      webAuth: { ticketToCookie: false, cookieSession: false },
+    },
+  },
+}
 
 const olderWorkerMessage = (id: string) =>
   `The connected OpenCove Worker is older than this CLI and does not support ${id}. Restart or update OpenCove.`
@@ -20,14 +36,27 @@ it.each([
   const f = identityFixture(false)
   const worker = createControlSurface()
   f.io.fetch = async (_url, init) =>
-    new Response(
-      JSON.stringify(
-        await worker.invoke({ now: () => new Date() }, JSON.parse(String(init?.body))),
-      ),
-    )
+    new Response(JSON.stringify(await worker.invoke(context, JSON.parse(String(init?.body)))))
   expect(await run(args, f.io)).toBe(5)
   expect(f.out()).toBe('')
   expect(f.error()).toMatchObject({ code: 'common.invalid_input', message: olderWorkerMessage(id) })
+})
+
+it.each([
+  ['worker.config.get', 'Only the Worker that the desktop app starts does.'],
+  ['worker.maintenance.status', 'Only a Worker that OpenCove manages over SSH does.'],
+  ['worker.shutdown', 'Only a Worker that is a process of its own does.'],
+  ['pty.debugCrashHost', 'Only a Worker with its debug operations on does.'],
+])('does not call a Worker old because %s is not for every Worker', async (id, offeredBy) => {
+  const f = identityFixture(false)
+  const worker = createControlSurface()
+  f.io.fetch = async (_url, init) =>
+    new Response(JSON.stringify(await worker.invoke(context, JSON.parse(String(init?.body)))))
+  expect(await run(['api', 'call', id], f.io)).toBe(5)
+  expect(f.error()).toMatchObject({
+    code: 'common.invalid_input',
+    message: `The connected OpenCove Worker does not offer ${id}. ${offeredBy}`,
+  })
 })
 
 it('recognizes a missing prompt handler before prompt input validation', async () => {
@@ -40,9 +69,7 @@ it('recognizes a missing prompt handler before prompt input validation', async (
         timeoutMs: 1000,
         fetch: async (_url, init) =>
           new Response(
-            JSON.stringify(
-              await worker.invoke({ now: () => new Date() }, JSON.parse(String(init?.body))),
-            ),
+            JSON.stringify(await worker.invoke(context, JSON.parse(String(init?.body)))),
           ),
       },
     ),

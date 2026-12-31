@@ -1,8 +1,10 @@
-import { isResumeSessionBindingVerified } from '../../../utils/agentResumeBinding'
-import { toErrorMessage, toMountBindingFailureMessage } from '../helpers'
+import { isResumableTaskAgentSession } from '@contexts/workspace/domain/taskAgentSessionRecord'
+import { toFailureMessage } from '@app/renderer/shell/utils/format'
+import { toMountBindingFailureMessage } from '../helpers'
 import {
   assignAgentNodeToTaskSpace,
   createTaskAgentAnchor,
+  findLinkedAgent,
   findTaskNode,
   findTaskSpace,
   mapNodesKeepingIdentity,
@@ -27,7 +29,7 @@ export async function resumeTaskAgentSessionAction(
     return
   }
 
-  if (taskNode.data.task.linkedAgentNodeId) {
+  if (findLinkedAgent(taskNode, context.readDocument)) {
     setTaskLastError({
       taskNodeId,
       message: context.t('messages.taskLinkedAgentWindowOpen'),
@@ -42,7 +44,7 @@ export async function resumeTaskAgentSessionAction(
     return
   }
 
-  if (!isResumeSessionBindingVerified(record)) {
+  if (!isResumableTaskAgentSession(record)) {
     setTaskLastError({
       taskNodeId,
       message: context.t('messages.taskResumeSessionMissing'),
@@ -57,20 +59,18 @@ export async function resumeTaskAgentSessionAction(
     taskSpace && taskSpace.directoryPath.trim().length > 0
       ? taskSpace.directoryPath.trim()
       : context.workspacePath
-  const resumeExecutionDirectory =
-    record.boundDirectory.trim().length > 0 ? record.boundDirectory.trim() : taskDirectory
 
-  let initialBinding: Awaited<ReturnType<typeof resolveWorkspaceAgentLaunchBinding>>
-  try {
-    initialBinding = await resolveWorkspaceAgentLaunchBinding({
+  const resolveBinding = () =>
+    resolveWorkspaceAgentLaunchBinding({
       workspaceId: context.workspaceId,
       workspacePath: context.workspacePath,
-      currentMountId: taskSpace?.targetMountId ?? null,
-      executionDirectory: resumeExecutionDirectory,
       targetSpace: taskSpace,
+      previousRun: { directory: record.boundDirectory },
       updateSpaces: context.updateSpaces,
-      mountQueryFailurePolicy: 'throw',
     })
+  let initialBinding: Awaited<ReturnType<typeof resolveBinding>>
+  try {
+    initialBinding = await resolveBinding()
   } catch (error) {
     setTaskLastError({
       taskNodeId,
@@ -116,15 +116,7 @@ export async function resumeTaskAgentSessionAction(
       agentSettings: context.agentSettings,
       launchGeometry,
       retryResolveMountBinding: async failedMountId => {
-        const nextBinding = await resolveWorkspaceAgentLaunchBinding({
-          workspaceId: context.workspaceId,
-          workspacePath: context.workspacePath,
-          currentMountId: null,
-          executionDirectory: resumeExecutionDirectory,
-          targetSpace: taskSpace,
-          updateSpaces: context.updateSpaces,
-          mountQueryFailurePolicy: 'throw',
-        })
+        const nextBinding = await resolveBinding()
         return nextBinding.mountId && nextBinding.mountId !== failedMountId ? nextBinding : null
       },
     })
@@ -200,9 +192,11 @@ export async function resumeTaskAgentSessionAction(
                     ? {
                         ...session,
                         lastRunAt: now,
-                        lastDirectory: launched.managedClaudeLifecycle
-                          ? launched.executionDirectory
-                          : taskDirectory,
+                        // The root canvas has no folder of its own to name: where it ran is said.
+                        lastDirectory:
+                          launched.managedClaudeLifecycle || !taskSpace
+                            ? launched.executionDirectory
+                            : taskDirectory,
                         ...(launched.managedClaudeLifecycle?.binding.tuple ?? {
                           resumeSessionId: session.resumeSessionId,
                           resumeSessionIdVerified: true,
@@ -220,7 +214,9 @@ export async function resumeTaskAgentSessionAction(
   } catch (error) {
     setTaskLastError({
       taskNodeId,
-      message: context.t('messages.agentResumeFailed', { message: toErrorMessage(error) }),
+      message: toFailureMessage(error, message =>
+        context.t('messages.agentResumeFailed', { message }),
+      ),
       updateNodes: context.updateNodes,
       flush: true,
     })

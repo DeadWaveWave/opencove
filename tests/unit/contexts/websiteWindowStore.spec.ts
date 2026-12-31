@@ -94,7 +94,8 @@ describe('useWebsiteWindowStore', () => {
         permissionPrompts: promptIds.map(promptId => ({
           promptId,
           origin: 'https://example.test',
-          permission: 'media',
+          permissions: ['camera'],
+          canRemember: true,
         })),
       })
       return useWebsiteWindowStore.getState().runtimeByNodeId['web-1']?.permissionPrompts

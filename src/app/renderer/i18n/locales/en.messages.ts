@@ -1,5 +1,6 @@
 import { agentSpawnPresentations } from '../../../../shared/errors/agentSpawnError'
 import { initialPromptPresentations as prompts } from '../../../../shared/errors/initialPromptFeedback'
+import { workerTooOldTexts } from '../../../../shared/errors/workerTooOldError'
 export const enMessages = {
   taskAgentAccess: 'You can claim or release tasks only for your own agents or agents you started.',
   taskAgentAccessHint:
@@ -26,13 +27,21 @@ export const enMessages = {
     'The launch settings contain a null character. Remove null characters and try again.',
   wslArgumentsUnsupported:
     'WSL cannot use these launch settings. Choose a distribution name without spaces or quotes, and paths without quotes.',
+  workerUnavailable: 'Worker is unavailable.',
   workerRequestTimedOut:
     'The Worker did not answer in time. Try again, or check the connection to it.',
   workerRequestOutcomeUnknown:
     'The Worker did not answer in time. The change may have been made: check before you repeat it.',
+  changeOutcomeUnknown:
+    'OpenCove got no clear answer. The change may have been made: check before you repeat it.',
+  ...workerTooOldTexts.en,
   fileTooLargeToRead: 'This file is too large to open here.',
   spaceOutsideWorkerMount:
     "This Space's folder is outside the Worker's mounted folder, so terminals and agents can't start in it. Add a mount for it on the Worker, or move the Space into a mounted folder.",
+  directoryOutsideWorkerMount:
+    "This folder is outside the Worker's mounted folder, so terminals and agents can't start in it here. Start a new window, or add the folder to the project as a location, and move this one out if it is in a Space.",
+  directoryOutsideLocalMount:
+    "This folder is outside the mounted folder on this computer, so terminals and agents can't start in it here. Start a new window, or move this one out of the Space.",
   invalidSpawnEnvironment:
     'The launch environment contains a null character. Remove null characters from environment variable names and values, then try again.',
   initialPromptUnsupported:
@@ -55,16 +64,18 @@ export const enMessages = {
   agentSpawnCapabilityHint: agentSpawnPresentations.agentSpawnCapability.hint,
   managedAgentClearSaveUnconfirmed:
     'The latest Claude conversation could not be confirmed. Try resuming again before closing this agent.',
-  managedAgentWorkerUpgradeRequired:
-    'Update and restart the connected Worker before managing Claude agents. Updating this window alone is not enough.',
   managedAgentClientUpgradeRequired:
     'Update OpenCove and reload this window before controlling this agent.',
+  // @compat managed-claude-paused-worker
   managedAgentWritesDisabled:
     'Managed Claude restarts and saving new resume targets are paused. Existing saved targets remain protected. Ask the Worker administrator to enable updates.',
   workerConnectionRetry: 'Retry connection',
-  // @compat managed-claude-worker-support
-  managedAgentLegacyWorker:
-    'This Worker uses legacy Claude sessions. Your workspace remains available. Upgrade and restart the Worker to enable managed recovery.',
+  newerDocumentWindowType:
+    'This workspace was saved by a newer OpenCove (unknown window type: {{name}}). Update OpenCove to open it. Nothing was changed.',
+  newerDocumentAgent:
+    'This workspace was saved by a newer OpenCove (unknown agent: {{name}}). Update OpenCove to open it. Nothing was changed.',
+  newerDocumentOnCanvas:
+    'Changes you make here are not saved. A newer OpenCove saved something in this workspace that this version does not know ({{name}}). Update OpenCove to go on.',
   managedAgentChanged: 'This agent has changed. Refresh the workspace and try again.',
   managedAgentDirectoryConflict:
     'This agent belongs to a different folder. Keep its current folder or start a new agent.',
@@ -96,10 +107,8 @@ export const enMessages = {
   fallbackTerminalFailed: 'Fallback terminal launch also failed: {{message}}',
   agentPromptRequired: 'Agent prompt cannot be empty.',
   taskRequirementRequired: 'Task requirement cannot be empty.',
-  taskTitleGenerateFailed: 'Auto-generation failed: {{message}}',
   taskCreateFailed: 'Failed to create task: {{message}}',
   taskUpdateFailed: 'Failed to update task: {{message}}',
-  taskTitleOrAutoGenerateRequired: 'Enter a task title or enable auto-generation.',
   taskTitleRequired: 'Enter a task title.',
   taskPromptTemplateNameRequired: 'Template name cannot be empty.',
   taskPromptTemplateContentRequired: 'Template content cannot be empty.',
@@ -138,6 +147,8 @@ export const enMessages = {
   childSpaceCreateFailed: 'Failed to create Space.',
   childSpaceRequiresSelection: 'Select windows inside one space first.',
   childSpaceRequiresParent: 'Space can only be created from windows inside one parent space.',
+  pluginOperationFailed: 'Plugin operation failed.',
+  windowFolderChanged: 'This window is no longer in that folder. Nothing was approved.',
   projectHasNoMounts: 'Project has no mounts yet. Add a mount first.',
   spaceNodeHasNoDirectory: 'The selected node has no usable directory.',
   spaceDirectoryOutsideMounts: 'This directory is not inside any project mount.',

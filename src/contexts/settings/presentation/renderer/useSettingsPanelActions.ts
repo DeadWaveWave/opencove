@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import {
   AGENT_PROVIDERS,
-  resolveTaskTitleProvider,
   type AgentProvider,
   type AgentSettings,
 } from '@contexts/settings/domain/agentSettings'
+import { answerAgentAccessNotice } from './agentAccessNoticeStore'
 import { createInitialInputState } from './SettingsPanel.shared'
 import { createSettingsPanelUpdaters } from './useSettingsPanelUpdaters'
 
@@ -18,6 +18,11 @@ export function useSettingsPanelActions({
 }) {
   const updaters = createSettingsPanelUpdaters({ settings, onChange })
   const { updateTaskTagOptions } = updaters
+  /** The person chose: there is nothing left to ask. */
+  const updateAgentControlLevel = (level: AgentSettings['agentControlLevel']): void => {
+    answerAgentAccessNotice()
+    updaters.updateAgentControlLevel(level)
+  }
   const [addModelInputByProvider, setAddModelInputByProvider] = useState<
     Record<AgentProvider, string>
   >(() => createInitialInputState(AGENT_PROVIDERS))
@@ -108,10 +113,9 @@ export function useSettingsPanelActions({
     setAddModelInputByProvider(prev => ({ ...prev, [provider]: '' }))
   }
 
-  const effectiveTaskTitleProvider = useMemo(() => resolveTaskTitleProvider(settings), [settings])
-
   return {
     ...updaters,
+    updateAgentControlLevel,
     addModelInputByProvider,
     addTaskTagInput,
     setAddTaskTagInput,
@@ -122,6 +126,5 @@ export function useSettingsPanelActions({
     removeCustomModelOption,
     updateAddModelInput,
     addCustomModelOption,
-    effectiveTaskTitleProvider,
   }
 }

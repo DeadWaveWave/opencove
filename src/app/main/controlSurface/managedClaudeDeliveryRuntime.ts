@@ -4,7 +4,6 @@ import type { PersistenceStore } from '../../../platform/persistence/sqlite/Pers
 import type { SyncEventPayload } from './http/syncSse'
 import { createCommittedStatePublisher } from './http/committedStatePublisher'
 import { createManagedClaudeLaunchRuntime } from './managedClaudeLaunchRuntime'
-import { managedClaudeWritesEnabled } from './managedClaudeCompatibility'
 
 /** Owns commit subscriptions and the buffered lifecycle delivery composition. */
 export function createManagedClaudeDeliveryRuntime(input: {
@@ -25,9 +24,7 @@ export function createManagedClaudeDeliveryRuntime(input: {
     getPersistenceStore: commitPublisher.getStore,
     killExactRuntime: input.killExactRuntime,
     hasRuntime: input.hasRuntime,
-    adoptionEnabled: managedClaudeWritesEnabled,
     projectCommittedBinding: input.projectCommittedBinding,
-    writesEnabled: managedClaudeWritesEnabled,
     publishCommittedActivation: event =>
       commitPublisher.publish({ ...event, operationId: 'session.managedClaudeActivation' }),
   })

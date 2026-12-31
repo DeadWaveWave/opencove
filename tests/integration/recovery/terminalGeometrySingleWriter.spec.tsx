@@ -40,11 +40,10 @@ function terminalGeometryInRenderer() {
     .terminalGeometry
 }
 
-async function drag(options: { workerRecords: boolean }) {
+async function drag() {
   client = new Client(false, 'web', 'committed')
   const c = client
   const listeners = new Set<(event: TerminalGeometryEvent) => void>()
-  const features = options.workerRecords ? { terminalGeometryObservationV1: true } : {}
   const persistence = window.opencoveApi.persistence
   Object.defineProperty(window, 'opencoveApi', {
     configurable: true,
@@ -63,7 +62,7 @@ async function drag(options: { workerRecords: boolean }) {
         onForeground: () => () => undefined,
         onResync: () => () => undefined,
       },
-      controlSurface: { invoke: vi.fn(async () => ({ ok: true, features })) },
+      controlSurface: { invoke: vi.fn(async () => ({ ok: true, features: {} })) },
     },
   })
   // Counts the shared-document writes whose state changes the node's terminalGeometry, by writer.
@@ -125,9 +124,7 @@ async function drag(options: { workerRecords: boolean }) {
   })
   await c.settle()
   for (const cols of COMMITS) {
-    if (options.workerRecords) {
-      recorder.observe({ sessionId: SESSION_ID, cols, rows: 40 })
-    }
+    recorder.observe({ sessionId: SESSION_ID, cols, rows: 40 })
     await act(async () => {
       listeners.forEach(listener =>
         listener({ sessionId: SESSION_ID, cols, rows: 40, reason: 'frame_commit' }),
@@ -149,20 +146,12 @@ async function drag(options: { workerRecords: boolean }) {
 
 describe('one drag, one real renderer pipeline, one Worker (A1)', () => {
   it('a burst of commits is one shared write by the Worker and none by the renderer', async () => {
-    const result = await drag({ workerRecords: true })
+    const result = await drag()
 
     expect(result.workerWrites).toBe(1)
     expect(result.rendererWrites).toBe(0)
     expect(result.onServer).toEqual({ cols: 130, rows: 40 })
     // The renderer reads the Worker's value through the normal sync pull.
     expect(result.inRenderer).toEqual({ cols: 130, rows: 40 })
-  })
-
-  it('A3: against a Worker without the capability the renderer writes as before', async () => {
-    const result = await drag({ workerRecords: false })
-
-    expect(result.workerWrites).toBe(0)
-    expect(result.rendererWrites).toBeGreaterThanOrEqual(1)
-    expect(result.onServer).toEqual({ cols: 130, rows: 40 })
   })
 })

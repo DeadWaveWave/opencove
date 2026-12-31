@@ -104,9 +104,25 @@ describe('TerminalNodeFrame recovery issue', () => {
   })
 
   // N3 (L10): the Worker is fine, its mount does not hold the Space's folder; reconnecting cannot help.
-  it.each(['terminal', 'agent'] as const)(
-    'presents the outside-mount sentence for a %s node with no retry',
-    kind => {
+  it.each([
+    [
+      'terminal',
+      'space_outside_worker_mount',
+      "This Space's folder is outside the Worker's mounted folder, so terminals and agents can't start in it. Add a mount for it on the Worker, or move the Space into a mounted folder.",
+    ],
+    [
+      'agent',
+      'space_outside_worker_mount',
+      "This Space's folder is outside the Worker's mounted folder, so terminals and agents can't start in it. Add a mount for it on the Worker, or move the Space into a mounted folder.",
+    ],
+    [
+      'terminal',
+      'directory_outside_worker_mount',
+      "This folder is outside the Worker's mounted folder, so terminals and agents can't start in it here. Start a new window, or add the folder to the project as a location, and move this one out if it is in a Space.",
+    ],
+  ] as const)(
+    'presents the outside-mount sentence for a %s node with %s and no retry',
+    (kind, recoveryIssue, sentence) => {
       const onReloadSession = vi.fn(async () => undefined)
       render(
         <TerminalNodeFrame
@@ -119,7 +135,7 @@ describe('TerminalNodeFrame recovery issue', () => {
           agentHookInstallState={null}
           agentStateDegraded={false}
           lastError={null}
-          recoveryIssue="space_outside_worker_mount"
+          recoveryIssue={recoveryIssue}
           sessionId=""
           isTerminalHydrated={false}
           transcriptRef={React.createRef<HTMLDivElement>()}
@@ -150,9 +166,7 @@ describe('TerminalNodeFrame recovery issue', () => {
         />,
       )
 
-      expect(screen.getByRole('status')).toHaveTextContent(
-        "This Space's folder is outside the Worker's mounted folder, so terminals and agents can't start in it. Add a mount for it on the Worker, or move the Space into a mounted folder.",
-      )
+      expect(screen.getByRole('status')).toHaveTextContent(sentence)
       expect(screen.queryByRole('button', { name: /retry|重试/i })).not.toBeInTheDocument()
       expect(screen.queryByText(/original remote worker|原远程 Worker/i)).not.toBeInTheDocument()
     },

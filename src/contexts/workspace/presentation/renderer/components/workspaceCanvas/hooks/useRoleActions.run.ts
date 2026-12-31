@@ -1,7 +1,6 @@
 import { assertProviderInitialPrompt } from '@contexts/agent/domain/providerInitialPromptPolicy'
 import type { Node } from '@xyflow/react'
 import type { TranslateFn } from '@app/renderer/i18n'
-import { resolveSpaceWorkingDirectory } from '@contexts/space/application/resolveSpaceWorkingDirectory'
 import {
   resolveAgentModel,
   resolveSelectableAgentProvider,
@@ -11,7 +10,8 @@ import {
 } from '@contexts/settings/domain/agentSettings'
 import type { RoleNodeData, TerminalNodeData } from '../../../types'
 import { resolveLaunchedAgentResumeBinding } from '../../../utils/agentResumeBinding'
-import { toErrorMessage, toMountBindingFailureMessage } from '../helpers'
+import { toErrorMessage, toFailureMessage } from '@app/renderer/shell/utils/format'
+import { toMountBindingFailureMessage } from '../helpers'
 import type { CreateNodeInput, ShowWorkspaceCanvasMessage } from '../types'
 import { resolveDefaultAgentLaunchGeometry } from './agentLaunchGeometry'
 import { assignNodeToSpaceAndExpand } from './useInteractions.spaceAssignment'
@@ -158,16 +158,16 @@ export async function runRoleNodeAction(
   }
   const owningSpace =
     context.readDocument().spaces.find(space => space.nodeIds.includes(nodeId)) ?? null
-  let initialBinding
-  try {
-    initialBinding = await resolveWorkspaceAgentLaunchBinding({
+  const resolveBinding = () =>
+    resolveWorkspaceAgentLaunchBinding({
       workspaceId: context.workspaceId,
       workspacePath: context.workspacePath,
-      currentMountId: owningSpace?.targetMountId ?? null,
-      executionDirectory: resolveSpaceWorkingDirectory(owningSpace, context.workspacePath),
       targetSpace: owningSpace,
       updateSpaces: context.updateSpaces,
     })
+  let initialBinding: Awaited<ReturnType<typeof resolveBinding>>
+  try {
+    initialBinding = await resolveBinding()
   } catch (error) {
     setRoleNodeLastError({
       nodeId,
@@ -200,14 +200,7 @@ export async function runRoleNodeAction(
       agentSettings: context.agentSettings,
       launchGeometry,
       retryResolveMountBinding: async failedMountId => {
-        const nextBinding = await resolveWorkspaceAgentLaunchBinding({
-          workspaceId: context.workspaceId,
-          workspacePath: context.workspacePath,
-          currentMountId: null,
-          executionDirectory: initialBinding.executionDirectory,
-          targetSpace: owningSpace,
-          updateSpaces: context.updateSpaces,
-        })
+        const nextBinding = await resolveBinding()
         return nextBinding.mountId && nextBinding.mountId !== failedMountId ? nextBinding : null
       },
     })
@@ -303,9 +296,9 @@ export async function runRoleNodeAction(
       { syncLayout: false, flush: true },
     )
   } catch (error) {
-    const message = context.t('messages.agentLaunchFailed', {
-      message: toErrorMessage(error),
-    })
+    const message = toFailureMessage(error, text =>
+      context.t('messages.agentLaunchFailed', { message: text }),
+    )
     setRoleNodeLastError({ nodeId, message, updateNodes: context.updateNodes, flush: true })
     context.onShowMessage?.(message, 'error')
   }

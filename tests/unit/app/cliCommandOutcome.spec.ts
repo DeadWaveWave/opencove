@@ -5,6 +5,7 @@ import {
   invoke,
   outcomeUnknown,
 } from '../../../src/app/cli/core/transport'
+import { errorTargets } from '../../../src/app/cli/commands/errorTargets'
 import { CliError } from '../../../src/app/cli/core/errors'
 import { errorRetryable } from '../../../src/app/cli/core/errorPresentation'
 
@@ -41,7 +42,7 @@ describe('a command whose answer did not come back', () => {
       exitCode: 124,
       message: 'Request timed out',
       hint: COMMAND_OUTCOME_UNKNOWN_HINT,
-      details: { outcome: 'unknown' },
+      details: { outcome: 'unknown', lostAnswer: 'cli_to_home' },
     })
     expect(outcomeUnknown(error)).toBe(true)
     expect(errorRetryable(error, true)).toBe(false)
@@ -53,7 +54,7 @@ describe('a command whose answer did not come back', () => {
       code: 'context.unreachable',
       exitCode: 3,
       hint: COMMAND_OUTCOME_UNKNOWN_HINT,
-      details: { endpoint: 'http://fixture', outcome: 'unknown' },
+      details: { endpoint: 'http://fixture', outcome: 'unknown', lostAnswer: 'cli_to_home' },
     })
     expect(outcomeUnknown(error)).toBe(true)
   })
@@ -66,7 +67,7 @@ describe('a command whose answer did not come back', () => {
     expect(error).toMatchObject({
       code: 'transport.invalid_response',
       hint: COMMAND_OUTCOME_UNKNOWN_HINT,
-      details: { outcome: 'unknown' },
+      details: { outcome: 'unknown', lostAnswer: 'cli_to_home' },
     })
     expect(outcomeUnknown(error)).toBe(true)
   })
@@ -89,7 +90,7 @@ describe('a command whose answer did not come back', () => {
       code: 'cli.interrupted',
       exitCode: 130,
       hint: COMMAND_OUTCOME_UNKNOWN_HINT,
-      details: { outcome: 'unknown' },
+      details: { outcome: 'unknown', lostAnswer: 'cli_to_home' },
     })
     expect(outcomeUnknown(error)).toBe(true)
   })
@@ -98,6 +99,69 @@ describe('a command whose answer did not come back', () => {
     expect(COMMAND_OUTCOME_UNKNOWN_HINT).toBe(
       'The Worker may have applied this request: read the current state before sending it again.',
     )
+  })
+})
+
+describe('a command whose answer was lost behind Home', () => {
+  const answering = (error: Record<string, unknown>) =>
+    vi.fn(
+      async () =>
+        new Response(JSON.stringify({ __opencoveControlEnvelope: true, ok: false, error })),
+    ) as unknown as typeof globalThis.fetch
+  const details = { outcome: 'unknown', lostAnswer: 'home_to_worker' }
+
+  it('says what is not known, not that a target is unavailable', async () => {
+    const error = await invoke(
+      connection,
+      { kind: 'command', id: 'node.create', payload: { mountId: 'mount-1' } },
+      {
+        timeoutMs: 1000,
+        fetch: answering({
+          code: 'worker.unavailable',
+          debugMessage: 'TypeError: fetch failed',
+          details,
+        }),
+        errorTargets,
+      },
+    ).catch(caught => caught as CliError)
+    expect(error).toMatchObject({
+      code: 'worker.unavailable',
+      exitCode: 1,
+      message:
+        'The other Worker was asked and gave no answer: it is not known whether the change was made.',
+      hint: COMMAND_OUTCOME_UNKNOWN_HINT,
+      details: { ...details, mountId: 'mount-1' },
+      next: undefined,
+    })
+    expect(outcomeUnknown(error)).toBe(true)
+  })
+
+  it('keeps the sentence of an error that has its own', async () => {
+    const error = await send(
+      'command',
+      answering({
+        code: 'terminal.kill_failed',
+        debugMessage: 'It may still be running.',
+        details,
+      }),
+    )
+    expect(error).toMatchObject({
+      message: 'It may still be running.',
+      hint: COMMAND_OUTCOME_UNKNOWN_HINT,
+    })
+  })
+
+  it('names the target of an error that is an answer', async () => {
+    const error = await invoke(
+      connection,
+      { kind: 'command', id: 'node.create', payload: { mountId: 'mount-1' } },
+      { timeoutMs: 1000, fetch: answering({ code: 'worker.unavailable' }), errorTargets },
+    ).catch(caught => caught as CliError)
+    expect(error).toMatchObject({
+      message: 'Worker for mount "mount-1" is unavailable',
+      next: ['opencove endpoint list'],
+    })
+    expect(outcomeUnknown(error)).toBe(false)
   })
 })
 

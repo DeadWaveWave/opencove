@@ -1,3 +1,5 @@
+import { workerTooOldTexts } from '../../../../shared/errors/workerTooOldError'
+
 export const zhCNMessages = {
   taskAgentAccess: '只能为你当前的 Agent 或由你启动的 Agent 领取、释放任务。',
   taskAgentAccessHint: '请选择你当前的 Agent 或由你启动的 Agent，或请用户分配任务。',
@@ -23,12 +25,19 @@ export const zhCNMessages = {
   invalidSpawnArguments: '启动设置中包含空字符。请删除空字符后重试。',
   wslArgumentsUnsupported:
     'WSL 无法使用这些启动设置。请选择名称不含空格或引号的发行版，并使用不含引号的路径。',
+  workerUnavailable: 'Worker 不可用。',
   workerRequestTimedOut: 'Worker 未在规定时间内响应。请重试，或检查与它的连接。',
   workerRequestOutcomeUnknown:
     'Worker 未在规定时间内响应。更改可能已经生效：请先确认，再决定是否重复操作。',
+  changeOutcomeUnknown: '未收到明确答复。更改可能已经生效：请先确认，再决定是否重复操作。',
+  ...workerTooOldTexts['zh-CN'],
   fileTooLargeToRead: '此文件过大，无法在此打开。',
   spaceOutsideWorkerMount:
     '此 Space 的文件夹不在 Worker 的挂载目录内，无法在其中启动终端或 Agent。请在 Worker 上为它添加挂载，或把 Space 移到已挂载的文件夹内。',
+  directoryOutsideWorkerMount:
+    '此文件夹不在 Worker 的挂载目录内，无法在这里用它启动终端或 Agent。请新建窗口，或把此文件夹添加为项目的位置；如果此窗口在 Space 中，还要把它移出该 Space。',
+  directoryOutsideLocalMount:
+    '此文件夹不在本机的挂载目录内，无法在这里用它启动终端或 Agent。请新建窗口，或把此窗口移出该 Space。',
   invalidSpawnEnvironment: '启动环境中包含空字符。请删除环境变量名称和值中的空字符后重试。',
   initialPromptUnsupported:
     '这段提示可能会被识别为智能体命令，无法用于启动对话。请换一种方式描述任务，或打开空白会话后手动输入命令。已保留你的文本。',
@@ -52,15 +61,17 @@ export const zhCNMessages = {
   agentSpawnCapabilityHint: '请更新 Worker，再从 Agent 会话创建运行时。',
   managedAgentClearSaveUnconfirmed:
     '尚未确认最新 Claude 对话是否已保存。请先重试恢复，再关闭此智能体。',
-  managedAgentWorkerUpgradeRequired:
-    '请升级并重启当前连接的 Worker 后再操作 Claude 智能体。仅更新此窗口无法解决此问题。',
   managedAgentClientUpgradeRequired: '请更新 OpenCove 并重新加载此窗口，然后再操作此智能体。',
+  // @compat managed-claude-paused-worker
   managedAgentWritesDisabled:
     'Claude 智能体重启及新恢复目标的保存已暂停。已保存的目标仍受保护，请联系 Worker 管理员恢复更新。',
   workerConnectionRetry: '重试连接',
-  // @compat managed-claude-worker-support
-  managedAgentLegacyWorker:
-    '当前 Worker 使用旧版 Claude 会话，工作区仍可正常使用。请升级并重启 Worker，以启用托管会话恢复。',
+  newerDocumentWindowType:
+    '此工作区由更新版本的 OpenCove 保存（未知的窗口类型：{{name}}）。请更新 OpenCove 后再打开。没有更改任何内容。',
+  newerDocumentAgent:
+    '此工作区由更新版本的 OpenCove 保存（未知的 Agent：{{name}}）。请更新 OpenCove 后再打开。没有更改任何内容。',
+  newerDocumentOnCanvas:
+    '你在这里所做的更改不会被保存。更新版本的 OpenCove 在此工作区中保存了当前版本不认识的内容（{{name}}）。请更新 OpenCove 后再继续。',
   managedAgentChanged: '此智能体已发生变更，请刷新工作区后重试。',
   managedAgentDirectoryConflict: '此 Agent 属于其他目录。请保留当前目录，或启动新的 Agent。',
   managedAgentLaunchUncertain: '暂时无法确认 Agent 是否已启动。请先检查会话状态，再重试。',
@@ -86,10 +97,8 @@ export const zhCNMessages = {
   fallbackTerminalFailed: '兜底终端启动也失败了：{{message}}',
   agentPromptRequired: 'Agent 提示词不能为空。',
   taskRequirementRequired: '任务要求不能为空。',
-  taskTitleGenerateFailed: '自动生成失败：{{message}}',
   taskCreateFailed: '创建任务失败：{{message}}',
   taskUpdateFailed: '更新任务失败：{{message}}',
-  taskTitleOrAutoGenerateRequired: '请输入任务名称或开启自动生成。',
   taskTitleRequired: '请输入任务名称。',
   taskPromptTemplateNameRequired: '模板名称不能为空。',
   taskPromptTemplateContentRequired: '模板内容不能为空。',
@@ -121,6 +130,8 @@ export const zhCNMessages = {
   childSpaceCreateFailed: '创建 Space 失败。',
   childSpaceRequiresSelection: '请先选择同一个 Space 内的窗口。',
   childSpaceRequiresParent: '只能用同一个父 Space 内的窗口创建 Space。',
+  pluginOperationFailed: '插件操作失败。',
+  windowFolderChanged: '此窗口已不在该文件夹中，未批准任何文件夹。',
   projectHasNoMounts: '该项目还没有 mounts，请先添加一个 mount。',
   spaceNodeHasNoDirectory: '所选节点没有可用的目录。',
   spaceDirectoryOutsideMounts: '该目录不在任何项目 mount 范围内。',

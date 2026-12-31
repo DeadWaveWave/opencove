@@ -11,6 +11,7 @@ import {
 } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useRoleActions.run'
 import { runTaskAgentAction } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useTaskActions.agentSession.run'
 import type { TaskActionContext } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useTaskActions.agentSession.shared'
+import type { WorkspaceSpaceState } from '../../../src/contexts/workspace/presentation/renderer/types'
 import { DEFAULT_AGENT_SETTINGS } from '../../../src/contexts/settings/domain/agentSettings'
 import { createStoreBackedChannels } from '../../support/workspaceCanvasStoreHarness'
 import { readManagedClaudeExecutionContext } from '../../../src/contexts/workspace/presentation/renderer/utils/managedClaudeLifecycle'
@@ -67,10 +68,15 @@ beforeEach(() => {
 // The actions read the document and write nodes through the node store, which takes the flush on
 // the write: the nodes are seeded into the store, and `onRequestPersistFlush` counts the flushes
 // that the writes ask for.
-function storeContext(nodes: unknown[], onRequestPersistFlush = vi.fn()) {
+function storeContext(
+  nodes: unknown[],
+  onRequestPersistFlush = vi.fn(),
+  spaces: WorkspaceSpaceState[] = [],
+) {
   const channels = createStoreBackedChannels({
     workspaceId: 'workspace',
     nodes: nodes as never,
+    spaces,
     onFlush: onRequestPersistFlush,
   })
   return {
@@ -82,36 +88,40 @@ function storeContext(nodes: unknown[], onRequestPersistFlush = vi.fn()) {
   }
 }
 type StoreContext = ReturnType<typeof storeContext>
-function taskContext(): TaskActionContext & StoreContext {
+function taskContext(spaces?: WorkspaceSpaceState[]): TaskActionContext & StoreContext {
   const context = {
-    ...storeContext([
-      {
-        id: 'task',
-        position: { x: 0, y: 0 },
-        data: {
-          kind: 'task',
-          title: 'Task',
-          width: 300,
-          height: 200,
-          task: { requirement: 'Next task', linkedAgentNodeId: 'agent' },
-        },
-      },
-      {
-        id: 'agent',
-        data: {
-          kind: 'agent',
-          title: 'Agent',
-          agent: {
-            provider: 'claude-code',
-            prompt: 'Previous task',
-            executionDirectory: '/repo',
-            expectedDirectory: '/repo',
-            directoryMode: 'workspace',
-            ...tuple,
+    ...storeContext(
+      [
+        {
+          id: 'task',
+          position: { x: 0, y: 0 },
+          data: {
+            kind: 'task',
+            title: 'Task',
+            width: 300,
+            height: 200,
+            task: { requirement: 'Next task', linkedAgentNodeId: 'agent' },
           },
         },
-      },
-    ]),
+        {
+          id: 'agent',
+          data: {
+            kind: 'agent',
+            title: 'Agent',
+            agent: {
+              provider: 'claude-code',
+              prompt: 'Previous task',
+              executionDirectory: '/repo',
+              expectedDirectory: '/repo',
+              directoryMode: 'workspace',
+              ...tuple,
+            },
+          },
+        },
+      ],
+      undefined,
+      spaces,
+    ),
     workspaceId: 'workspace',
     workspacePath: '/repo',
     agentSettings: DEFAULT_AGENT_SETTINGS,
@@ -291,7 +301,7 @@ describe('managed Claude task and role actions', () => {
           provider: 'claude-code',
           prompt: 'Resume saved task',
           model: null,
-          boundDirectory: '/repo',
+          boundDirectory: '/repo/recorded',
           resumeSessionId: 'cached-a',
           resumeSessionIdVerified: true,
         } as never,
@@ -314,6 +324,8 @@ describe('managed Claude task and role actions', () => {
     expect(calls).toHaveLength(2)
     for (const call of calls) {
       expect(call.updateSpaces).toBe(context.updateSpaces)
+      // The folder of the record decides, not the one the task has now.
+      expect(call.previousRun).toEqual({ directory: '/repo/recorded' })
       for (const channel of REMOVED_BINDING_CHANNELS) {
         expect(call).not.toHaveProperty(channel)
       }
@@ -375,6 +387,8 @@ describe('managed Claude task and role actions', () => {
           prompt: 'Next task',
           executionDirectory: directory,
           expectedDirectory: directory,
+          // In another folder it starts where the task is, not where the window ran before.
+          ...(directoryMode === 'workspace' ? { workerBinding: null } : {}),
         })
         throw new Error('launch failed')
       })
@@ -387,6 +401,28 @@ describe('managed Claude task and role actions', () => {
       })
     },
   )
+  // The same folder can be on two computers: the Space of the task decides, as for a new agent.
+  it('starts a reused agent where the Space of the task is, not where it ran before', async () => {
+    vi.mocked(readManagedClaudeExecutionContext).mockResolvedValue(null)
+    const context = taskContext([
+      {
+        id: 'space-1',
+        name: 'Space',
+        directoryPath: '/repo',
+        targetMountId: 'worker',
+        labelColor: null,
+        nodeIds: ['task', 'agent'],
+        rect: null,
+      },
+    ])
+    await runTaskAgentAction('task', context)
+    expect(context.launchAgentInNode).toHaveBeenCalledExactlyOnceWith('agent', 'new', {
+      prompt: 'Next task',
+      executionDirectory: '/repo',
+      expectedDirectory: '/repo',
+      workerBinding: null,
+    })
+  })
   it('refuses task reuse in a different directory before flush or launch', async () => {
     const context = taskContext()
     vi.mocked(resolveWorkspaceAgentLaunchBinding).mockResolvedValue({

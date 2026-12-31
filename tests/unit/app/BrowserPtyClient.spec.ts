@@ -477,52 +477,56 @@ describe('BrowserPtyClient', () => {
     })
   })
 
-  it('falls back to correlated legacy geometry only after attached authority', async () => {
+  // A Worker below the minimum version matched them by a counted revision (#970).
+  it('does not take the size another viewer set for the answer to its own resize', async () => {
     installWindow()
     const client = new BrowserPtyClient()
     const internals = getInternals(client)
     const lease = createLease()
     const send = prepareSocket(internals, lease)
+    const geometry = vi.fn()
+    client.onGeometry(geometry)
     await attachClient({
       client,
       internals,
       lease,
-      sessionId: 'session-legacy',
+      sessionId: 'session-shared',
       authorityEpoch: 4,
       capabilities: { roles: 1 },
     })
 
-    const resizePromise = client.resize({
-      sessionId: 'session-legacy',
+    const settled = vi.fn()
+    const resizing = client.resize({
+      sessionId: 'session-shared',
       cols: 90,
       rows: 28,
       reason: 'frame_commit',
-      operationId: 'operation-browser-legacy',
+      operationId: 'operation-own',
     })
+    void resizing.then(settled)
     await vi.waitFor(() => {
-      expect(send).toHaveBeenCalledWith(
-        lease,
-        expect.objectContaining({ type: 'resize', authorityEpoch: 4, revision: 1 }),
-      )
+      expect(send).toHaveBeenCalledWith(lease, expect.objectContaining({ type: 'resize' }))
     })
+    expect(send.mock.calls.at(-1)?.[1]).not.toHaveProperty('revision')
+
+    const other = { cols: 132, rows: 43, reason: 'frame_commit', revision: 1 }
     await internals.handleMessage(
       lease,
-      JSON.stringify({
-        type: 'geometry',
-        sessionId: 'session-legacy',
-        cols: 90,
-        rows: 28,
-        reason: 'frame_commit',
-        revision: 1,
-      }),
+      JSON.stringify({ type: 'geometry', sessionId: 'session-shared', ...other }),
     )
-    await expect(resizePromise).resolves.toEqual({
-      sessionId: 'session-legacy',
-      operationId: 'operation-browser-legacy',
-      status: 'accepted',
-      changed: true,
-      geometry: { cols: 90, rows: 28, revision: 1 },
+    expect(geometry).toHaveBeenCalledWith({ sessionId: 'session-shared', ...other })
+    await Promise.resolve()
+    expect(settled).not.toHaveBeenCalled()
+
+    const answer = {
+      sessionId: 'session-shared',
+      operationId: 'operation-own',
+      status: 'superseded',
+      changed: false,
+      geometry: { cols: 132, rows: 43, revision: 1 },
       authority: { role: 'controller', epoch: 4 },
-    })
+    }
+    await internals.handleMessage(lease, JSON.stringify({ type: 'resize_result', ...answer }))
+    await expect(resizing).resolves.toEqual(answer)
   })
 })

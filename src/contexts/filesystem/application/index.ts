@@ -1,3 +1,4 @@
+export { fileSystemOperation } from './fileSystemOperation'
 export type { FileSystemPort } from './ports'
 export {
   copyEntryUseCase,

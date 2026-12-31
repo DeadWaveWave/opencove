@@ -78,7 +78,7 @@ const MEMBERS = {
     'beginQuickPreviewDrag',
   ],
   selection: ['clear', 'convertSelectedNote', 'setLabelColorOverride'],
-  tasks: ['closeEditor', 'generateEditorTitle', 'saveEdits', 'confirmDelete'],
+  tasks: ['closeEditor', 'saveEdits', 'confirmDelete'],
   drops: ['cancelWorktreeMismatch', 'continueWorktreeMismatch'],
 } as const satisfies {
   [Family in Exclude<keyof CanvasCommands, 'shell'>]: readonly (keyof CanvasCommands[Family])[]

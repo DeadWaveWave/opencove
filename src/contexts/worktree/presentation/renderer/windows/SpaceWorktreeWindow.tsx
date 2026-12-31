@@ -18,7 +18,6 @@ import { useSpaceWorktreeGuardActions } from './useSpaceWorktreeGuardActions'
 import { useSpaceWorktreeDerivedState } from './useSpaceWorktreeDerivedState'
 import { useSpaceWorktreePanelHandlers } from './useSpaceWorktreePanelHandlers'
 import { useSpaceWorktreeRefresh } from './useSpaceWorktreeRefresh'
-import { useSpaceWorktreeSuggestNames } from './useSpaceWorktreeSuggestNames'
 import { buildArchiveWarningMessage } from './spaceWorktreeWarnings'
 import { toSpaceWorktreeErrorMessage } from './spaceWorktreeErrorMessage'
 import { useSpaceWorktreeArchiveState } from './useSpaceWorktreeArchiveState'
@@ -55,7 +54,6 @@ export function SpaceWorktreeWindow({
   const [newBranchName, setNewBranchName] = useState('')
   const [startPoint, setStartPoint] = useState('HEAD')
   const [existingBranchName, setExistingBranchName] = useState('')
-  const [isSuggesting, setIsSuggesting] = useState(false)
   const [deleteWorktreeOnArchive, setDeleteWorktreeOnArchive] = useState(
     agentSettings.archiveSpaceDeleteWorktreeByDefault,
   )
@@ -75,7 +73,6 @@ export function SpaceWorktreeWindow({
     resolvedInitialViewMode,
     resolvedWorktreesRoot,
     space,
-    spaceTasks,
     statusPath,
     worktreeEligibility,
     worktreeApi,
@@ -125,7 +122,6 @@ export function SpaceWorktreeWindow({
     setNewBranchName('')
     setStartPoint('HEAD')
     setExistingBranchName('')
-    setIsSuggesting(false)
     setIsMutating(false)
     setDeleteWorktreeOnArchive(agentSettings.archiveSpaceDeleteWorktreeByDefault)
     setDeleteBranchOnArchive(agentSettings.archiveSpaceDeleteBranchByDefault)
@@ -323,18 +319,6 @@ export function SpaceWorktreeWindow({
     onOperationPhaseChange,
   })
 
-  const handleSuggestNames = useSpaceWorktreeSuggestNames({
-    space,
-    spaceNotes: '',
-    spaceTasks,
-    agentSettings,
-    workspacePath,
-    worktreeApi,
-    setIsSuggesting,
-    setError,
-    setNewBranchName,
-  })
-
   const handleCreate = useCallback(async () => {
     if (!space) {
       return
@@ -420,7 +404,6 @@ export function SpaceWorktreeWindow({
     setNewBranchName,
     setStartPoint,
     setExistingBranchName,
-    handleSuggestNames,
     handleCreate,
     handleArchive,
   })
@@ -438,7 +421,6 @@ export function SpaceWorktreeWindow({
           viewMode={viewMode}
           isBusy={isLoading || isMutating}
           isMutating={isMutating}
-          isSuggesting={isSuggesting}
           branches={branches}
           branchesWithWorktrees={branchesWithWorktrees}
           currentBranch={currentBranch}
@@ -464,7 +446,6 @@ export function SpaceWorktreeWindow({
           onNewBranchNameChange={panelHandlers.onNewBranchNameChange}
           onStartPointChange={panelHandlers.onStartPointChange}
           onExistingBranchNameChange={panelHandlers.onExistingBranchNameChange}
-          onSuggestNames={panelHandlers.onSuggestNames}
           onCreate={panelHandlers.onCreate}
           onDeleteWorktreeOnArchiveChange={panelHandlers.onDeleteWorktreeOnArchiveChange}
           onDeleteBranchOnArchiveChange={panelHandlers.onDeleteBranchOnArchiveChange}

@@ -1,4 +1,5 @@
 import type { TerminalAgentReexecInput, TerminalAgentReexecResult } from '@shared/contracts/dto'
+import { RendererTransportError } from '@shared/errors/rendererTransportError'
 import { TerminalAgentReexecResultCoordinator } from '@shared/runtime/terminalAgentReexecResultCoordinator'
 import {
   normalizeTerminalAgentReexecResult,
@@ -39,28 +40,19 @@ export class BrowserPtyClientAgentReexec {
       throw new Error('Terminal Agent re-exec requires current controller authority.')
     }
     const operationId = options.input.operationId?.trim() || globalThis.crypto.randomUUID()
-    const pending = this.acknowledgements.waitFor({
+    return await this.acknowledgements.request({
       sessionId: options.input.sessionId,
       operationId,
       timeoutMs: TERMINAL_AGENT_REEXEC_RESULT_TIMEOUT_MS,
+      send: () =>
+        options.send({
+          type: 'agent_reexec',
+          ...options.input,
+          operationId,
+          authorityEpoch: options.authorityEpoch,
+        }),
+      unanswered: () => new RendererTransportError(),
     })
-    try {
-      await options.send({
-        type: 'agent_reexec',
-        ...options.input,
-        operationId,
-        ...(typeof options.authorityEpoch === 'number'
-          ? { authorityEpoch: options.authorityEpoch }
-          : {}),
-      })
-    } catch (error) {
-      this.acknowledgements.reject(
-        options.input.sessionId,
-        operationId,
-        error instanceof Error ? error : new Error(String(error)),
-      )
-    }
-    return await pending
   }
 
   public rejectSession(sessionId: string, error: Error): void {

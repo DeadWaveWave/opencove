@@ -29,6 +29,7 @@ import type {
   ListNodesResult,
 } from '../../../shared/contracts/dto/nodeControl'
 import { filterByTitle, nodeListScope, titleFilterOption } from './listScope'
+import { noticeUnlistedNodes, unlistedNodesResult } from './unlistedNodes'
 import { canvasFocusOutput } from './outputContracts'
 import { withDetailFields } from '../core/nodeFields'
 import {
@@ -219,7 +220,10 @@ export const nodeCommands = [
     }),
     render: nodeListOutput,
     async execute(ctx) {
-      const result = (await ctx.invoke('node.list', ctx.input)) as ListNodesResult
+      const { unlistedNodes = [], ...result } = (await ctx.invoke(
+        'node.list',
+        ctx.input,
+      )) as ListNodesResult
       const input = ctx.input as { kind?: unknown; spawnedByNodeId?: unknown }
       const rootCanvas = ctx.options['root-canvas'] === true
       // Filter before any output limit, so --limit counts matching nodes only.
@@ -227,6 +231,9 @@ export const nodeCommands = [
         filterByTitle(filterByState(nodes, ctx.options.state), ctx.options.title)
       const nodes = keep(
         rootCanvas ? result.nodes.filter(node => node.spaceId === null) : result.nodes,
+      )
+      const unlisted = filterByTitle(unlistedNodes, ctx.options.title).filter(
+        node => !rootCanvas || node.spaceId === null,
       )
       const scoped = await nodeListScope(
         ctx,
@@ -240,10 +247,13 @@ export const nodeCommands = [
         ...nodeListOutput,
         detailFields: nodeDetailFields,
       })
+      // Last, so that the stderr of a run that fails is its error alone.
+      noticeUnlistedNodes(ctx, unlisted)
       return {
         ...result,
         ...scoped,
         nodes: detailed.nodes,
+        ...unlistedNodesResult(unlisted),
         ...(detailed.unavailable.length
           ? {
               warnings: [

@@ -314,16 +314,6 @@ const SILENT_WRITES: Array<[string, () => void]> = [
   ['isProjectCreatorOpen', () => useAppStore.getState().setIsProjectCreatorOpen(true)],
   ['isRemovingProject with no dialog', () => useAppStore.getState().setIsRemovingProject(true)],
   [
-    'managedClaudeCompatibilityNotice',
-    () =>
-      useAppStore.setState({
-        managedClaudeCompatibilityNotice: {
-          scope: 1,
-          notice: { tone: 'warning', message: 'x', kind: 'compatibility' },
-        },
-      }),
-  ],
-  [
     'workerConnectionError',
     () =>
       useAppStore.setState({
@@ -414,7 +404,6 @@ describe('the app shell renders only for what it shows', () => {
       activeWorkspaceId: 'a',
       agentSettings: DEFAULT_AGENT_SETTINGS,
       workerConnectionError: null,
-      managedClaudeCompatibilityNotice: null,
       isRemovingProject: false,
       isProjectCreatorOpen: false,
     })

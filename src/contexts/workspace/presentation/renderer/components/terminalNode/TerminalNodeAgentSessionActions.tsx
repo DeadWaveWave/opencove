@@ -7,6 +7,7 @@ import {
 } from '@app/renderer/components/ui/pixelIcons'
 import { PixelSpinner } from '@app/renderer/components/ui/PixelSpinner'
 import { useTranslation } from '@app/renderer/i18n'
+import { toErrorMessage, toFailureMessage } from '@app/renderer/shell/utils/format'
 import { ViewportMenuSurface } from '@app/renderer/components/ViewportMenuSurface'
 import type { AgentRuntimeStatus } from '../../types'
 import type { AgentSessionSummary } from '@shared/contracts/dto'
@@ -33,16 +34,8 @@ interface TerminalNodeAgentSessionActionsProps {
 export interface AgentSessionSwitchedEvent {
   target: AgentSessionSummary
   previous: AgentSessionSummary | null
-  /** Set when the switch did not happen; the window stayed on its session. */
+  /** What the window says when the switch did not happen; it stayed on its session. */
   failure?: string
-}
-
-function toErrorMessage(error: unknown, fallback: string): string {
-  if (error instanceof Error && error.message.trim().length > 0) {
-    return error.message
-  }
-
-  return fallback
 }
 
 export function TerminalNodeAgentSessionActions({
@@ -98,7 +91,9 @@ export function TerminalNodeAgentSessionActions({
       onSessionSwitched?.({
         target: summary,
         previous,
-        failure: toErrorMessage(error, t('common.unknownError')),
+        failure: toFailureMessage(error, message =>
+          t('terminalNodeHeader.sessionSwitchFailed', { message }),
+        ),
       })
     } finally {
       setSwitchTarget(null)
@@ -184,7 +179,7 @@ export function TerminalNodeAgentSessionActions({
               setSessions(nextSessions)
             } catch (error) {
               setSessions([])
-              setSessionLoadError(toErrorMessage(error, t('common.unknownError')))
+              setSessionLoadError(toErrorMessage(error))
             } finally {
               setIsLoadingSessions(false)
             }

@@ -83,6 +83,17 @@ describe('Desktop keeps its terminals attached to the Worker', () => {
     ])
   })
 
+  it('waits for the check of a silent Worker no longer than for its stream', async () => {
+    const endpointResolver = vi.fn(async () => endpoint)
+    const other = createRemotePtyRuntime({ endpointResolver, connectTimeoutMs: 700 })
+    try {
+      await other.attach(1, 'other', 0)
+      expect(endpointResolver).toHaveBeenCalledWith({ timeoutMs: 700 })
+    } finally {
+      other.dispose()
+    }
+  })
+
   it('keeps trying while the Worker has no address', async () => {
     endpoint = null
     stream.sockets[0]!.terminate()

@@ -23,8 +23,10 @@ Project / workspace:
 - 保存 workspace state、nodes、spaces、viewport 和 settings。
 - 通过 SQLite 持久化。
 - 远程 Project 的 `projects/<projectId>` 本地占位目录只保存项目元数据，不是执行目录。
-  Project 默认目录下的 Agent 和 Terminal 启动必须解析默认 mount；已有显式 mount 或
-  Space/worktree 目录仍优先使用，无法解析默认 mount 时不得退回占位目录启动。
+  根画布上的新 Agent 和 Terminal 一律从默认 mount 启动，有本地文件夹的 Project 也一样；只有
+  没有任何 mount 的本地 Project 才用自己的文件夹。Space/worktree 目录和窗口自己的记录优先，
+  无法解析默认 mount 时不得退回占位目录或本机启动。规则见
+  [Space Lifecycle](../canvas/SPACE_LIFECYCLE_SPEC.md)，实现只有 `resolveLaunchLocation`。
 
 Space:
 
@@ -87,7 +89,7 @@ src/
 | --- | --- | --- |
 | endpoint registry | topology store | `endpoint.*` |
 | mount registry | topology store | `mount.*`, `mountTarget.resolve` |
-| space mount resolution | shared space application helper | renderer launchers, `session.launchAgent`, `session.spawnTerminal`, `node.*` |
+| space mount resolution | shared space application helper (`resolveLaunchLocation` for a start) | renderer launchers, `session.launchAgent`, `session.spawnTerminal`, `node.*` |
 | filesystem | filesystem context + topology routing | `filesystem.*`, `filesystem.*InMount` |
 | worktree | worktree context + mount routing | `gitWorktree.*`, `gitWorktree.*InMount` |
 | terminal runtime | Worker PTY runtime | `pty.spawn`, `pty.spawnInMount`, `/pty` |

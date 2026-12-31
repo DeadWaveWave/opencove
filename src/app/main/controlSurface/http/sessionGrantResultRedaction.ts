@@ -1,3 +1,5 @@
+import { isRetiredAgentProviderId } from '../../../../shared/contracts/recordedAgentProvider'
+
 /**
  * Agent credentials may only start new conversations (the launch policy refuses
  * `resumeSessionId`), so they never read a provider's resume id either. In every result a grant
@@ -85,9 +87,12 @@ function redact(value: unknown): unknown {
 
 function withoutKey(record: Record<string, unknown>, key: string, id: unknown) {
   const { [key]: _removed, ...rest } = record
-  return Object.hasOwn(rest, 'resumable')
-    ? rest
-    : { ...rest, resumable: typeof id === 'string' && id.length > 0 }
+  return Object.hasOwn(rest, 'resumable') ? rest : { ...rest, resumable: isResumable(record, id) }
+}
+
+/** An agent OpenCove no longer has cannot go on, whatever id its session left. */
+function isResumable(record: Record<string, unknown>, id: unknown): boolean {
+  return typeof id === 'string' && id.length > 0 && !isRetiredAgentProviderId(record.provider)
 }
 
 /** The id masked wherever else the record repeats it (strings at any depth). */
@@ -115,6 +120,6 @@ function withoutResumeId(record: unknown): unknown {
   }
   const { sessionId, ...rest } = record
   return Object.hasOwn(record, 'sessionId')
-    ? { ...rest, resumable: typeof sessionId === 'string' && sessionId.length > 0 }
+    ? { ...rest, resumable: isResumable(record, sessionId) }
     : record
 }

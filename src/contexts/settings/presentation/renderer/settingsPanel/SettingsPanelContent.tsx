@@ -2,7 +2,6 @@ import React from 'react'
 import { SegmentedControl } from '@app/renderer/components/ui/SegmentedControl'
 import { useTranslation } from '@app/renderer/i18n'
 import type { AgentProviderRequest } from '../useSettingsSearchNavigation'
-import { AI_NAMING_FEATURES } from '@shared/featureFlags/aiNaming'
 import { useTerminalProfiles } from '@app/renderer/shell/hooks/useTerminalProfiles'
 import type { WorkspaceState } from '@contexts/workspace/presentation/renderer/types'
 import {
@@ -84,8 +83,6 @@ export function SettingsPanelContent({
     updateAgentControlLevel,
     updateAgentWorkerAccess,
     updateDefaultTerminalProfileId,
-    updateTaskTitleProvider,
-    updateTaskTitleModel,
     updateViewportTransition,
     updateFocusNodeOnClick,
     updateFocusNodeTargetZoom,
@@ -128,7 +125,6 @@ export function SettingsPanelContent({
     removeCustomModelOption,
     updateAddModelInput,
     addCustomModelOption,
-    effectiveTaskTitleProvider,
   } = actions
   return (
     <>
@@ -222,14 +218,8 @@ export function SettingsPanelContent({
           />
           {activePageId === 'task-configuration' ? (
             <TaskConfigurationSection
-              showTaskTitleGeneration={AI_NAMING_FEATURES.taskTitleGeneration}
-              taskTitleProvider={settings.taskTitleProvider}
-              taskTitleModel={settings.taskTitleModel}
-              effectiveTaskTitleProvider={effectiveTaskTitleProvider}
               tags={settings.taskTagOptions}
               addTaskTagInput={addTaskTagInput}
-              onChangeTaskTitleProvider={updateTaskTitleProvider}
-              onChangeTaskTitleModel={updateTaskTitleModel}
               onChangeAddTaskTagInput={setAddTaskTagInput}
               onAddTag={addTaskTagOption}
               onRemoveTag={removeTaskTagOption}

@@ -56,11 +56,10 @@ export function registerPluginHandlers(
   }
   const registerSchema = <Wire extends z.ZodType, T, R>(
     operation: SchemaOperation<string, 'query' | 'command', Wire, T>,
-    handler: Pick<ControlSurfaceHandler<T, R>, 'handle' | 'defaultErrorCode'> &
-      RawBytesNeedTheEncoder<string, R>,
+    handler: Pick<ControlSurfaceHandler<T, R>, 'handle'> & RawBytesNeedTheEncoder<string, R>,
   ): void => {
     registerOperation<string, 'query' | 'command', Wire, T, unknown>(controlSurface, operation, {
-      ...handler,
+      defaultErrorCode: 'plugin.operation_failed',
       handle: async (ctx, value) => {
         try {
           return await handler.handle(ctx, value)
@@ -96,11 +95,9 @@ export function registerPluginHandlers(
     handle: async () => ({
       plugins: await manager.list(),
     }),
-    defaultErrorCode: 'common.invalid_input',
   })
   registerSchema(pluginDetailsOperation, {
     handle: async (_ctx, input) => manager.details(input.pluginId),
-    defaultErrorCode: 'common.invalid_input',
   })
   registerSchema(pluginInstallOperation, {
     handle: async (ctx, input) => {
@@ -123,7 +120,6 @@ export function registerPluginHandlers(
         throw refusal
       }
     },
-    defaultErrorCode: 'common.invalid_input',
   })
   registerSchema(pluginReloadOperation, {
     handle: async (ctx, input) => {
@@ -132,23 +128,19 @@ export function registerPluginHandlers(
         ? distribution.rebuild(input.pluginId, authority)
         : manager.reload(input.pluginId, authority)
     },
-    defaultErrorCode: 'common.invalid_input',
   })
   registerSchema(pluginUninstallOperation, {
     handle: async (_ctx, input) => {
       await manager.uninstall(input.pluginId)
       return { ok: true }
     },
-    defaultErrorCode: 'common.invalid_input',
   })
   registerSchema(pluginSetEnabledOperation, {
     handle: async (ctx, input) =>
       manager.setEnabled(input.pluginId, input.enabled, pluginCodeAuthority(ctx.requestAuth)),
-    defaultErrorCode: 'common.invalid_input',
   })
   registerSchema(pluginViewOpenOperation, {
     handle: async (ctx, input) => manager.openView(input, pluginCodeAuthority(ctx.requestAuth)),
-    defaultErrorCode: 'common.invalid_input',
   })
   registerSchema(pluginViewCloseOperation, {
     handle: async (ctx, input) => {
@@ -156,7 +148,6 @@ export function registerPluginHandlers(
       await manager.closeView(input.viewId)
       return { ok: true }
     },
-    defaultErrorCode: 'common.invalid_input',
   })
   registerSchema(pluginViewSetTitleOperation, {
     handle: async (ctx, input) => {
@@ -164,21 +155,17 @@ export function registerPluginHandlers(
       manager.setViewTitle(input.viewId, input.title)
       return { ok: true }
     },
-    defaultErrorCode: 'common.invalid_input',
   })
   registerSchema(pluginInvokeOperation, {
     handle: async (_ctx, input) => manager.invoke(input.viewId, input.method, input.params),
-    defaultErrorCode: 'common.invalid_input',
   })
   registerSchema(pluginStorageGetOperation, {
     handle: async (_ctx, input) => manager.storageGet(input.viewId, input.key),
-    defaultErrorCode: 'common.invalid_input',
   })
   registerSchema(pluginStorageSetOperation, {
     handle: async (_ctx, input) => {
       await manager.storageSet(input.viewId, input.key, input.value)
       return { ok: true }
     },
-    defaultErrorCode: 'common.invalid_input',
   })
 }

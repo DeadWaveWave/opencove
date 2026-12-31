@@ -1,5 +1,5 @@
 import { createAppError } from '../../../errors/appError'
-import type { ListWorktreesInput, CreateWorktreeInput, ArchiveWorktreeInput } from '../../dto'
+import type { CreateWorktreeInput, ArchiveWorktreeInput } from '../../dto'
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object'
 }
@@ -15,21 +15,6 @@ function normalizeOptionalString(value: unknown): string | null {
 
   const trimmed = value.trim()
   return trimmed.length > 0 ? trimmed : null
-}
-
-export function normalizeListWorktreesPayload(payload: unknown): ListWorktreesInput {
-  if (payload === null || payload === undefined) {
-    return { projectId: null }
-  }
-
-  if (!isRecord(payload)) {
-    throw createAppError('common.invalid_input', {
-      debugMessage: 'Invalid payload for worktree.list.',
-    })
-  }
-
-  const projectId = normalizeOptionalString(payload.projectId)
-  return { projectId }
 }
 
 export function normalizeCreateWorktreePayload(payload: unknown): CreateWorktreeInput {

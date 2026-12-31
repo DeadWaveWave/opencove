@@ -10,7 +10,7 @@ import { getCollapsedNodeSize } from '../../../utils/canvasCollapse'
 import { resolveFilesystemApiForMount } from '../../../utils/mountAwareFilesystemApi'
 import type { UseWorkspaceCanvasNodesStoreResult } from './useNodesStore.types'
 import type { ShowWorkspaceCanvasMessage } from '../types'
-import { toErrorMessage } from '../helpers'
+import { toFailureMessage } from '@app/renderer/shell/utils/format'
 import {
   hasFilesystemEntryDragData,
   readFilesystemEntryDragData,
@@ -144,7 +144,7 @@ export function useFilesystemNodes({
       } catch (error) {
         if (isCurrent()) {
           onShowMessage?.(
-            t('spaceExplorer.openFailed', { message: toErrorMessage(error) }),
+            toFailureMessage(error, message => t('spaceExplorer.openFailed', { message })),
             'error',
           )
         }

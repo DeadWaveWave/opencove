@@ -21,7 +21,7 @@ import {
   normalizeFilesystemStatInMount,
 } from '../filesystemMountReadHandlersNormalize'
 import { normalizeFilesystemWriteFileTextInMount } from '../filesystemMountWriteHandlersNormalize'
-import { codeFrom, defineOperation } from '../defineOperation'
+import { defineOperation } from '../defineOperation'
 import { noInput } from '../noInput'
 import * as z from 'zod'
 import { normalizeWriteFileTextPayload } from '../filesystemNormalize'
@@ -30,7 +30,7 @@ export const filesystemCanonicalPathOperation = defineOperation({
     path: z.string().trim().min(1).describe('Absolute path of an approved directory'),
   }),
   normalize: (input): { path: string } => input,
-  errors: ['common.approved_path_required'],
+  errors: ['common.approved_path_required', 'filesystem.stat_failed'],
   id: 'filesystem.canonicalPath',
   kind: 'query',
   scope: 'read',
@@ -175,7 +175,6 @@ export const filesystemReadDirectoryOperation = defineOperation({
     maxEntries: z.number().optional(),
   }),
   normalize: normalizeFilesystemReadDirectory,
-  invalidInputCode: codeFrom(normalizeFilesystemReadDirectory, 'common.unexpected'),
   errors: ['filesystem.read_directory_failed'],
   id: 'filesystem.readDirectory',
   kind: 'query',
@@ -190,7 +189,6 @@ export const filesystemReadDirectoryInMountOperation = defineOperation({
     maxEntries: z.number().optional(),
   }),
   normalize: normalizeFilesystemReadDirectoryInMount,
-  invalidInputCode: codeFrom(normalizeFilesystemReadDirectoryInMount, 'common.unexpected'),
   errors: ['worker.unavailable', 'worker.request_timeout', 'filesystem.read_directory_failed'],
   id: 'filesystem.readDirectoryInMount',
   kind: 'query',
@@ -229,7 +227,6 @@ export const filesystemReadFileTextOperation = defineOperation({
     maxBytes: z.number().optional(),
   }),
   normalize: normalizeFilesystemReadFileText,
-  invalidInputCode: codeFrom(normalizeFilesystemReadFileText, 'common.unexpected'),
   errors: ['filesystem.read_file_text_failed'],
   id: 'filesystem.readFileText',
   kind: 'query',
@@ -244,7 +241,6 @@ export const filesystemReadFileTextInMountOperation = defineOperation({
     maxBytes: z.number().optional(),
   }),
   normalize: normalizeFilesystemReadFileTextInMount,
-  invalidInputCode: codeFrom(normalizeFilesystemReadFileTextInMount, 'common.unexpected'),
   errors: ['worker.unavailable', 'worker.request_timeout', 'filesystem.read_file_text_failed'],
   id: 'filesystem.readFileTextInMount',
   kind: 'query',

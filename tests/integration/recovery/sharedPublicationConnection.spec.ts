@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from 'vitest'
-import { createAppError } from '@shared/errors/appError'
+import { unsupportedWorkerError } from '@shared/compat/peerVersion'
 import {
   reportWorkerConnectionFailure,
   clearWorkerConnectionFailure,
@@ -45,11 +45,7 @@ it.each(['shared', 'ordinary', 'raw'] as const)(
       configurable: true,
       value: { persistence: { writeAppState: write, writeWorkspaceStateRaw: write } },
     })
-    reportWorkerConnectionFailure(
-      createAppError('agent.managed_launch_rejected', {
-        details: { reason: 'workerUpgradeRequired' },
-      }),
-    )
+    reportWorkerConnectionFailure(unsupportedWorkerError(null, '0.5.3')!)
     const candidate = structuredClone(initial)
     candidate.workspaces[0].name = 'Unpublished rename'
     candidate.workspaces[0].viewport = { x: 71, y: -32, zoom: 1.7 }
@@ -63,7 +59,7 @@ it.each(['shared', 'ordinary', 'raw'] as const)(
     expect(await save()).toMatchObject({
       ok: false,
       outcome: 'notSubmitted',
-      error: { details: { reason: 'workerUpgradeRequired' } },
+      error: { details: { reason: 'worker_too_old' } },
     })
     expect(write).not.toHaveBeenCalled()
     expect(localViewImage(applyLocalViewStateToPersistedState(initial))).toEqual(

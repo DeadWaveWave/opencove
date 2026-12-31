@@ -3,6 +3,8 @@ import type { ServerResponse } from 'node:http'
 import { afterEach, expect, it, vi } from 'vitest'
 import { sendJson } from '@app/main/controlSurface/http/httpJson'
 import { invokeBrowserControlSurface } from '@app/renderer/browser/browserControlSurface'
+import { unansweredRequestMessageKey } from '@shared/errors/unansweredRequestMessage'
+import { persistenceWriteFailure } from '@shared/sync/persistenceWriteOutcome'
 
 // Use the production HTTP serializer without opening a sandbox-forbidden listener.
 function serialized(body: unknown): Response {
@@ -46,7 +48,44 @@ it('validates required payloads separately from the transport envelope', async (
       { kind: 'query', id: 'sync.state', payload: {} },
       value => value !== undefined,
     ),
-  ).rejects.toMatchObject({ name: 'RendererTransportError' })
+  ).rejects.toMatchObject({ code: 'worker.unavailable' })
+})
+const answersWithoutAnEnvelope = [
+  '',
+  '<html>',
+  '{}',
+  '{"__opencoveControlEnvelope":true,"ok":false,"error":{}}',
+]
+it.each<[string, () => Promise<Response>]>([
+  ...answersWithoutAnEnvelope.map((raw): [string, () => Promise<Response>] => [
+    `an answer that cannot be read: ${raw}`,
+    async () => new Response(raw),
+  ]),
+  [
+    'a connection that breaks before the answer',
+    async () => {
+      throw new TypeError('Failed to fetch')
+    },
+  ],
+  [
+    'a connection that breaks within the answer',
+    async () =>
+      new Response(
+        new ReadableStream({ start: stream => stream.error(new TypeError('network error')) }),
+      ),
+  ],
+])('says that a change may have been made, and only a change, after %s', async (_name, answer) => {
+  vi.stubGlobal('fetch', vi.fn(answer))
+  const errorOf = async (kind: 'query' | 'command') =>
+    await invokeBrowserControlSurface({ kind, id: 'example.operation', payload: {} }).catch(
+      caught => caught,
+    )
+  expect(unansweredRequestMessageKey(await errorOf('command'))).toBe(
+    'messages.changeOutcomeUnknown',
+  )
+  const read = await errorOf('query')
+  expect(read).toMatchObject({ code: 'worker.unavailable' })
+  expect(unansweredRequestMessageKey(read)).toBeNull()
 })
 it('rejects a missing required persistence read without classifying it as an application rejection', async () => {
   const { createBrowserPersistenceApi } =
@@ -55,9 +94,11 @@ it('rejects a missing required persistence read without classifying it as an app
     'fetch',
     vi.fn(async () => serialized({ __opencoveControlEnvelope: true, ok: true })),
   )
-  await expect(createBrowserPersistenceApi().readAppState()).rejects.toMatchObject({
-    name: 'RendererTransportError',
-  })
+  const error = await createBrowserPersistenceApi()
+    .readAppState()
+    .catch(caught => caught)
+  expect(error).toMatchObject({ code: 'worker.unavailable' })
+  expect(persistenceWriteFailure(error).outcome).toBe('unknown')
 })
 it('asks for the bytes of a file in their short form and returns them as bytes', async () => {
   const bytes = Uint8Array.from({ length: 256 }, (_, index) => index)
