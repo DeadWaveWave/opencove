@@ -14,7 +14,7 @@ export const apiCallCommand = defineCommand({
   serverValidation: true,
   summary: 'Invoke a registered operation',
   description:
-    'The input is sent as-is: IDs must be full IDs; @self, names and ID prefixes work only in the dedicated commands (node get --node "@self" --fields id resolves one).',
+    'The input is sent as-is: use full IDs; @self, names and ID prefixes work only in dedicated commands (node get --node "@self" --fields id resolves one).',
   connect: true,
   positionals: [{ name: 'operation-id', required: true }],
   options: {
@@ -28,7 +28,7 @@ export const apiCallCommand = defineCommand({
       type: 'string',
       choices: ['base64'],
       valueName: 'base64',
-      description: 'Print file bytes as base64: {"bytes":{"base64":"…"}}',
+      description: 'Print file bytes as base64',
     },
   },
   validateBeforeConnect({ positionals, options }) {

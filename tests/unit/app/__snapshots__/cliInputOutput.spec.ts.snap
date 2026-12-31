@@ -107,9 +107,9 @@ Examples:
 
 Options:
   --input <json>, --input-file <path|->  Pass the operation input as JSON
-  --bytes <base64>          Print file bytes as base64: {"bytes":{"base64":"…"}}
+  --bytes <base64>          Print file bytes as base64
 
-The input is sent as-is: IDs must be full IDs; @self, names and ID prefixes work only in the dedicated commands (node get --node "@self" --fields id resolves one).
+The input is sent as-is: use full IDs; @self, names and ID prefixes work only in dedicated commands (node get --node "@self" --fields id resolves one).
 
 Result: the operation output as JSON; --fields takes raw dot paths.
 
