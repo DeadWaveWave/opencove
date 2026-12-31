@@ -2,7 +2,12 @@ import type {
   PreparedRuntimeAgentResult,
   PreparedRuntimeNodeResult,
 } from '../../../../shared/contracts/dto'
-import { createAppError, getAppErrorDebugMessage } from '../../../../shared/errors/appError'
+import {
+  createAppError,
+  getAppErrorDebugMessage,
+  toAppErrorDescriptor,
+} from '../../../../shared/errors/appError'
+import { workerTooOldMessage } from '../../../../shared/errors/workerTooOldError'
 import type { ControlSurface } from '../controlSurface'
 import type { ControlSurfaceContext } from '../types'
 import type { PersistenceStore } from '../../../../platform/persistence/sqlite/PersistenceStore'
@@ -153,6 +158,16 @@ export function formatRecoverableError(fallbackMessage: string, error: unknown):
     getAppErrorDebugMessage(error instanceof Error || typeof error === 'string' ? error : null) ??
     undefined
   return detail && detail.length > 0 ? `${fallbackMessage}: ${detail}` : fallbackMessage
+}
+
+/** Why a node of another Worker did not start: that Worker is too old, or it is away. */
+export function remoteNodeNotStarted(
+  error: unknown,
+): Pick<PreparedRuntimeNodeResult, 'lastError' | 'refusal' | 'recoveryIssue'> {
+  const tooOld = workerTooOldMessage(error)
+  return tooOld
+    ? { lastError: tooOld, refusal: toAppErrorDescriptor(error), recoveryIssue: null }
+    : { lastError: null, recoveryIssue: 'remote_worker_unavailable' }
 }
 
 export async function invokeCommand<TResult>(

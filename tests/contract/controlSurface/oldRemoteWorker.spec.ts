@@ -23,7 +23,7 @@ interface Answer {
   }
 }
 
-async function homeWithMountOn(version: string) {
+async function homeWithMountOn(version: string, projectId: string = randomUUID()) {
   home = await startServer('home')
   remote = await startWorkerOfVersion(version)
   const { hostname, port, token } = remote.connection
@@ -36,7 +36,7 @@ async function homeWithMountOn(version: string) {
   const mounted = (await home.invoke({
     kind: 'command',
     id: 'mount.create',
-    payload: { projectId: randomUUID(), endpointId, rootPath: '/srv/project' },
+    payload: { projectId, endpointId, rootPath: '/srv/project' },
   })) as Answer
   return { endpointId, mountId: mounted.value.mount.mountId }
 }
@@ -75,6 +75,73 @@ describe('a project on a Worker that is too old', () => {
     remote.worker.appVersion = '0.6.0'
     await home.invoke(work[0]!)
     expect(remote.operations()).toContain('pty.spawn')
+  })
+
+  it('tells its windows why they do not start, and keeps their sessions for later', async () => {
+    const { endpointId, mountId } = await homeWithMountOn('0.5.3', 'project-1')
+    const directory = { executionDirectory: '/srv/project', expectedDirectory: '/srv/project' }
+    const window = {
+      position: { x: 0, y: 0 },
+      width: 520,
+      height: 360,
+      workerBinding: { endpointId, mountId },
+      ...directory,
+    }
+    const agent = {
+      provider: 'codex',
+      prompt: 'hello',
+      launchMode: 'resume',
+      resumeSessionId: 'conversation-1',
+      resumeSessionIdVerified: true,
+      directoryMode: 'workspace',
+      ...directory,
+    }
+    await home.invoke({
+      kind: 'command',
+      id: 'sync.writeState',
+      payload: {
+        state: {
+          formatVersion: 1,
+          activeWorkspaceId: 'project-1',
+          settings: {},
+          workspaces: [
+            {
+              id: 'project-1',
+              name: 'project-1',
+              path: '/srv/project',
+              viewport: { x: 0, y: 0, zoom: 1 },
+              activeSpaceId: null,
+              spaces: [],
+              nodes: [
+                { ...window, id: 'terminal-1', kind: 'terminal', title: 'sh' },
+                { ...window, id: 'agent-1', kind: 'agent', title: 'a', status: 'running', agent },
+              ],
+            },
+          ],
+        },
+      },
+    })
+    const answer = (await home.invoke({
+      kind: 'command',
+      id: 'session.prepareOrRevive',
+      payload: { workspaceId: 'project-1' },
+    })) as { value: { nodes: Array<Record<string, unknown>> } }
+    const refused = {
+      sessionId: '',
+      lastError: expect.stringContaining('The Worker Studio runs OpenCove 0.5.3.'),
+      recoveryIssue: null,
+      refusal: { details: { reason: 'worker_too_old', worker: 'Studio', workerVersion: '0.5.3' } },
+      workerBinding: { endpointId, mountId },
+    }
+    expect(answer.value.nodes).toHaveLength(2)
+    expect(answer.value.nodes[0]).toMatchObject({ nodeId: 'terminal-1', ...refused })
+    expect(answer.value.nodes[1]).toMatchObject({
+      nodeId: 'agent-1',
+      status: 'standby',
+      agent: { resumeSessionId: 'conversation-1', resumeSessionIdVerified: true },
+      ...refused,
+    })
+    expect(new Set(remote.operations())).toEqual(new Set(['system.capabilities']))
   })
 
   it('is shown as not usable in the list of endpoints, with the reason', async () => {

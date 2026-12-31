@@ -4,6 +4,7 @@ import type {
   ManagedClaudeBindingObservation,
 } from '../managedClaudeLaunch'
 import type { AgentProviderId } from './agent'
+import type { AppErrorDescriptor } from './error'
 import type { PersistedWorkspaceNodeKind } from '../persistedAppState'
 import type { TerminalPtyGeometry, TerminalRuntimeKind } from './terminal'
 import type { PresentationSnapshotTerminalResult } from './terminal'
@@ -489,6 +490,8 @@ export interface PreparedRuntimeNodeResult {
   endedAt: string | null
   exitCode: number | null
   lastError: string | null
+  /** The refusal that `lastError` tells in English, for a window that translates it. */
+  refusal?: AppErrorDescriptor
   recoveryIssue?: AgentRecoveryIssue | null
   scrollback: string | null
   executionDirectory: string | null

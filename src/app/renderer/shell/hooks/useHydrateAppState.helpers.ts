@@ -243,7 +243,9 @@ function toHydratedRuntimeNode(
       startedAt: preparedNode.startedAt,
       endedAt: preparedNode.endedAt,
       exitCode: preparedNode.exitCode,
-      lastError: preparedNode.lastError,
+      lastError: preparedNode.refusal
+        ? toErrorMessage(preparedNode.refusal)
+        : preparedNode.lastError,
       recoveryIssue: preparedNode.recoveryIssue ?? null,
       scrollback: preparedNode.kind === 'agent' ? null : preparedNode.scrollback,
       executionDirectory: preparedNode.executionDirectory ?? currentNode.data.executionDirectory,

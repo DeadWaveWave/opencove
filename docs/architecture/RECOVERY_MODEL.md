@@ -109,7 +109,8 @@ Renderer 不拥有恢复判定。它消费 worker result，展示 placeholder/re
     `resolveLaunchLocation` 从 Project 的位置推导；没有位置包含其目录时报告
     `directory_outside_worker_mount`，不启动，也不写 binding。无法解析 remote binding 时必须
     fail closed 为 `fallback_terminal` + `remote_worker_unavailable`，不得把 remote cwd 交给
-    Home Worker。
+    Home Worker。该 Worker 太旧而被拒绝时同样不启动、保留 binding 和恢复目标，但窗口显示的是拒绝的
+    原因（`refusal`、`lastError`），不是“当前不可用”。
 12. Web listener/auth generation 不是 terminal restart source；Web access apply、rollback、drain 或
     revocation 都不得运行 Worker terminal shutdown/recovery sequence。
 13. Agent 的退出事实（`status` 为 `exited`/`failed`、`exitCode`、`endedAt`）只由观察到该 PTY 退出的
@@ -194,7 +195,8 @@ Prepare/revive:
   nodes retain the Space-derived compatibility path; outside every Space, in a project without a
   local folder, the locations of the project decide (`resolveLaunchLocation`).
 - An unresolved remote endpoint/mount reports `fallback_terminal` with
-  `remote_worker_unavailable`; recovery does not create a local PTY.
+  `remote_worker_unavailable`; recovery does not create a local PTY. A Worker that is refused because it
+  is too old gives its `refusal` instead of that issue.
 - Attempts worker-owned runtime restore.
 - Reports structured failure without mutating durable truth unless the owning usecase explicitly records status.
 

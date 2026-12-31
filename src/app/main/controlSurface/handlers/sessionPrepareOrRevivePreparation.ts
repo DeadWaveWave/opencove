@@ -26,6 +26,7 @@ import type { ControlSurfacePtyRuntime } from './sessionPtyRuntime'
 import {
   formatRecoverableError,
   invokeCommand,
+  remoteNodeNotStarted,
   isActiveAgentStatus,
   isAgentConversationAbandoned,
   resolveNodeProfileId,
@@ -333,15 +334,14 @@ export async function prepareAgentNode(options: {
           startedAt: node.startedAt,
           endedAt: isWriterLockConflict || remoteUnavailable ? null : ctx.now().toISOString(),
           exitCode: node.exitCode,
-          lastError:
-            isWriterLockConflict || remoteUnavailable
-              ? null
-              : formatRecoverableError('Agent resume failed', fallbackError),
-          recoveryIssue: isWriterLockConflict
-            ? 'codex_writer_locked'
-            : remoteUnavailable
-              ? 'remote_worker_unavailable'
-              : null,
+          ...(remoteUnavailable
+            ? remoteNodeNotStarted(fallbackError)
+            : {
+                lastError: isWriterLockConflict
+                  ? null
+                  : formatRecoverableError('Agent resume failed', fallbackError),
+                recoveryIssue: isWriterLockConflict ? 'codex_writer_locked' : null,
+              }),
           scrollback,
           terminalGeometry: node.terminalGeometry,
           workerBinding: binding ? node.workerBinding : agentLaunchContext.workerBinding,
@@ -441,10 +441,12 @@ export async function prepareAgentNode(options: {
           startedAt: node.startedAt,
           endedAt: isRemoteLaunchContext ? null : ctx.now().toISOString(),
           exitCode: null,
-          lastError: isRemoteLaunchContext
-            ? null
-            : formatRecoverableError('Agent launch failed', fallbackError),
-          recoveryIssue: isRemoteLaunchContext ? 'remote_worker_unavailable' : null,
+          ...(isRemoteLaunchContext
+            ? remoteNodeNotStarted(fallbackError)
+            : {
+                lastError: formatRecoverableError('Agent launch failed', fallbackError),
+                recoveryIssue: null,
+              }),
           scrollback,
           terminalGeometry: node.terminalGeometry,
           workerBinding: binding ? node.workerBinding : agentLaunchContext.workerBinding,
@@ -502,10 +504,12 @@ export async function prepareAgentNode(options: {
       startedAt: node.startedAt,
       endedAt: isRemoteLaunchContext ? null : ctx.now().toISOString(),
       exitCode: null,
-      lastError: isRemoteLaunchContext
-        ? null
-        : formatRecoverableError('Terminal launch failed', error),
-      recoveryIssue: isRemoteLaunchContext ? 'remote_worker_unavailable' : null,
+      ...(isRemoteLaunchContext
+        ? remoteNodeNotStarted(error)
+        : {
+            lastError: formatRecoverableError('Terminal launch failed', error),
+            recoveryIssue: null,
+          }),
       scrollback,
       terminalGeometry: node.terminalGeometry,
       workerBinding: binding ? node.workerBinding : agentLaunchContext.workerBinding,
