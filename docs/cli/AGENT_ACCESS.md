@@ -28,10 +28,11 @@ Collaborator** and **Open settings**:
 
 - It stays, also after a restart, until you answer it with one of the first two or by choosing a
   level in the app's Settings. It blocks nothing, and the level stays Operator meanwhile.
-- An agent cannot answer it. The answer is kept by the app's own window and is no setting: no
-  operation and no `opencove` command reads or writes it. An agent that writes
-  `agentControlLevel` answers nothing: at Collaborator the bar is hidden because it would be
-  untrue, and at Operator it is back.
+- No operation answers it. The answer is kept by the app's own window and is no setting, so there
+  is no `opencove` command for it. An agent that writes `agentControlLevel` answers nothing: at
+  Collaborator the bar is hidden because it would be untrue, and at Operator it is back. This is no
+  barrier to an agent that changes OpenCove's own files: it runs as your user, and an Operator can
+  add any folder as a project and write files there ([limits](#what-this-does-not-protect-against)).
 - The Web UI neither shows nor answers it.
 
 How the Collaborator rules apply:
