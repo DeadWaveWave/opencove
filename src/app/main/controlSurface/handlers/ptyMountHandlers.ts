@@ -16,6 +16,7 @@ import type { MultiEndpointPtyRuntime } from '../ptyStream/multiEndpointPtyRunti
 import type { PtyStreamHub } from '../ptyStream/ptyStreamHub'
 import { invokeRemoteWorker, startedRemoteSessionId } from '../remote/invokeRemoteWorker'
 import type { TerminalAgentActivityEnvironmentService } from '../../../../contexts/agent/infrastructure/terminal-activity/TerminalAgentActivityEnvironmentService'
+import type { RuntimeFailureLog } from '../runtimeFailureLog'
 import { composeTerminalSpawnGuard, spawnTerminalWithActivity } from './terminalAgentActivitySpawn'
 const terminalProfileResolver = new TerminalProfileResolver()
 
@@ -41,6 +42,7 @@ export function registerPtyMountHandlers(
     ptyStreamHub: PtyStreamHub
     terminalSpawnAdmission: TerminalSpawnAdmission
     terminalAgentActivity?: TerminalAgentActivityEnvironmentService
+    runtimeFailureLog?: RuntimeFailureLog
   },
 ): void {
   registerOperation(controlSurface, ptySpawnInMountOperation, {
@@ -114,6 +116,7 @@ export function registerPtyMountHandlers(
           // @compat completed-terminal-spawn-answer
           acceptCompleted: ctx.clientFeatures?.completedSpawnV1,
           activity: deps.terminalAgentActivity,
+          failureLog: deps.runtimeFailureLog,
           args: resolvedSpawn.args,
           cols,
           command: resolvedSpawn.command,

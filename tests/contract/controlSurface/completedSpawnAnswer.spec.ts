@@ -56,6 +56,7 @@ describe('the answer to a terminal spawn whose process has already ended', () =>
       },
       {
         activity: undefined,
+        failureLog: undefined,
         args: [],
         command: '/bin/sh',
         cwd: '/tmp',

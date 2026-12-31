@@ -5,6 +5,7 @@ import { createTerminalSpawnApplicationError } from '../../../src/shared/errors/
 
 const spawnOptions = {
   activity: undefined,
+  failureLog: undefined,
   args: ['-c', 'echo private-argv'],
   cols: 80,
   command: '/bin/sh',

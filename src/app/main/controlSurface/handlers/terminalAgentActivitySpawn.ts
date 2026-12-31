@@ -8,6 +8,7 @@ import { publicTerminalSpawnError } from '../../../../shared/errors/terminalSpaw
 import { createAppError, toAppErrorDescriptor } from '../../../../shared/errors/appError'
 import type { ControlSurfaceContext } from '../types'
 import { sessionCompletedBeforeRegistration } from '../../../../shared/runtime/sessionRegistrationOwner'
+import type { RuntimeFailureLog } from '../runtimeFailureLog'
 import { logTerminalSpawnFailure } from './terminalSpawnFailureLog'
 
 /** Preserve both authorities across activity setup until the physical spawn boundary. */
@@ -87,12 +88,14 @@ export async function spawnTerminalWithActivity(
   options: Parameters<typeof prepareTerminalAgentActivitySpawn>[0] & {
     /** The caller reads the result of a session that has already ended (`completedSpawnV1`). */
     acceptCompleted?: boolean
+    /** Where a start that failed is recorded; undefined: stderr alone. */
+    failureLog: RuntimeFailureLog | undefined
   },
 ): Promise<{ sessionId: string }> {
   const prepared = await prepareTerminalAgentActivitySpawn(options).catch(error => {
     const descriptor = toAppErrorDescriptor(error, 'terminal.spawn_failed')
     if (descriptor.code === 'terminal.spawn_failed') {
-      logTerminalSpawnFailure('prepare', error)
+      logTerminalSpawnFailure('prepare', error, options.failureLog)
     }
     throw createAppError(descriptor)
   })
@@ -117,7 +120,7 @@ export async function spawnTerminalWithActivity(
     }
     const publicError = publicTerminalSpawnError(error, 'terminal.spawn_failed')
     if (publicError.code === 'terminal.spawn_failed') {
-      logTerminalSpawnFailure('spawn', error)
+      logTerminalSpawnFailure('spawn', error, options.failureLog)
     }
     throw publicError
   }

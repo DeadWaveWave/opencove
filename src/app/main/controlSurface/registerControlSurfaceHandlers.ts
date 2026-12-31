@@ -31,6 +31,7 @@ import { registerWorkspaceHandlers } from './handlers/workspaceHandlers'
 import { registerAgentSessionCatalogHandlers } from './handlers/agentSessionCatalogHandlers'
 import { registerSessionHandlers } from './handlers/sessionHandlers'
 import { assertAgentExecutablePresent } from './handlers/agentLaunchExecutablePreflight'
+import type { RuntimeFailureLog } from './runtimeFailureLog'
 import { registerSessionStreamingHandlers } from './handlers/sessionStreamingHandlers'
 import { registerTerminalAgentActivityHandlers } from './handlers/terminalAgentActivityHandlers'
 import { registerPtyMountHandlers } from './handlers/ptyMountHandlers'
@@ -64,6 +65,8 @@ export function registerControlSurfaceHandlers(
     plugins: PluginInstallationManager
     approvedWorkspaces: ApprovedWorkspaceStore
     userDataPath: string
+    /** Where a terminal that could not be started is recorded; absent: stderr alone. */
+    runtimeFailureLog?: RuntimeFailureLog
     topology: WorkerTopologyStore
     webSessions: WebSessionManager
     getPersistenceStore: () => Promise<PersistenceStore>
@@ -209,6 +212,7 @@ export function registerControlSurfaceHandlers(
     topology: deps.topology,
     terminalSpawnAdmission: deps.terminalSpawnAdmission,
     terminalAgentActivity: deps.terminalAgentActivity,
+    runtimeFailureLog: deps.runtimeFailureLog,
     terminalRuns,
   })
   registerTerminalAgentActivityHandlers(controlSurface, { ptyStreamHub: deps.ptyStreamHub })
@@ -219,6 +223,7 @@ export function registerControlSurfaceHandlers(
     ptyStreamHub: deps.ptyStreamHub,
     terminalSpawnAdmission: deps.terminalSpawnAdmission,
     terminalAgentActivity: deps.terminalAgentActivity,
+    runtimeFailureLog: deps.runtimeFailureLog,
   })
   registerTerminalHandlers(controlSurface, {
     getPersistenceStore: deps.getPersistenceStore,

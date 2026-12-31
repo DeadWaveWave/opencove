@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createControlSurface } from '../../../../src/app/main/controlSurface/controlSurface'
+import { createRuntimeFailureLog } from '../../../../src/app/main/controlSurface/runtimeFailureLog'
 import { createUnexpectedErrorLog } from '../../../../src/app/main/controlSurface/unexpectedErrorLog'
 import type { ControlSurfaceContext } from '../../../../src/app/main/controlSurface/types'
 import { spawnTerminalWithActivity } from '../../../../src/app/main/controlSurface/handlers/terminalAgentActivitySpawn'
@@ -134,6 +135,7 @@ describe('an unexpected exception at the Control Surface boundary (#947)', () =>
     const spawn = spawnTerminalWithActivity(
       { spawnSession: vi.fn() },
       {
+        failureLog: undefined,
         activity: {
           prepare: async () => await Promise.reject(prepareError),
         } as unknown as TerminalAgentActivityEnvironmentService,
@@ -174,7 +176,7 @@ describe('the same exception in the log that an issue report carries', () => {
     vi.setSystemTime('2026-01-01T10:00:00.000Z')
     userDataPath = await mkdtemp(join(tmpdir(), 'opencove-unexpected-error-'))
     fail = throwingSurface(() => failure, {
-      onUnexpectedError: createUnexpectedErrorLog(userDataPath),
+      onUnexpectedError: createUnexpectedErrorLog(createRuntimeFailureLog(userDataPath)),
     })
   })
   afterEach(async () => {

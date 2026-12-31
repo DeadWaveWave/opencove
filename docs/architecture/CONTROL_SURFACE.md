@@ -110,10 +110,15 @@ never holds the message or the payload: either can carry paths, prompts or crede
 request whose caller left is no failure and writes none. A managed SSH Worker keeps the line in
 `managed-worker.log`.
 
+A terminal that could not be started is an answer (`terminal.spawn_failed`), so its reason has a line
+of its own, `[opencove] terminal.spawn_failed` (`terminalSpawnFailureLog.ts`): the stage, the same
+fields of the error and the fixed reason of the PTY host. An error on its way there may hold the
+command and its environment: where it must not travel on, `PrivateSpawnError` keeps these fields only.
+
 The same fields also go to `logs/runtime-diagnostics.log` in the data folder of the Worker
-(`createUnexpectedErrorLog`, event `unexpected-operation-error`), which is limited in size. The same
-operation, code and error is written there at most once in 60 seconds, and the next line says in
-`suppressedCount` how many were left out. An issue report carries the file of the local Worker; the file
+(`createRuntimeFailureLog`, events `unexpected-operation-error` and `terminal-spawn-failed`), which is
+limited in size. The same failure is written there at most once in 60 seconds, and the next line says
+in `suppressedCount` how many were left out. An issue report carries the file of the local Worker; the file
 of another Worker stays on its machine.
 
 Desktop main, the Worker and the PTY host outlive the reader of their output, so each calls
@@ -609,7 +614,8 @@ constrained operations also omit `allowed`.
 HTTP admission appends one JSON line per grant call that was refused (any class) or admitted as a
 mutation (`canvas`, `runtime`, `coordinate`, `configure`) to `<userData>/grant-activity.jsonl`
 (`http/grantActivityLog.ts`, owned by the Worker; no SQLite change). Each entry holds `at`,
-`operationId`, `class`, `decision` (`allowed` or `denied`), `outcome` (`ok`/`failed`, allowed only),
+`operationId`, `class`, `decision` (`allowed` or `denied`), `outcome` (allowed only: `ok`, `failed`, `not_delivered`, or `unknown` for a failed call whose change
+may have been made; readers show a value they do not know as it is),
 `reason` (denied only), `level` (when the request resolved it), `dryRun: true` (when the request input carried `dryRun: true`, so the call only previewed and wrote nothing; read generically from the input, absent otherwise), the caller's `nodeId`, `sessionId`,
 `projectId`, and `target`: only known id fields of the request (`nodeId`, `spaceId`, `pluginId`, …),
 never prompt text, file contents or setting values. The file is capped at 1 MiB and rotates once

@@ -21,6 +21,7 @@ type InvokeRequest = { kind: 'query' | 'command'; id: string; payload: unknown }
 export async function startServer(
   label: string,
   store: Partial<ReturnType<typeof createInMemoryPersistenceStore>> = {},
+  spawnSession = async () => ({ sessionId: randomUUID() as string }),
 ) {
   const token = `${label}-token`
   const userDataPath = await mkdtemp(join(tmpdir(), `opencove-symlinked-root-${label}-`))
@@ -36,7 +37,7 @@ export async function startServer(
     ),
     createPersistenceStore: async () => ({ ...createInMemoryPersistenceStore(), ...store }),
     ptyRuntime: {
-      spawnSession: async () => ({ sessionId: randomUUID() }),
+      spawnSession,
       write: () => undefined,
       resize: () => undefined,
       kill: () => undefined,
