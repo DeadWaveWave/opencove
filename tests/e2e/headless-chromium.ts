@@ -21,6 +21,15 @@ export function resolveChromiumFallback({ env, exists }: ChromiumFallbackHost): 
   return exists(executablePath) ? executablePath : undefined
 }
 
+/** Launch options for a runner that starts Chromium by itself, as the web-canvas one does. */
+export function resolveChromiumLaunchOptions(): { executablePath?: string } {
+  if (existsSync(chromium.executablePath())) {
+    return {}
+  }
+  const executablePath = resolveChromiumFallback({ env: process.env, exists: existsSync })
+  return executablePath ? { executablePath } : {}
+}
+
 export function isMissingBrowserError(error: unknown): boolean {
   return error instanceof Error && error.message.includes("Executable doesn't exist")
 }

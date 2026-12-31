@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { resolveChromiumLaunchOptions } from '../e2e/headless-chromium'
 import {
   deviceScaleFactor,
   openWebglAddonPage,
@@ -11,6 +12,7 @@ import {
 test.use({
   viewport: null,
   launchOptions: {
+    ...resolveChromiumLaunchOptions(),
     args: [
       '--enable-unsafe-swiftshader',
       `--force-device-scale-factor=${deviceScaleFactor}`,
