@@ -34,7 +34,7 @@ import { renderWorkerWebShellPage } from './workerWebShellPage'
 import { tryResolveWebUiResponse } from './webUiAssets'
 import type { WebSessionManager } from './http/webSessionManager'
 import { readJsonBody, sendJson } from './http/httpJson'
-import { sendInvokeResult } from './http/invokeAnswer'
+import { answerProgress, sendInvokeResult } from './http/invokeAnswer'
 import { resolveRequestAuth, type RequestAuth } from './http/requestAuth'
 import { responseForCaller } from './http/sessionGrantResultRedaction'
 import { type SyncEventPayload } from './http/syncSse'
@@ -459,6 +459,7 @@ export function createControlSurfaceHttpRequestHandler(
             requestAuth,
             signal: caller.signal,
             assertActive: caller.assertActive,
+            reportProgress: answerProgress(res, request),
           },
           request,
         )

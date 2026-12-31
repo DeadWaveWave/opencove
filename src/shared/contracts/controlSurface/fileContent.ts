@@ -22,13 +22,42 @@ export const MAX_FILE_BYTES_IN_ANSWER = 256 * 1024 * 1024
 const isFileBytesOperation = (id: string): id is FileBytesOperationId =>
   (FILE_BYTES_OPERATIONS as readonly string[]).includes(id)
 
+const FILE_TEXT_OPERATIONS: readonly string[] = [
+  'filesystem.readFileText',
+  'filesystem.readFileTextInMount',
+]
+
+/**
+ * Whether the size of the answer is the size of a file. A client's time limit for it counts from the
+ * last data that arrived, not from the request: the size decides how long the whole answer takes.
+ */
+export const readsFileContent = (id: string): boolean =>
+  isFileBytesOperation(id) || FILE_TEXT_OPERATIONS.includes(id)
+
 /** The request as a client sends it that reads the answer with `decodeFileBytes`. */
 export function askForFileContent<
   Request extends { id: string; clientFeatures?: ControlSurfaceClientFeatures },
 >(request: Request): Request {
-  return isFileBytesOperation(request.id)
+  return readsFileContent(request.id)
     ? { ...request, clientFeatures: { ...request.clientFeatures, ...FILE_CONTENT_CLIENT_FEATURES } }
     : request
+}
+
+/** The text of a response; `onData` is called for each piece of it. */
+export async function readResponseText(response: Response, onData: () => void): Promise<string> {
+  const reader = response.body?.getReader()
+  const decoder = new TextDecoder()
+  let text = ''
+  for (;;) {
+    // The pieces of one body arrive one after the other.
+    // eslint-disable-next-line no-await-in-loop
+    const piece = await reader?.read()
+    if (!piece || piece.done) {
+      return text + decoder.decode()
+    }
+    onData()
+    text += decoder.decode(piece.value, { stream: true })
+  }
 }
 
 /** The bytes in the result of this operation, as its handler returned them. */

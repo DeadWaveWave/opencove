@@ -8,8 +8,9 @@ export type ControlSurfaceClientFeatures = {
    */
   completedSpawnV1?: true
   /**
-   * The bytes of a file arrive as `{ base64: "…" }`. Without it they arrive as an object with one key
-   * per byte, about ten times as long (#999).
+   * For the operations that read the content of a file (#999): bytes arrive as `{ base64: "…" }`, not
+   * as an object with one key per byte, and the answer may begin with blanks, which JSON ignores: this
+   * Worker writes one now and then while the file arrives from another, so the caller keeps waiting.
    */
   fileContentV1?: true
 }

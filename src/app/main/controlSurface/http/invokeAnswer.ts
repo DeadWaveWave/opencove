@@ -32,6 +32,28 @@ function* base64Answer(
   yield `${tail}\n`
 }
 
+const PROGRESS_INTERVAL_MS = 1_000
+
+/** What a handler calls while the content it was asked for arrives from another Worker. */
+export function answerProgress(
+  res: ServerResponse,
+  request: ControlSurfaceInvokeRequest,
+): (() => void) | undefined {
+  // @compat file-content-without-feature
+  if (!request.clientFeatures?.fileContentV1) {
+    return undefined
+  }
+  let reportedAt = performance.now()
+  return () => {
+    const now = performance.now()
+    if (now - reportedAt >= PROGRESS_INTERVAL_MS && !res.destroyed && !res.writableEnded) {
+      reportedAt = now
+      beginJson(res, 200)
+      res.write(' ')
+    }
+  }
+}
+
 /** Writes the result of an invoke request, in the form its caller can read. */
 export async function sendInvokeResult(
   res: ServerResponse,

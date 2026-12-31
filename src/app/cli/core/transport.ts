@@ -3,6 +3,8 @@ import { clientFeaturesForOperation } from '../../../shared/contracts/controlSur
 import {
   askForFileContent,
   decodeFileBytes,
+  readResponseText,
+  readsFileContent,
 } from '../../../shared/contracts/controlSurface/fileContent'
 import { agentSpawnErrorPresentation } from '../../../shared/errors/agentSpawnError'
 import { isConnectionRefused } from '../../../shared/errors/connectionRefused'
@@ -51,6 +53,8 @@ export async function invoke(
   request: { kind: string; id: string; payload: unknown },
   options: {
     timeoutMs: number
+    /** The caller chose the limit: a read of file content keeps it for the whole request too. */
+    timeoutIsTotal?: boolean
     fetch?: typeof fetch
     signal?: AbortSignal
     errorTargets?: ErrorTarget[]
@@ -86,7 +90,11 @@ export async function invoke(
       signal: controller.signal,
     })
     const authStatus = [401, 403].includes(response.status)
-    const result = await response.json().catch(error => {
+    const answer =
+      readsFileContent(request.id) && !options.timeoutIsTotal
+        ? readResponseText(response, () => timer.refresh()).then(text => JSON.parse(text))
+        : response.json()
+    const result = await answer.catch(error => {
       if (authStatus) {
         return undefined
       }
@@ -188,12 +196,15 @@ export async function invoke(
         : undefined
       const promptError =
         prompt && isAppErrorDescriptor(error) ? agentPromptErrorPresentation(error) : undefined
+      // The Worker that has the target did not answer the one that was asked.
+      const timedOut = error.code === 'worker.request_timeout'
       const attemptsKnown =
         typeof error.details?.pasteDispatchAttempted === 'boolean' &&
         typeof error.details?.submitDispatchAttempted === 'boolean'
       throw new CliError(
         error.code ?? 'operation.failed',
-        error.code === 'agent.prompt_timeout' ||
+        timedOut ||
+          error.code === 'agent.prompt_timeout' ||
           (request.id === 'agent.prompt' && error.details?.reason === 'deadline')
           ? 124
           : error.code === 'common.invalid_input'
@@ -231,7 +242,9 @@ export async function invoke(
               ? 'Use a path inside an approved root: a project folder or one of its mounts (the next commands list them).'
               : target
                 ? 'List the available targets with the next command.'
-                : undefined),
+                : timedOut && mutation
+                  ? COMMAND_OUTCOME_UNKNOWN_HINT
+                  : undefined),
         prompt && !attemptsKnown
           ? { ...error.details, deliveryOutcome: 'unknown' }
           : target

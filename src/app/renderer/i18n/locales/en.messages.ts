@@ -26,6 +26,10 @@ export const enMessages = {
     'The launch settings contain a null character. Remove null characters and try again.',
   wslArgumentsUnsupported:
     'WSL cannot use these launch settings. Choose a distribution name without spaces or quotes, and paths without quotes.',
+  workerRequestTimedOut:
+    'The Worker did not answer in time. Try again, or check the connection to it.',
+  workerRequestOutcomeUnknown:
+    'The Worker did not answer in time. The change may have been made: check before you repeat it.',
   fileTooLargeToRead: 'This file is too large to open here.',
   spaceOutsideWorkerMount:
     "This Space's folder is outside the Worker's mounted folder, so terminals and agents can't start in it. Add a mount for it on the Worker, or move the Space into a mounted folder.",

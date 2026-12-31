@@ -7,6 +7,8 @@ import type {
 import {
   askForFileContent,
   decodeFileBytes,
+  readResponseText,
+  readsFileContent,
 } from '../../../../shared/contracts/controlSurface/fileContent'
 
 export interface ControlSurfaceRemoteEndpoint {
@@ -18,16 +20,33 @@ export interface ControlSurfaceRemoteEndpoint {
 export type ControlSurfaceRemoteEndpointResolver =
   () => Promise<ControlSurfaceRemoteEndpoint | null>
 
+/** The endpoint sent nothing for as long as a request waits; what it did with it is not known. */
+export class ControlSurfaceTimeoutError extends Error {
+  public constructor(timeoutMs: number) {
+    super(`No answer within ${timeoutMs} ms.`)
+    this.name = 'ControlSurfaceTimeoutError'
+  }
+}
+
 export async function invokeControlSurface(
   endpoint: ControlSurfaceRemoteEndpoint,
   request: ControlSurfaceInvokeRequest,
-  options: { timeoutMs?: number; signal?: AbortSignal } = {},
+  options: {
+    /** For the whole request, or since the last data when it reads the content of a file. */
+    timeoutMs?: number
+    signal?: AbortSignal
+    /** Called when data arrives of a request that reads the content of a file. */
+    onData?: () => void
+  } = {},
 ): Promise<{ httpStatus: number; result: ControlSurfaceInvokeResult<unknown> | null }> {
   // Caller cancellation applies only to reads; accepted mutations retain their deadline.
   const callerSignal = request.kind === 'query' ? options.signal : undefined
   const controller = new AbortController()
   const timeoutMs = options.timeoutMs ?? 15_000
-  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  const timer = setTimeout(
+    () => controller.abort(new ControlSurfaceTimeoutError(timeoutMs)),
+    timeoutMs,
+  )
 
   try {
     callerSignal?.throwIfAborted()
@@ -65,7 +84,13 @@ export async function invokeControlSurface(
       signal: callerSignal ? AbortSignal.any([controller.signal, callerSignal]) : controller.signal,
     })
 
-    const raw = await response.text()
+    const received = () => {
+      timer.refresh()
+      options.onData?.()
+    }
+    const raw = readsFileContent(request.id)
+      ? await readResponseText(response, received)
+      : await response.text()
     callerSignal?.throwIfAborted()
     const parsed = raw.trim().length > 0 ? (JSON.parse(raw) as unknown) : null
 

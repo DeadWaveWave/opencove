@@ -22,14 +22,15 @@ Retryability defaults to false. The closed allowlist in
 reason. A bare code, an absent/unknown reason, and all unlisted combinations are
 false, including errors from older Workers without an audited reason.
 
-| Code                    | Required details.reason | Why the unchanged command can succeed later                                             |
-| ----------------------- | ----------------------- | --------------------------------------------------------------------------------------- |
-| `context.unreachable`   | `connection_refused`    | A read connection was refused (structured ECONNREFUSED); the Worker can start listening |
-| `worker.unavailable`    | `connection_refused`    | A resolved endpoint's read-only ping was refused; its Worker can start listening        |
-| `transport.timeout`     | `read_timeout`          | A query exceeded its request budget; the next read can complete within that budget      |
-| `agent.wait_timeout`    | `wait_timeout`          | A read-only observation budget expired; the target can meet the condition later         |
-| `terminal.wait_timeout` | `wait_timeout`          | A read-only observation budget expired; the terminal can print or exit later            |
-| All other combinations  | Any, missing or unknown | Not established as safely retryable                                                     |
+| Code                     | Required details.reason | Why the unchanged command can succeed later                                             |
+| ------------------------ | ----------------------- | --------------------------------------------------------------------------------------- |
+| `context.unreachable`    | `connection_refused`    | A read connection was refused (structured ECONNREFUSED); the Worker can start listening |
+| `worker.unavailable`     | `connection_refused`    | A resolved endpoint's read-only ping was refused; its Worker can start listening        |
+| `worker.request_timeout` | `read_timeout`          | The Worker behind Home sent nothing for a query in time; the next read can be answered  |
+| `transport.timeout`      | `read_timeout`          | A query exceeded its request budget; the next read can complete within that budget      |
+| `agent.wait_timeout`     | `wait_timeout`          | A read-only observation budget expired; the target can meet the condition later         |
+| `terminal.wait_timeout`  | `wait_timeout`          | A read-only observation budget expired; the terminal can print or exit later            |
+| All other combinations   | Any, missing or unknown | Not established as safely retryable                                                     |
 
 A wait timeout is retryable only when the command only waited: `terminal wait` and `agent wait`
 time out with `retryable: true`; `terminal send --until` and `terminal run --wait|--until` time out
@@ -57,7 +58,8 @@ Never resend a prompt to recover a delivery result or reply.
 A write that was sent and got no answer says so: the error carries `details.outcome: "unknown"`
 and the hint `The Worker may have applied this request: read the current state before sending it
 again.` That covers a timeout (`transport.timeout`, exit 124), a connection that broke after the
-request left (`context.unreachable`, exit 3), an answer that cannot be read
+request left (`context.unreachable`, exit 3), a Worker behind Home that did not answer it in time
+(`worker.request_timeout`, exit 124), an answer that cannot be read
 (`transport.invalid_response`) and an interrupt after the request was sent (`cli.interrupted`,
 exit 130). A refused connection, an interrupt before the request left and every read carry no
 such marker: nothing was sent, or nothing could change. `agent prompt` keeps its own

@@ -25,7 +25,11 @@ export async function readJsonBody(req: IncomingMessage): Promise<unknown> {
   })
 }
 
+/** An answer that reported progress has begun already: its status stays as it was sent. */
 export function beginJson(res: ServerResponse, status: number): void {
+  if (res.headersSent) {
+    return
+  }
   res.statusCode = status
   res.setHeader('content-type', 'application/json; charset=utf-8')
 }

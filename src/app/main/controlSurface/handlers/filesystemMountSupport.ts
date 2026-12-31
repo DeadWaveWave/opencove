@@ -10,7 +10,10 @@ import {
   type MountUri,
 } from '../topology/fileUriScope'
 import type { ControlSurfaceContext } from '../types'
-import { invokeControlSurface } from '../remote/controlSurfaceHttpClient'
+import {
+  ControlSurfaceTimeoutError,
+  invokeControlSurface,
+} from '../remote/controlSurfaceHttpClient'
 
 type RemoteEndpointConnection = {
   hostname: string
@@ -143,6 +146,10 @@ type RemotePayload = Record<string, unknown> & {
 
 export async function invokeRemoteValue<TResult>(options: {
   assertActive?: () => void
+  /** Ends a query when its caller has left. */
+  signal?: AbortSignal
+  /** Called while the content of a file arrives. */
+  onData?: () => void
   topology: WorkerTopologyStore
   endpointId: string
   id: string
@@ -154,11 +161,11 @@ export async function invokeRemoteValue<TResult>(options: {
   options.assertActive?.()
 
   try {
-    const { result } = await invokeControlSurface(endpoint, {
-      kind: options.kind,
-      id: options.id,
-      payload: options.payload,
-    })
+    const { result } = await invokeControlSurface(
+      endpoint,
+      { kind: options.kind, id: options.id, payload: options.payload },
+      { signal: options.signal, onData: options.onData },
+    )
 
     if (!result) {
       throw createAppError('worker.unavailable', {
@@ -174,6 +181,14 @@ export async function invokeRemoteValue<TResult>(options: {
   } catch (error) {
     if (error instanceof OpenCoveAppError) {
       throw error
+    }
+    if (options.signal?.aborted) {
+      options.assertActive?.()
+    }
+    if (error instanceof ControlSurfaceTimeoutError) {
+      throw createAppError('worker.request_timeout', {
+        details: options.kind === 'query' ? { reason: 'read_timeout' } : { outcome: 'unknown' },
+      })
     }
 
     throw createAppError('worker.unavailable', {

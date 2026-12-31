@@ -61,6 +61,7 @@ export const gitWorktreeCreateInMountOperation = defineOperation({
   errors: [
     'worktree.create_failed',
     'worker.unavailable',
+    'worker.request_timeout',
     'worktree.git_unavailable',
     'worktree.not_a_git_repo',
     'worktree.repo_has_no_commits',
@@ -97,6 +98,7 @@ export const gitWorktreeGetDefaultBranchInMountOperation = defineOperation({
   errors: [
     'worktree.get_default_branch_failed',
     'worker.unavailable',
+    'worker.request_timeout',
     'worktree.git_unavailable',
     'worktree.not_a_git_repo',
   ],
@@ -135,6 +137,7 @@ export const gitWorktreeGraphInMountOperation = defineOperation({
   errors: [
     'worktree.status_summary_failed',
     'worker.unavailable',
+    'worker.request_timeout',
     'worktree.git_unavailable',
     'worktree.not_a_git_repo',
   ],
@@ -166,6 +169,7 @@ export const gitWorktreeListBranchesInMountOperation = defineOperation({
   errors: [
     'worktree.list_branches_failed',
     'worker.unavailable',
+    'worker.request_timeout',
     'worktree.git_unavailable',
     'worktree.not_a_git_repo',
   ],
@@ -197,6 +201,7 @@ export const gitWorktreeListWorktreesInMountOperation = defineOperation({
   errors: [
     'worktree.list_worktrees_failed',
     'worker.unavailable',
+    'worker.request_timeout',
     'worktree.git_unavailable',
     'worktree.not_a_git_repo',
   ],
@@ -243,6 +248,7 @@ export const gitWorktreeRemoveInMountOperation = defineOperation({
   errors: [
     'worktree.remove_failed',
     'worker.unavailable',
+    'worker.request_timeout',
     'worktree.git_unavailable',
     'worktree.not_a_git_repo',
     'worktree.remove_uncommitted_changes',
@@ -285,6 +291,7 @@ export const gitWorktreeRenameBranchInMountOperation = defineOperation({
   errors: [
     'worktree.rename_branch_failed',
     'worker.unavailable',
+    'worker.request_timeout',
     'worktree.git_unavailable',
     'worktree.not_a_git_repo',
   ],
@@ -317,6 +324,7 @@ export const gitWorktreeStatusSummaryInMountOperation = defineOperation({
   errors: [
     'worktree.status_summary_failed',
     'worker.unavailable',
+    'worker.request_timeout',
     'worktree.git_unavailable',
     'worktree.not_a_git_repo',
   ],

@@ -9,6 +9,7 @@ export type RendererAppErrorDescriptor = AppErrorDescriptor
 
 const reasons: Record<string, readonly string[]> = {
   'common.unexpected': ['transportFailure'],
+  'worker.request_timeout': ['read_timeout'],
   'agent.managed_launch_rejected': [
     'writesDisabled',
     'workerUpgradeRequired',
@@ -118,6 +119,9 @@ export function toRendererAppErrorDescriptor(
       idField(details, input, 'nodeId')
       idField(details, input, 'activationId')
       enumField(details, input, 'outcome', ['unknown', 'notCommitted'])
+    }
+    if (code === 'worker.request_timeout') {
+      enumField(details, input, 'outcome', ['unknown'])
     }
     if (code === 'task.already_claimed') {
       idField(details, input, 'taskNodeId')

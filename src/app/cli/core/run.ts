@@ -460,6 +460,9 @@ async function runGuarded(argv: string[], io: CliIo, check?: LineCheck): Promise
                       command.timeoutMs ??
                       20000,
                   )),
+            timeoutIsTotal:
+              callOptions?.timeoutMs !== undefined ||
+              (args.options['request-timeout'] ?? args.options.timeout) !== undefined,
             fetch: io.fetch,
             signal: callOptions?.signal ?? io.signal,
             errorTargets: command.errorTargets,

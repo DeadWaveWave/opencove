@@ -23,6 +23,7 @@ function createMessageMap(): Record<AppErrorCode, string> {
     'worker.stop_not_owned':
       'This Worker was started outside OpenCove Desktop. Stop it where it was started, for example with opencove worker stop.',
     'worker.unavailable': 'Worker is unavailable.',
+    'worker.request_timeout': 'The Worker did not answer in time.',
     'endpoint.operation_in_progress': 'Another endpoint operation is already in progress.',
     'project.not_found': 'Project not found.',
     'space.not_found': 'Space not found.',

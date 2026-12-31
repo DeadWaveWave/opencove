@@ -9,7 +9,10 @@ import {
   createAppError,
   OpenCoveAppError,
 } from '../../../shared/errors/appError'
-import { invokeControlSurface } from '../controlSurface/remote/controlSurfaceHttpClient'
+import {
+  ControlSurfaceTimeoutError,
+  invokeControlSurface,
+} from '../controlSurface/remote/controlSurfaceHttpClient'
 import { resolveControlSurfaceConnectionInfoFromUserData } from '../controlSurface/remote/resolveControlSurfaceConnectionInfo'
 import {
   describeAgentLaunchError,
@@ -213,6 +216,10 @@ export function registerControlSurfaceIpcHandlers(
         )
         if (error instanceof OpenCoveAppError) {
           throw error
+        }
+        // A read changed nothing, so its caller can be told what happened and ask again.
+        if (error instanceof ControlSurfaceTimeoutError && request.kind === 'query') {
+          throw createAppError('worker.request_timeout', { details: { reason: 'read_timeout' } })
         }
 
         throw createAppError('common.unexpected', { details: { reason: 'transportFailure' } })

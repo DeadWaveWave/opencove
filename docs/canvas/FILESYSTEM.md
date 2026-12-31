@@ -121,7 +121,7 @@ Renderer 不拥有文件访问规则：
 1. 文件内容真相在 filesystem，不在 workspace state。
 2. Mount-aware 调用不得静默回退到非 mount-aware 本机 path。
 3. 本机文件读写必须通过 approved roots。
-4. Remote mount 文件读写必须由目标 Worker 执行，Desktop 不直接访问远端文件系统。文件字节的传输形式和大小上限（256 MiB）见 `docs/architecture/CONTROL_SURFACE.md` 的 “File Content In Answers”。
+4. Remote mount 文件读写必须由目标 Worker 执行，Desktop 不直接访问远端文件系统。文件字节的传输形式、大小上限（256 MiB）、时限和错误码见 `docs/architecture/CONTROL_SURFACE.md` 的 “File Content In Answers”。
 5. Copy / move / rename 同时校验 source 与 target。
 6. 经别名匹配的路径总是以 mount 自己的写法发给 Worker；真实路径写法能访问的，不多于 mount 写法能访问的。例外（#995 之前就有）：macOS 系统目录的别名 `/private/{var,tmp,etc}` 由 mount 校验直接当作同一路径，按传入的写法转发和回答，不经过别名改写。
 

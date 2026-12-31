@@ -85,6 +85,21 @@ A handler returns a `Uint8Array` and never encodes it. `registerOperation` refus
 holds bytes when its operation is not listed; a result typed `unknown` is not seen by that check. An input
 cannot hold bytes, because they have no JSON Schema.
 
+**Time limit.** One Worker waits 15 s for another, and so does Desktop Main for its Worker. The limit covers
+the whole request, except for the reads of file content (the two above, `filesystem.readFileText` and
+`filesystem.readFileTextInMount`): there it counts from the last data that arrived, because the size of the
+file decides how long the answer takes. A Worker that sends nothing is reported after the same 15 s. Between
+the first caller and the Worker that has the file stands Home: while the file arrives there, it writes a
+blank before its own answer about once a second, for callers that send `fileContentV1: true`. JSON
+ignores the blanks. A read in a mount ends when its caller leaves, and so does its request to the other
+Worker.
+
+**Errors.** A file, Git or GitHub operation in a mount whose Worker did not answer in time fails with
+`worker.request_timeout`: `details.reason: "read_timeout"` for a query, `details.outcome: "unknown"` for a
+command, which may have been applied. `worker.unavailable` stays the code of a Worker that cannot be
+reached, and of terminal, session and endpoint operations for both cases, because their callers decide on
+it. Desktop Main gives a query to its own Worker that ran out of time the same new code.
+
 ### Runtime And Listener Lifecycle
 
 Desktop 管理的本机 Worker 把长期运行的 `ControlSurfaceRuntime` 与 HTTP listen socket 分开：

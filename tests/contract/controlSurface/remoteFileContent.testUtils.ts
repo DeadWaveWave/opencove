@@ -7,9 +7,9 @@ import { toFileUri } from '../../../src/contexts/filesystem/domain/fileUri'
 import type { MountDto } from '../../../src/shared/contracts/dto'
 import { startServer } from './mountSymlinkedRoot.testUtils'
 
-/** The line between two Workers: counts what the remote one sends. */
+/** The line between two Workers: counts what the remote one sends, and can slow it down or cut it. */
 async function startLine(target: number) {
-  const state = { received: 0 }
+  const state = { received: 0, bytesPerSecond: 0, silent: false }
   const sockets = new Set<Socket>()
   const line = createServer(client => {
     const upstream = connect(target, '127.0.0.1')
@@ -22,8 +22,16 @@ async function startLine(target: number) {
     client.on('close', () => upstream.destroy())
     upstream.on('close', () => client.end())
     upstream.on('data', chunk => {
+      if (state.silent) {
+        return
+      }
       state.received += chunk.length
-      client.write(chunk)
+      upstream.pause()
+      const delay = state.bytesPerSecond ? (chunk.length / state.bytesPerSecond) * 1000 : 0
+      setTimeout(() => {
+        client.write(chunk)
+        upstream.resume()
+      }, delay)
     })
   })
   await new Promise<void>(resolve => line.listen(0, '127.0.0.1', resolve))
@@ -71,7 +79,11 @@ export async function startRemoteFileContentFixture() {
       return toFileUri(join(files, name))
     },
     /** One request as another program sends it: the answer is its exact text. */
-    post: async (server: { port: number; token: string }, request: Record<string, unknown>) => {
+    post: async (
+      server: { port: number; token: string },
+      request: Record<string, unknown>,
+      init: { signal?: AbortSignal } = {},
+    ) => {
       const response = await fetch(`http://127.0.0.1:${server.port}/invoke`, {
         method: 'POST',
         headers: {
@@ -79,6 +91,7 @@ export async function startRemoteFileContentFixture() {
           'content-type': 'application/json',
         },
         body: JSON.stringify({ kind: 'query', ...request }),
+        signal: init.signal,
       })
       return { status: response.status, headers: response.headers, text: await response.text() }
     },

@@ -1,15 +1,17 @@
 // @vitest-environment node
 import { randomBytes } from 'node:crypto'
 import { truncate } from 'node:fs/promises'
+import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import * as http from '../../../src/app/main/controlSurface/remote/controlSurfaceHttpClient'
 import { MAX_FILE_BYTES_IN_ANSWER } from '../../../src/shared/contracts/controlSurface/fileContent'
 import {
   startRemoteFileContentFixture,
   type RemoteFileContentFixture,
 } from './remoteFileContent.testUtils'
 
-// #999: a file of another Worker crossed the line as one key per byte.
+// #999: a file of another Worker crossed the line as one key per byte, inside one fixed limit.
 
 let fixture: RemoteFileContentFixture
 beforeAll(async () => {
@@ -18,9 +20,25 @@ beforeAll(async () => {
 afterAll(async () => {
   await fixture.dispose()
 })
+afterEach(() => {
+  vi.restoreAllMocks()
+  Object.assign(fixture.line.state, { received: 0, bytesPerSecond: 0, silent: false })
+})
+
+/** Home waits this long for the other Worker instead of the real 15 s. */
+function limitRemoteRequests(timeoutMs: number) {
+  const send = http.invokeControlSurface
+  vi.spyOn(http, 'invokeControlSurface').mockImplementation((endpoint, request, options) =>
+    send(endpoint, request, { ...options, timeoutMs }),
+  )
+}
 
 const readBytes = (mountId: string, uri: string) => ({
   id: 'filesystem.readFileBytesInMount',
+  payload: { mountId, uri },
+})
+const readText = (mountId: string, uri: string) => ({
+  id: 'filesystem.readFileTextInMount',
   payload: { mountId, uri },
 })
 const envelope = (value: unknown) =>
@@ -38,6 +56,105 @@ describe('a file on a remote Worker', () => {
     const { value } = JSON.parse(answer.text)
     expect(Buffer.from(Object.values(value.bytes as Record<string, number>))).toEqual(bytes)
     expect(fixture.line.state.received).toBeLessThan(bytes.length * 1.4)
+  })
+
+  it('arrives although the transfer takes longer than the limit', async () => {
+    limitRemoteRequests(400)
+    const bytes = randomBytes(300_000)
+    const uri = await fixture.write('film.mp4', bytes)
+    fixture.line.state.bytesPerSecond = 300_000
+
+    const answer = await fixture.post(fixture.home, readBytes(fixture.remoteMountId, uri))
+
+    expect(answer.text.slice(0, 200)).toContain('"ok":true')
+  })
+
+  it('arrives as text although the transfer takes longer than the limit', async () => {
+    limitRemoteRequests(400)
+    const content = 'a line of text\n'.repeat(20_000)
+    const uri = await fixture.write('long.txt', content)
+    fixture.line.state.bytesPerSecond = 300_000
+
+    const answer = await fixture.post(fixture.home, readText(fixture.remoteMountId, uri))
+
+    expect(JSON.parse(answer.text)).toMatchObject({ ok: true, value: { content } })
+  })
+
+  it('keeps the program that asked Home waiting for as long as it arrives', async () => {
+    const bytes = randomBytes(300_000)
+    const uri = await fixture.write('slow.png', bytes)
+    fixture.line.state.bytesPerSecond = 160_000
+
+    const { httpStatus, result } = await http.invokeControlSurface(
+      { hostname: '127.0.0.1', port: fixture.home.port, token: fixture.home.token },
+      { kind: 'query', ...readBytes(fixture.remoteMountId, uri) },
+      { timeoutMs: 1_600 },
+    )
+
+    expect(httpStatus).toBe(200)
+    expect(result).toEqual({
+      __opencoveControlEnvelope: true,
+      ok: true,
+      value: { bytes: new Uint8Array(bytes) },
+    })
+  })
+
+  it('says that time ran out when the Worker stops answering', async () => {
+    limitRemoteRequests(300)
+    const uri = await fixture.write('note.txt', 'text')
+    fixture.line.state.silent = true
+
+    const read = await fixture.post(fixture.home, readBytes(fixture.remoteMountId, uri))
+    const write = await fixture.post(fixture.home, {
+      kind: 'command',
+      id: 'filesystem.createDirectoryInMount',
+      payload: { mountId: fixture.remoteMountId, uri: `${uri}-folder` },
+    })
+
+    expect(JSON.parse(read.text).error).toEqual({
+      code: 'worker.request_timeout',
+      details: { reason: 'read_timeout' },
+    })
+    // Nothing says whether the other Worker made the folder.
+    expect(JSON.parse(write.text).error).toEqual({
+      code: 'worker.request_timeout',
+      details: { outcome: 'unknown' },
+    })
+  })
+
+  it('still counts the limit of any other operation from the request', async () => {
+    limitRemoteRequests(400)
+    const uri = await fixture.write('note.txt', 'text')
+    // The answer of about 300 bytes needs two seconds.
+    fixture.line.state.bytesPerSecond = 150
+
+    const answer = await fixture.post(fixture.home, {
+      id: 'filesystem.statInMount',
+      payload: { mountId: fixture.remoteMountId, uri },
+    })
+
+    expect(JSON.parse(answer.text).error.code).toBe('worker.request_timeout')
+  })
+
+  it('stops crossing the line when its caller leaves', async () => {
+    const bytes = randomBytes(3_000_000)
+    const uri = await fixture.write('large.png', bytes)
+    fixture.line.state.received = 0
+    fixture.line.state.bytesPerSecond = 1_000_000
+    const caller = new AbortController()
+
+    const answer = fixture.post(fixture.home, readBytes(fixture.remoteMountId, uri), {
+      signal: caller.signal,
+    })
+    await vi.waitFor(() => expect(fixture.line.state.received).toBeGreaterThan(200_000), 5_000)
+    caller.abort()
+    await expect(answer).rejects.toThrow()
+
+    await delay(300)
+    const { received } = fixture.line.state
+    await delay(300)
+    expect(fixture.line.state.received).toBe(received)
+    expect(received).toBeLessThan(bytes.length)
   })
 })
 

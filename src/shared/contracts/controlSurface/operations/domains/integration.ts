@@ -24,7 +24,7 @@ export const integrationGithubResolvePullRequestsInMountOperation = defineOperat
     branches: z.array(z.string()).describe('Branch names to resolve; blank names are ignored'),
   }),
   normalize: normalizeResolveInMount,
-  errors: ['integration.github.resolve_failed', 'worker.unavailable'],
+  errors: ['integration.github.resolve_failed', 'worker.unavailable', 'worker.request_timeout'],
   id: 'integration.github.resolvePullRequestsInMount',
   kind: 'query',
   scope: 'read',
