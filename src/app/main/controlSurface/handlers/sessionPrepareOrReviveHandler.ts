@@ -10,6 +10,7 @@ import type {
 import { createAppError } from '../../../../shared/errors/appError'
 import type { ControlSurface } from '../controlSurface'
 import type { PtyStreamHub } from '../ptyStream/ptyStreamHub'
+import { isResumeSessionBindingVerified } from '../../../../contexts/agent/domain'
 import { normalizeAgentSettings } from '../../../../contexts/settings/domain/agentSettings'
 import { normalizeOptionalString } from './sessionLaunchPayloadSupport'
 import {
@@ -28,6 +29,19 @@ import type { TerminalRecoverySpawnAdmission } from '../../../../contexts/termin
 import { mapWithConcurrency } from '../../../../shared/utils/mapWithConcurrency'
 
 const PREPARE_OR_REVIVE_CONCURRENCY = 4
+
+/** What an agent window works on; null for a terminal, which has no agent. */
+function conversationOf(value: unknown): string | null {
+  const agent = normalizePersistedAgent(value)
+  return (
+    agent &&
+    JSON.stringify([
+      agent.provider,
+      agent.prompt,
+      isResumeSessionBindingVerified(agent) ? agent.resumeSessionId : null,
+    ])
+  )
+}
 
 export function registerSessionPrepareOrReviveHandler(
   controlSurface: ControlSurface,
@@ -79,14 +93,29 @@ export function registerSessionPrepareOrReviveHandler(
   // Kept in memory, so after a restart of this Worker the node starts again.
   const lastStarts = new Map<
     string,
-    { result: PreparedRuntimeNodeResult; storedSessionId: string | null }
+    {
+      result: PreparedRuntimeNodeResult
+      storedSessionId: string | null
+      storedConversation: string | null
+    }
   >()
   const readLastStart = (
     key: string,
+    node: NormalizedPersistedNode,
     storedSessionId: string | null,
   ): PreparedRuntimeNodeResult | null => {
     const last = lastStarts.get(key)
-    return last && (!storedSessionId || storedSessionId === last.storedSessionId)
+    if (!last) {
+      return null
+    }
+    if (storedSessionId) {
+      return storedSessionId === last.storedSessionId ? last.result : null
+    }
+    // The document names no session, so its agent says whether the window had another life since. The
+    // client stores the agent of the result.
+    const conversation = conversationOf(node.agent)
+    return conversation === last.storedConversation ||
+      conversation === conversationOf(last.result.agent)
       ? last.result
       : null
   }
@@ -97,7 +126,7 @@ export function registerSessionPrepareOrReviveHandler(
     startAgain: boolean,
     start: () => Promise<PreparedRuntimeNodeResult | null>,
   ): Promise<PreparedRuntimeNodeResult | null> => {
-    const last = readLastStart(key, storedSessionId)
+    const last = readLastStart(key, input.node, storedSessionId)
     if (last?.recoveryIssue === 'session_unconfirmed' && !startAgain) {
       // The start is as it was; the window may have been renamed or resized since.
       const { title, terminalGeometry } = input.node
@@ -108,7 +137,11 @@ export function registerSessionPrepareOrReviveHandler(
     const result = await start()
     if (result?.sessionId || result?.recoveryIssue === 'session_unconfirmed') {
       // The text of a terminal can be long, and the store has it.
-      lastStarts.set(key, { result: { ...result, scrollback: null }, storedSessionId })
+      lastStarts.set(key, {
+        result: { ...result, scrollback: null },
+        storedSessionId,
+        storedConversation: conversationOf(input.node.agent),
+      })
     }
     return result
   }
@@ -160,7 +193,9 @@ export function registerSessionPrepareOrReviveHandler(
                   )
                   const startKey = keyOf(workspace.id, node.id)
                   // A binding names its session itself, whatever the document says.
-                  const last = observed?.binding ? null : readLastStart(startKey, existingSessionId)
+                  const last = observed?.binding
+                    ? null
+                    : readLastStart(startKey, node, existingSessionId)
                   if (last?.sessionId && deps.ptyStreamHub.isSessionActive(last.sessionId)) {
                     return {
                       ...last,

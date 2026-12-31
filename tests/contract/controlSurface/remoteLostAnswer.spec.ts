@@ -181,6 +181,13 @@ describe('the recovery of a window on another Worker', () => {
     'a terminal': { kind: 'terminal', status: null, agent: null, sent: 'pty.spawn' },
   } as const
 
+  async function store(node: object) {
+    const state = createMinimalState(workers.localRoot, 'project', 'space')
+    Object.assign(state.workspaces[0], { nodes: [node] })
+    const { revision } = await workers.call<{ revision: number }>('sync.state', null, 'query')
+    await workers.call('sync.writeState', { state, baseRevision: revision })
+  }
+
   async function recover(kind: keyof typeof windows, fate: AnswerFate = 'break') {
     const { sent, agent, ...fields } = windows[kind]
     const directory = {
@@ -204,10 +211,7 @@ describe('the recovery of a window on another Worker', () => {
       ...fields,
       agent: agent && { ...agent, ...directory },
     }
-    const state = createMinimalState(workers.localRoot, 'project', 'space')
-    Object.assign(state.workspaces[0], { nodes: [node] })
-    const { revision } = await workers.call<{ revision: number }>('sync.state', null, 'query')
-    await workers.call('sync.writeState', { state, baseRevision: revision })
+    await store(node)
     fateOf = operation => (operation === sent ? fate : 'deliver')
     const { nodes } = await workers.call<PrepareOrReviveSessionResult>('session.prepareOrRevive', {
       workspaceId: 'project',
@@ -290,6 +294,21 @@ describe('the recovery of a window on another Worker', () => {
       )
       expect((await prepare()).sessionId).not.toBe(sessionId)
       expect(engine.spawn).toHaveBeenCalledTimes(2)
+    },
+  )
+
+  // The person switched the conversation in the window, and a reload of that one got no answer.
+  it.each(['break', 'deliver'] as const)(
+    'gives a window that has another conversation by now nothing of its last start: %s',
+    async fate => {
+      const { node, prepared } = await recover('an agent with a conversation', fate)
+      fateOf = () => 'deliver'
+      await store({ ...node, agent: { ...node.agent, resumeSessionId: 'conversation-2' } })
+
+      const next = await prepare()
+      expect(next.agent?.resumeSessionId).toBe('conversation-2')
+      expect(next.sessionId).toMatch(/./u)
+      expect(next.sessionId).not.toBe(prepared.sessionId)
     },
   )
 })
