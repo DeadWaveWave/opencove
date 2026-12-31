@@ -55,6 +55,18 @@ test('a workspace with a window type of a newer version is refused with the reas
     await expect(page.locator('.workspace-sidebar__persist-alert')).toContainText(
       '你在这里所做的更改不会被保存。',
     )
+    // With the sidebar out of sight it stands under the canvas.
+    const row = page.getByTestId('persist-notice-row')
+    await expect(row).toHaveCount(0)
+    await page.getByTestId('app-header-sidebar-toggle').click()
+    await expect(row).toContainText('你在这里所做的更改不会被保存。')
+    const [canvas, notice] = await Promise.all([
+      page.locator('.workspace-main').boundingBox(),
+      row.boundingBox(),
+    ])
+    expect(canvas!.y + canvas!.height).toBeLessThanOrEqual(notice!.y + 1)
+    await page.getByTestId('app-header-sidebar-toggle').click()
+    await expect(row).toHaveCount(0)
 
     await page.reload()
     const startScreen = page.locator('.app-startup-state')

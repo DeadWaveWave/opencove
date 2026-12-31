@@ -1,12 +1,5 @@
-/*
- * The one-time question about what agents may change (shell/components/AgentAccessNotice.tsx): a
- * row of the shell's grid under the sidebar and the canvas, so the canvas ends above it and nothing
- * on it is covered.
- */
+/* The one-time question about what agents may change (shell/components/AgentAccessNotice.tsx). */
 .agent-access-notice {
-  grid-column: 1 / -1;
-  grid-row: 3;
-  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

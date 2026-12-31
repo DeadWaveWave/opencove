@@ -5,6 +5,7 @@ import { toPersistedState } from '@contexts/workspace/presentation/renderer/util
 import { useCanvasCommitProbe } from '@contexts/workspace/presentation/renderer'
 import { EndpointOverviewProvider } from './components/EndpointOverviewProvider'
 import { AgentAccessNotice } from './components/AgentAccessNotice'
+import { PersistNoticeRow } from './components/PersistNoticeRow'
 import { ConnectedAppHeader } from './components/ConnectedAppHeader'
 import { AppShellBootBoundary } from './components/AppShellBootBoundary'
 import { AppShellFrame } from './components/AppShellFrame'
@@ -370,7 +371,10 @@ export default function App(): React.JSX.Element {
             }}
           />
 
-          <AgentAccessNotice onOpenSettings={handleOpenSettings} />
+          <div className="app-shell__notices">
+            <PersistNoticeRow isSidebarOpen={sidebar.isOpen} />
+            <AgentAccessNotice onOpenSettings={handleOpenSettings} />
+          </div>
         </AppShellFrame>
 
         <AppShellOverlays

@@ -1,0 +1,29 @@
+/*
+ * What the shell has to say for longer than a moment (PersistNoticeRow, AgentAccessNotice): a row of
+ * the shell's grid under the sidebar and the canvas, so the canvas ends above it and nothing on it
+ * is covered, native website views included.
+ */
+.app-shell__notices {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  z-index: 1;
+}
+
+.persist-notice-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cove-spacing-1) var(--cove-spacing-2);
+  padding: var(--cove-spacing-2) var(--cove-spacing-4);
+  border-top: 1px solid var(--cove-border-subtle);
+  border-left: 2px solid var(--cove-warning);
+  background:
+    linear-gradient(var(--cove-warning-surface), var(--cove-warning-surface)), var(--cove-popover);
+  color: var(--cove-text);
+  font-size: var(--cove-font-size-secondary);
+}
+
+.persist-notice-row--error {
+  border-left-color: var(--cove-danger);
+  background:
+    linear-gradient(var(--cove-danger-surface), var(--cove-danger-surface)), var(--cove-popover);
+}

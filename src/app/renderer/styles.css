@@ -96,6 +96,7 @@
 @import './styles/remote-ui.settings.css' layer(opencove);
 @import './styles/app-message.css' layer(opencove);
 @import './styles/agent-island-card.css' layer(opencove);
+@import './styles/shell-notices.css' layer(opencove);
 @import './styles/agent-access-notice.css' layer(opencove);
 @import './styles/issue-report.css' layer(opencove);
 @import './styles/whats-new.css' layer(opencove);
