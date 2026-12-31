@@ -3,6 +3,7 @@ import { taskClaimErrorPresentation } from '@shared/errors/taskClaimError'
 import type { AgentProvider } from '@contexts/settings/domain/agentSettings'
 import { agentSpawnErrorPresentation } from '@shared/errors/agentSpawnError'
 import { nodeParentErrorPresentation } from '@shared/errors/nodeParentError'
+import { newerDocumentErrorPresentation } from '@shared/errors/newerDocumentError'
 import { initialPromptErrorPresentation } from '@shared/errors/initialPromptFeedback'
 import { getActiveUiLanguage, translate } from '@app/renderer/i18n'
 import { unansweredRequestMessageKey } from '@shared/errors/unansweredRequestMessage'
@@ -119,6 +120,15 @@ export function toErrorMessage(error: unknown): string {
     const parent = nodeParentErrorPresentation(error)
     if (parent) {
       return `${translate(`messages.${parent.key}`)} ${translate(`messages.${parent.key}Hint`)}`
+    }
+    const newerDocument = newerDocumentErrorPresentation(error)
+    if (newerDocument) {
+      return translate(
+        newerDocument.part === 'windowType'
+          ? 'messages.newerDocumentWindowType'
+          : 'messages.newerDocumentAgent',
+        { name: newerDocument.name },
+      )
     }
     if (error.code === 'persistence.owned_node_identity_conflict') {
       return translate('messages.managedAgentChanged')

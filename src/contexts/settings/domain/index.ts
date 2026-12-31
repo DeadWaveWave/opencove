@@ -11,5 +11,5 @@ export {
   DEFAULT_WEBSITE_WINDOW_POLICY,
   normalizeWebsiteWindowPolicy,
 } from './websiteWindowSettings'
-export { uiLanguageForLocale } from './uiSettings'
+export { isValidUiLanguage, uiLanguageForLocale } from './uiSettings'
 export type { UiLanguage } from './uiSettings'

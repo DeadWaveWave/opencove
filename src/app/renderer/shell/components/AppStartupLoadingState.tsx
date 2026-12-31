@@ -1,6 +1,7 @@
 import { Button } from '@app/renderer/components/ui/Button'
 import { useAppStore } from '../store/useAppStore'
 import { toErrorMessage } from '../utils/format'
+import { newerDocumentErrorPresentation } from '@shared/errors/newerDocumentError'
 import { WORKER_CONNECTION_RETRY_EVENT } from '../hooks/workerSync/workerConnectionState'
 import React from 'react'
 import { useTranslation } from '@app/renderer/i18n'
@@ -8,6 +9,8 @@ import { useTranslation } from '@app/renderer/i18n'
 export function AppStartupLoadingState(): React.JSX.Element {
   const { t } = useTranslation()
   const connectionError = useAppStore(state => state.workerConnectionError)
+  // Reading this document again cannot help: only another version of OpenCove opens it.
+  const needsNewerVersion = !!connectionError && !!newerDocumentErrorPresentation(connectionError)
 
   return (
     <div className="app-startup-state">
@@ -54,22 +57,28 @@ export function AppStartupLoadingState(): React.JSX.Element {
             <span className="app-startup-state__badge-dot" aria-hidden="true" />
             <span>OpenCove</span>
           </div>
-          <h1>{t('appStartupState.title')}</h1>
+          <h1>
+            {t(needsNewerVersion ? 'appStartupState.newerDocumentTitle' : 'appStartupState.title')}
+          </h1>
           {connectionError ? (
             <>
               <p role="alert">{toErrorMessage(connectionError)}</p>
-              <Button
-                onClick={() => window.dispatchEvent(new Event(WORKER_CONNECTION_RETRY_EVENT))}
-              >
-                {t('messages.workerConnectionRetry')}
-              </Button>
+              {needsNewerVersion ? null : (
+                <Button
+                  onClick={() => window.dispatchEvent(new Event(WORKER_CONNECTION_RETRY_EVENT))}
+                >
+                  {t('messages.workerConnectionRetry')}
+                </Button>
+              )}
             </>
           ) : (
             <p>{t('appStartupState.description')}</p>
           )}
-          <div className="app-startup-state__progress" aria-hidden="true">
-            <div className="app-startup-state__progress-indicator" />
-          </div>
+          {needsNewerVersion ? null : (
+            <div className="app-startup-state__progress" aria-hidden="true">
+              <div className="app-startup-state__progress-indicator" />
+            </div>
+          )}
         </div>
       </div>
     </div>

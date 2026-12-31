@@ -1,6 +1,7 @@
 import { APP_ERROR_CODES, type AppErrorDescriptor } from '../contracts/dto/error'
 import { OPEN_TARGET_FAILURE_REASONS } from '../contracts/dto/workspace'
 import { createAppError } from './appError'
+import { NEWER_DOCUMENT_PARTS } from './newerDocumentError'
 import { RendererTransportError } from './rendererTransportError'
 import { projectConfigurationSnapshot, projectWorkerTooOld, ownValue } from './rendererErrorFields'
 
@@ -186,6 +187,11 @@ export function toRendererAppErrorDescriptor(
     }
     if (code.startsWith('filesystem.') || code === 'common.approved_path_required') {
       enumField(params, ownValue(error, 'params'), 'reason', filesystemReasons)
+    }
+    if (code === 'persistence.saved_by_newer_version') {
+      enumField(params, ownValue(error, 'params'), 'part', NEWER_DOCUMENT_PARTS)
+      idField(params, ownValue(error, 'params'), 'name')
+      idField(params, ownValue(error, 'params'), 'language')
     }
     return {
       code: code as AppErrorDescriptor['code'],

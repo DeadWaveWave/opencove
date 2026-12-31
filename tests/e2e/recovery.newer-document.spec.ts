@@ -1,0 +1,75 @@
+import { expect, test } from '@playwright/test'
+import {
+  clearAndSeedWorkspace,
+  createTestUserDataDir,
+  launchApp,
+  removePathWithRetry,
+} from './workspace-canvas.helpers'
+
+/** The raw write is a part of the preload API in test mode only. */
+interface RawStateWriter {
+  writeWorkspaceStateRaw: (payload: { raw: string }) => Promise<{ ok: boolean }>
+}
+
+test('a workspace with a window type of a newer version is refused with the reason and kept as it is', async () => {
+  const userDataDir = await createTestUserDataDir()
+  const { electronApp, window: page } = await launchApp({ userDataDir, cleanupUserDataDir: false })
+  const readStored = () =>
+    page.evaluate(() => window.opencoveApi.persistence.readWorkspaceStateRaw())
+
+  try {
+    await clearAndSeedWorkspace(
+      page,
+      [
+        {
+          id: 'known-note',
+          title: 'Known note',
+          position: { x: 80, y: 80 },
+          width: 320,
+          height: 220,
+          kind: 'note',
+          task: { text: 'still here' },
+        },
+      ],
+      { settings: { language: 'zh-CN' } },
+    )
+    const state = JSON.parse((await readStored()) ?? 'null')
+    state.workspaces[0].nodes.push({
+      ...state.workspaces[0].nodes[0],
+      id: 'newer-board',
+      title: 'Newer board',
+      kind: 'whiteboard',
+      task: { strokes: [1, 2, 3] },
+    })
+    expect(
+      await page.evaluate(
+        raw =>
+          (window.opencoveApi.persistence as unknown as RawStateWriter).writeWorkspaceStateRaw({
+            raw,
+          }),
+        JSON.stringify(state),
+      ),
+    ).toMatchObject({ ok: true })
+    const stored = await readStored()
+    expect(stored).toContain('"strokes":[1,2,3]')
+
+    await page.reload()
+    const startScreen = page.locator('.app-startup-state')
+    await expect(startScreen.getByRole('alert')).toHaveText(
+      '此工作区由更新版本的 OpenCove 保存（未知的窗口类型：whiteboard）。请更新 OpenCove 后再打开。没有更改任何内容。',
+    )
+    await expect(startScreen.getByRole('heading')).toHaveText('此工作区需要更新版本的 OpenCove')
+    await expect(startScreen.getByRole('button')).toHaveCount(0)
+
+    // Every event that makes the start screen read again leaves the document alone.
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event('focus'))
+      window.dispatchEvent(new Event('online'))
+    })
+    await expect(startScreen.getByRole('alert')).toBeVisible()
+    expect(await readStored()).toBe(stored)
+  } finally {
+    await electronApp.close()
+    await removePathWithRetry(userDataDir)
+  }
+})

@@ -1,4 +1,4 @@
-import { applyUiLanguage } from '../../../src/app/renderer/i18n'
+import { applyUiLanguage, I18nProvider } from '../../../src/app/renderer/i18n'
 import React from 'react'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -6,7 +6,11 @@ import { useHydrateAppState } from '../../../src/app/renderer/shell/hooks/useHyd
 import { useAppStore } from '../../../src/app/renderer/shell/store/useAppStore'
 import { AppShellBootBoundary } from '../../../src/app/renderer/shell/components/AppShellBootBoundary'
 import { unsupportedWorkerError } from '../../../src/shared/compat/peerVersion'
+import { createAppError } from '../../../src/shared/errors/appError'
+import { reviveRendererAppError } from '../../../src/shared/errors/rendererAppError'
+import { newerDocumentError } from '../../../src/shared/sync/newerDocument'
 import { fixture } from '../../support/convergence/fixture'
+import { newerDocument } from '../../support/newerDocumentFixture'
 import { writePersistedState } from '../../../src/contexts/workspace/presentation/renderer/utils/persistence/write'
 const original = useAppStore.getState(),
   originalApi = window.opencoveApi
@@ -80,3 +84,47 @@ it.each(['en', 'zh-CN'] as const)(
     }
   },
 )
+
+it('says in the language of the document that a newer version saved it, and promises no retry', async () => {
+  let updated = false
+  const readAppState = vi.fn(async () => {
+    if (!updated) {
+      // As it arrives from Desktop main.
+      throw reviveRendererAppError(newerDocumentError(newerDocument())!.toDescriptor())
+    }
+    return { state: { ...fixture(false), workspaces: [] }, revision: 2, recovery: null }
+  })
+  const write = vi.fn()
+  window.opencoveApi = {
+    persistence: { readAppState, writeAppState: write },
+  } as unknown as typeof window.opencoveApi
+  const view = render(
+    <I18nProvider>
+      <Harness />
+    </I18nProvider>,
+  )
+  try {
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toBe(
+        '此工作区由更新版本的 OpenCove 保存（未知的窗口类型：whiteboard）。请更新 OpenCove 后再打开。没有更改任何内容。',
+      ),
+    )
+    expect(screen.getByRole('heading').textContent).toBe('此工作区需要更新版本的 OpenCove')
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(await writePersistedState(fixture(false))).toMatchObject({
+      ok: false,
+      outcome: 'notSubmitted',
+      error: { code: 'persistence.saved_by_newer_version' },
+    })
+    expect(write).not.toHaveBeenCalled()
+    expect(readAppState).toHaveBeenCalledOnce()
+
+    updated = true
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'))
+    })
+    await waitFor(() => expect(screen.getByText('Ready')).toBeTruthy())
+  } finally {
+    view.unmount()
+  }
+})

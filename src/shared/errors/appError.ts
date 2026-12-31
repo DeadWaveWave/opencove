@@ -3,6 +3,7 @@ import { taskClaimErrorPresentation } from './taskClaimError'
 import { agentPromptErrorPresentation } from './agentPromptError'
 import { agentSpawnErrorPresentation } from './agentSpawnError'
 import { nodeParentErrorPresentation } from './nodeParentError'
+import { newerDocumentErrorPresentation } from './newerDocumentError'
 import { fileSystemErrorReasonMessage } from './filesystemError'
 import { publicTerminalSpawnApplicationError } from './terminalSpawnErrorReasons'
 import { initialPromptErrorPresentation } from './initialPromptFeedback'
@@ -118,6 +119,8 @@ function createMessageMap(): Record<AppErrorCode, string> {
     'agent.read_last_message_failed': 'Unable to read the last agent message.',
     'agent.resume_session_resolve_failed': 'Unable to resolve the previous agent session.',
     'persistence.unavailable': 'Storage is unavailable; changes will not be saved.',
+    'persistence.saved_by_newer_version':
+      'This workspace was saved by a newer OpenCove. Update OpenCove to open it. Nothing was changed.',
     'persistence.quota_exceeded': 'Storage quota was exceeded.',
     'persistence.payload_too_large': 'Workspace state is too large to save.',
     'persistence.io_failed': 'Unable to save data to storage.',
@@ -267,6 +270,10 @@ export function formatAppErrorMessage(error: AppErrorDescriptor | OpenCoveAppErr
   const workerTooOld = workerTooOldMessage(descriptor)
   if (workerTooOld) {
     return workerTooOld
+  }
+  const newerDocument = newerDocumentErrorPresentation(descriptor)
+  if (newerDocument) {
+    return newerDocument.message
   }
   const message = APP_ERROR_MESSAGES[descriptor.code] ?? APP_ERROR_MESSAGES['common.unexpected']
   if (descriptor.code.startsWith('filesystem.')) {

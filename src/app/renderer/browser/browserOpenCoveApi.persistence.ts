@@ -2,6 +2,7 @@ import {
   RevisionedSnapshotCache,
   writeRevisionedSnapshot,
 } from '@shared/sync/revisionedSnapshotCache'
+import { newerDocumentError } from '@shared/sync/newerDocument'
 import { toAppErrorDescriptor } from '@shared/errors/appError'
 import { invokeBrowserControlSurface } from './browserControlSurface'
 import {
@@ -24,6 +25,19 @@ function isStateSnapshot(value: unknown): boolean {
     (snapshot.revision as number) >= 0 &&
     Object.hasOwn(value, 'state')
   )
+}
+
+/**
+ * The state both sides of a merge use, or null for a broken document. A document of a newer version is
+ * refused instead: this client would show, and then save, its unknown windows as something else.
+ */
+function readableState(state: unknown): BrowserPersistedAppState | null {
+  const normalized = normalizePersistedAppStateForMerge(state)
+  const newer = state !== null && normalized === null ? newerDocumentError(state) : null
+  if (newer) {
+    throw newer
+  }
+  return normalized
 }
 
 export function createBrowserPersistenceApi(): PersistenceApi {
@@ -50,7 +64,7 @@ export function createBrowserPersistenceApi(): PersistenceApi {
         },
         isStateSnapshot,
       )
-      cache.set(value.revision, normalizePersistedAppStateForMerge(value.state))
+      cache.set(value.revision, readableState(value.state))
       return { state: value.state, recovery: null, revision: value.revision }
     },
     writeAppState: async payload => {
@@ -69,7 +83,7 @@ export function createBrowserPersistenceApi(): PersistenceApi {
               },
               isStateSnapshot,
             )
-            const state = normalizePersistedAppStateForMerge(value.state)
+            const state = readableState(value.state)
             if (value.state !== null && !state) {
               throw new Error('Malformed sync state.')
             }

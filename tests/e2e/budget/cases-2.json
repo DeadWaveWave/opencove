@@ -48,6 +48,7 @@
     "tests/e2e/recovery.agent-task-claude.windows.spec.ts › Recovery - task Claude agent (Windows) › restores task-launched claude-code after restart without terminal overflow": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/recovery.agent-terminal-replies.spec.ts › Recovery - Agent terminal replies › does not echo delayed xterm replies as visible ^[[ garbage after restart": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/recovery.claude-clear.spec.ts › Claude clear restart binding › quit during proof": "Desktop: pre-restructure inventory; existing assertions retained",
+    "tests/e2e/recovery.newer-document.spec.ts › a workspace with a window type of a newer version is refused with the reason and kept as it is": "Desktop: a document with an unknown window type travels from the real Worker through main to the start screen and stays unchanged",
     "tests/e2e/recovery.quit-persist-flush.spec.ts › Recovery - Quit Persist Flush › persists pending workspace state writes when quitting the app (Cmd+Q)": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/remote-ui-audit.spec.ts › Remote UI audit › captures the remote UI surfaces for visual review": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/settings.agent-full-access.spec.ts › a new install starts with full access off and explains both states": "Desktop: pre-restructure inventory; existing assertions retained",

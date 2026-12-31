@@ -20,6 +20,7 @@ import type {
 } from '../../../../shared/contracts/dto'
 import { createAppError, createAppErrorDescriptor } from '../../../../shared/errors/appError'
 import { mergePersistedAppStates } from '../../../../shared/sync/mergePersistedAppStates'
+import { newerDocumentError } from '../../../../shared/sync/newerDocument'
 import { mergeAgentSettings } from '../../../../contexts/settings/domain'
 import { canonicalizePersistedAppState as normalizePersistedAppStateForMerge } from '../../../../shared/sync/canonicalizePersistedAppState'
 import type { NormalizedPersistedAppStateContract } from '../../../../shared/contracts/normalizedPersistedAppState'
@@ -103,6 +104,10 @@ function requireRemoteAppStateSnapshot(value: unknown): RemoteAppStateSnapshot {
 
   const record = value as Record<string, unknown>
   const state = record.state === null ? null : normalizeAppState(record.state)
+  const newer = record.state !== null && state === null ? newerDocumentError(record.state) : null
+  if (newer) {
+    throw newer
+  }
   if (
     typeof record.revision !== 'number' ||
     !Number.isSafeInteger(record.revision) ||

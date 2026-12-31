@@ -1,6 +1,10 @@
 import { toAppErrorDescriptor } from '../errors/appError'
 
-/** The Worker answers, but this version may not work with it: asking again does not help. */
+/**
+ * The Worker answers, but this version may not work with it or with its document: asking again
+ * does not help, and publishing must stop.
+ */
 export function isWorkerConnectionRefusal(error: unknown): boolean {
-  return toAppErrorDescriptor(error).code === 'common.protocol_incompatible'
+  const { code } = toAppErrorDescriptor(error)
+  return code === 'common.protocol_incompatible' || code === 'persistence.saved_by_newer_version'
 }

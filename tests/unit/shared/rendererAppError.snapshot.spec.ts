@@ -122,3 +122,21 @@ it('preserves spawn and parent reasons while excluding wire-provided prose', () 
     )?.key,
   ).toBe('nodeParentDeleted')
 })
+
+it('carries what a newer version saved to the renderer, and nothing else of the document', () => {
+  const params = { part: 'agent', name: 'future-agent', language: 'zh-CN' }
+  const error = {
+    code: 'persistence.saved_by_newer_version',
+    params: { ...params, title: 'SECRET' },
+    details: { state: 'SECRET' },
+    debugMessage: 'SECRET',
+  }
+  expect(toRendererAppErrorDescriptor(error)).toEqual({ code: error.code, params })
+  expect(isWorkerConnectionRefusal(reviveRendererAppError(error))).toBe(true)
+  expect(
+    toRendererAppErrorDescriptor({
+      ...error,
+      params: { part: 'title', name: 'a b', language: '' },
+    }),
+  ).toEqual({ code: error.code })
+})

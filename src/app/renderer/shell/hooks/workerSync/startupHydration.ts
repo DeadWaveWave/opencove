@@ -1,4 +1,8 @@
 import { persistenceScope } from '@contexts/workspace/presentation/renderer/utils/persistence/publicationState'
+import { applyUiLanguage } from '@app/renderer/i18n'
+import { isValidUiLanguage } from '@contexts/settings/domain'
+import { toAppErrorDescriptor } from '@shared/errors/appError'
+import { newerDocumentErrorPresentation } from '@shared/errors/newerDocumentError'
 import {
   reportWorkerConnectionFailure,
   WORKER_CONNECTION_RETRY_EVENT,
@@ -34,8 +38,13 @@ export function startWorkerHydration(
         if (!active || !isCurrent() || generation !== persistenceScope()) {
           return
         }
+        const newerDocument = newerDocumentErrorPresentation(toAppErrorDescriptor(error))
+        if (isValidUiLanguage(newerDocument?.language)) {
+          // The settings are applied only after a successful read, and this one never succeeds.
+          void applyUiLanguage(newerDocument.language)
+        }
         reportWorkerConnectionFailure(error)
-        if (++failures < 4) {
+        if (!newerDocument && ++failures < 4) {
           timer = setTimeout(run, 500 * 2 ** failures)
         }
       })

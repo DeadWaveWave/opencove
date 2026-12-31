@@ -72,6 +72,10 @@ export const enMessages = {
   managedAgentWritesDisabled:
     'Managed Claude restarts and saving new resume targets are paused. Existing saved targets remain protected. Ask the Worker administrator to enable updates.',
   workerConnectionRetry: 'Retry connection',
+  newerDocumentWindowType:
+    'This workspace was saved by a newer OpenCove (unknown window type: {{name}}). Update OpenCove to open it. Nothing was changed.',
+  newerDocumentAgent:
+    'This workspace was saved by a newer OpenCove (unknown agent: {{name}}). Update OpenCove to open it. Nothing was changed.',
   managedAgentChanged: 'This agent has changed. Refresh the workspace and try again.',
   managedAgentDirectoryConflict:
     'This agent belongs to a different folder. Keep its current folder or start a new agent.',

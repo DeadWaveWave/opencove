@@ -90,6 +90,7 @@ export const APP_ERROR_CODES = [
   'agent.final_message_unavailable',
   'agent.resume_session_resolve_failed',
   'persistence.unavailable',
+  'persistence.saved_by_newer_version',
   'persistence.quota_exceeded',
   'persistence.payload_too_large',
   'persistence.io_failed',

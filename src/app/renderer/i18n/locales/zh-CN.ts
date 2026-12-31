@@ -224,6 +224,7 @@ export const zhCN = {
   },
   appStartupState: {
     title: '正在打开工作区',
+    newerDocumentTitle: '此工作区需要更新版本的 OpenCove',
     description: '正在恢复项目、Space 和终端…',
   },
   appMessage: {
