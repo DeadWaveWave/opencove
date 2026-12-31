@@ -7,6 +7,7 @@ import {
   type WorkspaceState,
 } from '@contexts/workspace/presentation/renderer/types'
 import { useAppStore } from '../store/useAppStore'
+import type { PersistNotice } from '../types'
 import { Sidebar, type SidebarVariant } from './Sidebar'
 
 beforeEach(() => {
@@ -167,4 +168,30 @@ it('keeps root agents directly visible when old project-canvas disclosure settin
       'project-a:shared-space': true,
     },
   })
+})
+
+it.each([
+  ['a project', workspaces],
+  // As after a reset of a damaged database.
+  ['no project', []],
+])('says what became of the data with %s, in a live region that was there', (_name, projects) => {
+  const sidebar = (persistNotice: PersistNotice | null) => (
+    <Sidebar
+      variant="docked"
+      workspaces={projects}
+      activeWorkspaceId={projects[0]?.id ?? null}
+      persistNotice={persistNotice}
+      onSelectWorkspace={vi.fn()}
+      onSelectSpace={vi.fn()}
+      onOpenProjectContextMenu={vi.fn()}
+      onSelectAgentNode={vi.fn()}
+      onReorderWorkspaces={vi.fn()}
+    />
+  )
+  const { container, rerender } = render(sidebar(null))
+  const before = [...container.querySelectorAll('[aria-live]')]
+
+  rerender(sidebar({ tone: 'warning', message: 'The database has been reset.' }))
+  const text = screen.getByText('The database has been reset.')
+  expect(before).toContain(text.closest('[aria-live]'))
 })
