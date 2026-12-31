@@ -28,6 +28,33 @@ export class TerminalAgentReexecResultCoordinator {
     })
   }
 
+  /**
+   * Sends one request and waits for its result. Once the request is out, a connection that closes or a
+   * result that never comes says nothing about the restart: the caller gets `unanswered()` then.
+   */
+  public async request(options: {
+    sessionId: string
+    operationId: string
+    timeoutMs: number
+    send: () => Promise<void>
+    unanswered: () => Error
+  }): Promise<TerminalAgentReexecResult> {
+    const { sessionId, operationId } = options
+    const pending = this.waitFor(options)
+    let isSent = false
+    try {
+      await options.send()
+      isSent = true
+    } catch (error) {
+      this.reject(sessionId, operationId, error instanceof Error ? error : new Error(String(error)))
+    }
+    try {
+      return await pending
+    } catch (error) {
+      throw isSent ? options.unanswered() : error
+    }
+  }
+
   public resolve(result: TerminalAgentReexecResult): boolean {
     const pending = this.take(result.sessionId, result.operationId)
     if (!pending) {

@@ -40,35 +40,19 @@ export class BrowserPtyClientAgentReexec {
       throw new Error('Terminal Agent re-exec requires current controller authority.')
     }
     const operationId = options.input.operationId?.trim() || globalThis.crypto.randomUUID()
-    const pending = this.acknowledgements.waitFor({
+    return await this.acknowledgements.request({
       sessionId: options.input.sessionId,
       operationId,
       timeoutMs: TERMINAL_AGENT_REEXEC_RESULT_TIMEOUT_MS,
+      send: () =>
+        options.send({
+          type: 'agent_reexec',
+          ...options.input,
+          operationId,
+          authorityEpoch: options.authorityEpoch,
+        }),
+      unanswered: () => new RendererTransportError(),
     })
-    let sent = false
-    try {
-      await options.send({
-        type: 'agent_reexec',
-        ...options.input,
-        operationId,
-        ...(typeof options.authorityEpoch === 'number'
-          ? { authorityEpoch: options.authorityEpoch }
-          : {}),
-      })
-      sent = true
-    } catch (error) {
-      this.acknowledgements.reject(
-        options.input.sessionId,
-        operationId,
-        error instanceof Error ? error : new Error(String(error)),
-      )
-    }
-    try {
-      return await pending
-    } catch (error) {
-      // Once the request is out, a connection that breaks says nothing about the restart.
-      throw sent ? new RendererTransportError() : error
-    }
   }
 
   public rejectSession(sessionId: string, error: Error): void {

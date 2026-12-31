@@ -158,12 +158,15 @@ ignores the blanks. A read in a mount ends when its caller leaves, and so does i
 Worker.
 
 **A lost answer.** Every change to a terminal, a session, files or Git that Home asks another Worker for
-goes through `invokeRemoteWorker`, so one place decides what a missing answer means. When time runs out, the connection breaks or the answer
-cannot be read, the change may have been made, and the error carries `details: { outcome: "unknown",
-lostAnswer: "home_to_worker" }` (`shared/errors/unknownOutcome.ts`), for terminals, sessions, files and Git
-alike. It carries no mark only when the change certainly was not sent: the endpoint has no address, or the
-connection was refused. A command that is the same done twice (`workspace.approveRoot`) needs no mark, and
-what goes over the terminal stream (input, size) is no request and has no answer to lose.
+goes through `invokeRemoteWorker`, so one place decides what a missing answer means. When time runs out,
+the connection breaks or the answer cannot be read, the change may have been made, and the error carries
+`details: { outcome: "unknown", lostAnswer: "home_to_worker" }` (`shared/errors/unknownOutcome.ts`), for
+terminals, sessions, files and Git alike. It carries no mark only when the change certainly was not sent:
+the endpoint has no address, or the connection was refused. A command that is the same done twice
+(`workspace.approveRoot`) needs no mark, and what goes over the terminal stream (input, size) is no
+request and has no answer to lose. The restart of an agent inside a terminal does have one: a client that
+sent it and gets no result treats it as a command without a clear answer
+(`TerminalAgentReexecResultCoordinator.request`).
 
 - The code is `worker.unavailable`, because the callers of terminals and sessions decide on it. A file,
   Git or GitHub operation in a mount that ran out of time has its own code, `worker.request_timeout`, with
@@ -614,8 +617,9 @@ constrained operations also omit `allowed`.
 HTTP admission appends one JSON line per grant call that was refused (any class) or admitted as a
 mutation (`canvas`, `runtime`, `coordinate`, `configure`) to `<userData>/grant-activity.jsonl`
 (`http/grantActivityLog.ts`, owned by the Worker; no SQLite change). Each entry holds `at`,
-`operationId`, `class`, `decision` (`allowed` or `denied`), `outcome` (allowed only: `ok`, `failed`, `not_delivered`, or `unknown` for a failed call whose change
-may have been made; readers show a value they do not know as it is),
+`operationId`, `class`, `decision` (`allowed` or `denied`), `outcome` (allowed only: `ok`, `failed`,
+`not_delivered`, or `unknown` for a failed call whose change may have been made; readers show a value
+they do not know as it is),
 `reason` (denied only), `level` (when the request resolved it), `dryRun: true` (when the request input carried `dryRun: true`, so the call only previewed and wrote nothing; read generically from the input, absent otherwise), the caller's `nodeId`, `sessionId`,
 `projectId`, and `target`: only known id fields of the request (`nodeId`, `spaceId`, `pluginId`, …),
 never prompt text, file contents or setting values. The file is capped at 1 MiB and rotates once

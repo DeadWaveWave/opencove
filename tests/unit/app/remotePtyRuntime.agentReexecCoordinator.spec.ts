@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RemotePtyRuntimeAgentReexecCoordinator } from '../../../src/app/main/controlSurface/remote/remotePtyRuntime.agentReexecCoordinator'
+import { toAppErrorDescriptor } from '../../../src/shared/errors/appError'
+import { reviveRendererAppError } from '../../../src/shared/errors/rendererAppError'
+import { isOutcomeUnknown } from '../../../src/shared/errors/unansweredRequestMessage'
 
 describe('remote PTY runtime terminal Agent re-exec coordinator', () => {
   afterEach(() => {
@@ -59,5 +62,34 @@ describe('remote PTY runtime terminal Agent re-exec coordinator', () => {
       ),
     ).rejects.toThrow('controller authority')
     expect(send).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['closes after the request was sent', true],
+    ['closed before the request was sent', false],
+  ])('tells the window what is known when the connection %s', async (_name, sent) => {
+    const coordinator = new RemotePtyRuntimeAgentReexecCoordinator()
+    coordinator.noteCapability(true)
+    const outcome = coordinator
+      .reexec(
+        {
+          sessionId: 'session-1',
+          provider: 'codex',
+          resumeSessionId: null,
+          expectedActivity: null,
+        },
+        { role: 'controller', authorityEpoch: 3 },
+        100,
+        async () => {
+          if (!sent) {
+            throw new Error('PTY stream connection changed')
+          }
+        },
+      )
+      .catch((error: unknown) => error)
+    await Promise.resolve()
+    coordinator.rejectAll(new Error('PTY stream connection closed'))
+    const answer = toAppErrorDescriptor(await outcome, 'terminal.write_failed')
+    expect(isOutcomeUnknown(reviveRendererAppError(answer))).toBe(sent)
   })
 })
