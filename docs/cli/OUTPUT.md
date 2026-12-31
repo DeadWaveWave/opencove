@@ -251,6 +251,26 @@ and on each `events` line) writes them as JSON escapes and parses to the same va
 gets the raw text from `-o text`. A command printed for another project names it by ID when
 its name holds such a character, so the command still runs as written.
 
+## Bytes of a file
+
+`fs read` reads text. A picture or another binary file is read with `opencove api call
+filesystem.readFileBytes`, or `filesystem.readFileBytesInMount` for a mounted folder. JSON has no
+bytes, so they are printed in one of two forms:
+
+- `--bytes base64` prints `{"bytes":{"base64":"iVBORw0…"}}`, about a third longer than the file. It
+  works for every file the Worker reads, up to 256 MiB. A Worker older than 0.8.0 cannot send a file
+  above about 36 MB; smaller ones are printed as base64 from it too.
+- Without the option, each byte is a key: `{"bytes":{"0":137,"1":80,…}}`. That is about 13 times the
+  file, and it fails with `Invalid string length` for a file above about 36 MB. This form will change
+  to base64 in a later version, so each run that uses it writes one line to stderr: `This form will
+  change to base64. Use --bytes base64.`
+
+The option changes only what the CLI prints. Any other operation refuses it (exit 2).
+
+```sh
+opencove api call filesystem.readFileBytes --input '{"uri":"file:///repo/logo.png"}' --bytes base64
+```
+
 ## Creation identifiers
 
 `node create <kind> -q` (or `--quiet`) prints only the new node ID and a newline.

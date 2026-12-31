@@ -92,9 +92,13 @@ no bytes, so a transport encodes them (#999):
   meanwhile. Home, Desktop, the Web client and the CLI ask for it and hand on a `Uint8Array`.
 - Any other caller gets the earlier form, one key per byte (`{ "bytes": { "0": 137, "1": 80 } }`): about
   13 times the file, and above about 36 MB more text than the runtime can build (compatibility path
-  `file-content-without-feature`). `opencove api call` prints this form whatever crossed the line.
+  `file-content-without-feature`).
 - A file above 256 MiB is refused before it is read: `filesystem.read_file_bytes_failed` with
   `params.reason: "too_large"`.
+
+What `opencove api call` prints does not depend on the form that crossed the line: base64 with `--bytes
+base64`, else one key per byte and a line on stderr that this will change (compatibility path
+`api-call-bytes-by-key`). See [CLI output](../cli/OUTPUT.md#bytes-of-a-file).
 
 A handler returns a `Uint8Array` and never encodes it. `registerOperation` refuses, by type, a result that
 holds bytes when its operation is not listed; a result typed `unknown` is not seen by that check. An input

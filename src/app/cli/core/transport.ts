@@ -278,7 +278,7 @@ export async function invoke(
     if (!response.ok || result?.ok !== true || (prompt && !isPromptDeliveryResult(result.value))) {
       throw new CliError('transport.invalid_response', 1, 'Invalid control surface response')
     }
-    // The bytes of a file are printed as they always were: JSON writes a Uint8Array with one key per byte.
+    // The bytes of a file as a Uint8Array; `api call` decides how they are printed.
     return prompt
       ? normalizePromptDeliveryResult(result.value)
       : decodeFileBytes(request.id, result).value

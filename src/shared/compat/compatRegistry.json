@@ -131,6 +131,15 @@
       "lastProducer": "unproven: scripts outside this repository give the option; the help offered it up to and including v0.7.0, the current release when this was written.",
       "decidedIn": "#1003"
     },
+    "api-call-bytes-by-key": {
+      "kind": "wire",
+      "expires": {
+        "until": "0.10.0"
+      },
+      "reason": "opencove api call prints the bytes of a file with one JSON key per byte unless --bytes base64 is given, because plugins turn that object into bytes and would silently write a wrong file from another form. A run without the option prints a line on stderr. When it expires, make base64 the normal form and keep accepting the option; not before 90 days after 0.8.0.",
+      "lastProducer": "unproven: plugins and scripts outside this repository read the form; it is the only one up to and including v0.7.0, the current release when this was written.",
+      "decidedIn": "#999"
+    },
     "managed-claude-bindings-kill-switch": {
       "kind": "kill-switch",
       "expires": {

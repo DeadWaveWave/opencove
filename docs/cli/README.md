@@ -343,7 +343,8 @@ for them. More: `opencove skill coordinate`, `opencove skill wait`, `opencove sk
   `policyVersion`; offline or with an older Worker `access` is `unknown`. `api schema <id>`
   prints the input JSON Schema plus the same access and `rejectedFields`; a field in the
   schema does not grant permission to use it. `api call <id> --input-file request.json`
-  uses the same validation and connection path.
+  uses the same validation and connection path; `--bytes base64` prints the
+  [bytes of a file](OUTPUT.md#bytes-of-a-file) as base64.
 
 ```sh
 opencove api ops --domains --fields domain,operations,commandOperations
@@ -389,5 +390,7 @@ parts or `$variables` is treated as a synopsis and skipped.
   accepted, prints one line on stderr and will be removed in a later version, together with the
   `contract` field and the `schema` column. An option that is retired like this is marked `retired`
   in its `OptionSpec`: no help page or correction names it.
+- `api call filesystem.readFileBytes` (and `…InMount`) without `--bytes base64` prints one JSON key
+  per byte, as before, and one line on stderr: a later version prints base64.
 - Old command spellings have no aliases; `project list` no longer reports `activeProjectId`
   and `project get` no `active` (which project a window shows is per-window view state).

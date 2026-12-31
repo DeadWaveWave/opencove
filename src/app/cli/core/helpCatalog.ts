@@ -40,6 +40,7 @@ export const commandExamples: Record<string, string[]> = {
   'api call': [
     'opencove api call project.list',
     'opencove api call node.create --input-file ./new-note.json',
+    `opencove api call filesystem.readFileBytes --input '{"uri":"file:///repo/logo.png"}' --bytes base64`,
   ],
 }
 /** Labels for nested groups in group help ("create <note|task|…>"). */

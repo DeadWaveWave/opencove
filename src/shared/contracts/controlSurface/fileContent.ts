@@ -19,7 +19,7 @@ export type FileBytesOperationId = (typeof FILE_BYTES_OPERATIONS)[number]
  */
 export const MAX_FILE_BYTES_IN_ANSWER = 256 * 1024 * 1024
 
-const isFileBytesOperation = (id: string): id is FileBytesOperationId =>
+export const isFileBytesOperation = (id: string): id is FileBytesOperationId =>
   (FILE_BYTES_OPERATIONS as readonly string[]).includes(id)
 
 const FILE_TEXT_OPERATIONS: readonly string[] = [

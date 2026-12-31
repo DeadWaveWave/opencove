@@ -19,6 +19,7 @@ import { archivedOption, archivedRender, listArchived } from './spaceArchives'
 import { agentStopCommand } from './agentStop'
 import { agentRestartCommand } from './agentRestart'
 import { activityListCommand } from './activity'
+import { apiCallCommand } from './apiCall'
 import { operationAccessCatalog, operationAccessInfo } from './operationAccessCatalog'
 import { agentHistoryClearCommand } from './agentHistory'
 import type { GetSpaceResult } from '../../../shared/contracts/dto'
@@ -377,25 +378,7 @@ export const commands: Command[] = [
       }
     },
   }),
-  defineCommand({
-    path: ['api', 'call'],
-    rawQueryFields: true,
-    serverValidation: true,
-    summary: 'Invoke a registered operation',
-    description:
-      'The input is sent as-is: IDs must be full IDs; @self, names and ID prefixes work only in the dedicated commands (node get --node "@self" --fields id resolves one).',
-    connect: true,
-    positionals: [{ name: 'operation-id', required: true }],
-    options: {
-      input: {
-        type: 'json',
-        description: 'Pass the operation input as JSON',
-        valueName: 'json',
-        fileVariant: true,
-      },
-    },
-    buildInput: ({ options: o }) => o.input ?? null,
-  }),
+  apiCallCommand,
 ]
 
 async function readWorkerPolicy(

@@ -10,7 +10,8 @@ import { CliError } from '../../../src/app/cli/core/errors'
 import { errorRetryable } from '../../../src/app/cli/core/errorPresentation'
 import { identityFixture } from './cliIdentity.helpers'
 
-// #999: the CLI asks for file bytes in their short form and prints them as it always did.
+// #999: the CLI asks for file bytes in their short form. It prints them as it always did, or as
+// base64 for a caller that asks for that.
 
 const uri = 'file:///example/picture.png'
 const bytes = Uint8Array.from({ length: 300 }, (_, index) => index % 256)
@@ -26,7 +27,9 @@ async function printed(raw: string, args: string[] = []) {
   const f = identityFixture(false)
   const requests: Array<{ id: string; clientFeatures?: unknown }> = []
   let stdout = ''
+  let stderr = ''
   f.io.stdout = { isTTY: false, write: text => void (stdout += text) }
+  f.io.stderr = { isTTY: false, write: text => void (stderr += text) }
   const original = f.io.fetch!
   f.io.fetch = async (url, init) => {
     const request = JSON.parse(String(init?.body ?? '{}'))
@@ -41,12 +44,12 @@ async function printed(raw: string, args: string[] = []) {
     ['api', 'call', 'filesystem.readFileBytes', '--input', params, ...args],
     f.io,
   )
-  return { exit, stdout, requests }
+  return { exit, stdout, stderr, requests }
 }
 
 describe('the bytes of a file', () => {
   it.each([[[]], [['--pretty']], [['--fields', 'bytes']]])(
-    'are printed as they always were, %j',
+    'are printed as they always were, with a notice, %j',
     async args => {
       const earlier = await printed(earlierForm, args)
       const now = await printed(base64Form, args)
@@ -54,9 +57,49 @@ describe('the bytes of a file', () => {
       expect(now.exit).toBe(0)
       expect(now.stdout).toBe(earlier.stdout)
       expect(now.stdout).toContain('"299"')
+      expect(now.stderr).toBe('This form will change to base64. Use --bytes base64.\n')
       expect(now.requests[0].clientFeatures).toMatchObject({ fileContentV1: true })
     },
   )
+
+  // A Worker from before 0.8.0 sends one key per byte whatever the CLI asks for.
+  it.each([
+    ['base64', base64Form],
+    ['one key per byte', earlierForm],
+  ])('are base64 with --bytes base64 when the Worker sent %s', async (_form, raw) => {
+    const { exit, stdout, stderr } = await printed(raw, ['--bytes', 'base64'])
+
+    expect(exit).toBe(0)
+    expect(stdout).toBe(`{"bytes":{"base64":"${Buffer.from(bytes).toString('base64')}"}}\n`)
+    expect(stderr).toBe('')
+  })
+
+  it('are complete for a file whose earlier form is longer than any text can be', async () => {
+    const file = Buffer.alloc(48 * 1024 * 1024, bytes)
+    const raw = answer({ bytes: { base64: file.toString('base64') } })
+    const { exit, stdout } = await printed(raw, ['--bytes', 'base64'])
+
+    expect(exit).toBe(0)
+    const printedFile = Buffer.from(JSON.parse(stdout).bytes.base64, 'base64')
+    expect(printedFile.equals(file)).toBe(true)
+  })
+})
+
+it.each([
+  [
+    ['system.ping', '--bytes', 'base64'],
+    '--bytes is for the operations that read the bytes of a file: filesystem.readFileBytes, filesystem.readFileBytesInMount.',
+  ],
+  [['filesystem.readFileBytes', '--bytes', 'hex'], 'Invalid --bytes "hex": expected one of base64'],
+])('refuses --bytes where it says nothing, before connecting: %j', async (args, message) => {
+  const f = identityFixture(false)
+  let stderr = ''
+  f.io.stderr = { isTTY: false, write: text => void (stderr += text) }
+  f.io.fetch = vi.fn()
+
+  expect(await run(['api', 'call', ...args], f.io)).toBe(2)
+  expect(JSON.parse(stderr).error).toMatchObject({ code: 'cli.usage', message })
+  expect(f.io.fetch).not.toHaveBeenCalled()
 })
 
 describe('the time limit of a read of file content', () => {
