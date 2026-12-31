@@ -81,6 +81,18 @@ it.each([
       'common.invalid_input',
       `Invalid input for ${id}: projectId: expected string`,
     ],
+    ...['', '  '].map((projectId): [string, unknown, string, string] => [
+      id,
+      { projectId },
+      'common.invalid_input',
+      `Invalid input for ${id}: projectId: must not be blank; omit it for the active project`,
+    ]),
+    [
+      id,
+      { project: 'p1' },
+      'common.invalid_input',
+      `Invalid input for ${id}: project: Unknown key "project". Did you mean "projectId"? Allowed keys: projectId`,
+    ],
   ]),
   ...['filesystem.readDirectory', 'filesystem.readFileText'].flatMap(id => {
     const [limit, max] = id.endsWith('Text') ? ['maxBytes', 1048576] : ['maxEntries', 1000]

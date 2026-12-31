@@ -43,11 +43,11 @@ worktree.create
 worktree.list
   {projectId:"project-1"}
   = {projectId:"project-1"}
-    (payload) | undefined | null | {} | own __proto__ only -> {projectId:null}
-    (payload) | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep -> refused: common.invalid_input
-    (root) | extra field | own __proto__ -> same
-    projectId | missing | undefined | null | "" | " " | "\t\n" -> projectId: null
-    projectId | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    (payload) | undefined | null | {} -> {projectId:null}
+    (payload) | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | own __proto__ only -> refused: common.invalid_input
+    (root) | extra field | own __proto__ -> refused: common.invalid_input
+    projectId | missing | undefined | null -> projectId: null
+    projectId | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     projectId | "-flag" -> projectId: "-flag"
     projectId | " hello " -> projectId: "hello"
     projectId | long -> projectId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f

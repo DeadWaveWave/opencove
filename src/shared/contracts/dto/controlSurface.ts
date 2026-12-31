@@ -135,10 +135,6 @@ export interface ListProjectsResult {
   }>
 }
 
-export interface ListSpacesInput {
-  projectId?: string | null
-}
-
 export interface ListSpacesResult {
   projectId: string | null
   activeSpaceId: string | null
@@ -245,10 +241,6 @@ export interface SpaceGrownRow {
   name: string
   from: { x: number; y: number; width: number; height: number }
   to: { x: number; y: number; width: number; height: number }
-}
-
-export interface ListWorktreesInput {
-  projectId?: string | null
 }
 
 export interface ListWorktreesResult {

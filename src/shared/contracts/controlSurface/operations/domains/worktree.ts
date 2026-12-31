@@ -1,8 +1,8 @@
 import {
   normalizeArchiveWorktreePayload,
   normalizeCreateWorktreePayload,
-  normalizeListWorktreesPayload,
 } from '../worktreeNormalize'
+import { normalizeProjectOrActive, projectOrActiveInput } from '../projectOrActiveInput'
 import * as z from 'zod'
 import { defineOperation } from '../defineOperation'
 export const worktreeArchiveOperation = defineOperation({
@@ -71,10 +71,8 @@ export const worktreeListOperation = defineOperation({
   scope: 'read',
   availability: 'always',
   summary: 'List Git worktrees for the selected or active project',
-  input: z
-    .looseObject({ projectId: z.string().nullish().describe('Omit for the active project') })
-    .nullish(),
-  normalize: normalizeListWorktreesPayload,
+  input: projectOrActiveInput,
+  normalize: normalizeProjectOrActive,
   errors: [
     'worktree.list_worktrees_failed',
     'worktree.git_unavailable',

@@ -1,37 +1,7 @@
 import { createAppError } from '../../../errors/appError'
-import type { ListSpacesInput, GetSpaceInput } from '../../dto'
+import type { GetSpaceInput } from '../../dto'
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object'
-}
-
-export function normalizeListSpacesPayload(payload: unknown): ListSpacesInput {
-  if (payload === null || payload === undefined) {
-    return { projectId: null }
-  }
-
-  if (!isRecord(payload)) {
-    throw createAppError('common.invalid_input', {
-      debugMessage: 'Invalid payload for space.list.',
-    })
-  }
-
-  const projectIdRaw = payload.projectId
-  if (projectIdRaw === null || projectIdRaw === undefined) {
-    return { projectId: null }
-  }
-
-  if (typeof projectIdRaw !== 'string') {
-    throw createAppError('common.invalid_input', {
-      debugMessage: 'Invalid payload for space.list projectId.',
-    })
-  }
-
-  const projectId = projectIdRaw.trim()
-  if (projectId.length === 0) {
-    return { projectId: null }
-  }
-
-  return { projectId }
 }
 
 export function normalizeGetSpacePayload(payload: unknown): GetSpaceInput {

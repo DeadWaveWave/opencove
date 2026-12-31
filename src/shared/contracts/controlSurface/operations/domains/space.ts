@@ -13,7 +13,8 @@ import {
 import { normalizeBootstrapInput } from '../workspaceBootstrapNormalize'
 import { defineOperation } from '../defineOperation'
 import { normalizeCreateChildPayload } from '../spaceCreateChildNormalize'
-import { normalizeGetSpacePayload, normalizeListSpacesPayload } from '../spaceQueriesNormalize'
+import { normalizeProjectOrActive, projectOrActiveInput } from '../projectOrActiveInput'
+import { normalizeGetSpacePayload } from '../spaceQueriesNormalize'
 export const spaceCreateChildOperation = defineOperation({
   input: z.object({
     parentSpaceId: z.string().describe('Parent space identifier'),
@@ -74,10 +75,8 @@ export const spaceListOperation = defineOperation({
   scope: 'read',
   availability: 'always',
   summary: 'List spaces and their nodes in the selected or active project',
-  input: z
-    .looseObject({ projectId: z.string().nullish().describe('Omit for the active project') })
-    .nullish(),
-  normalize: normalizeListSpacesPayload,
+  input: projectOrActiveInput,
+  normalize: normalizeProjectOrActive,
   errors: ['persistence.unavailable'],
 })
 
