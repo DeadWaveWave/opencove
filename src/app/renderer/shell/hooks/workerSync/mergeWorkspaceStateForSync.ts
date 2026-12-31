@@ -10,10 +10,11 @@ import type {
   WorkspaceSpaceState,
   WorkspaceState,
 } from '@contexts/workspace/presentation/renderer/types'
+import { resolvedRuntimeSessionId } from '@contexts/workspace/presentation/renderer'
 import { toRuntimeNodes } from '@contexts/workspace/presentation/renderer/utils/nodeTransform'
 import { isNodeGuardedFromSyncOverwrite } from '@contexts/workspace/presentation/renderer/utils/syncNodeGuards'
 import { repairRuntimeNodeFrame } from '../runtimeNodeFrameRepair'
-import { mergeRuntimeSessionBinding, resolvedRuntimeSessionId } from './runtimeSessionBinding'
+import { mergeRuntimeSessionBinding } from './runtimeSessionBinding'
 import {
   areSpaceArchiveRecordsEquivalent,
   areStringArraysEqual,

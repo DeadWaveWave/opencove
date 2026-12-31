@@ -28,11 +28,6 @@ function mergeAgentRuntimeBinding(
   }
 }
 
-/** Visible IDs are deliberately empty during background preparation. */
-export function resolvedRuntimeSessionId(data: TerminalNodeData): string {
-  return data.sessionId.trim() || (data.runtimeSessionBinding?.sessionId?.trim() ?? '')
-}
-
 /**
  * A prepare result owns its projection until shared state acknowledges that exact binding. A window
  * that holds no session gives way when another client starts one: its own projection would be

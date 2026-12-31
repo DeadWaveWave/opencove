@@ -23,7 +23,6 @@ import {
   isResumeSessionBindingVerified,
   resolveLaunchedAgentResumeBinding,
 } from '../../../utils/agentResumeBinding'
-import { invalidateCachedTerminalScreenState } from '../../terminalNode/screenStateCache'
 import { killPreparedSession } from '../../../utils/terminalPreparationApi'
 import { toErrorMessage, toFailureMessage } from '@app/renderer/shell/utils/format'
 import { isOutcomeUnknown } from '@shared/errors/unansweredRequestMessage'
@@ -43,6 +42,7 @@ import { useCanvasDocumentCommands, useReadCanvasDocument } from '../../../store
 import { useCanvasNodeWriter } from './useCanvasNodeWriter'
 import { resolveTerminalDisplayMetrics } from './useTerminalDisplayMetrics'
 import {
+  endSessionBeforeRelaunch,
   preflightAgentRelaunch,
   setAgentRelaunchRefusal,
   setAgentSessionUnconfirmed,
@@ -239,9 +239,8 @@ export function useWorkspaceCanvasAgentNodeLifecycle({
           }
         }
 
-        if (!binding && node.data.sessionId.length > 0) {
-          await window.opencoveApi.pty.kill({ sessionId: node.data.sessionId })
-          invalidateCachedTerminalScreenState(nodeId, node.data.sessionId)
+        if (!binding) {
+          await endSessionBeforeRelaunch(node)
         }
       } catch (error) {
         if (isOutcomeUnknown(error)) {

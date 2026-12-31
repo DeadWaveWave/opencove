@@ -11,6 +11,7 @@ import { DEFAULT_AGENT_ENV_BY_PROVIDER } from '../../../src/contexts/settings/do
 import { resolveAgentPresentation } from '../../../src/contexts/workspace/presentation/renderer/utils/agentPresentation'
 import { useWorkspaceCanvasAgentNodeLifecycle } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useAgentNodeLifecycle'
 import type { TerminalNodeData } from '../../../src/contexts/workspace/presentation/renderer/types'
+import { createAppError } from '../../../src/shared/errors/appError'
 import { createAgentSettingsReader } from '../../support/agentSettingsReader'
 import {
   CANVAS_DOCUMENT_WORKSPACE_ID,
@@ -69,13 +70,23 @@ const launchErrors = {
 /** Reloads the window while the Worker restores it; a restored session arrives before the answer. */
 async function reloadWhileRestored(
   launchAnswer: LaunchAnswer,
-  { isRestored = true, window: fields = {} as Partial<TerminalNodeData> } = {},
+  {
+    isRestored = true,
+    isUnknown = (sessionId: string): boolean => sessionId === 'before',
+    window: fields = {} as Partial<TerminalNodeData>,
+  } = {},
 ) {
   const harness = createCanvasDocumentHarness({
     nodes: [{ ...agent, data: { ...agent.data, ...fields } }],
   })
   const launched = Promise.withResolvers<unknown>()
-  const kill = vi.fn(async (_input: { sessionId: string }) => undefined)
+  const ended: string[] = []
+  const kill = vi.fn(async ({ sessionId }: { sessionId: string }) => {
+    if (isUnknown(sessionId)) {
+      throw createAppError('session.not_found')
+    }
+    ended.push(sessionId)
+  })
   const launch = vi.fn(() => launched.promise)
   window.opencoveApi = { agent: { launch }, pty: { kill } } as unknown as typeof window.opencoveApi
   const view = renderInCanvasDocument(() =>
@@ -125,7 +136,7 @@ async function reloadWhileRestored(
     await reload
   })
   return {
-    ended: kill.mock.calls.map(([input]) => input.sessionId),
+    ended,
     data: harness.readStoreDocument().nodes[0].data,
     workspace: useAppStore.getState().workspaces[0],
   }
@@ -186,4 +197,15 @@ it('shows the state of the new session after a reload, not the end of the old on
   expect(ended).toEqual(['old'])
   expect(data.sessionId).toBe('reloaded')
   expect(resolveAgentPresentation(data).status).toBe('standby')
+})
+
+// The Worker may still run the session from before: its restore got no answer, or comes too late.
+it('ends the session from before when a window that waits for its restore is reloaded', async () => {
+  const { ended, data } = await reloadWhileRestored('started', {
+    isRestored: false,
+    isUnknown: () => false,
+  })
+
+  expect(data.sessionId).toBe('reloaded')
+  expect(ended).toEqual(['before'])
 })

@@ -10,6 +10,10 @@ import type { LaunchAgentSessionResult, TerminalRuntimeKind } from '@shared/cont
 import { resolveAgentNodeMinSize } from '@contexts/workspace/domain/workspaceNodeSizing'
 import type { TerminalPtyGeometryDisplayMetrics } from '@contexts/workspace/domain/terminalPtyGeometry'
 import type { AgentNodeData, TerminalNodeData } from '../../../types'
+import { toAppErrorDescriptor } from '@shared/errors/appError'
+import { resolvedRuntimeSessionId } from '../../../utils/resolvedRuntimeSessionId'
+import { killPreparedSession } from '../../../utils/terminalPreparationApi'
+import { invalidateCachedTerminalScreenState } from '../../terminalNode/screenStateCache'
 import { resolveAgentLaunchGeometryForFrame } from './agentLaunchGeometry'
 import { logTerminalLaunchGeometryDiagnostics } from './terminalLaunchDiagnostics'
 import type { NodeWorkerBinding } from '@shared/types/nodeWorkerBinding'
@@ -292,6 +296,25 @@ export function setAgentSessionUnconfirmed(
       ),
     { syncLayout: false },
   )
+}
+
+/**
+ * Ends the session that a relaunch replaces. A window that waits for its restore holds none, but the
+ * session from before may still run; a Worker that started since does not know it.
+ */
+export async function endSessionBeforeRelaunch({ id, data }: AgentRuntimeNode): Promise<void> {
+  const sessionId = resolvedRuntimeSessionId(data)
+  if (!sessionId) {
+    return
+  }
+  try {
+    await killPreparedSession(sessionId)
+  } catch (error) {
+    if (data.sessionId || toAppErrorDescriptor(error).code !== 'session.not_found') {
+      throw error
+    }
+  }
+  invalidateCachedTerminalScreenState(id, sessionId)
 }
 
 export function preflightAgentRelaunch(

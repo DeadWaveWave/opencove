@@ -26,6 +26,7 @@ export {
 export { useCanvasCommitProbe } from './components/shared/windowCommitProbe'
 export { resetTerminalScrollbackCapability } from './utils/persistence/terminalScrollbackPublication'
 export { approveWorkspaceRoot, killPreparedSession } from './utils/terminalPreparationApi'
+export { resolvedRuntimeSessionId } from './utils/resolvedRuntimeSessionId'
 export { applyWebsiteLiveViewIntent } from './websiteWindowApi'
 export { claimAgentReloadRequest } from './utils/agentReloadClaimApi'
 export { resolveAgentTitlePresentation } from './utils/agentTitle'

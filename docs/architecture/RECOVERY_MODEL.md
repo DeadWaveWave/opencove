@@ -81,7 +81,9 @@ Renderer 按节点请求恢复，最多同时发出四个请求，并立即应�
 
 准备期间窗口还没有 session，关闭窗口或重新启动它都无法结束正在准备的 session。没有窗口接收的
 结果由请求它的 renderer 结束（`placePreparedNode`，首次恢复与 Retry 共用）。恢复前就在运行的
-session 只在窗口已不存在时结束。
+session 只在窗口已不存在时由它结束。准备期间重载 Agent 时，窗口保留的旧 session
+（`resolvedRuntimeSessionId`）先被结束，因为恢复的结果可能永远不来；Worker 已不认识它
+（`session.not_found`）时重载继续启动。
 
 占位节点的空 `sessionId` 只表示尚未验证、不能输入。Renderer 用临时
 `runtimeSessionBinding` 的 `preparing` 阶段保留上次 durable binding，持久化和同步不能把
