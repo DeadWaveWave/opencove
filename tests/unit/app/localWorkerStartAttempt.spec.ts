@@ -14,6 +14,9 @@ describe('describeStartFailure', () => {
     expect(describeStartFailure(new LocalWorkerStartError('exited', 'x', { exitCode: 3 }))).toBe(
       'exited before ready (code=3)',
     )
+    expect(
+      describeStartFailure(new LocalWorkerStartError('exited', 'x', { exitSignal: 'SIGKILL' })),
+    ).toBe('exited before ready (signal=SIGKILL)')
     expect(describeStartFailure(new LocalWorkerStartError('exited', 'x'))).toBe(
       'exited before ready (code=1)',
     )

@@ -309,6 +309,27 @@ describe('local worker manager start attempt diagnostics (#722)', () => {
     expect(startLines()[0]).toContain('exited before ready (code=1)')
   }, 10_000)
 
+  it('names the signal that ended a Worker instead of an exit code it never had', async () => {
+    const killed = (): MockChild => {
+      const child = createMockChild()
+      setTimeout(() => {
+        child.signalCode = 'SIGKILL'
+        child.emit('exit', null, 'SIGKILL')
+      }, 0)
+      return child
+    }
+    mocks.spawn.mockImplementationOnce(killed).mockImplementationOnce(killed)
+
+    const error = await manager.startLocalWorker().catch((caught: unknown) => caught)
+
+    expect(error).toMatchObject({
+      message: 'Worker exited before ready (signal=SIGKILL)',
+      exitCode: null,
+      exitSignal: 'SIGKILL',
+    })
+    expect(startLines()[0]).toContain('exited before ready (signal=SIGKILL)')
+  }, 10_000)
+
   it('logs the spawn-to-ready time, not the total, for an unreachable endpoint', async () => {
     useFakeClock()
     mocks.healthy.mockImplementationOnce(async () => {

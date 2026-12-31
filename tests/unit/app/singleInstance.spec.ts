@@ -34,6 +34,29 @@ describe('enforceSingleInstance', () => {
     expect(readdirSync(root)).toEqual([])
   })
 
+  it('stays a second instance when its check folder cannot be removed', async () => {
+    const fs = await vi.importActual<typeof import('node:fs')>('node:fs')
+    vi.resetModules()
+    vi.doMock('node:fs', () => ({
+      ...fs,
+      rmdirSync: () => {
+        throw Object.assign(new Error('busy'), { code: 'EBUSY' })
+      },
+    }))
+    try {
+      const { enforceSingleInstance: enforce } =
+        await import('../../../src/app/main/singleInstance')
+      const app = createFakeApp(false)
+      expect(enforce(app as never, vi.fn())).toBe(false)
+      expect(app.exit).toHaveBeenCalledExactlyOnceWith(0)
+    } finally {
+      vi.doUnmock('node:fs')
+      for (const name of readdirSync(root)) {
+        rmSync(path.join(root, name), { recursive: true })
+      }
+    }
+  })
+
   it('fails instead of a silent exit when the profile folder cannot hold a lock', () => {
     const profile = path.join(root, 'not-a-folder')
     writeFileSync(profile, '')

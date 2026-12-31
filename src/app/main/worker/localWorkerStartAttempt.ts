@@ -11,7 +11,9 @@ export class LocalWorkerStartError extends Error {
   readonly kind: LocalWorkerStartFailureKind
   readonly spawnToReadyMs: number | null
   readonly healthMs: number | null
+  /** Null when a signal ended the Worker; then `exitSignal` names it. */
   readonly exitCode: number | null
+  readonly exitSignal: string | null
   private readonly readWorkerOutput: () => string
 
   constructor(
@@ -21,6 +23,7 @@ export class LocalWorkerStartError extends Error {
       spawnToReadyMs?: number | null
       healthMs?: number | null
       exitCode?: number | null
+      exitSignal?: string | null
       readWorkerOutput?: () => string
     } = {},
   ) {
@@ -30,6 +33,7 @@ export class LocalWorkerStartError extends Error {
     this.spawnToReadyMs = details.spawnToReadyMs ?? null
     this.healthMs = details.healthMs ?? null
     this.exitCode = details.exitCode ?? null
+    this.exitSignal = details.exitSignal ?? null
     this.readWorkerOutput = details.readWorkerOutput ?? (() => '')
   }
 
@@ -57,13 +61,30 @@ export function lastWorkerMessage(output: string): string | null {
   return line?.replace(WORKER_LINE_PREFIX, '') ?? null
 }
 
+function describeExit(exitCode: number | null, exitSignal: string | null): string {
+  return `exited before ready (${exitSignal ? `signal=${exitSignal}` : `code=${exitCode ?? 1}`})`
+}
+
+/** A Worker that a signal ended has no exit code: the system stopped it, or it crashed. */
+export function workerExitedBeforeReady(
+  exitCode: number | null,
+  exitSignal: string | null,
+  readWorkerOutput: () => string,
+): LocalWorkerStartError {
+  return new LocalWorkerStartError('exited', `Worker ${describeExit(exitCode, exitSignal)}`, {
+    exitCode: exitSignal ? null : (exitCode ?? 1),
+    exitSignal,
+    readWorkerOutput,
+  })
+}
+
 export function describeStartFailure(error: unknown): string {
   if (error instanceof LocalWorkerStartError) {
     switch (error.kind) {
       case 'timeout':
         return `timeout (no ready line within ${LOCAL_WORKER_READY_TIMEOUT_MS} ms)`
       case 'exited':
-        return `exited before ready (code=${error.exitCode ?? 1})`
+        return describeExit(error.exitCode, error.exitSignal)
       case 'unreachable':
         return `endpoint unreachable (health check ${error.healthMs ?? 0} ms)`
     }

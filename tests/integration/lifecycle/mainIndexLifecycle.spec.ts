@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const userDataPath = mkdtempSync(join(tmpdir(), 'opencove-main-lifecycle-'))
@@ -58,6 +58,7 @@ async function createLifecycleHarness(
     resolveHomeWorker?: () => Promise<unknown>
     systemLanguages?: string[]
     stopOwnedLocalWorker?: () => Promise<boolean>
+    loadFile?: () => void
   } = {},
 ) {
   vi.resetModules()
@@ -77,6 +78,7 @@ async function createLifecycleHarness(
   )
   const openPath = vi.fn(async () => '')
   const stopOwnedLocalWorker = vi.fn(options.stopOwnedLocalWorker ?? (async () => true))
+  const beginLocalWorkerShutdown = vi.fn()
 
   class BrowserWindow extends EventEmitter {
     public static windows: BrowserWindow[] = []
@@ -132,7 +134,9 @@ async function createLifecycleHarness(
     public show = vi.fn()
     public setContentSize(): void {}
     public loadURL(): void {}
-    public loadFile(): void {}
+    public loadFile(): void {
+      options.loadFile?.()
+    }
   }
 
   vi.doMock('electron', () => ({
@@ -176,7 +180,7 @@ async function createLifecycleHarness(
   }))
 
   vi.doMock('../../../src/app/main/worker/localWorkerManager', () => ({
-    beginLocalWorkerShutdown: vi.fn(),
+    beginLocalWorkerShutdown,
     hasOwnedLocalWorkerProcess: () => false,
     startLocalWorker: vi.fn(async () => ({ status: 'stopped', connection: null })),
     stopOwnedLocalWorker,
@@ -239,6 +243,7 @@ async function createLifecycleHarness(
     answer: (response: number) => answers.at(-1)?.({ response }),
     openPath,
     stopOwnedLocalWorker,
+    beginLocalWorkerShutdown,
   }
 }
 
@@ -387,6 +392,23 @@ describe('main process lifecycle', () => {
       expect(app.relaunch).not.toHaveBeenCalled()
     })
 
+    it.each([
+      ['of this app', dirname(process.execPath), true],
+      ['of the app whose terminal started this one', '/tmp/.mount_other', false],
+    ])('restarts the AppImage only when it is the one %s', async (_name, appDir, isOwn) => {
+      vi.stubEnv('APPIMAGE', '/apps/Some.AppImage')
+      vi.stubEnv('APPDIR', appDir)
+      const { app, showMessageBox, answer } = await createLifecycleHarness({
+        resolveHomeWorker: failedWorkerStart,
+      })
+      await vi.waitFor(() => expect(showMessageBox).toHaveBeenCalledOnce())
+      answer(0)
+      await app.waitForStartup()
+      expect(app.relaunch).toHaveBeenCalledExactlyOnceWith(
+        isOwn ? { execPath: '/apps/Some.AppImage', args: process.argv.slice(1) } : undefined,
+      )
+    })
+
     it('restarts only after the Worker of this process has ended', async () => {
       let workerEnded!: () => void
       const { app, showMessageBox, answer } = await createLifecycleHarness({
@@ -406,6 +428,43 @@ describe('main process lifecycle', () => {
       await app.waitForStartup()
       expect(app.relaunch).toHaveBeenCalledOnce()
       expect(app.exit).toHaveBeenCalledExactlyOnceWith(0)
+    })
+  })
+
+  describe('a start that fails with its window already there', () => {
+    it('ends the window, its connections and every way to a new Worker, but not the dialog', async () => {
+      vi.stubEnv('NODE_ENV', 'production')
+      vi.spyOn(process.stderr, 'write').mockReturnValue(true)
+      try {
+        const harness = await createLifecycleHarness({
+          // A start that is not over: the harness does not wait for it.
+          resolveHomeWorker: async () => ({
+            effectiveMode: 'local',
+            config: null,
+            diagnostics: [],
+          }),
+          loadFile: () => {
+            throw new Error('no renderer')
+          },
+        })
+        const { app, BrowserWindow, showMessageBox } = harness
+        await vi.waitFor(() => expect(showMessageBox).toHaveBeenCalledOnce())
+
+        expect(BrowserWindow.windows).toHaveLength(0)
+        app.emit('window-all-closed')
+        expect(app.quit).not.toHaveBeenCalled()
+        expect(harness.dispose).toHaveBeenCalledOnce()
+        expect(harness.beginLocalWorkerShutdown).toHaveBeenCalledBefore(
+          harness.stopOwnedLocalWorker,
+        )
+
+        harness.answer(2)
+        await app.waitForStartup()
+        expect(app.exit).toHaveBeenCalledExactlyOnceWith(1)
+      } finally {
+        vi.unstubAllEnvs()
+        vi.restoreAllMocks()
+      }
     })
   })
 

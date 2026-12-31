@@ -49,29 +49,28 @@ async function resolveLocalDiscoveryEndpoint(): Promise<ControlSurfaceRemoteEndp
 }
 
 /** Longer than a Worker with a few terminals needs to leave; the user sees no window meanwhile. */
-const OWNER_WITHOUT_CONNECTION_WAIT_MS = 10_000
-const OWNER_WITHOUT_CONNECTION_POLL_MS = 250
+const UNUSABLE_OWNER_WAIT_MS = 10_000
+const UNUSABLE_OWNER_POLL_MS = 250
 
 /**
- * Another Worker owns the profile. While it has published no connection it is leaving (its Desktop
- * crashed or was ended by force) or still starting, so waiting helps. An owner with a connection that
- * this Desktop cannot use stays as it is.
+ * Another Worker owns the profile and this Desktop cannot use it. Most often that passes: the owner is
+ * leaving because its Desktop was ended by force or replaced by another version, it is still
+ * starting, or it was too busy for one health check. Only an owner that stays is a failed start.
  */
 async function startLocalWorkerAfterPreviousOwner(
-  deadlineMs = Date.now() + OWNER_WITHOUT_CONNECTION_WAIT_MS,
+  deadlineMs = Date.now() + UNUSABLE_OWNER_WAIT_MS,
 ): ReturnType<typeof startLocalWorker> {
   try {
     return await startLocalWorker()
   } catch (error) {
     if (
       toAppErrorDescriptor(error).code !== 'worker.external_owner_unreachable' ||
-      Date.now() >= deadlineMs ||
-      (await resolveLocalDiscoveryEndpoint())
+      Date.now() >= deadlineMs
     ) {
       throw error
     }
   }
-  await new Promise(resolve => setTimeout(resolve, OWNER_WITHOUT_CONNECTION_POLL_MS))
+  await new Promise(resolve => setTimeout(resolve, UNUSABLE_OWNER_POLL_MS))
   return await startLocalWorkerAfterPreviousOwner(deadlineMs)
 }
 

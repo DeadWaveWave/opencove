@@ -24,6 +24,19 @@ describe('startupFailureText', () => {
     expect(detail).not.toContain('internal')
   })
 
+  it.each([
+    ['en', 'signal SIGKILL', 'exit code'],
+    ['zh-CN', '信号 SIGKILL', '退出码'],
+  ] as const)('names in %s the signal that ended the Worker', (language, named, notNamed) => {
+    const { detail } = startupFailureText(
+      language,
+      new LocalWorkerStartError('exited', 'internal', { exitSignal: 'SIGKILL' }),
+      LOG,
+    )
+    expect(detail).toContain(named)
+    expect(detail).not.toContain(notNamed)
+  })
+
   it('repeats what the Worker said', () => {
     const { detail } = startupFailureText(
       'en',

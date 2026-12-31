@@ -153,16 +153,20 @@ describe('resolveHomeWorkerEndpoint', () => {
       expect(waitedMs).toBeLessThan(11_000)
     })
 
-    it('does not wait for one that stays and cannot be used', async () => {
-      mocks.startLocalWorker.mockRejectedValue(ownerUnreachable())
+    // Its Desktop was killed and replaced by another version, it published only now, or it is too
+    // busy for one health check: all three end by themselves.
+    it('waits also for one whose connection cannot be used at first', async () => {
       mocks.resolveControlSurfaceConnectionInfoFromUserData.mockResolvedValue({
         hostname: '127.0.0.1',
         port: 6060,
         token: 'other',
       })
+      mocks.startLocalWorker.mockRejectedValueOnce(ownerUnreachable()).mockResolvedValue({
+        status: 'running',
+        connection: { hostname: '127.0.0.1', port: 6060, token: 'other' },
+      })
       const { outcome } = await resolveWithTimers()
-      expect(outcome).toMatchObject({ code: 'worker.external_owner_unreachable' })
-      expect(mocks.startLocalWorker).toHaveBeenCalledOnce()
+      expect(outcome).toMatchObject({ endpoint: { port: 6060, token: 'other' } })
     })
   })
 

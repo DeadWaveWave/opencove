@@ -15,7 +15,12 @@ export function enforceSingleInstance(
   onSecondInstance: () => void,
 ): boolean {
   if (!app.requestSingleInstanceLock()) {
-    rmdirSync(mkdtempSync(join(app.getPath('userData'), 'write-check-')))
+    const written = mkdtempSync(join(app.getPath('userData'), 'write-check-'))
+    try {
+      rmdirSync(written)
+    } catch {
+      // The folder can be written to, so there is a first process. A scanner may hold the new one.
+    }
     app.exit(0)
     return false
   }

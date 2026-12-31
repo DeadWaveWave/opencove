@@ -385,14 +385,16 @@ runs the native gate separately.
   在三个平台都先发送 owner-only 的 `worker.shutdown`（见 CONTROL_SURFACE.md），信号只是请求无法送达或超时后的回退。
 - I5：启动竞争中，持锁的赢家可能尚未发布连接文件。CLI 启动的输家最多等待约 3 秒，轮询赢家连接或锁释放
   （打印连接并退出 0，或取得锁并启动），超时、连接不可达或不可复用才拒绝（退出 1）。`startLocalWorker` 与 managed 启动者仍立即拒绝；Desktop 启动时，若 owner
-  没有已发布的连接（上一个 Desktop 被强制结束后 Worker 仍在 drain，或 owner 刚启动），最多重试 10 秒再算失败。
+  不可用（上一个 Desktop 被强制结束或被另一个版本替换后 Worker 仍在退出、owner 刚启动，或它忙到没有及时回答一次健康检查），
+  最多重试 10 秒再算失败，无论它是否已发布连接。
 - I6：Desktop 从第一条语句到第一个窗口之间的失败只有一个出口：`src/app/main/startup/desktopStartup.ts`。
   本机 Worker 没有启动就是启动失败，不打开窗口。它在 `logs/runtime-diagnostics.log` 写一行 `startup-failed`
-  （错误类型、错误码、Worker 退出码，没有错误消息，因为消息可能含用户内容），再显示原生对话框：原因、日志位置、
+  （错误类型、错误码、Worker 退出码或信号，没有错误消息，因为消息可能含用户内容），再显示原生对话框：原因、日志位置、
   “重试 / 打开日志文件夹 / 退出”。对话框用系统语言，因为用户的语言设置在文档里，没有 Worker 就读不到。
   “重试”和“退出”（退出码 1）都先等本进程启动的 Worker 结束；“重试”的新进程在旧进程退出后才启动
   （`app.relaunch`），因此不会遇到仍被占用的 single-instance lock 或无主的 Worker。`NODE_ENV=test` 时没有对话框：
-  stderr 加退出码 1。只有第一个失败打开对话框，之后的失败只写日志；退出过程中的失败交给退出流程。对话框打开时
+  stderr 加退出码 1。只有第一个失败打开对话框，之后的失败只写日志；退出过程中的失败交给退出流程。启动开始后，启动链之外的
+  回调里未捕获的异常不算启动失败，仍由 Electron 自己的错误框显示。对话框打开时
   再次启动应用会把它重新显示在最前（macOS 的对话框同步阻塞主进程，由系统激活应用）。
 
 | State | Class | Owner | Write entry | Restart source |

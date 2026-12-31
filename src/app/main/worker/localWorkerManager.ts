@@ -27,7 +27,11 @@ import {
 } from './localWorkerCompatibility'
 import { parseWorkerReadyPayload } from './workerReadyPayload'
 import { LOCAL_WORKER_READY_TIMEOUT_MS } from './localWorkerReadyTimeout'
-import { LocalWorkerStartError, formatStartAttemptLine } from './localWorkerStartAttempt'
+import {
+  LocalWorkerStartError,
+  formatStartAttemptLine,
+  workerExitedBeforeReady,
+} from './localWorkerStartAttempt'
 import { readRuntimeAppVersion } from '../controlSurface/runtimeAppVersion'
 import {
   buildLocalWorkerSpawnArgs,
@@ -420,13 +424,8 @@ async function waitForWorkerReadyPayload(
 
     // The system refused to start the process: there is no exit event then.
     child.once('error', rejectReady)
-    child.once('exit', code => {
-      rejectReady(
-        new LocalWorkerStartError('exited', `Worker exited before ready (code=${code ?? 1})`, {
-          exitCode: code ?? 1,
-          readWorkerOutput,
-        }),
-      )
+    child.once('exit', (code, signal) => {
+      rejectReady(workerExitedBeforeReady(code, signal ?? null, readWorkerOutput))
     })
   })
 }

@@ -14,7 +14,7 @@ interface Wording {
   message: string
   buttons: Record<StartupFailureChoice, string>
   workerTimeout: string
-  workerExited: (exitCode: number | null) => string
+  workerExited: (error: LocalWorkerStartError) => string
   workerUnreachable: string
   workerOfAnotherOwner: string
   workerSaid: (message: string) => string
@@ -26,8 +26,8 @@ const WORDING: Record<UiLanguage, Wording> = {
     message: 'OpenCove could not start',
     buttons: { retry: 'Try again', openLogFolder: 'Open log folder', quit: 'Quit' },
     workerTimeout: 'The local Worker, which keeps your workspace, did not answer in time.',
-    workerExited: exitCode =>
-      `The local Worker, which keeps your workspace, stopped while it was starting (exit code ${exitCode ?? 'unknown'}).`,
+    workerExited: ({ exitCode, exitSignal }) =>
+      `The local Worker, which keeps your workspace, stopped while it was starting (${exitSignal ? `signal ${exitSignal}` : `exit code ${exitCode ?? 'unknown'}`}).`,
     workerUnreachable:
       'The local Worker, which keeps your workspace, started, but OpenCove could not connect to it.',
     workerOfAnotherOwner:
@@ -39,8 +39,8 @@ const WORDING: Record<UiLanguage, Wording> = {
     message: 'OpenCove 无法启动',
     buttons: { retry: '重试', openLogFolder: '打开日志文件夹', quit: '退出' },
     workerTimeout: '保存工作区的本地 Worker 没有及时响应。',
-    workerExited: exitCode =>
-      `保存工作区的本地 Worker 在启动过程中停止了（退出码 ${exitCode ?? '未知'}）。`,
+    workerExited: ({ exitCode, exitSignal }) =>
+      `保存工作区的本地 Worker 在启动过程中停止了（${exitSignal ? `信号 ${exitSignal}` : `退出码 ${exitCode ?? '未知'}`}）。`,
     workerUnreachable: '保存工作区的本地 Worker 已启动，但 OpenCove 无法连接到它。',
     workerOfAnotherOwner:
       '另一个 Worker 正在使用这个数据目录，OpenCove 无法连接到它：它可能还在退出、没有响应，或者版本不同。请稍等，或用“opencove worker stop”停止它，然后重试。',
@@ -60,7 +60,7 @@ function describeReason(wording: Wording, error: unknown): string {
   if (error instanceof LocalWorkerStartError) {
     const reason = {
       timeout: wording.workerTimeout,
-      exited: wording.workerExited(error.exitCode),
+      exited: wording.workerExited(error),
       unreachable: wording.workerUnreachable,
     }[error.kind]
     const workerMessage = error.workerMessage()
