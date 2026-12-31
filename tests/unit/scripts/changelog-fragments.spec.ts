@@ -9,6 +9,7 @@ import {
   parseChangelogFragment,
   pullRequestNumberOf,
   readChangelogFragments,
+  unnumberedFragments,
   withPullRequestNumber,
 } from '../../../scripts/lib/changelog-fragments.mjs'
 import { readReleaseSection, updateChangelog } from '../../../scripts/lib/release-changelog.mjs'
@@ -70,6 +71,17 @@ describe('pull request numbers', () => {
     expect(withPullRequestNumber('- One. (#12)', 34)).toBe('- One. (#12)')
     expect(withPullRequestNumber('- One. (#12, #13)', 34)).toBe('- One. (#12, #13)')
     expect(withPullRequestNumber('- One.', null)).toBe('- One.')
+  })
+
+  it('are asked for by hand only when an entry has none', () => {
+    const root = repositoryWith({
+      'all-named.md': '### Fixed\n\n- Canvas: one. (#12)\n- Canvas: two. (#13)\n',
+      'one-missing.md': '### Fixed\n\n- Canvas: one. (#12)\n\n### Added\n\n- Canvas: two.\n',
+    })
+    const read = (subject: string) =>
+      unnumberedFragments(readChangelogFragments(root, { subjectOf: () => subject }))
+    expect(read('docs: entries')).toEqual(['changelog.d/one-missing.md'])
+    expect(read('docs: entries (#34)')).toEqual([])
   })
 
   it('are read from the commit that added the fragment, not the last one that edited it', () => {

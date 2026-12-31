@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process'
 import { readFile, rm, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
-import { readChangelogFragments } from './lib/changelog-fragments.mjs'
+import { readChangelogFragments, unnumberedFragments } from './lib/changelog-fragments.mjs'
 import { updateChangelog } from './lib/release-changelog.mjs'
 
 const rootDir = resolve(import.meta.dirname, '..')
@@ -136,7 +136,7 @@ if (!rawTarget) {
         await writeFile(changelogPath, nextChangelog)
         await Promise.all(released.map(({ file }) => rm(resolve(rootDir, file))))
       }
-      const unnumbered = released.filter(({ number }) => number === null).map(({ file }) => file)
+      const unnumbered = unnumberedFragments(released)
 
       const actionLabel = dryRun ? 'Dry run' : 'Prepared'
       process.stdout.write(

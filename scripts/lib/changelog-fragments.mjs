@@ -114,6 +114,15 @@ export function readChangelogFragments(root, { subjectOf = addingCommitSubject }
     })
 }
 
+/** The files with an entry that still names no pull request, so a person has to add it. */
+export function unnumberedFragments(fragments) {
+  return fragments
+    .filter(({ sections }) =>
+      sections.some(({ entries }) => entries.some(entry => !PULL_REQUEST_REFERENCE.test(entry))),
+    )
+    .map(({ file }) => file)
+}
+
 /**
  * The body of the Unreleased section with the fragment entries added. Existing text keeps its place:
  * entries join the block of their category, and a new category goes before the first later one.
