@@ -74,6 +74,7 @@ describe('public renderer errors', () => {
     { code: 'worker.request_timeout', details: { reason: 'read_timeout' } },
     { code: 'worker.request_timeout', details: { outcome: 'unknown' } },
     { code: 'worker.unavailable', details: { outcome: 'unknown' } },
+    { code: 'terminal.kill_failed', details: { outcome: 'unknown' } },
     { code: 'filesystem.read_file_bytes_failed', params: { reason: 'too_large' } },
   ])('keeps what stopped a request to another Worker or a file read: %j', descriptor => {
     expect(toRendererAppErrorDescriptor(descriptor)).toEqual(descriptor)

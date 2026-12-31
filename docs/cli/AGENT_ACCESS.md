@@ -246,8 +246,8 @@ that no window took has outcome `not_delivered`; a restart a window took is `ok`
 when the window reported that it failed. A call that failed although the change may have been made
 (the answer of another Worker was lost, or Enter was pressed for a prompt and no turn was seen to
 start) is `unknown`, not `failed`; entries of older Workers say `failed` for it. Setting keys, plugin
-sources and file paths are recorded; reads, prompt text, file contents and setting values never are. An agent sees only
-its own project's entries. About 2 MB is kept.
+sources and file paths are recorded; reads, prompt text, file contents and setting values never are. An
+agent sees only its own project's entries. About 2 MB is kept.
 
 ```sh
 opencove activity list -o table

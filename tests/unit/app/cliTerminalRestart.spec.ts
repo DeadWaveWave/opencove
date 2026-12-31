@@ -334,9 +334,10 @@ describe('terminal restart', () => {
       return f
     }
     const here = { mountId: 'here', rootPath: '/repo', endpointId: 'local' }
+    const there = { mountId: 'there', rootPath: '/repo', endpointId: 'worker-1' }
 
     it('--dry-run names both computers when the path is the same', async () => {
-      const f = moved({ old: 'worker-1', mounts: [here] })
+      const f = moved({ old: 'worker-1', mounts: [there, here] })
       expect(await run(['terminal', 'restart', OLD, '--dry-run', '-o', 'json'], f.io)).toBe(0)
       expect(JSON.parse(f.out())).toMatchObject({
         cwd: '/repo',
