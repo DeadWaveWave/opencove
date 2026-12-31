@@ -1,11 +1,16 @@
 import { EventEmitter } from 'node:events'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const userDataPath = mkdtempSync(join(tmpdir(), 'opencove-main-lifecycle-'))
 afterAll(() => rmSync(userDataPath, { recursive: true, force: true }))
+
+function readLog(): string {
+  const path = join(userDataPath, 'logs', 'runtime-diagnostics.log')
+  return existsSync(path) ? readFileSync(path, 'utf8') : ''
+}
 
 type Listener = (...args: unknown[]) => void
 
@@ -353,6 +358,32 @@ describe('main process lifecycle', () => {
       expect(stderr.mock.calls.map(([line]) => String(line)).join('')).toContain(
         'OpenCove could not start',
       )
+    } finally {
+      stderr.mockRestore()
+    }
+  })
+
+  it('calls a start that the user quit ended by the quit, not failed', async () => {
+    const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true)
+    try {
+      const logged = readLog().length
+      let refuseStart!: (error: unknown) => void
+      const { app } = await createLifecycleHarness({
+        resolveHomeWorker: () =>
+          new Promise((_resolve, reject) => {
+            refuseStart = reject
+          }),
+      })
+      await vi.waitFor(() => expect(refuseStart).toBeTypeOf('function'))
+      app.emit('before-quit', { preventDefault: () => undefined })
+      refuseStart(new Error('The local Worker was not started because OpenCove is quitting.'))
+      await app.waitForStartup()
+
+      const lines = readLog().slice(logged).trim().split('\n')
+      expect(lines.map(line => JSON.parse(line))).toEqual([
+        expect.objectContaining({ level: 'info', event: 'startup-ended-by-quit' }),
+      ])
+      expect(stderr.mock.calls.join('')).not.toContain('could not start')
     } finally {
       stderr.mockRestore()
     }

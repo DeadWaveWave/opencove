@@ -58,7 +58,12 @@ export function createDesktopStartupHost(options: {
       logger.error('startup-failed', 'OpenCove could not start.', {
         ...startupFailureEvidence(error),
         ready: app.isReady(),
-        quitting: options.isQuitting(),
+      })
+    },
+    logEndedByQuit: error => {
+      logger.info('startup-ended-by-quit', 'OpenCove was quit before it had started.', {
+        ...startupFailureEvidence(error),
+        ready: app.isReady(),
       })
     },
     writeError: writeStderr,

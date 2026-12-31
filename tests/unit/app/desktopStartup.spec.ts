@@ -17,6 +17,7 @@ function deferred<T = void>() {
 
 function createHarness(overrides: Partial<DesktopStartupHost> = {}) {
   const steps: string[] = []
+  const errors: string[] = []
   const dialogs: Array<{ error: unknown; answer: (choice: StartupFailureChoice) => void }> = []
   let uncaught: ((error: unknown) => void) | null = null
   const host: DesktopStartupHost = {
@@ -30,7 +31,8 @@ function createHarness(overrides: Partial<DesktopStartupHost> = {}) {
       }
     },
     logFailure: () => void steps.push('log'),
-    writeError: () => undefined,
+    logEndedByQuit: () => void steps.push('log quit'),
+    writeError: text => void errors.push(text),
     abandonStart: async () => void steps.push('abandon'),
     askUser: (error, signal) => {
       steps.push('ask')
@@ -47,6 +49,7 @@ function createHarness(overrides: Partial<DesktopStartupHost> = {}) {
   return {
     startup: createDesktopStartup(host),
     steps,
+    errors,
     dialogs,
     throwUncaught: (error: unknown) => uncaught?.(error),
     isWatching: () => uncaught !== null,
@@ -140,10 +143,12 @@ describe('desktop startup', () => {
     expect(harness.steps.filter(step => step === 'abandon')).toHaveLength(1)
   })
 
-  it('leaves a failure during a quit to the quit', async () => {
+  it('leaves a start that a quit ended to the quit, and does not call it a failure', async () => {
     const harness = createHarness({ isQuitting: () => true })
     await harness.startup.run(() => Promise.reject(new Error('stopped')))
-    expect(harness.steps).toEqual(['log'])
+    expect(harness.steps).toEqual(['log quit'])
+    expect(harness.errors).toEqual([])
+    // No window may open any more, as after a failure.
     expect(harness.startup.phase()).toBe('failed')
   })
 

@@ -1,6 +1,6 @@
 import type { StartupFailureChoice } from './startupFailureText'
 
-/** Only `running` may open a window. `failed` is final: the process ends, by the user's answer. */
+/** Only `running` may open a window. `failed` is final: the process ends, by the user's answer or by a quit. */
 type DesktopStartupPhase = 'starting' | 'running' | 'failed'
 
 export interface DesktopStartupHost {
@@ -11,6 +11,8 @@ export interface DesktopStartupHost {
   watchUncaughtErrors(listener: (error: unknown) => void): () => void
   /** One line in the log file; never the message of the error, which can hold user content. */
   logFailure(error: unknown): void
+  /** One line too, but none that calls it a failure: the user quit before the start was over. */
+  logEndedByQuit(error: unknown): void
   writeError(text: string): void
   /** Ends what an unfinished start left: windows, connections and the Worker this process owns. */
   abandonStart(): Promise<void>
@@ -58,10 +60,15 @@ export function createDesktopStartup(host: DesktopStartupHost): DesktopStartup {
   const fail = async (error: unknown): Promise<void> => {
     const isFirst = phase !== 'failed'
     phase = 'failed'
+    // A quit stops the Worker the start waits for, and then ends the process by itself.
+    if (host.isQuitting()) {
+      host.logEndedByQuit(error)
+      return
+    }
     host.logFailure(error)
     host.writeError(`OpenCove could not start: ${describeError(error)}`)
-    // The first failure has the dialog, and a quit ends the process and its Worker by itself.
-    if (!isFirst || host.isQuitting()) {
+    // The first failure has the dialog.
+    if (!isFirst) {
       return
     }
 

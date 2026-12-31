@@ -397,7 +397,7 @@ runs the native gate separately.
   “重试 / 打开日志文件夹 / 退出”。对话框用系统语言，因为用户的语言设置在文档里，没有 Worker 就读不到。
   “重试”和“退出”（退出码 1）都先等本进程启动的 Worker 结束；“重试”的新进程在旧进程退出后才启动
   （`src/app/main/startup/relaunchAfterExit.ts`，`workerClient.relaunch` 也用它；AppImage 必须重启它的文件，不能重启挂载里的程序），因此不会遇到仍被占用的 single-instance lock 或无主的 Worker。`NODE_ENV=test` 时没有对话框：
-  stderr 加退出码 1。只有第一个失败打开对话框，之后的失败只写日志；退出过程中的失败交给退出流程。启动开始后，启动链之外的
+  stderr 加退出码 1。只有第一个失败打开对话框，之后的失败只写日志。启动未完成时用户退出不是失败：交给退出流程，日志只有一行 info 级的 `startup-ended-by-quit`。启动开始后，启动链之外的
   回调里未捕获的异常不算启动失败，仍由 Electron 自己的错误框显示。对话框打开时
   再次启动应用会把它重新显示在最前（macOS 的对话框同步阻塞主进程，由系统激活应用）。
 
