@@ -259,7 +259,7 @@ export async function invoke(
               : unanswered
                 ? COMMAND_OUTCOME_UNKNOWN_HINT
                 : target
-                  ? (target.hint ?? 'List the available targets with the next command.')
+                  ? 'List the available targets with the next command.'
                   : undefined),
         prompt && !attemptsKnown
           ? { ...error.details, deliveryOutcome: 'unknown' }

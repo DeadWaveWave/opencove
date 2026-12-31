@@ -1,5 +1,4 @@
 import type { ErrorTarget } from '../core/command'
-import { PROJECT_OF_MOUNTS_HINT } from '../core/uriInputs'
 // Request paths and recovery commands are CLI metadata, not inferred from response data.
 export const errorTargets: ErrorTarget[] = [
   {
@@ -75,22 +74,9 @@ export const errorTargets: ErrorTarget[] = [
     next: ['opencove project list'],
   },
   {
-    codes: ['mount.not_found', 'mount.unavailable'],
-    entity: 'Mount',
-    fields: { mountId: 'mountId' },
-    hint: PROJECT_OF_MOUNTS_HINT,
-    next: ['opencove mount list', 'opencove project list'],
-  },
-  {
-    codes: ['worker.unavailable', 'endpoint.not_found', 'endpoint.unavailable'],
+    codes: ['worker.unavailable'],
     entity: 'Endpoint',
     fields: { endpointId: 'endpointId' },
     next: ['opencove endpoint list'],
-  },
-  {
-    codes: ['plugin.not_found'],
-    entity: 'Plugin',
-    fields: { pluginId: 'pluginId' },
-    next: ['opencove plugin list'],
   },
 ]

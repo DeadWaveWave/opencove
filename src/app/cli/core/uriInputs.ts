@@ -17,7 +17,7 @@ function exampleUri(value: string): string {
 }
 
 /** Beside a suggested mount list, which outside OpenCove needs the project. */
-export const PROJECT_OF_MOUNTS_HINT =
+const PROJECT_OF_MOUNTS_HINT =
   'The mount list is that of one project: outside OpenCove it needs --project with an ID from the project list.'
 
 /** File-URI wire fields, including generic API calls, are validated before IO. */

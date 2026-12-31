@@ -1,4 +1,5 @@
 import type { CONTROL_SURFACE_OPERATIONS } from '../../../shared/contracts/controlSurface/operations'
+import type { AppErrorCode } from '../../../shared/contracts/dto'
 import { commandWrites } from './commandWrites'
 import type { Connection } from './context'
 import type { CliIo } from './io'
@@ -258,10 +259,8 @@ export function defineCommand(command: Command): Command {
 
 export interface ErrorTarget {
   entity?: string
-  codes: string[]
+  codes: readonly AppErrorCode[]
   fields: Record<string, string>
   /** The lists that show what there is; one of them runs as written outside OpenCove too. */
   next: readonly string[]
-  /** In place of `List the available targets with the next command.` */
-  hint?: string
 }
