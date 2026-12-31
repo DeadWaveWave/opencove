@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { applyUiLanguage, translate } from '@app/renderer/i18n'
 import { DEFAULT_AGENT_ENV_BY_PROVIDER } from '../../../src/contexts/settings/domain/agentEnv'
 import { useWorkspaceCanvasAgentNodeLifecycle } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useAgentNodeLifecycle'
+import { resolveDirectoryMismatch } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/windowDirectory'
 import type {
   TerminalNodeData,
   WorkspaceSpaceState,
@@ -42,6 +43,7 @@ const readAgentSettings = createAgentSettingsReader({
 
 function agentNode(options: {
   directory: string
+  expectedDirectory?: string
   provider?: 'codex' | 'claude-code'
   workerBinding: NodeWorkerBinding | null
   resumeSessionId?: string
@@ -71,7 +73,7 @@ function agentNode(options: {
         resumeSessionId: options.resumeSessionId ?? null,
         resumeSessionIdVerified: options.resumeSessionId !== undefined,
         executionDirectory: options.directory,
-        expectedDirectory: options.directory,
+        expectedDirectory: options.expectedDirectory ?? options.directory,
         directoryMode: 'workspace',
         customDirectory: null,
         shouldCreateDirectory: false,
@@ -250,6 +252,34 @@ describe('where a relaunched agent starts', () => {
       { workspacePath: '/home/tester', spaces: [spaceOf('/home/tester/docs', 'docs')] },
     )
     expect(calls).toEqual(['session.launchAgentInMount here file:///home/tester/code'])
+  })
+
+  // The badge of a window in another directory says so until the window runs where its place expects it.
+  it.each([
+    { place: 'the root canvas', spaces: [] },
+    { place: 'a Space', spaces: [spaceOf('/srv/project/web', 'worker')] },
+  ])('keeps saying in $place that the agent runs in another folder', async ({ spaces }) => {
+    const node = await reload(
+      agentNode({
+        directory: '/srv/project/api',
+        expectedDirectory: '/srv/project/web',
+        workerBinding: REMOTE_BINDING,
+      }),
+      { spaces },
+    )
+    expect(resolveDirectoryMismatch(node.data)).toEqual({
+      executionDirectory: '/srv/project/api',
+      expectedDirectory: '/srv/project/web',
+    })
+  })
+
+  it('does not say so for a folder that is only spelled in another way now', async () => {
+    mounts = [{ ...worker, canonicalRootPath: '/data/project' }]
+    const node = await reload(
+      agentNode({ directory: '/data/project/api', workerBinding: REMOTE_BINDING }),
+    )
+    expect(node.data.agent?.executionDirectory).toBe('/srv/project/api')
+    expect(resolveDirectoryMismatch(node.data)).toBeNull()
   })
 
   describe('refused before the running session is ended', () => {

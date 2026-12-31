@@ -69,6 +69,17 @@ export function isOtherDirectory(left: string | null, right: string | null): boo
   return left !== null && right !== null && !isSameScopePath(left, right)
 }
 
+/**
+ * What a relaunched window expects. One that ran where it was expected expects its new session's
+ * folder, as its computer spells it. One that runs elsewhere goes on elsewhere, and says so.
+ */
+export function expectedDirectoryAfterRelaunch(
+  expected: string | null,
+  { previous, launched }: { previous: string; launched: string },
+): string {
+  return expected?.trim() && !isSameScopePath(expected, previous) ? expected : launched
+}
+
 /** What the badge of a window names when it runs in another directory than its Space expects. */
 export function resolveDirectoryMismatch(
   data: TerminalNodeData,

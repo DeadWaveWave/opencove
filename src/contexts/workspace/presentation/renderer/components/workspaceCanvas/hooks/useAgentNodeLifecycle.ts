@@ -33,6 +33,7 @@ import {
 } from '../../../utils/agentTitle'
 import { useAgentNodeSessionSwitch } from './useAgentNodeSessionSwitch'
 import type { WorkspaceCanvasProps } from '../types'
+import { expectedDirectoryAfterRelaunch } from '../windowDirectory'
 import { useCanvasDocumentCommands, useReadCanvasDocument } from '../../../store/canvasStoreContext'
 import { useCanvasNodeWriter } from './useCanvasNodeWriter'
 import { resolveTerminalDisplayMetrics } from './useTerminalDisplayMetrics'
@@ -349,7 +350,10 @@ export function useWorkspaceCanvasAgentNodeLifecycle({
                 effectiveModel: launched.effectiveModel,
                 executionDirectory: launched.executionDirectory,
                 expectedDirectory: mountId
-                  ? launched.executionDirectory
+                  ? expectedDirectoryAfterRelaunch(requestedExpectedDirectory, {
+                      previous: previousRun.directory,
+                      launched: launched.executionDirectory,
+                    })
                   : requestedExpectedDirectory,
                 ...resolveLaunchedAgentResumeBinding(
                   launchData.provider,
