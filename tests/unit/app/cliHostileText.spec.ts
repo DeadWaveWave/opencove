@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { run } from '../../../src/app/cli/core/run'
 import { visibleText } from '../../../src/app/cli/core/visibleText'
 import { data, fixture as eventsFixture, ready } from './cliEvents.helpers'
@@ -283,6 +283,21 @@ it('visibleText leaves ordinary text byte for byte and escapes the rest in one n
   expect(visibleText('a\tb\nc\u0007', { keepLines: true })).toBe('a\tb\nc\\u0007')
   // The bidi marks reorder text as the embeddings do.
   expect(visibleText('a\u061cb\u200ec\u200fd')).toBe('a\\u061cb\\u200ec\\u200fd')
+})
+
+// One match per line of an indented result ended the process (V8) at about 25 million lines, as
+// `api call filesystem.readFileBytes --pretty` prints for a file of 25 MB.
+it('visibleText matches no line end that it keeps', () => {
+  const lines = '{\n\t"0": 137\n}'
+  const replace = vi.spyOn(String.prototype, 'replace')
+  let pattern: unknown
+  try {
+    expect(visibleText(lines, { keepLines: true })).toBe(lines)
+    pattern = replace.mock.calls[0][0]
+  } finally {
+    replace.mockRestore()
+  }
+  expect(lines.match(pattern as RegExp)).toBeNull()
 })
 
 it('caps each CHANGES value at 40 columns and prints non-strings as JSON, never [object Object]', async () => {

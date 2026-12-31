@@ -11,17 +11,22 @@
  * the two characters `\n`, unless `keepLines` (for `-o text`) keeps real newlines and tabs.
  * Ordinary text comes back unchanged, byte for byte.
  */
-const UNSAFE =
-  // eslint-disable-next-line no-control-regex
-  /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069\u2028\u2029]/gu
+const BESIDE_LINES =
+  '\\u007f-\\u009f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069\\u2028\\u2029'
+const UNSAFE = new RegExp(`[\\u0000-\\u001f${BESIDE_LINES}]`, 'gu')
+/**
+ * Without tab and newline, which `keepLines` keeps: V8 ends the process when one replace has some
+ * 25 million matches, as the lines of an indented result can be.
+ */
+const UNSAFE_IN_LINES = new RegExp(`[\\u0000-\\u0008\\u000b-\\u001f${BESIDE_LINES}]`, 'gu')
 
 export function visibleText(text: string, options: { keepLines?: boolean } = {}): string {
-  return text.replace(UNSAFE, char => {
+  return text.replace(options.keepLines ? UNSAFE_IN_LINES : UNSAFE, char => {
     if (char === '\t') {
-      return options.keepLines ? char : ' '
+      return ' '
     }
     if (char === '\n') {
-      return options.keepLines ? char : '\\n'
+      return '\\n'
     }
     return `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`
   })
