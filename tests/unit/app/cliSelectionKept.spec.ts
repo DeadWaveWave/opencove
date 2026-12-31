@@ -51,12 +51,10 @@ const items = [
 /** `deleteRow`: how the Worker answers one delete target (default: deleted). */
 function world({
   root = false,
-  v2 = true,
   deleteRow,
   updateError,
 }: {
   root?: boolean
-  v2?: boolean
   deleteRow?: (target: string) => Record<string, unknown> | undefined
   updateError?: (nodeId: string) => Record<string, unknown> | undefined
 } = {}) {
@@ -64,9 +62,6 @@ function world({
   const all = [item(node.id, node.title, 'terminal', root ? null : space.id), ...items]
   f.values['space.list'] = { projectId: project.id, spaces: [space, review] }
   f.values['node.move'] = { changed: true, revision: 4, nodes: [], spaces: [], warnings: [] }
-  if (!v2) {
-    f.values['system.capabilities'] = { features: { nodeLineageV1: true } }
-  }
   if (root) {
     f.values['system.whoami'] = { ...who, spaceId: null }
     delete f.io.env.OPENCOVE_SPACE_ID
@@ -289,7 +284,7 @@ describe('--state and --title go with the write', () => {
   })
 })
 
-describe('named nodes and older Workers', () => {
+describe('named nodes', () => {
   it.each([
     [['node', 'delete', '--node', 'note-main01', '--node', 'note-revw01', '--kind', 'note']],
     [['node', 'move', '--node', 'note-main01', '--kind', 'note', '--to', 'Review']],
@@ -306,22 +301,6 @@ describe('named nodes and older Workers', () => {
     const argv = ['node', 'update', '--node', 'note-main01', '--node', 'note-main02']
     expect(await run([...argv, '--color', 'green'], f.io)).toBe(0)
     expect(preconditions(f, 'node.update')).toEqual([{}, {}])
-  })
-
-  it.each([
-    [['node', 'delete', '--node', 'note-main01', '--kind', 'note']],
-    [['node', 'move', '--kind', 'task', '--state', 'done', '--all', '--to', 'Review']],
-    [['node', 'move', '--title', 'Draft A', '--all', '--to', 'Review']],
-    // --color needs that Worker generation itself: --width is one an older Worker takes.
-    [['node', 'update', '--kind', 'note', '--all', '--width', '300']],
-  ])('%j to a Worker without the inputs sends none', async argv => {
-    const f = world({ v2: false })
-    expect(await run(argv, f.io)).toBe(0)
-    const write = `node.${argv[1]}`
-    expect(sent(f, write).length).toBeGreaterThan(0)
-    for (const fields of preconditions(f, write)) {
-      expect(fields).toEqual({})
-    }
   })
 })
 

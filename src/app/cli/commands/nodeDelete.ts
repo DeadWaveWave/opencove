@@ -253,7 +253,7 @@ export const nodeDeleteCommand = defineCommand({
     const unique = [...new Set(ids)]
     // What the caller selected with goes with every request: a node converted, moved to another
     // Space, renamed or changed state since it was listed is refused by the Worker, in the write.
-    const expected = await selectionExpectations(ctx, selection)
+    const expected = await selectionExpectations(ctx, 'node.delete', selection)
     if (o.node !== undefined && unique.length === 1) {
       // The single-node form keeps its original result fields (nodeId, runtimeCleanup, …).
       return await ctx.invoke('node.delete', {

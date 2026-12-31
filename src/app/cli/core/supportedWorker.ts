@@ -3,7 +3,9 @@ import type { Connection } from './context'
 import { CliError } from './errors'
 import type { CliIo } from './io'
 import { invoke } from './transport'
-import { NO_CAPABILITIES_READ } from './wireFeatures'
+
+/** What a Worker from before the capabilities read answers it with. */
+const NO_CAPABILITIES_READ = 'Unknown control surface query: system.capabilities'
 
 /**
  * The one check before the CLI sends a Worker anything else, for a stream as for a request. A

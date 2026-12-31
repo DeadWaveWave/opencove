@@ -12,7 +12,7 @@ function fixture(kind = 'agent', sessionId: string | null = 'session') {
     stderr += text
   }
   f.values['system.capabilities'] = {
-    features: { agentHistoryAfterCloseV1: true, controlSurfaceInputsV2: true },
+    features: { agentHistoryAfterCloseV1: true, controlSurfaceInputsV3: true },
   }
   f.values['node.get'] = { node: { ...node, kind, sessionId } }
   f.values['node.delete'] = {

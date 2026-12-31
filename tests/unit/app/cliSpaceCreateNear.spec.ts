@@ -90,17 +90,3 @@ it('refuses --near with --in for now, before connecting', async () => {
   expect(f.error().message).toBe('--near is not available with --in yet')
   expect(f.requests.some(request => request.id.startsWith('space.create'))).toBe(false)
 })
-
-it('fails with exit 5 before sending near to a Worker without the input', async () => {
-  const f = fixture()
-  f.values['system.capabilities'] = {
-    ...(f.values['system.capabilities'] as object),
-    features: {
-      ...(f.values['system.capabilities'] as { features: object }).features,
-      controlSurfaceInputsV2: false,
-    },
-  }
-  expect(await run(['space', 'create', '--name', 'Triage', '--near', 'Review'], f.io)).toBe(5)
-  expect(f.error().message).toContain('--near')
-  expect(payload(f)).toBeUndefined()
-})

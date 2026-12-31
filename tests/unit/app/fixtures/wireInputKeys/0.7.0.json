@@ -1,7 +1,29 @@
 {
-  "$comment": "Top-level input keys of every Control Surface operation in the last released Worker. Regenerated only at a release; see tests/unit/app/cliWireInputRatchet.spec.ts.",
-  "commit": "eeba8a48d0c952a2208d7d4b444d2cdb197b8eb2",
+  "version": "0.7.0",
+  "features": [
+    "agentExitObservationV1",
+    "agentHistoryAfterCloseV1",
+    "boundedAgentSpawningV1",
+    "controlSurfaceInputsV2",
+    "eventStreamV1",
+    "managedClaudeResumeBindingDeliveryV1",
+    "managedClaudeResumeBindingV1",
+    "managedClaudeResumeBindingWritesEnabled",
+    "nodeLineageV1",
+    "nodeNearPlacementV1",
+    "operationRegistry",
+    "terminalGeometryObservationV1",
+    "terminalScrollbackCheckpointV1"
+  ],
   "operations": {
+    "activity.list": {
+      "contract": "schema",
+      "keys": ["decision", "limit", "nodeId", "operationId", "since"],
+      "unknownKeys": "strict",
+      "values": {
+        "decision": ["allowed", "denied"]
+      }
+    },
     "agent.delivery.get": {
       "contract": "schema",
       "keys": ["deliveryId"],
@@ -51,10 +73,30 @@
         "whenBusy": ["refuse", "steer"]
       }
     },
+    "agent.reload": {
+      "contract": "schema",
+      "keys": ["includingSelf", "nodeId", "timeoutMs"],
+      "unknownKeys": "strict"
+    },
+    "agent.reload.claim": {
+      "contract": "schema",
+      "keys": ["decline", "requestId"],
+      "unknownKeys": "strict"
+    },
+    "agent.reload.complete": {
+      "contract": "schema",
+      "keys": ["claimId", "message", "ok", "requestId"],
+      "unknownKeys": "strict"
+    },
     "auth.issueWebSessionTicket": {
       "contract": "schema",
       "keys": ["redirectPath"],
       "unknownKeys": "strip"
+    },
+    "canvas.arrange": {
+      "contract": "schema",
+      "keys": ["dryRun", "projectId", "spaceId", "viewport"],
+      "unknownKeys": "strict"
     },
     "canvas.focus": {
       "contract": "schema",
@@ -358,17 +400,48 @@
       "keys": ["mountId"],
       "unknownKeys": "strip"
     },
-    "node.create": {
+    "node.convert": {
       "contract": "schema",
-      "keys": ["data", "frame", "kind", "near", "projectId", "space", "spaceId", "title"],
+      "keys": ["dryRun", "nodeId", "priority", "status", "title", "to"],
       "unknownKeys": "strict",
       "values": {
-        "kind": ["agent", "note", "task", "terminal", "website"]
+        "priority": ["high", "low", "medium", "urgent"],
+        "status": ["ai_done", "doing", "done", "todo"],
+        "to": ["task"]
+      }
+    },
+    "node.create": {
+      "contract": "schema",
+      "keys": [
+        "allowOverlap",
+        "attemptId",
+        "data",
+        "frame",
+        "kind",
+        "near",
+        "projectId",
+        "replaces",
+        "space",
+        "spaceId",
+        "title"
+      ],
+      "unknownKeys": "strict",
+      "values": {
+        "kind": ["agent", "document", "folder", "note", "task", "terminal", "website"]
       }
     },
     "node.delete": {
       "contract": "schema",
-      "keys": ["nodeId"],
+      "keys": [
+        "dryRun",
+        "expectedKinds",
+        "expectedSpaceIds",
+        "expectedState",
+        "expectedTitles",
+        "includingSelf",
+        "nodeId",
+        "nodeIds"
+      ],
       "unknownKeys": "strict"
     },
     "node.get": {
@@ -386,6 +459,21 @@
       "keys": ["nodeId"],
       "unknownKeys": "strict"
     },
+    "node.move": {
+      "contract": "schema",
+      "keys": [
+        "allowOverlap",
+        "dryRun",
+        "expectedKinds",
+        "expectedSpaceIds",
+        "expectedState",
+        "expectedTitles",
+        "nodeIds",
+        "placement",
+        "to"
+      ],
+      "unknownKeys": "strict"
+    },
     "node.resolveCallerSelector": {
       "contract": "schema",
       "keys": ["expectedCallerNodeId", "selector"],
@@ -396,10 +484,24 @@
     },
     "node.update": {
       "contract": "schema",
-      "keys": ["data", "frame", "kind", "nodeId", "title"],
+      "keys": [
+        "allowOverlap",
+        "data",
+        "dryRun",
+        "expectedKinds",
+        "expectedSpaceIds",
+        "expectedState",
+        "expectedTitles",
+        "frame",
+        "kind",
+        "labelColorOverride",
+        "nodeId",
+        "title"
+      ],
       "unknownKeys": "strict",
       "values": {
-        "kind": ["agent", "note", "task", "terminal", "website"]
+        "kind": ["agent", "document", "folder", "note", "task", "terminal", "website"],
+        "labelColorOverride": ["blue", "gray", "green", "none", "orange", "purple", "red", "yellow"]
       }
     },
     "note.append": {
@@ -587,6 +689,16 @@
       "keys": [],
       "unknownKeys": "passthrough"
     },
+    "project.remove": {
+      "contract": "schema",
+      "keys": ["dryRun", "includingSelf", "projectId"],
+      "unknownKeys": "strict"
+    },
+    "project.rename": {
+      "contract": "schema",
+      "keys": ["name", "projectId"],
+      "unknownKeys": "strict"
+    },
     "pty.debugCrashHost": {
       "contract": "legacy",
       "keys": []
@@ -647,7 +759,7 @@
     },
     "session.kill": {
       "contract": "schema",
-      "keys": ["nodeId", "sessionId"],
+      "keys": ["includingSelf", "nodeId", "sessionId"],
       "unknownKeys": "strip"
     },
     "session.launchAgent": {
@@ -716,7 +828,7 @@
     },
     "session.stopNode": {
       "contract": "schema",
-      "keys": ["nodeId", "sessionId"],
+      "keys": ["dryRun", "includingSelf", "nodeId", "sessionId"],
       "unknownKeys": "passthrough"
     },
     "session.terminalAgentActivity.list": {
@@ -729,14 +841,46 @@
       "keys": ["data", "nodeId", "sessionId"],
       "unknownKeys": "passthrough"
     },
+    "settings.get": {
+      "contract": "schema",
+      "keys": ["key"],
+      "unknownKeys": "strict"
+    },
+    "settings.list": {
+      "contract": "schema",
+      "keys": ["changedOnly", "detail", "search", "section"],
+      "unknownKeys": "strict"
+    },
+    "settings.reset": {
+      "contract": "schema",
+      "keys": ["key"],
+      "unknownKeys": "strict"
+    },
+    "settings.set": {
+      "contract": "schema",
+      "keys": ["changes", "dryRun", "key", "value"],
+      "unknownKeys": "strict"
+    },
+    "space.archive": {
+      "contract": "schema",
+      "keys": [
+        "deleteBranch",
+        "deleteWorktree",
+        "discardUncommitted",
+        "dryRun",
+        "includingSelf",
+        "spaceId"
+      ],
+      "unknownKeys": "strict"
+    },
     "space.create": {
       "contract": "schema",
-      "keys": ["directoryPath", "name", "projectId"],
+      "keys": ["allowOverlap", "directoryPath", "dryRun", "name", "near", "nodeIds", "projectId"],
       "unknownKeys": "strip"
     },
     "space.createChild": {
       "contract": "schema",
-      "keys": ["anchor", "initialNodeIds", "name", "parentSpaceId", "projectId", "rect"],
+      "keys": ["anchor", "dryRun", "initialNodeIds", "name", "parentSpaceId", "projectId", "rect"],
       "unknownKeys": "strip"
     },
     "space.get": {
@@ -749,10 +893,23 @@
       "keys": ["projectId"],
       "unknownKeys": "passthrough"
     },
+    "space.listArchived": {
+      "contract": "schema",
+      "keys": ["projectId"],
+      "unknownKeys": "strict"
+    },
+    "space.move": {
+      "contract": "schema",
+      "keys": ["allowOverlap", "by", "dryRun", "near", "position", "spaceId", "to"],
+      "unknownKeys": "strict"
+    },
     "space.update": {
       "contract": "schema",
-      "keys": ["frame", "name", "spaceId"],
-      "unknownKeys": "strict"
+      "keys": ["allowOverlap", "dryRun", "frame", "grow", "labelColor", "name", "spaceId"],
+      "unknownKeys": "strict",
+      "values": {
+        "labelColor": ["blue", "gray", "green", "orange", "purple", "red", "yellow"]
+      }
     },
     "sync.readAgentNodePlaceholderScrollback": {
       "contract": "schema",
@@ -832,6 +989,32 @@
         "status": ["ai_done", "done", "todo"]
       }
     },
+    "terminal.send": {
+      "contract": "schema",
+      "keys": ["data", "nodeId"],
+      "unknownKeys": "strict"
+    },
+    "website.control": {
+      "contract": "schema",
+      "keys": ["action", "nodeId"],
+      "unknownKeys": "strict",
+      "values": {
+        "action": ["back", "forward", "reload", "stop"]
+      }
+    },
+    "website.liveView.ack": {
+      "contract": "schema",
+      "keys": ["applied", "claimId", "clientId", "error", "phase", "requestId"],
+      "unknownKeys": "strict",
+      "values": {
+        "phase": ["acted", "received"]
+      }
+    },
+    "website.navigate": {
+      "contract": "schema",
+      "keys": ["nodeId", "url"],
+      "unknownKeys": "strict"
+    },
     "worker.config.get": {
       "contract": "schema",
       "keys": []
@@ -901,7 +1084,7 @@
     },
     "worktree.create": {
       "contract": "schema",
-      "keys": ["name", "spaceId"],
+      "keys": ["base", "branch", "keepSpaceName", "name", "spaceId"],
       "unknownKeys": "passthrough"
     },
     "worktree.list": {

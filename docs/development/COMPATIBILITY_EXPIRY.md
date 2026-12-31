@@ -18,6 +18,7 @@
 - **旧 Worker 会在任何工作之前被拒绝。** Desktop、Home 和 CLI 看 Worker 在 `system.capabilities` 或本机连接文件里报告的版本，太旧就以 `common.protocol_incompatible`（`details.reason: worker_too_old`）拒绝。消息写出两个版本，说明那里的会话会继续运行、但只有更新那个 Worker 或用旧的 app 才能再连上，并说明怎样更新。中英文文案由 `src/shared/errors/workerTooOldError.ts` 从同一份 details 得出。新增一个首次接触 Worker 的入口时，必须先经过这个检查；各入口见 [Control Surface](../architecture/CONTROL_SURFACE.md) 的“Versions of the two sides”。
 - **不报版本就是旧的。** `0.3.2` 起的每个构建（包括开发构建）都报告版本，所以没有版本、或版本读不懂的 Worker 一律按太旧处理。
 - **客户端也报自己的版本。** 从 `0.8.0` 起每个客户端的每个请求和流都带上它，好让 Worker 从 `0.10.0` 起能拒绝太旧的客户端。在那之前 Worker 不拒绝；缺少所需能力的旧客户端得到已有的“请更新这个 app”拒绝，绝不半工作。
+- **CLI 新加的输入字段要先问 Worker 认不认识。** `tests/unit/app/fixtures/wireInputKeys/` 为每个仍受支持的 minor 保存一份文件：那个版本的 Worker 接受哪些输入字段、报告哪些能力标记。`cliWireInputRatchet.spec.ts` 拿当前的操作与每一份比较：旧版本没有的字段必须登记在 `GATED_INPUT_FIELDS`，而且它的能力标记不能是旧版本已经在报告的。准备一个新 minor 时写出它的文件，提高 `peerSupport.oldest` 时删除旧的；漏了哪一份，测试会说出文件和命令。
 - 新版本删除一条旧 peer 路径后，若仍受支持的旧 peer 还会读某个能力标记，新版本继续发送它，并把它登记为一条 `peer-version` 条目，直到那些 peer 不再受支持。
 
 ### 0.2 已保存的数据：从 floor 起都能读

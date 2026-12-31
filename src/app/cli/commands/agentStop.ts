@@ -105,7 +105,7 @@ async function executeBulkStop(ctx: CommandContext) {
       nodeIds: agents,
       ...(dryRun ? { dryRun: true } : {}),
       ...(ctx.options['including-self'] ? { includingSelf: true } : {}),
-      ...(await selectionExpectations(ctx, selection, { kind: 'agent' })),
+      ...(await selectionExpectations(ctx, 'node.delete', selection, { kind: 'agent' })),
     })) as DeleteNodeResult
     revision = deleted.revision
     warnings = deleted.warnings ?? []

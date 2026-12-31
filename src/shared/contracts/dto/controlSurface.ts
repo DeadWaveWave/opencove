@@ -59,8 +59,10 @@ export interface ControlSurfaceCapabilitiesResult {
     nodeNearPlacementV1?: boolean
     boundedAgentSpawningV1?: boolean
     operationRegistry?: boolean
-    /** Input fields added to existing operations after the last release are accepted. */
+    // @compat feature-marks-for-older-clients
     controlSurfaceInputsV2?: boolean
+    /** Input fields added to existing operations after 0.7.0 are accepted. */
+    controlSurfaceInputsV3?: boolean
     webShell: boolean
     sync: {
       state: boolean

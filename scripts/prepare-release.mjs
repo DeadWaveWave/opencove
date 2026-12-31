@@ -152,6 +152,11 @@ if (!rawTarget) {
           '',
           'Next steps:',
           `1. Replace every TBD in the ${nextVersion} changelog section (the Unreleased entries moved there), then add the curated user-facing What's New manifest and the README announcement.`,
+          ...(nextVersionParts.patch === 0
+            ? [
+                `   Write what its Worker accepts, for the CLIs after it: OPENCOVE_WIRE_RELEASE=${nextVersion} pnpm exec vitest run tests/unit/app/wireInputRelease.spec.ts, then format the new file.`,
+              ]
+            : []),
           '2. Run `pnpm pre-commit`, commit, and merge the release prep.',
           '3. Run the Release workflow dry-run against the exact accepted main SHA.',
           `4. Create an annotated tag with \`git tag -a v${nextVersion} -m "OpenCove v${nextVersion}"\`.`,

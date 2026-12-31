@@ -111,8 +111,11 @@ export function registerSystemHandlers(
             (await deps.hasBoundedAgentSpawning?.()) && (await deps.hasNodeLineage?.()),
           ),
           operationRegistry: true,
-          // Accepts every input field added to existing operations since the last release (the
-          // CLI's GATED_INPUT_FIELDS); an older Worker refuses or silently drops them.
+          // Accepts every input field added to existing operations after 0.7.0 (the CLI's
+          // GATED_INPUT_FIELDS); an older Worker refuses or silently drops them.
+          controlSurfaceInputsV3: true,
+          // @compat feature-marks-for-older-clients
+          // A CLI of 0.6.0 or 0.7.0 refuses its previews and filters without this mark.
           controlSurfaceInputsV2: true,
           eventStreamV1: deps.hasEventStream === true,
           // @compat feature-marks-for-older-clients

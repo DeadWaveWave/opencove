@@ -1,31 +1,32 @@
 // @vitest-environment node
 /**
- * A write's precondition is left out only for a Worker that says it predates it: it lists no such
- * feature, or it has no capabilities read at all. A capabilities read that got no answer says
- * nothing about the Worker, so the command ends there with that error and the write is never
- * sent without the check the caller asked for.
+ * A stop's precondition is left out only for a Worker that says it predates it: it lists no such
+ * feature. A capabilities read that got no answer says nothing about the Worker, so the command
+ * ends there with that error and the stop is never sent without the check the caller asked for.
+ * Every supported Worker reads the preconditions of the other writes, so it is not asked about them.
  */
 import { describe, expect, it } from 'vitest'
 import { run } from '../../../src/app/cli/core/run'
 import { identityFixture, node, space } from './cliIdentity.helpers'
 
-const plan = {
+const server = {
   ...node,
-  id: 'node-plan001',
-  title: 'Plan',
-  kind: 'note',
+  id: 'node-serv001',
+  title: 'Server',
+  kind: 'terminal',
   spaceId: space.id,
-  data: { kind: 'note' },
   frame: { x: 0, y: 0, width: 200, height: 160 },
+  terminal: { state: 'running', sessionId: 'session-1', startedAt: null, endedAt: null },
 }
 
 /** `capabilities`: what the Worker does with the capabilities read. */
 function world(capabilities: () => Response | Promise<Response>) {
   const f = identityFixture()
-  f.values['node.get'] = { node: plan }
-  f.values['node.list'] = { projectId: plan.projectId, spaceId: null, revision: 3, nodes: [plan] }
-  f.values['node.delete'] = { nodeId: plan.id, revision: 4 }
+  f.values['node.get'] = { node: server }
+  f.values['node.list'] = { projectId: node.projectId, spaceId: null, revision: 3, nodes: [server] }
+  f.values['node.delete'] = { nodeId: server.id, revision: 4 }
   f.values['node.move'] = { changed: true, revision: 4, nodes: [], spaces: [], warnings: [] }
+  f.values['session.stopNode'] = { requested: true, stopped: false }
   const fallback = f.io.fetch
   f.io.fetch = async (url, init) => {
     const request = JSON.parse(String(init?.body ?? 'null'))
@@ -40,15 +41,10 @@ function world(capabilities: () => Response | Promise<Response>) {
 
 const refused = (error: Record<string, unknown>) => () =>
   new Response(JSON.stringify({ ok: false, error }))
-const WRITES = ['node.delete', 'node.move', 'node.update']
-const COMMANDS = [
-  ['node', 'delete', '--node', 'Plan', '--kind', 'note'],
-  ['node', 'delete', '--kind', 'note', '--all'],
-  ['node', 'move', '--node', 'Plan', '--kind', 'note', '--to', 'Main'],
-]
+const STOP = ['terminal', 'stop', '--title', 'Server', '--all', '--dry-run']
 
-describe('a capabilities read without an answer stops the write', () => {
-  const noAnswer: [string, () => Response | Promise<Response>, string][] = [
+describe('a capabilities read without an answer ends the stop', () => {
+  it.each<[string, () => Response | Promise<Response>, string]>([
     [
       'the connection fails',
       () => Promise.reject(new TypeError('fetch failed')),
@@ -60,43 +56,32 @@ describe('a capabilities read without an answer stops the write', () => {
       'context.unreachable',
     ],
     ['the Worker cannot say', refused({ code: 'common.unavailable' }), 'common.unavailable'],
-  ]
-
-  for (const [name, capabilities, code] of noAnswer) {
-    it.each(COMMANDS.map(argv => [argv.join(' '), argv] as const))(
-      `${name}: %s`,
-      async (_, argv) => {
-        const f = world(capabilities)
-        expect(await run([...argv], f.io)).not.toBe(0)
-        expect(f.error().code).toBe(code)
-        expect(f.requests.map(r => r.id)).toContain('system.capabilities')
-        expect(f.requests.filter(r => WRITES.includes(r.id))).toEqual([])
-      },
-    )
-  }
+  ])('%s', async (_name, capabilities, code) => {
+    const f = world(capabilities)
+    expect(await run(STOP, f.io)).not.toBe(0)
+    expect(f.error().code).toBe(code)
+    expect(f.requests.map(r => r.id)).toContain('system.capabilities')
+    expect(f.requests.map(r => r.id)).not.toContain('session.stopNode')
+  })
 })
 
-describe('a Worker that says it predates the precondition gets the write without it', () => {
-  const older: [string, () => Response][] = [
-    [
-      'it has no capabilities read',
-      refused({
-        code: 'common.invalid_input',
-        debugMessage: 'Unknown control surface query: system.capabilities',
-      }),
-    ],
-    [
-      'it lists no such feature',
-      () =>
-        new Response(JSON.stringify({ ok: true, value: { features: { nodeLineageV1: true } } })),
-    ],
-  ]
+it('a Worker that lists no such feature gets the stop without the precondition', async () => {
+  const f = world(
+    () => new Response(JSON.stringify({ ok: true, value: { features: { nodeLineageV1: true } } })),
+  )
+  await run(STOP, f.io)
+  const stops = f.requests.filter(r => r.id === 'session.stopNode')
+  expect(stops).toHaveLength(1)
+  expect(Object.keys(stops[0].payload).filter(key => key.startsWith('expected'))).toEqual([])
+})
 
-  it.each(older)('%s', async (_name, capabilities) => {
-    const f = world(capabilities)
-    expect(await run(['node', 'delete', '--node', 'Plan', '--kind', 'note'], f.io)).toBe(0)
-    const writes = f.requests.filter(r => r.id === 'node.delete')
-    expect(writes).toHaveLength(1)
-    expect(writes[0].payload).toEqual({ nodeId: plan.id })
-  })
+it.each([
+  [['node', 'delete', '--node', 'Server', '--kind', 'terminal'], 'node.delete'],
+  [['node', 'delete', '--kind', 'terminal', '--all'], 'node.delete'],
+  [['node', 'move', '--node', 'Server', '--kind', 'terminal', '--to', 'Main'], 'node.move'],
+])('%j sends its precondition without asking', async (argv, write) => {
+  const f = world(() => Promise.reject(new TypeError('fetch failed')))
+  expect(await run(argv, f.io)).toBe(0)
+  expect(f.requests.find(r => r.id === write)?.payload.expectedKinds).toEqual(['terminal'])
+  expect(f.requests.map(r => r.id)).not.toContain('system.capabilities')
 })

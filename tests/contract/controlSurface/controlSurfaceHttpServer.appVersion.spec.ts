@@ -86,6 +86,7 @@ describe('Control Surface HTTP server app version metadata', () => {
             managedClaudeResumeBindingWritesEnabled: true,
             // The CLI sends input fields added since the last release only when this is true.
             controlSurfaceInputsV2: true,
+            controlSurfaceInputsV3: true,
           },
         },
       })

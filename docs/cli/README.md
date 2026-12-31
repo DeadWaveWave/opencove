@@ -375,10 +375,10 @@ parts or `$variables` is treated as a synopsis and skipped.
   an older one before it does anything
   ([Versions that work together](CONNECTION.md#versions-that-work-together)).
 - Within that range the versions may differ. When the Worker is older than the
-  CLI and does not know an option's input field, the CLI refuses before sending anything:
-  exit 5, for example "This Worker is older than this CLI and does not support --dry-run on
-  space create. Nothing was changed." The list of such options is `GATED_INPUT_FIELDS` in
-  `src/app/cli/core/wireFeatures.ts`.
+  CLI and does not know an input field, the CLI refuses before sending anything: exit 5, for
+  example "This Worker is older than this CLI and does not support the expectedTitles input of
+  session.stopNode. Nothing was changed." The list of such fields is `GATED_INPUT_FIELDS` in
+  `src/app/cli/core/wireFeatures.ts`. All options of 0.6.0 work with every supported Worker.
 - A whole operation missing from an older Worker also exits 5; restart or update OpenCove
   and retry. A few operations are not for every Worker: `worker.config.get`, for example, exists
   only on the one that the desktop app starts. `api call` of it exits 5 on any other Worker too,

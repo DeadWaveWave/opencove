@@ -12,125 +12,85 @@ export type FeatureFlag = {
 /** The flag, or the flag and the CLI option that sends the field when it is not `--<kebab-field>`. */
 /** `option`: the option that sends the field; `words`: what the caller did, when no one option did. */
 type Gate = FeatureFlag | { feature: FeatureFlag; option: string; words?: string }
+type GatedFields = Partial<Record<OperationId, Record<string, Gate>>>
+type GatedValues = Partial<Record<OperationId, Record<string, Record<string, FeatureFlag>>>>
 
 /**
- * Input fields a released Worker's operation does not accept. A Worker that predates a field
+ * Input fields that an operation of a supported older Worker does not accept. Such a Worker
  * either refuses the request (strict input) or silently drops the field and runs the operation
  * without it (non-strict input: a `dryRun` that really writes). The CLI sends such a field only
  * after the Worker advertises the flag, otherwise it fails with exit 5 and sends nothing.
  *
- * Every input key added to an operation that a released Worker already has belongs here; the
- * ratchet `tests/unit/app/cliWireInputRatchet.spec.ts` compares the registry against the released
- * baseline and names each missing `operation.field`. A new operation needs no row: its command
- * sets `requireOperationDiscovery` instead.
+ * Every input key added to an operation that a supported Worker already has belongs here; the
+ * ratchet `tests/unit/app/cliWireInputRatchet.spec.ts` compares the registry against each release
+ * that the CLI still works with and names each missing `operation.field`. A new operation needs no
+ * row: its command sets `requireOperationDiscovery` instead.
  */
-/** Fields added after the last release (origin/main eeba8a4); one flag for the generation. */
-const V2: FeatureFlag = 'controlSurfaceInputsV2'
-export const GATED_INPUT_FIELDS: Partial<Record<OperationId, Record<string, Gate>>> = {
-  'node.create': {
-    allowOverlap: V2,
-    attemptId: { feature: V2, option: '--node', words: 'a restart' },
-    replaces: { feature: V2, option: '--node', words: 'a restart' },
-  },
-  'node.delete': {
-    dryRun: V2,
-    expectedKinds: { feature: V2, option: '--kind' },
-    expectedSpaceIds: { feature: V2, option: '--space', words: 'a filter in one Space' },
-    expectedState: { feature: V2, option: '--state' },
-    expectedTitles: { feature: V2, option: '--title' },
-    includingSelf: V2,
-    nodeIds: { feature: V2, option: '--node', words: 'several --node or a filter' },
-  },
-  'node.update': {
-    allowOverlap: V2,
-    dryRun: V2,
-    expectedKinds: { feature: V2, option: '--kind' },
-    expectedSpaceIds: { feature: V2, option: '--space', words: 'a filter in one Space' },
-    expectedState: { feature: V2, option: '--state' },
-    expectedTitles: { feature: V2, option: '--title' },
-    labelColorOverride: { feature: V2, option: '--color' },
-  },
-  'session.kill': { includingSelf: V2 },
+/**
+ * Fields added after 0.7.0; one flag for the generation, which no release up to 0.7.0 advertises.
+ * A field added after the next release needs the next flag.
+ */
+const V3: FeatureFlag = 'controlSurfaceInputsV3'
+export const GATED_INPUT_FIELDS: GatedFields = {
   'session.stopNode': {
-    dryRun: V2,
-    expectedKinds: { feature: V2, option: '--kind' },
-    expectedSpaceIds: { feature: V2, option: '--space', words: 'a filter in one Space' },
-    expectedState: { feature: V2, option: '--state' },
-    expectedTitles: { feature: V2, option: '--title' },
-    includingSelf: V2,
-  },
-  'space.create': {
-    allowOverlap: V2,
-    dryRun: V2,
-    nodeIds: { feature: V2, option: '--move' },
-    near: V2,
-  },
-  'space.createChild': { dryRun: V2 },
-  'space.update': {
-    allowOverlap: V2,
-    dryRun: V2,
-    grow: V2,
-    labelColor: { feature: V2, option: '--color' },
-  },
-  'worktree.create': {
-    base: V2,
-    branch: V2,
-    keepSpaceName: { feature: V2, option: '--keep-name' },
+    expectedKinds: V3,
+    expectedSpaceIds: V3,
+    expectedState: V3,
+    expectedTitles: V3,
   },
 }
 
 /**
- * Values of a released field that a released Worker refuses (e.g. a node kind it predates). Same
- * rule and ratchet as GATED_INPUT_FIELDS, for fixed-value keys such as a discriminated union's tag.
+ * Values of a released field that a supported older Worker refuses (e.g. a node kind it predates).
+ * Same rule and ratchet as GATED_INPUT_FIELDS, for fixed-value keys such as a discriminated
+ * union's tag.
  */
-export const GATED_INPUT_VALUES: Partial<
-  Record<OperationId, Record<string, Record<string, FeatureFlag>>>
-> = {
-  'node.create': { kind: { document: V2, folder: V2 } },
-  'node.update': { kind: { document: V2, folder: V2 } },
-}
+export const GATED_INPUT_VALUES: GatedValues = {}
 
-/** What a Worker from before the capabilities read answers it with. */
-export const NO_CAPABILITIES_READ = 'Unknown control surface query: system.capabilities'
+interface Gates {
+  fields: GatedFields
+  values: GatedValues
+}
+const GATES: Gates = { fields: GATED_INPUT_FIELDS, values: GATED_INPUT_VALUES }
 
 /**
- * Whether this Worker advertises the fields added after the last release. For a field that only
- * tightens a request (a precondition): a Worker that predates it is sent the request without it,
- * and the command keeps the check it makes itself. One capabilities read per run.
+ * Whether this Worker reads these fields of the operation. For fields that only tighten a request
+ * (a precondition): a Worker that predates them is sent the request without them, and the command
+ * keeps the check it makes itself. A Worker is asked only about a field that has a gate.
  *
- * Only a Worker's own answer makes it an older one: it lists no such flag, or it has no
- * capabilities read at all. A read that got no answer says nothing about the Worker, so the error
- * stands and the write is not sent without its precondition.
+ * Only a Worker's own answer makes it an older one. A read that got no answer says nothing about
+ * the Worker, so the error stands and the write is not sent without its precondition.
  */
-export async function workerTakesNewInputs(invoke: Invoke): Promise<boolean> {
-  try {
-    const result = (await invoke('system.capabilities', {})) as ControlSurfaceCapabilitiesResult
-    return result?.features?.[V2] === true
-  } catch (error) {
-    if (error instanceof CliError && error.debugMessage === NO_CAPABILITIES_READ) {
-      return false
-    }
-    throw error
+export async function workerReadsFields(
+  invoke: Invoke,
+  id: OperationId,
+  fields: object,
+): Promise<boolean> {
+  const gated = gatedFields(id, fields, GATES)
+  if (!gated.length) {
+    return true
   }
+  const result = (await invoke('system.capabilities', {})) as ControlSurfaceCapabilitiesResult
+  return gated.every(({ gate }) => result?.features?.[featureOf(gate)] === true)
 }
 
 const featureOf = (gate: Gate) => (typeof gate === 'string' ? gate : gate.feature)
 const kebab = (field: string) => field.replace(/[A-Z]/g, c => '-' + c.toLowerCase())
 
 /** The fields of this payload an older Worker would refuse or drop, with the flag each needs. */
-function gatedFields(id: string, payload: unknown): GatedInput[] {
+function gatedFields(id: string, payload: unknown, gates: Gates): GatedInput[] {
   if (!payload || typeof payload !== 'object') {
     return []
   }
   const input = payload as Record<string, unknown>
-  const fields = Object.entries(GATED_INPUT_FIELDS[id as OperationId] ?? {})
+  const fields = Object.entries(gates.fields[id as OperationId] ?? {})
     .filter(([field]) => input[field] !== undefined)
     .map(([field, gate]): GatedInput => ({ field, gate }))
-  const values = Object.entries(GATED_INPUT_VALUES[id as OperationId] ?? {}).flatMap(
-    ([field, gates]): GatedInput[] => {
+  const values = Object.entries(gates.values[id as OperationId] ?? {}).flatMap(
+    ([field, flags]): GatedInput[] => {
       const value = input[field]
-      return typeof value === 'string' && Object.hasOwn(gates, value)
-        ? [{ field, gate: gates[value], value }]
+      return typeof value === 'string' && Object.hasOwn(flags, value)
+        ? [{ field, gate: flags[value], value }]
         : []
     },
   )
@@ -152,10 +112,10 @@ export interface WireFeatureCaller {
 }
 
 /** Fails with exit 5 before a request whose fields this Worker predates; one capabilities read. */
-export function wireFeatureGate(invoke: Invoke, caller: WireFeatureCaller) {
+export function wireFeatureGate(invoke: Invoke, caller: WireFeatureCaller, gates = GATES) {
   let features: Promise<Features | undefined> | undefined
   return async (id: OperationId, payload: unknown): Promise<void> => {
-    const fields = gatedFields(id, payload)
+    const fields = gatedFields(id, payload, gates)
     if (!fields.length) {
       return
     }

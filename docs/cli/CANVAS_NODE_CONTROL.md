@@ -344,14 +344,14 @@ state, title, and answers `node.unsupported_operation` with `details: {reason, n
 "todo", expectedState: "done"}`). The sentence names the node by kind and title and what it is now:
 `Note "Draft A" is in another Space now.`, `… is on the root canvas now.`, `Task "Fix login" is todo
 now, not done.`, `Note "Draft A" is titled "Final" now.`, followed by `It was not deleted.` (a row of
-a several-node delete) or `Nothing was changed.` (a move, an update, a one-node delete). A Worker
-that does not advertise `controlSurfaceInputsV2` is sent the write without these fields: the
-selection was checked when it was read. Whether the Worker advertises it is itself read before the
-write: when that read gets no answer, the write is not sent (a Worker that answers without the
-flag, or does not know the read, is the older Worker above). `terminal stop` sends
-`session.stopNode` per terminal, which is bound to the session it read (`sessionId`) and takes these
-fields too: a terminal renamed or moved after the listing is refused (`Nothing was changed.`, a
-failed row) and its process keeps running.
+a several-node delete) or `Nothing was changed.` (a move, an update, a one-node delete).
+
+`terminal stop` sends `session.stopNode` per terminal, which is bound to the session it read
+(`sessionId`) and takes these fields too: a terminal renamed or moved after the listing is refused
+(`Nothing was changed.`, a failed row) and its process keeps running. `session.stopNode` of 0.6.0 and
+0.7.0 does not read them, so a Worker that does not advertise `controlSurfaceInputsV3` is sent the
+stop without them: the selection was checked when it was read. Whether the Worker advertises it is
+itself read before the stop: when that read gets no answer, the stop is not sent.
 
 In the CLI a refused row keeps the Worker's sentence and adds `error.reason` (`node delete`,
 `node update`, `agent stop`); `node move` moves all of its targets or none. A refusal of the whole

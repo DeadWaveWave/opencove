@@ -10,7 +10,7 @@ import { spawnedByOption } from '../core/nodeLineage'
 import { commandLine } from '../core/shellWord'
 import { kindWithArticle } from '../core/kindWording'
 import { wrongKindError } from '../core/wrongKind'
-import { workerTakesNewInputs } from '../core/wireFeatures'
+import { workerReadsFields } from '../core/wireFeatures'
 import { nodeTargetChangedPresentation } from '../../../shared/errors/nodeTargetChangedError'
 import { optionWord, previewWords, setOption } from '../core/wordEdits'
 import {
@@ -129,11 +129,12 @@ export interface SelectionExpectations {
  * were in. `kind`: the kind a one-kind verb (agent stop, terminal stop) implies. `title: false`:
  * the verb's own --title is the new title, never a filter (node update).
  *
- * A Worker that predates the precondition is sent the write without it: the selection was checked
- * when the nodes were read, which is all an older Worker ever had.
+ * A Worker whose operation predates the precondition (`session.stopNode` up to 0.7.0) is sent the
+ * write without it: the selection was checked when the nodes were read, which is all it ever had.
  */
 export async function selectionExpectations(
   ctx: Pick<CommandContext, 'options' | 'invoke'>,
+  operation: 'node.delete' | 'node.move' | 'node.update' | 'session.stopNode',
   selection?: Pick<BulkSelection, 'scope' | 'nodes'>,
   { kind, title = true }: { kind?: string; title?: boolean } = {},
 ): Promise<SelectionExpectations> {
@@ -143,7 +144,7 @@ export async function selectionExpectations(
     ...(kinds.length ? { expectedKinds: kinds } : {}),
     ...(selection ? filterExpectations(o, selection, title) : {}),
   }
-  return Object.keys(expected).length && (await workerTakesNewInputs(ctx.invoke)) ? expected : {}
+  return (await workerReadsFields(ctx.invoke, operation, expected)) ? expected : {}
 }
 
 function filterExpectations(

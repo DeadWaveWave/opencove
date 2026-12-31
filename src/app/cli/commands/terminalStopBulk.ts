@@ -185,7 +185,9 @@ export async function executeBulkTerminalStop(ctx: CommandContext) {
   const { ids, selection } = await selectTargets(ctx, 'stop', { kind: 'terminal' })
   // What the caller selected with goes with every stop: a terminal renamed, moved to another
   // Space or ended since it was listed is refused by the Worker and reported, never stopped.
-  const expected = await selectionExpectations(ctx, selection, { kind: 'terminal' })
+  const expected = await selectionExpectations(ctx, 'session.stopNode', selection, {
+    kind: 'terminal',
+  })
   const progress = new BulkProgress(notChanged('terminal.stop_not_sent'))
   const read: Array<{ node: TerminalNode } | { failed: BulkRow }> = []
   for (const id of ids) {

@@ -198,7 +198,10 @@ export const nodeMoveCommand = defineCommand({
     if (ctx.options.node !== undefined) {
       await assertNamedKinds(ctx, [ctx.options.node].flat().map(String))
       // The kinds the caller named go with the write: the Worker moves only nodes that still are.
-      return await ctx.invoke('node.move', { ...input, ...(await selectionExpectations(ctx)) })
+      return await ctx.invoke('node.move', {
+        ...input,
+        ...(await selectionExpectations(ctx, 'node.move')),
+      })
     }
     const { ids, selection } = await selectTargets(ctx, 'move', { rootCanvasScope: false })
     const { scope, elsewhere } = selection!
@@ -224,7 +227,7 @@ export const nodeMoveCommand = defineCommand({
     const moved = (await ctx.invoke('node.move', {
       ...input,
       nodeIds: ids,
-      ...(await selectionExpectations(ctx, selection)),
+      ...(await selectionExpectations(ctx, 'node.move', selection)),
     })) as object
     return {
       ...moved,
