@@ -100,12 +100,12 @@ function resultLine(render: RenderSpec | undefined, raw: boolean): string | unde
 }
 
 /**
- * The options a help page lists. -q on a write that makes no ID prints nothing; "help output"
- * says so once, so no leaf repeats it.
+ * The options a help page lists: no retired one. -q on a write that makes no ID prints nothing;
+ * "help output" says so once, so no leaf repeats it.
  */
 function listedOptions(command: Command) {
   return Object.entries(command.options ?? {}).filter(
-    ([name]) => name !== 'quiet' || command.quietIdPath !== undefined,
+    ([name, spec]) => !spec.retired && (name !== 'quiet' || command.quietIdPath !== undefined),
   )
 }
 

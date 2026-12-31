@@ -385,5 +385,9 @@ parts or `$variables` is treated as a synopsis and skipped.
   and is deprecated. The envelope no longer repeats `details.retryable`; read the
   top-level `retryable`.
 - `--timeout` on commands that do not wait is the earlier spelling of `--request-timeout`.
+- `api ops --contract` has no use any more, because every operation has a schema. It is still
+  accepted, prints one line on stderr and will be removed in a later version, together with the
+  `contract` field and the `schema` column. An option that is retired like this is marked `retired`
+  in its `OptionSpec`: no help page or correction names it.
 - Old command spellings have no aliases; `project list` no longer reports `activeProjectId`
   and `project get` no `active` (which project a window shows is per-window view state).

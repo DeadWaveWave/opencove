@@ -122,6 +122,15 @@
       "lastProducer": "unproven: clients and Workers up to and including v0.7.0, the current release when this was written.",
       "decidedIn": "#999"
     },
+    "api-ops-contract": {
+      "kind": "wire",
+      "expires": {
+        "until": "0.10.0"
+      },
+      "reason": "opencove api ops still takes --contract schema|legacy, which has had no use since every operation has a schema, because its help taught the option to scripts and agents. A run that gives it prints a line on stderr. When it expires, remove the option together with the contract field of a row and the schema column of --domains; not before 90 days after 0.8.0.",
+      "lastProducer": "unproven: scripts outside this repository give the option; the help offered it up to and including v0.7.0, the current release when this was written.",
+      "decidedIn": "#1003"
+    },
     "managed-claude-bindings-kill-switch": {
       "kind": "kill-switch",
       "expires": {

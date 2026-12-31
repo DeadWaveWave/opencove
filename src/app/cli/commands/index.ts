@@ -52,7 +52,7 @@ import { nodeConvertCommand } from './nodeConvert'
 import { nodeCopyCommand } from './nodeCopy'
 import { terminalCommands } from './terminal'
 import { websiteCommands } from './website'
-/** Every operation has a schema now, so a script that filters for the others gets an empty list. */
+// @compat api-ops-contract
 const INPUT_CONTRACTS = ['schema', 'legacy']
 export const commands: Command[] = [
   eventsCommand,
@@ -214,7 +214,7 @@ export const commands: Command[] = [
   defineCommand({
     path: ['api', 'ops'],
     readOnly: true,
-    summary: 'List Control Surface operations with their kind, contract and CLI command',
+    summary: 'List Control Surface operations with their kind and CLI command',
     get description() {
       return `The full catalog is large, about ${Math.round(Buffer.byteLength(JSON.stringify(operationCatalog())) / 1024)} KB: start with --domains (rows: domain, operations, schema, commandOperations), then --prefix or --search with --fields. Inside OpenCove access is your Worker policy: allowed, denied or constrained; offline it is unknown.`
     },
@@ -222,7 +222,7 @@ export const commands: Command[] = [
     options: {
       domains: {
         type: 'boolean',
-        description: 'Count operations, schema contracts and command-kind operations by domain',
+        description: 'Count operations and command-kind operations by domain',
       },
       search: {
         type: 'string',
@@ -240,11 +240,14 @@ export const commands: Command[] = [
         choices: ['query', 'command'],
         description: 'Filter by operation kind',
       },
+      // @compat api-ops-contract
       contract: {
         type: 'string',
         valueName: INPUT_CONTRACTS.join('|'),
         choices: INPUT_CONTRACTS,
         description: 'Filter by input contract availability',
+        retired:
+          '--contract has no use any more: every operation has a schema. It will be removed in a later version.',
       },
     },
     async execute({ options: o, io, invoke }) {
@@ -252,7 +255,7 @@ export const commands: Command[] = [
       const operations = operationCatalog(policy).filter(
         op =>
           (!o.kind || op.kind === o.kind) &&
-          (!o.contract || op.contract === o.contract) &&
+          /* @compat api-ops-contract */ (!o.contract || op.contract === o.contract) &&
           (!o.search ||
             `${op.id} ${op.summary}`.toLowerCase().includes(String(o.search).toLowerCase())) &&
           (!o.prefix || op.id.startsWith(String(o.prefix).replace(/\.$/, '') + '.')),
@@ -269,6 +272,7 @@ export const commands: Command[] = [
         const row = domains.get(domain) ?? {
           domain,
           operations: 0,
+          // @compat api-ops-contract
           schema: 0,
           commandOperations: 0,
         }
@@ -470,6 +474,7 @@ function operationCatalog(policy?: unknown) {
   return CONTROL_SURFACE_OPERATIONS.map(({ id, kind, contract, summary, scope }) => ({
     id,
     kind,
+    // @compat api-ops-contract
     contract,
     summary,
     cliCommand: dedicatedCommand(id),

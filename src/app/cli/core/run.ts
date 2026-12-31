@@ -402,6 +402,11 @@ async function runGuarded(argv: string[], io: CliIo, check?: LineCheck): Promise
       // Everything the CLI checks on its own is done: the next step would connect.
       return 0
     }
+    for (const [key, spec] of Object.entries(command.options ?? {})) {
+      if (spec.retired && args.explicitOptions.has(key)) {
+        noticeLine(io, spec.retired)
+      }
+    }
     let result: unknown
     try {
       const needsConnection =

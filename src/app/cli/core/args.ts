@@ -267,7 +267,8 @@ export function parse(
     const context = `"opencove${path.length ? ' ' + path.join(' ') : ''}"`
     const code = (error as NodeJS.ErrnoException).code
     if (code === 'ERR_PARSE_ARGS_UNKNOWN_OPTION') {
-      unknownOptionError(flag, callerWords(argv), Object.keys(options), path, command, env)
+      const offered = Object.keys(options).filter(name => !specs[name]?.retired)
+      unknownOptionError(flag, callerWords(argv), offered, path, command, env)
     }
     if (message.includes('ambiguous')) {
       usage(

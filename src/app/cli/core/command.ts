@@ -30,6 +30,11 @@ export interface OptionSpec {
    * A --kind that means something else (the new kind of "node convert") never gets that value.
    */
   targetKind?: true
+  /**
+   * The option has no use any more but scripts still give it: it is accepted as before, no help page
+   * or correction names it, and a run that gives it writes this line to stderr.
+   */
+  retired?: string
 }
 export interface PositionalSpec {
   name: string

@@ -30,7 +30,7 @@ export const commandExamples: Record<string, string[]> = {
     'opencove api ops --domains',
     'opencove api ops --search create',
     'opencove api ops --prefix node --fields id,cliCommand',
-    'opencove api ops --kind query --contract schema',
+    'opencove api ops --kind query --fields id,summary',
   ],
   'api schema': [
     'opencove api schema node.create',

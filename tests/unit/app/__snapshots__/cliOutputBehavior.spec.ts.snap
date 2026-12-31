@@ -2,20 +2,19 @@
 
 exports[`help golden api ops 1`] = `
 "Usage: opencove api ops [options]
-List Control Surface operations with their kind, contract and CLI command
+List Control Surface operations with their kind and CLI command
 
 Examples:
   opencove api ops --domains
   opencove api ops --search create
   opencove api ops --prefix node --fields id,cliCommand
-  opencove api ops --kind query --contract schema
+  opencove api ops --kind query --fields id,summary
 
 Options:
-  --domains                 Count operations, schema contracts and command-kind operations by domain
-  --search <text>           Match operation IDs or summaries, ignoring case
-  --prefix <domain>         Filter by operation domain, such as node or filesystem
-  --kind <query|command>    Filter by operation kind
-  --contract <schema|legacy>  Filter by input contract availability
+  --domains               Count operations and command-kind operations by domain
+  --search <text>         Match operation IDs or summaries, ignoring case
+  --prefix <domain>       Filter by operation domain, such as node or filesystem
+  --kind <query|command>  Filter by operation kind
 
 The full catalog is large, about 35 KB: start with --domains (rows: domain, operations, schema, commandOperations), then --prefix or --search with --fields. Inside OpenCove access is your Worker policy: allowed, denied or constrained; offline it is unknown.
 
