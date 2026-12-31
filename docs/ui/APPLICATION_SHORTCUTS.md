@@ -34,7 +34,7 @@ shortcut is easily pressed by accident (Ctrl+W deletes a word in a shell), so it
 the window holds an unfinished run: an Agent window, or a terminal that hosts an Agent, whose Agent
 works or waits for an answer or an approval. The state is the live one the window itself shows
 (`resolveUnfinishedAgentRun` in `workspaceNodeRuntimeStatus.ts`), never the stored one. The question
-is the canvas's confirmation dialog; it names the window as its header does (`resolveAgentWindowTitle`).
+is the canvas's confirmation dialog; it names the window as its header does (`resolveShownTitle`), also one without a title.
 "Keep open" has the focus, "Close window" closes. While it (or
 the question of the Delete key) is open, a further press closes nothing, whichever window or website
 page it came from. An idle or ended Agent, a plain terminal and every other window close at once, and

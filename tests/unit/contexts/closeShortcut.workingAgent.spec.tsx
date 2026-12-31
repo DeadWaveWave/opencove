@@ -24,9 +24,12 @@ import { seedWorkspaceCanvasStore } from '../../support/workspaceCanvasStoreHarn
 function CloseShortcutHarness({
   canvasRef,
   closeNode,
+  deleted,
 }: {
   canvasRef: React.RefObject<HTMLDivElement | null>
   closeNode: (nodeId: string) => Promise<void>
+  /** The window the Delete key is pressed on. */
+  deleted: string
 }): React.JSX.Element {
   const { confirmNodeDelete, requestNodeDelete, requestShortcutClose } =
     useWorkspaceCanvasNodeDeleteConfirmation({ closeNode })
@@ -34,7 +37,7 @@ function CloseShortcutHarness({
   const ui = useCanvasUiCommands()
   return (
     <>
-      <button type="button" data-testid="delete-key" onClick={() => requestNodeDelete(['idle'])} />
+      <button type="button" data-testid="delete-key" onClick={() => requestNodeDelete([deleted])} />
       <NodeDeleteConfirmationWindow
         nodeDeleteConfirmation={useCanvasUi(state => state.nodeDeleteConfirmation)}
         close={() => ui.closeDialog('nodeDeleteConfirmation')}
@@ -82,12 +85,24 @@ const NODES = [
     status: null,
     agentOverlay: { provider: 'codex', status: 'running' } as never,
   }),
+  // `node create terminal --title` gave it a name, the person cleared that, then an agent started.
+  node('hosting-unnamed', {
+    kind: 'terminal',
+    status: null,
+    title: '',
+    titlePinnedByUser: true,
+    titleIsLiteral: true,
+    agentOverlay: { provider: 'codex', status: 'running' } as never,
+  }),
   node('shell', { kind: 'terminal', status: null }),
+  node('shell-unnamed', { kind: 'terminal', status: null, title: '' }),
+  node('note-unnamed', { kind: 'note', status: null, title: '' }),
+  node('task-unnamed', { kind: 'task', status: null, title: '', task: {} as never }),
   node('site', { kind: 'website', status: null }),
   node('doc', { kind: 'document', status: null }),
 ]
 
-function mount(selected: string[] = []) {
+function mount(selected: string[] = [], deleted = 'idle') {
   let listener: (event: ApplicationShortcutEvent) => void = () => undefined
   vi.stubGlobal('opencoveApi', {
     lifecycle: {
@@ -106,7 +121,11 @@ function mount(selected: string[] = []) {
   seedWorkspaceCanvasStore({ workspaceId: CANVAS_STORE_TEST_WORKSPACE_ID, nodes: NODES })
   const closeNode = vi.fn(async (_nodeId: string) => undefined)
   const view = renderWithCanvasStore(
-    <CloseShortcutHarness canvasRef={{ current: canvas }} closeNode={closeNode} />,
+    <CloseShortcutHarness
+      canvasRef={{ current: canvas }}
+      closeNode={closeNode}
+      deleted={deleted}
+    />,
   )
   act(() => view.selection.setNodeIds(selected))
   return {
@@ -168,11 +187,23 @@ describe('the close shortcut on a window with an agent', () => {
   it.each([
     { id: 'unnamed', name: 'New session' },
     { id: 'of-task', name: 'Fix the cart' },
+    { id: 'hosting-unnamed', name: 'New session' },
   ])('names the window as its header does: $name', async ({ id, name }) => {
     const f = mount([id])
     await f.press()
 
     expect(question()?.textContent).toContain(`Close Window?“${name}” is still working.`)
+  })
+
+  it.each([
+    { id: 'shell-unnamed', name: 'Untitled terminal' },
+    { id: 'note-unnamed', name: 'Untitled note' },
+    { id: 'task-unnamed', name: 'Untitled task' },
+  ])('names a window without a title when it is deleted: $name', async ({ id, name }) => {
+    mount([], id)
+    await click('delete-key')
+
+    expect(question()?.querySelector('strong')?.textContent).toBe(name)
   })
 
   it.each(['idle', 'ended', 'shell', 'site'])('closes a window that is %s at once', async id => {

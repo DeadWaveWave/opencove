@@ -1,8 +1,11 @@
 import { useCallback } from 'react'
 import { useTranslation, type TranslateFn } from '@app/renderer/i18n'
 import type { Node } from '@xyflow/react'
-import type { TerminalNodeData, WorkspaceSpaceState } from '../../../types'
-import { resolveAgentPresentationProvider } from '../../../utils/agentPresentation'
+import type { TerminalNodeData, WorkspaceNodeKind, WorkspaceSpaceState } from '../../../types'
+import {
+  resolveAgentPresentationProvider,
+  resolvePresentedNodeKind,
+} from '../../../utils/agentPresentation'
 import {
   findLinkedTaskTitleForAgent,
   resolveAgentTitlePresentation,
@@ -27,6 +30,14 @@ function uniqNodeIds(nodeIds: readonly string[]): string[] {
   return [...new Set(nodeIds)]
 }
 
+/** What the header of a window without a title says. */
+const UNTITLED_KEYS: Partial<Record<WorkspaceNodeKind, string>> = {
+  agent: 'terminalNode.newSessionTitle',
+  terminal: 'terminalNode.untitledTitle',
+  note: 'noteNode.untitledTitle',
+  task: 'taskNode.untitledTitle',
+}
+
 /** The name the person sees in the header. An agent keeps the title of its launch, which is not shown. */
 function resolveShownTitle(
   nodes: readonly Node<TerminalNodeData>[],
@@ -34,15 +45,15 @@ function resolveShownTitle(
   t: TranslateFn,
 ): string {
   const provider = resolveAgentPresentationProvider(node.data)
-  if (!provider) {
-    return node.data.title
-  }
   const hasNoTitleYet =
     resolveAgentTitlePresentation(node.data, t('common.defaultModel'))?.kind === 'placeholder' &&
-    findLinkedTaskTitleForAgent(nodes, node.id, null) === null
-  return hasNoTitleYet
-    ? t('terminalNode.newSessionTitle')
-    : resolveAgentWindowTitle(nodes, node, provider)
+    !findLinkedTaskTitleForAgent(nodes, node.id, null)
+  const title = provider ? resolveAgentWindowTitle(nodes, node, provider) : node.data.title
+  if (title.trim().length > 0 && !hasNoTitleYet) {
+    return title
+  }
+  const untitledKey = UNTITLED_KEYS[resolvePresentedNodeKind(node.data)]
+  return untitledKey ? t(untitledKey) : title
 }
 
 function resolveNodeDeleteConfirmationState({
