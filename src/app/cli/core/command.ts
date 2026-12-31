@@ -260,5 +260,8 @@ export interface ErrorTarget {
   entity?: string
   codes: string[]
   fields: Record<string, string>
-  listCommand: string
+  /** The lists that show what there is; one of them runs as written outside OpenCove too. */
+  next: readonly string[]
+  /** In place of `List the available targets with the next command.` */
+  hint?: string
 }

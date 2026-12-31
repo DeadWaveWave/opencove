@@ -7,6 +7,10 @@
  * `usage(message, hint, next)`, `withMessage(error, message, hint, next)` and `hint:` / `next:`
  * properties. Allowlists name today's exceptions with their reason and may only shrink.
  *
+ * A `next` array that is written out holds only lines the CLI takes inside OpenCove, and one that
+ * it takes from any caller: `withAcceptedNext` drops the others when an answer is printed, and an
+ * answer whose every line was dropped helps nobody.
+ *
  * Quoting ratchet: every command string (a template or concatenation starting with "opencove ")
  * quotes its values with `shellWord`, the one canonical form the CLI renders for the caller's
  * shell; `JSON.stringify` (bash still expands `$(…)` inside its double quotes) or a local quoting
@@ -16,8 +20,28 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import ts from 'typescript6'
 import { beforeAll, expect, it } from 'vitest'
+import { refusalOfOwnLine } from './cliIdentity.helpers'
 
-type Site = { at: string; kind: 'hint' | 'next' | 'quoting'; text: string }
+type Site = {
+  at: string
+  kind: 'hint' | 'next' | 'quoting'
+  text: string
+  lists?: { lines: string[]; whole: boolean }[]
+}
+
+/** The arrays in a `next` expression: their complete lines, and whether they hold nothing else. */
+function writtenLists(node: ts.Node): NonNullable<Site['lists']> {
+  const lists: NonNullable<Site['lists']> = []
+  const visit = (child: ts.Node) => {
+    if (ts.isArrayLiteralExpression(child)) {
+      const lines = child.elements.filter(ts.isStringLiteralLike).map(({ text }) => text)
+      lists.push({ lines, whole: lines.length === child.elements.length })
+    }
+    ts.forEachChild(child, visit)
+  }
+  visit(node)
+  return lists.filter(({ lines }) => lines.length)
+}
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap(name => {
@@ -76,7 +100,8 @@ function scanErrorSites(): Site[] {
     const add = (kind: Site['kind'], node: ts.Node | undefined) => {
       if (node) {
         const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1
-        sites.push({ at: `${file}:${line}`, kind, text: literalText(node) })
+        const lists = kind === 'next' ? { lists: writtenLists(node) } : {}
+        sites.push({ at: `${file}:${line}`, kind, text: literalText(node), ...lists })
       }
     }
     const visit = (node: ts.Node) => {
@@ -147,6 +172,44 @@ it('keeps runnable commands out of hint prose', () => {
   expect(unexpected).toEqual([])
   const stale = Object.keys(hintCommandExceptions).filter(file => !offenders.includes(file))
   expect(stale).toEqual([])
+})
+
+/** Arrays that only a caller with an OpenCove session gets: `file: line`. */
+const SESSION_ONLY = ['src/app/cli/core/identity.ts: opencove context']
+
+it('writes no next that a run of it would refuse', async () => {
+  const connection = { OPENCOVE_CONTROL_URL: 'http://worker', OPENCOVE_CONTROL_TOKEN: 'token' }
+  const outside = { ...connection, OPENCOVE_SHELL: 'posix' }
+  const inside = {
+    ...outside,
+    OPENCOVE_ENV: '1',
+    OPENCOVE_PROJECT_ID: 'project',
+    OPENCOVE_SPACE_ID: 'space',
+    OPENCOVE_NODE_ID: 'node',
+  }
+  const offenders: string[] = []
+  let lines = 0
+  for (const { at, lists = [] } of errorSites()) {
+    for (const list of lists) {
+      lines += list.lines.length
+      const forEveryone: boolean[] = []
+      for (const line of list.lines) {
+        // eslint-disable-next-line no-await-in-loop -- one CLI run at a time
+        const refusal = await refusalOfOwnLine(line, inside)
+        if (refusal !== undefined) {
+          offenders.push(`${at}: ${line} runs for nobody: ${refusal}`)
+        }
+        // eslint-disable-next-line no-await-in-loop -- one CLI run at a time
+        forEveryone.push((await refusalOfOwnLine(line, outside)) === undefined)
+      }
+      const place = `${at.slice(0, at.lastIndexOf(':'))}: ${list.lines.join(' | ')}`
+      if (list.whole && !forEveryone.includes(true) && !SESSION_ONLY.includes(place)) {
+        offenders.push(`${at}: no line runs outside OpenCove: ${list.lines.join(' | ')}`)
+      }
+    }
+  }
+  expect(offenders).toEqual([])
+  expect(lines).toBeGreaterThan(20)
 })
 
 it('never puts a next entry with an empty value or a doubled space', () => {

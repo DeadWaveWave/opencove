@@ -16,6 +16,10 @@ function exampleUri(value: string): string {
   return 'file:///path/to/project/README.md'
 }
 
+/** Beside a suggested mount list, which outside OpenCove needs the project. */
+export const PROJECT_OF_MOUNTS_HINT =
+  'The mount list is that of one project: outside OpenCove it needs --project with an ID from the project list.'
+
 /** File-URI wire fields, including generic API calls, are validated before IO. */
 export function validateUriInputs(id: string, input: unknown): void {
   if (
@@ -47,8 +51,8 @@ export function validateUriInputs(id: string, input: unknown): void {
     if (!valid) {
       usage(
         `Invalid input for ${id}: ${key} expects an absolute file:// URI; received ${JSON.stringify(value)}.`,
-        `For example: ${exampleUri(typeof value === 'string' ? value : '')}. Use the target's approved root URI, not the CLI working directory.`,
-        ['opencove mount list --fields mountId,rootUri'],
+        `For example: ${exampleUri(typeof value === 'string' ? value : '')}. Use the target's approved root URI, not the CLI working directory. ${PROJECT_OF_MOUNTS_HINT}`,
+        ['opencove mount list --fields mountId,rootUri', 'opencove project list'],
       )
     }
   }

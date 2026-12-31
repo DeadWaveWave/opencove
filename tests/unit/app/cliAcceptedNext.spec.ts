@@ -61,15 +61,15 @@ it('a filtered write outside OpenCove is confirmed only once it names its scope'
 
 it('a command that needs a project is offered where the caller has one', async () => {
   const call = ['api', 'call', 'filesystem.readFileText', '--input', '{"uri":"README.md"}']
+  const lists = ['opencove mount list --fields mountId,rootUri', 'opencove project list']
   const inside = identityFixture()
   expect(await run(call, inside.io)).toBe(2)
-  expect(inside.error().next).toEqual(['opencove mount list --fields mountId,rootUri'])
+  expect(inside.error().next).toEqual(lists)
   const outside = identityFixture(false)
   expect(await run(call, outside.io)).toBe(2)
-  expect(outside.error().next).toEqual(['opencove mount list --help'])
-  expect(outside.error().hint).toContain(
-    'The command for that, opencove mount list --fields mountId,rootUri, would be refused as written: Missing required option --project for "opencove mount list".',
-  )
+  expect(outside.error().next).toEqual([lists[1]])
+  expect(outside.error().hint).toContain('it needs --project')
+  expect(outside.error().hint).not.toContain('would be refused')
   expectNothingOutside(outside)
 })
 

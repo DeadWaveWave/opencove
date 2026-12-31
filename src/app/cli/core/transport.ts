@@ -259,7 +259,7 @@ export async function invoke(
               : unanswered
                 ? COMMAND_OUTCOME_UNKNOWN_HINT
                 : target
-                  ? 'List the available targets with the next command.'
+                  ? (target.hint ?? 'List the available targets with the next command.')
                   : undefined),
         prompt && !attemptsKnown
           ? { ...error.details, deliveryOutcome: 'unknown' }
@@ -272,7 +272,7 @@ export async function invoke(
           : prompt && error.details?.reason === 'not_running' && promptNodeId(request.payload)
             ? [`opencove agent get --node ${shellWord(promptNodeId(request.payload)!)}`]
             : !prompt && target && !unanswered
-              ? [target.listCommand]
+              ? target.next
               : error.code === 'common.approved_path_required'
                 ? ['opencove mount list', 'opencove project list']
                 : undefined,
