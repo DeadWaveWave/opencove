@@ -36,11 +36,12 @@ export const FILE_READ_DEPENDENTS = [
     tests: ['tests/unit/scripts/readFirstNames.guard.spec.ts'],
   },
   {
-    // Every spec must have a runner, and an entry here if it lists a top-level directory.
+    // Every spec must have a runner and types, and an entry here if it lists a top-level directory.
     matches: /\.spec\.tsx?$/,
     tests: [
       'tests/unit/scripts/ci-web-suites.spec.ts',
       'tests/unit/scripts/file-read-dependents.spec.ts',
+      'tests/unit/scripts/test-types-check.spec.ts',
     ],
   },
   {

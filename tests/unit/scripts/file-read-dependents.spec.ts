@@ -162,50 +162,82 @@ describe('paths that a test writes down', () => {
   })
 })
 
-// A path with a slash selects its test by itself. One word does not, because `docs` or `src` is too
+// A path with a slash selects its test by itself. One word (docs, src) does not, because it is too
 // often no path: a spec that lists such a directory needs the guard name or a registration.
 //
 // Not covered, on purpose: a spec whose text shows no path (it builds the application, or lists the
 // whole repository through a script), and a path put together from single words.
 
-// The word is something else in these: a directory of their own fixture, or a CI job.
+// The word is something else in these: a directory of their own fixture, a title, a CI job, or the
+// folder of a script whose name selects them.
 const NOT_THE_DIRECTORY = [
   'tests/integration/process/agentProcessReaping.spec.ts build',
+  'tests/unit/app/pluginGuide.packaged.spec.ts docs',
+  'tests/unit/contexts/collapsedCardContent.spec.ts src',
   'tests/unit/contexts/plugins/pluginDistribution.spec.ts build',
+  'tests/unit/scripts/ci-web-suites.spec.ts scripts',
   'tests/unit/scripts/pnpm-toolchain.spec.ts build',
 ]
 
-describe('completeness', () => {
-  it('selects every spec that lists a top-level directory', () => {
-    const directories = new Map<string, string[]>()
-    for (const file of repositoryFiles.filter(path => path.includes('/'))) {
-      const [directory] = file.split('/') as [string]
-      directories.set(directory, [...(directories.get(directory) ?? []), file])
+/** The specs that list a top-level directory, as `spec directory`, and those that miss a new file. */
+function readListings(repository: string) {
+  const files: string[] = listRepositoryFiles(repository)
+  // Per directory one new file of each kind. No spec can write its name: a spec that writes some path
+  // in the directory, in a list of exceptions for example, still misses every other file.
+  const newFiles = new Map<string, Set<string>>()
+  for (const file of files.filter(path => path.includes('/'))) {
+    const directory = file.slice(0, file.indexOf('/'))
+    const kind = /[^/.]*([^/]*)$/.exec(file)![1]
+    const names = newFiles.get(directory) ?? new Set()
+    newFiles.set(directory, names.add(`${directory}/no-spec-writes-this${kind}`))
+  }
+  const dependents = createFileReadDependentResolver(repository)
+  const selected = new Map(
+    [...newFiles].map(([directory, names]) => [directory, new Set(dependents([...names]))]),
+  )
+  const listings = files.filter(isRelatedTestPath).flatMap(spec => {
+    const source = readFileSync(join(repository, spec), 'utf8')
+    if (!/ls-files|\breaddir(?:Sync)?\(|listRepositoryFiles\(|scanStylesheets\(/.test(source)) {
+      return []
     }
-    const selectedBy = new Map(
-      [...directories].map(([directory, files]) => [directory, new Set(select(...files))]),
+    const words = [...source.matchAll(/(?:['"`]|\}\/)(?:\.\.?\/)*([\w.-]+)\/?['"`]/g)].map(
+      match => match[1]!,
     )
-    const listing = vitestSpecs.flatMap(spec => {
-      const source = readFileSync(join(root, spec), 'utf8')
-      if (!/ls-files|\breaddir(?:Sync)?\(|listRepositoryFiles\(|scanStylesheets\(/.test(source)) {
-        return []
-      }
-      const words = [...source.matchAll(/['"`](?:\.\.?\/)*([\w.-]+)\/?['"`]/g)].map(
-        match => match[1]!,
-      )
-      return [...new Set(words)]
-        .filter(word => directories.has(word))
-        .map(directory => ({ spec, directory }))
-    })
-    expect(listing).toContainEqual({
-      spec: 'tests/unit/scripts/windowsSpecCleanup.spec.ts',
-      directory: 'tests',
-    })
+    return [...new Set(words)]
+      .filter(word => selected.has(word))
+      .map(directory => ({ spec, directory }))
+  })
+  const name = ({ spec, directory }: { spec: string; directory: string }) => `${spec} ${directory}`
+  return {
+    listings: listings.map(name),
+    unselected: listings
+      .filter(({ spec, directory }) => !selected.get(directory)!.has(spec))
+      .map(name)
+      .sort(),
+  }
+}
 
-    const unselected = listing
-      .filter(({ spec, directory }) => !selectedBy.get(directory)!.has(spec))
-      .map(({ spec, directory }) => `${spec} ${directory}`)
+describe('completeness', () => {
+  afterEach(removeTemporaryRepositories)
+
+  it('selects every spec that lists a top-level directory', () => {
+    const { listings, unselected } = readListings(root)
+    expect(listings).toContain('tests/unit/scripts/windowsSpecCleanup.spec.ts tests')
     // Name the spec `*.guard.spec.ts`, or register it in scripts/lib/file-read-dependents.mjs.
-    expect(unselected.sort()).toEqual(NOT_THE_DIRECTORY)
+    expect(unselected).toEqual(NOT_THE_DIRECTORY)
+  })
+
+  it('is not satisfied by one path that the spec writes', () => {
+    const repository = createGitRepository()
+    const source = "const allowed = ['src/a/known.ts']\nreaddirSync(join(root, 'src'))"
+    writeRepositoryFile(repository, 'src/a/known.ts', '')
+    writeRepositoryFile(repository, 'tests/unit/scan.guard.spec.ts', source)
+    writeRepositoryFile(repository, 'tests/unit/scan.spec.ts', source)
+    writeRepositoryFile(repository, 'tests/unit/template.spec.ts', 'readdirSync(`${root}/src`)')
+    runGit(['add', '-A'], repository)
+    expect(readListings(repository).unselected).toEqual([
+      'tests/unit/scan.spec.ts src',
+      'tests/unit/template.spec.ts src',
+    ])
   })
 })
