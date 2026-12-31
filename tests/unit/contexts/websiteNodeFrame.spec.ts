@@ -30,11 +30,26 @@ describe('websiteNodeFrame', () => {
     expect(
       resolveWebsiteFullscreenFrame({
         viewportBounds: { x: 10, y: 20, width: 900, height: 600 },
+        canvasOrigin: { x: 0, y: 0 },
         transform: [100, 50, 2],
       }),
     ).toEqual({
       position: { x: -45, y: -15 },
       size: { width: 450, height: 300 },
+    })
+  })
+
+  it('covers the canvas beside the sidebar and below the header', () => {
+    // The canvas starts at (332, 36) in the window. The frame counts from there.
+    expect(
+      resolveWebsiteFullscreenFrame({
+        viewportBounds: { x: 332, y: 36, width: 1108, height: 864 },
+        canvasOrigin: { x: 332, y: 36 },
+        transform: [100, 50, 2],
+      }),
+    ).toEqual({
+      position: { x: -50, y: -25 },
+      size: { width: 554, height: 432 },
     })
   })
 })

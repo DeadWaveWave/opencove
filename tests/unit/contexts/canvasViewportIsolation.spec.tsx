@@ -200,7 +200,8 @@ describe('viewport projection without window renders', () => {
       },
       { wrapper },
     )
-    act(() => result.current.store.setState({ transform: [40, 60, 0.5] }))
+    const domNode = document.createElement('div')
+    act(() => result.current.store.setState({ domNode, transform: [40, 60, 0.5] }))
     expect(renders).toBe(1)
     expect(onResize).not.toHaveBeenCalled()
     expect(result.current.frame.getMaxNodeSize()).toEqual({
