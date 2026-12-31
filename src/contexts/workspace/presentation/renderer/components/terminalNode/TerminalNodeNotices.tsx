@@ -1,6 +1,7 @@
 import React, { useState, type JSX } from 'react'
 import { toErrorMessage } from '@app/renderer/shell/utils/format'
 import type { AgentRecoveryIssue } from '@shared/contracts/dto'
+import { OUTSIDE_MOUNT_MESSAGE_KEYS } from '@shared/errors/terminalSpawnError'
 import { TerminalNodeAgentErrorNotice } from './TerminalNodeAgentLifecycle'
 
 interface TerminalNodeNoticesProps {
@@ -80,11 +81,12 @@ export function TerminalNodeNotices({
       : isAgentRunning && recoveryIssue === null
         ? 'not_reloaded'
         : 'not_started'
-  // Neither issue comes with an error: one beside it is from a later reload, and says what holds now.
+  // A reload that is refused for its location gives the reason as the agent's error. An error about
+  // anything else says nothing of the location, so this stays beside it.
   const showsOutsideLocation =
     (recoveryIssue === 'space_outside_worker_mount' ||
       recoveryIssue === 'directory_outside_worker_mount') &&
-    !(isAgentNode && lastError)
+    !(isAgentNode && Object.values(OUTSIDE_MOUNT_MESSAGE_KEYS).some(key => t(key) === lastError))
   const prepareAgain =
     onRetryPreparation &&
     (() =>

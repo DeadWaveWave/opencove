@@ -14,7 +14,7 @@ export function createTerminalSpawnApplicationError(reason: TerminalSpawnApplica
   return createAppError(terminalSpawnApplicationDescriptor(reason))
 }
 
-const OUTSIDE_MOUNT_MESSAGE_KEYS = {
+export const OUTSIDE_MOUNT_MESSAGE_KEYS = {
   space_outside_worker_mount: 'messages.spaceOutsideWorkerMount',
   directory_outside_worker_mount: 'messages.directoryOutsideWorkerMount',
   directory_outside_local_mount: 'messages.directoryOutsideLocalMount',

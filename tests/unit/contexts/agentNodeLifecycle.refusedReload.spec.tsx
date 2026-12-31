@@ -338,6 +338,21 @@ describe('a window that opened with a folder outside its location', () => {
     expect(screen.getByText('The agent could not start')).toBeVisible()
     expect(screen.getAllByText(/ is outside the /)).toHaveLength(1)
   })
+
+  it('keeps saying where it is when a reload is refused for another reason', async () => {
+    const node = agentNode({ resumeSessionId: null, resumeSessionIdVerified: false })
+    Object.assign(node.data, {
+      sessionId: '',
+      status: 'standby',
+      workerBinding: null,
+      recoveryIssue: 'space_outside_worker_mount',
+    })
+    const { data } = await reload(node)
+    expect(data.lastError).toBe('Agent prompt cannot be empty.')
+    showNotice(data)
+    expect(screen.getByText('Agent prompt cannot be empty.')).toBeVisible()
+    expect(screen.getByText(translate('messages.spaceOutsideWorkerMount'))).toBeVisible()
+  })
 })
 
 describe('a switch to another session with a request that got no answer', () => {

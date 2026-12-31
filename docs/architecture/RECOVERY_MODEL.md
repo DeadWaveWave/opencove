@@ -115,7 +115,7 @@ Renderer 不拥有恢复判定。它消费 worker result，展示 placeholder/re
     Space fallback。不在任何 Space、又没有 binding 的节点，若 Project 没有本地文件夹，由
     `resolveLaunchLocation` 从 Project 的位置推导；没有位置包含其目录时报告
     `directory_outside_worker_mount`，不启动，也不写 binding。在这种窗口上重载会因同一原因被拒绝，窗口只显示一次
-    原因（作为 Agent 的错误）。无法解析 remote binding 时必须
+    原因（作为 Agent 的错误）；因别的原因被拒绝时，两个原因都显示。无法解析 remote binding 时必须
     fail closed 为 `fallback_terminal` + `remote_worker_unavailable`，不得把 remote cwd 交给
     Home Worker。该 Worker 太旧而被拒绝时同样不启动、保留 binding 和恢复目标，但窗口显示的是拒绝的
     原因（`refusal`、`lastError`），不是“当前不可用”。
