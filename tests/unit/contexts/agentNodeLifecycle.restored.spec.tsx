@@ -2,7 +2,11 @@ import { act } from '@testing-library/react'
 import type { Node } from '@xyflow/react'
 import { describe, expect, it, vi } from 'vitest'
 import { placePreparedNode } from '../../../src/app/renderer/shell/hooks/placePreparedNode'
+import { useAppStore } from '../../../src/app/renderer/shell/store/useAppStore'
+import { toShellWorkspaceStateForSync } from '../../../src/app/renderer/shell/hooks/workerSync/mergeWorkspaceStateForSync'
 import { mergeHydratedNode } from '../../../src/app/renderer/shell/hooks/useHydrateAppState.helpers'
+import { DEFAULT_AGENT_SETTINGS } from '../../../src/contexts/settings/domain/agentSettings'
+import { toPersistedState } from '../../../src/contexts/workspace/presentation/renderer/utils/persistence/toPersistedState'
 import { DEFAULT_AGENT_ENV_BY_PROVIDER } from '../../../src/contexts/settings/domain/agentEnv'
 import { useWorkspaceCanvasAgentNodeLifecycle } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useAgentNodeLifecycle'
 import type { TerminalNodeData } from '../../../src/contexts/workspace/presentation/renderer/types'
@@ -62,7 +66,7 @@ const launchErrors = {
 }
 
 /** Reloads the window while the Worker restores it; a restored session arrives before the answer. */
-async function reloadWhileRestored(launchAnswer: LaunchAnswer) {
+async function reloadWhileRestored(launchAnswer: LaunchAnswer, { isRestored = true } = {}) {
   const harness = createCanvasDocumentHarness({ nodes: [agent] })
   const launched = Promise.withResolvers<unknown>()
   const kill = vi.fn(async (_input: { sessionId: string }) => undefined)
@@ -91,20 +95,22 @@ async function reloadWhileRestored(launchAnswer: LaunchAnswer) {
     await vi.waitFor(() => expect(launch).toHaveBeenCalledTimes(1))
   })
   await act(async () => {
-    await placePreparedNode({
-      workspaceId: CANVAS_DOCUMENT_WORKSPACE_ID,
-      prepared: {
-        ...agent,
-        data: {
-          ...agent.data,
-          sessionId: 'restored',
-          runtimeSessionBinding: { phase: 'publishing', sessionId: 'restored' },
-          lastError: null,
+    if (isRestored) {
+      await placePreparedNode({
+        workspaceId: CANVAS_DOCUMENT_WORKSPACE_ID,
+        prepared: {
+          ...agent,
+          data: {
+            ...agent.data,
+            sessionId: 'restored',
+            runtimeSessionBinding: { phase: 'publishing', sessionId: 'restored' },
+            lastError: null,
+          },
         },
-      },
-      canTake: ({ data }) => data.sessionId === '',
-      merge: mergeHydratedNode,
-    })
+        canTake: ({ data }) => data.sessionId === '',
+        merge: mergeHydratedNode,
+      })
+    }
     if (launchAnswer === 'started') {
       launched.resolve({ sessionId: 'reloaded', profileId: null, effectiveModel: null })
     } else {
@@ -115,6 +121,7 @@ async function reloadWhileRestored(launchAnswer: LaunchAnswer) {
   return {
     ended: kill.mock.calls.map(([input]) => input.sessionId),
     data: harness.readStoreDocument().nodes[0].data,
+    workspace: useAppStore.getState().workspaces[0],
   }
 }
 
@@ -139,5 +146,18 @@ describe('an agent window that is reloaded while its session is restored', () =>
     expect(data).toMatchObject({ sessionId: 'restored', status: 'running', endedAt: null })
     expect(data.lastError).toBeTruthy()
     expect(ended).toEqual([])
+  })
+
+  it('follows the shared state again after a restore that failed', async () => {
+    const { workspace } = await reloadWhileRestored('started', { isRestored: false })
+    const { workspaces } = toPersistedState([workspace], null, DEFAULT_AGENT_SETTINGS)
+    const [base] = workspaces
+    const [node] = base.nodes
+    expect(node.sessionId).toBe('reloaded')
+
+    const next = { ...base, nodes: [{ ...node, sessionId: 'of-another-client' }] }
+    const { nodes } = toShellWorkspaceStateForSync(next, workspace, base)
+
+    expect(nodes[0].data.sessionId).toBe('of-another-client')
   })
 })
