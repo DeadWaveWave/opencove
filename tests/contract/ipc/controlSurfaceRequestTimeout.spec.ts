@@ -1,6 +1,9 @@
 // @vitest-environment node
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { IPC_CHANNELS } from '../../../src/shared/contracts/ipc'
+import { RendererTransportError } from '../../../src/shared/errors/rendererTransportError'
+import { reviveRendererAppError } from '../../../src/shared/errors/rendererAppError'
+import { unansweredRequestMessageKey } from '../../../src/shared/errors/unansweredRequestMessage'
 import { invokeHandledIpc } from './ipcTestUtils'
 
 const { handlers } = vi.hoisted(() => ({
@@ -51,4 +54,35 @@ it.each([
   await vi.advanceTimersByTimeAsync(200)
 
   await expect(answer).rejects.toMatchObject(expected)
+})
+
+describe.each([
+  ['a broken connection', async () => Promise.reject(new TypeError('fetch failed'))],
+  ['an answer that cannot be read', async () => new Response('<html>', { status: 502 })],
+  ['an answer that is not one of a Worker', async () => new Response('{}')],
+])('after %s', (_name, answer) => {
+  const errorOf = async (kind: 'query' | 'command') => {
+    vi.stubGlobal('fetch', answer)
+    const { registerControlSurfaceIpcHandlers } =
+      await import('../../../src/app/main/ipc/registerControlSurfaceIpcHandlers')
+    registerControlSurfaceIpcHandlers({
+      endpointResolver: async () => ({ hostname: '127.0.0.1', port: 1, token: 'test' }),
+    })
+    const error = await invokeHandledIpc(handlers.get(IPC_CHANNELS.controlSurfaceInvoke), null, {
+      kind,
+      id: 'example.operation',
+      payload: null,
+    }).catch(caught => caught)
+    return reviveRendererAppError(error)
+  }
+
+  it('a command may have made its change', async () => {
+    expect(await errorOf('command')).toBeInstanceOf(RendererTransportError)
+  })
+
+  it('a query is not reported as a change', async () => {
+    const error = await errorOf('query')
+    expect(error).toMatchObject({ code: 'worker.unavailable' })
+    expect(unansweredRequestMessageKey(error)).toBeNull()
+  })
 })

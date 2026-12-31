@@ -1,3 +1,4 @@
+import { createAppError } from '@shared/errors/appError'
 import { reviveRendererAppError } from '@shared/errors/rendererAppError'
 import { RendererTransportError } from '@shared/errors/rendererTransportError'
 import type {
@@ -68,6 +69,21 @@ async function postInvoke(body: string): Promise<{ raw: string; status: number }
 }
 
 export async function invokeBrowserControlSurface<TValue>(
+  request: ControlSurfaceInvokeRequest,
+  validateValue?: (value: unknown) => boolean,
+): Promise<TValue> {
+  try {
+    return await requestValue(request, validateValue)
+  } catch (error) {
+    // Only a command may have made a change: a read without a clear answer is a missing answer.
+    if (request.kind === 'query' && error instanceof RendererTransportError) {
+      throw createAppError('worker.unavailable')
+    }
+    throw error
+  }
+}
+
+async function requestValue<TValue>(
   request: ControlSurfaceInvokeRequest,
   validateValue?: (value: unknown) => boolean,
 ): Promise<TValue> {

@@ -100,12 +100,13 @@ blank before its own answer about once a second, for callers that send `fileCont
 ignores the blanks. A read in a mount ends when its caller leaves, and so does its request to the other
 Worker.
 
-**A lost answer.** Every change that Home sends on to another Worker goes through `invokeRemoteWorker`, so
-one place decides what a missing answer means. When time runs out, the connection breaks or the answer
+**A lost answer.** Every change to a terminal, a session, files or Git that Home asks another Worker for
+goes through `invokeRemoteWorker`, so one place decides what a missing answer means. When time runs out, the connection breaks or the answer
 cannot be read, the change may have been made, and the error carries `details: { outcome: "unknown",
 lostAnswer: "home_to_worker" }` (`shared/errors/unknownOutcome.ts`), for terminals, sessions, files and Git
 alike. It carries no mark only when the change certainly was not sent: the endpoint has no address, or the
-connection was refused. A command that is the same done twice (`workspace.approveRoot`) needs no mark.
+connection was refused. A command that is the same done twice (`workspace.approveRoot`) needs no mark, and
+what goes over the terminal stream (input, size) is no request and has no answer to lose.
 
 - The code is `worker.unavailable`, because the callers of terminals and sessions decide on it. A file,
   Git or GitHub operation in a mount that ran out of time has its own code, `worker.request_timeout`, with
@@ -117,11 +118,12 @@ connection was refused. A command that is the same done twice (`workspace.approv
 - A function that shortens an error keeps the mark (`publicTerminalSpawnError`,
   `toRendererAppErrorDescriptor`, which passes `outcome` alone).
 
-Desktop Main starts its own 15 s before Home starts its, so in the Desktop window Main speaks first: a
-query gets `worker.request_timeout`, and a command stays a `RendererTransportError`, which has no code
-because nothing proves what became of it. Its text is English, for logs: a window shows the translated
-sentence for a change without a clear answer (`unansweredRequestMessageKey`), as it does for
-`worker.unavailable` with the mark.
+Desktop Main starts its own 15 s before Home starts its, so in the Desktop window Main speaks first. A
+command without a clear answer is a `RendererTransportError`, which has no code because nothing proves what
+became of it. Its text is English, for logs: a window shows the translated sentence for a change without a
+clear answer (`unansweredRequestMessageKey`), as it does for `worker.unavailable` with the mark. A query
+never gets that sentence, because it changed nothing: it ends with `worker.request_timeout` when time ran
+out, else with `worker.unavailable`. The Web client tells an answer that cannot be read apart in the same way.
 
 ### Runtime And Listener Lifecycle
 
