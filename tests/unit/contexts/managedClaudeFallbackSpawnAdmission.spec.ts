@@ -1,13 +1,7 @@
 import { it } from 'vitest'
-import { checkLegacyPreparationInterleaving } from '../../support/managedClaudePreparationInterleaving'
+import { checkPreparationInterleaving } from '../../support/managedClaudePreparationInterleaving'
 
 it.each(['plain', 'mount'] as const)(
-  'rejects legacy %s fallback after activity preparation yields to adoption B',
-  route =>
-    checkLegacyPreparationInterleaving({
-      route,
-      adoption: true,
-      client: 'Desktop',
-      phase: 'fallback',
-    }),
+  'rejects the %s fallback after activity preparation yields to adoption B',
+  route => checkPreparationInterleaving({ route, client: 'Desktop', phase: 'fallback' }),
 )

@@ -8,7 +8,7 @@ import {
 } from '../../../src/shared/compat/peerVersion'
 import { formatAppErrorMessage, OpenCoveAppError } from '../../../src/shared/errors/appError'
 import { readWorkerTooOld } from '../../../src/shared/errors/workerTooOldError'
-import { isWorkerConnectionRefusal } from '../../../src/shared/sync/managedClaudeWorkerCompatibility'
+import { isWorkerConnectionRefusal } from '../../../src/shared/sync/workerConnectionRefusal'
 import { persistenceWriteFailure } from '../../../src/shared/sync/persistenceWriteOutcome'
 
 const refusal = (reported: unknown): OpenCoveAppError => {

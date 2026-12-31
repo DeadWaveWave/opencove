@@ -15,7 +15,7 @@ export const managedClaudeLaunchIntentSchema = z.discriminatedUnion('kind', [
   }),
   z.strictObject({ kind: z.literal('launchNew'), expected: managedClaudeLaunchExpectedSchema }),
 ])
-/** Check only mirrors actually supplied on the wire, before legacy defaults are applied. */
+/** Checks only what the wire names beside the intent, before the defaults are applied. */
 export function normalizeManagedClaudeLaunchIntent(payload: Record<string, unknown>) {
   if (payload.intent === undefined) {
     return {}

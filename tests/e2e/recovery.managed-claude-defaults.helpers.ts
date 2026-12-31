@@ -24,6 +24,7 @@ import {
 
 export async function defaultsHarness(
   scenario: 'claude-clear-ordering' | 'claude-session-ownership',
+  extraEnv: Record<string, string> = {},
 ) {
   const userDataDir = await createTestUserDataDir()
   const home = path.join(userDataDir, 'home'),
@@ -61,6 +62,7 @@ export async function defaultsHarness(
     ANTHROPIC_AUTH_TOKEN: '',
     CLAUDE_CODE_OAUTH_TOKEN: '',
     ...(process.platform === 'win32' ? {} : { SHELL: '/bin/bash' }),
+    ...extraEnv,
   }
   let worker: ChildProcessWithoutNullStreams | null = null,
     app: ElectronApplication | undefined
@@ -72,10 +74,9 @@ export async function defaultsHarness(
     worker = null
   }
   let coldReceipt: PrepareOrReviveSessionResult | undefined
-  const start = async (frozen = false, prepareNodeId?: string) => {
+  const start = async (prepareNodeId?: string) => {
     await stop()
-    const configured = frozen ? { ...env, OPENCOVE_MANAGED_CLAUDE_BINDINGS: '0' } : env
-    worker = (await startWorker({ userDataDir, env: configured })).child
+    worker = (await startWorker({ userDataDir, env })).child
     worker.stdout.resume()
     worker.stderr.resume()
     if (prepareNodeId) {
@@ -98,7 +99,7 @@ export async function defaultsHarness(
       expect(envelope.ok).toBe(true)
       coldReceipt = envelope.value
     }
-    const launched = await launchApp({ userDataDir, cleanupUserDataDir: false, env: configured })
+    const launched = await launchApp({ userDataDir, cleanupUserDataDir: false, env })
     app = launched.electronApp
     page = launched.window
     return page
@@ -179,14 +180,28 @@ export async function defaultsHarness(
       .split('\n')
       .filter(Boolean)
       .map(line => JSON.parse(line))
-  const capabilities = () =>
-    page.evaluate(async () =>
-      window.opencoveApi.controlSurface.invoke<{ features: Record<string, boolean> }>({
-        kind: 'query',
-        id: 'system.capabilities',
-        payload: {},
-      }),
+  /** Leaves the data of a release from before 0.5.0, which named no owner of a conversation. */
+  const forgetOwnership = async () => {
+    await stopWorker(worker)
+    worker = null
+    const removed = await app!.evaluate(
+      (_electron, input) => {
+        const require = process.getBuiltinModule('module').createRequire(input.packagePath)
+        const Database = require('better-sqlite3') as typeof import('better-sqlite3')
+        const db = new Database(input.dbPath)
+        try {
+          return db.prepare('DELETE FROM managed_claude_resume_bindings').run().changes
+        } finally {
+          db.close()
+        }
+      },
+      {
+        dbPath: path.join(userDataDir, 'opencove.db'),
+        packagePath: path.resolve('package.json'),
+      },
     )
+    expect(removed).toBe(1)
+  }
   return {
     userDataDir,
     home,
@@ -197,7 +212,7 @@ export async function defaultsHarness(
     readNode,
     persistedNode,
     records,
-    capabilities,
+    forgetOwnership,
     getColdReceipt: () => coldReceipt,
     close: async () => {
       try {

@@ -3,10 +3,6 @@ import { randomUUID } from 'node:crypto'
 import * as z from 'zod'
 import type { PersistenceStore } from '../../../../platform/persistence/sqlite/PersistenceStore'
 import { readJsonBody, sendJson } from './httpJson'
-import {
-  assertManagedClaudeMutationAllowed,
-  managedClaudeWritesEnabled,
-} from '../managedClaudeCompatibility'
 import { toAppErrorDescriptor, createAppError } from '../../../../shared/errors/appError'
 
 const inputSchema = z
@@ -38,13 +34,6 @@ export async function tryManagedClaudeTestHook(input: {
   try {
     const payload = inputSchema.parse(await readJsonBody(input.req))
     const store = await input.getStore()
-    assertManagedClaudeMutationAllowed(
-      { clientFeatures: { managedClaudeResumeBindingV1: true } } as Parameters<
-        typeof assertManagedClaudeMutationAllowed
-      >[0],
-      payload.nodeId,
-      managedClaudeWritesEnabled(),
-    )
     const binding = store.observeManagedClaudeNode?.(payload.nodeId).binding
     if (!binding?.runtimeSessionId || !store.commitManagedClaudeRebind) {
       throw createAppError('session.not_found')

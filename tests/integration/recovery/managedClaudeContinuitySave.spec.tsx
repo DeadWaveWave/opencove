@@ -95,9 +95,6 @@ async function setup(cas = false) {
     sync: { onStateUpdated: () => () => {} },
     controlSurface: {
       invoke: async (request: { id: string; payload: { nodeIds?: string[] } }) => {
-        if (request.id === 'system.capabilities') {
-          return { features: { managedClaudeResumeBindingDeliveryV1: true } }
-        }
         if (request.id !== 'session.prepareOrRevive') {
           return null
         }

@@ -4,7 +4,6 @@ import type { AgentHookChannel } from '../../../shared/runtime/agentHook/agentHo
 import type { ManagedClaudeLaunchOwner } from '../../../contexts/agent/application/managedClaudeLaunch/ManagedClaudeLaunchOwner'
 import { ClaudeClearResumeBinding } from '../../../contexts/agent/application/ClaudeClearResumeBinding'
 import { ClaudeResumeTranscriptReader } from '../../../contexts/agent/infrastructure/watchers/ClaudeResumeTranscriptReader'
-import { managedClaudeWritesEnabled } from './managedClaudeCompatibility'
 
 /** Composition only: the application owner decides qualification and durable transitions. */
 export function createManagedClaudeClearRuntime(
@@ -20,9 +19,6 @@ export function createManagedClaudeClearRuntime(
   const unsubscribe = channels.map(channel =>
     channel.onClaudeBindingEvidence?.(
       evidence => {
-        if (!managedClaudeWritesEnabled()) {
-          return
-        }
         let producer = producers.get(evidence.credential)
         if (!producer) {
           const reader = new ClaudeResumeTranscriptReader(evidence.configDirectories)
@@ -31,7 +27,6 @@ export function createManagedClaudeClearRuntime(
             runtimeSessionId: evidence.sessionId,
             credential: evidence.credential,
             isCurrent: evidence.isCurrent,
-            enabled: managedClaudeWritesEnabled,
             createId: randomUUID,
             now: () => performance.now(),
             read: async (input, signal) => await reader.confirmCompletedTurn(input, signal),

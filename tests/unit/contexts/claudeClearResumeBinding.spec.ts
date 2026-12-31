@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ClaudeClearResumeBinding } from '../../../src/contexts/agent/application/ClaudeClearResumeBinding'
 import { ManagedClaudeRebindState } from '../../../src/contexts/agent/application/managedClaudeLaunch/ManagedClaudeRebindState'
 import type { ClaudeConversationEvent } from '../../../src/contexts/agent/domain/ClaudeConversationLifecycle'
-function fixture(owned = true, enabled = true) {
+function fixture(owned = true) {
   let sequence = 0,
     binding = {
       nodeId: 'n',
@@ -32,7 +32,6 @@ function fixture(owned = true, enabled = true) {
     runtimeSessionId: 'r',
     credential: {},
     isCurrent: () => true,
-    enabled: () => enabled,
     now: () => 100,
     createId: () => `occ-${++sequence}`,
     read,
@@ -67,16 +66,14 @@ function fixture(owned = true, enabled = true) {
 }
 describe('Claude clear successor evidence', () => {
   it.each([
-    [false, false, 0],
-    [false, true, 0],
-    [true, false, 0],
-    [true, true, 1],
-  ])('gates owned=%s flag=%s', async (owned, enabled, count) => {
-    const f = fixture(Boolean(owned), Boolean(enabled))
+    [false, 0],
+    [true, 1],
+  ])('gates owned=%s', async (owned, count) => {
+    const f = fixture(owned)
     f.clear('B', 10)
     f.turn('B', 11)
     await f.flush()
-    expect(f.commit).toHaveBeenCalledTimes(Number(count))
+    expect(f.commit).toHaveBeenCalledTimes(count)
     f.producer.close()
     f.owner.dispose()
   })

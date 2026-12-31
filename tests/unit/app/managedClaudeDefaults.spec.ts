@@ -9,8 +9,10 @@ import {
 } from '../contexts/managedClaudeLaunchCompatibility.helpers'
 
 afterEach(() => vi.unstubAllEnvs())
-it.each([undefined, '1', '0'])(
-  'wires production adoption and capabilities with override=%s',
+
+// The variable paused managed Claude updates up to 0.7.0. A Worker service may still set it.
+it.each([undefined, '0'])(
+  'keeps the conversation of a Claude window with OPENCOVE_MANAGED_CLAUDE_BINDINGS=%s',
   async value => {
     vi.stubEnv('OPENCOVE_MANAGED_CLAUDE_BINDINGS', value)
     const f = compatibilityFixture()
@@ -21,6 +23,8 @@ it.each([undefined, '1', '0'])(
     })
     const surface = createControlSurface()
     registerSystemHandlers(surface, { appVersion: 'test' })
+    // A window of 0.6.0 or 0.7.0 refuses to restart Claude agents, or shows them as paused,
+    // unless it finds these marks.
     expect(
       await surface.invoke(context, { kind: 'query', id: 'system.capabilities', payload: {} }),
     ).toMatchObject({
@@ -29,16 +33,10 @@ it.each([undefined, '1', '0'])(
         features: {
           managedClaudeResumeBindingV1: true,
           managedClaudeResumeBindingDeliveryV1: true,
-          managedClaudeResumeBindingWritesEnabled: value !== '0',
+          managedClaudeResumeBindingWritesEnabled: true,
         },
       },
     })
-    const execute = vi.fn(async () => ({
-      sessionId: 'new',
-      provider: 'claude-code',
-      resumeSessionId: 'A',
-      executionContext: { endpoint: { kind: 'local' } },
-    }))
     const payload = {
       canvasNodeId: 'agent',
       cwd: '/repo',
@@ -46,30 +44,26 @@ it.each([undefined, '1', '0'])(
       prompt: '',
       intent: { kind: 'launchNew' as const, expected: absent },
     }
-    const run = (ctx = context) =>
-      delivery.managedClaude.run(
-        ctx,
+    try {
+      await delivery.managedClaude.run(
+        context,
         payload,
         payload,
         async () => ({ nodeId: 'agent', projectId: 'workspace', spaceId: '' }),
-        execute,
+        async () => ({
+          sessionId: 'new',
+          provider: 'claude-code',
+          resumeSessionId: 'A',
+          executionContext: { endpoint: { kind: 'local' } },
+        }),
       )
-    try {
-      await run({ ...context, clientFeatures: {} })
-      expect(f.store.activateManagedClaudeRuntime).not.toHaveBeenCalled()
-      await run()
-      expect(f.store.activateManagedClaudeRuntime).toHaveBeenCalledTimes(value === '0' ? 0 : 1)
-      if (value === '0') {
-        await f.store.activateManagedClaudeRuntime({
+      expect(f.store.activateManagedClaudeRuntime).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
           nodeId: 'agent',
-          activationId: 'owned',
-          runtimeSessionId: null,
-          tuple: absent.tuple,
-        })
-        const reserve = vi.spyOn(delivery.managedClaude.owner, 'reserve')
-        await expect(run()).rejects.toMatchObject({ details: { reason: 'writesDisabled' } })
-        expect(reserve).not.toHaveBeenCalled()
-      }
+          runtimeSessionId: 'new',
+          tuple: { resumeSessionId: 'A', resumeSessionIdVerified: true },
+        }),
+      )
     } finally {
       delivery.managedClaude.dispose()
       f.runtime.dispose()

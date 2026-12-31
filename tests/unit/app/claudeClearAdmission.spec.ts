@@ -1,14 +1,9 @@
-import { afterEach, expect, it, vi } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { createManagedClaudeClearRuntime } from '../../../src/app/main/controlSurface/managedClaudeClearRuntime'
 import type { ManagedClaudeLaunchOwner } from '../../../src/contexts/agent/application/managedClaudeLaunch/ManagedClaudeLaunchOwner'
 import type { AgentHookChannel } from '../../../src/shared/runtime/agentHook/agentHookChannel'
 import type { ClaudeBindingEvidence } from '../../../src/shared/runtime/agentHook/claudeBindingEvidence'
-afterEach(() => vi.unstubAllEnvs())
-it.each(
-  [undefined, '1', '0'].flatMap(value => [false, true].map(owned => [owned, value] as const)),
-)('production producer owned=%s override=%s', (owned, value) => {
-  vi.stubEnv('OPENCOVE_MANAGED_CLAUDE_BINDINGS', value)
-  const tickets = owned && value !== '0' ? 1 : 0
+it.each([false, true])('production producer owned=%s', owned => {
   let observe!: (evidence: ClaudeBindingEvidence) => void
   const admission = { identity: Symbol() }
   const qualification = {
@@ -49,10 +44,7 @@ it.each(
         },
       })
     }
-    expect(qualification.beginQualification).toHaveBeenCalledTimes(Number(tickets))
-    if (value === '0') {
-      expect(qualification.openInvocation).not.toHaveBeenCalled()
-    }
+    expect(qualification.beginQualification).toHaveBeenCalledTimes(owned ? 1 : 0)
   } finally {
     runtime.dispose()
   }

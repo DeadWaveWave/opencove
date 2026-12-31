@@ -3,7 +3,6 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { createRemotePersistenceStore } from '@app/main/controlSurface/remote/remotePersistenceStore'
 import { createBrowserPersistenceApi } from '@app/renderer/browser/browserOpenCoveApi.persistence'
 import { DEFAULT_AGENT_SETTINGS } from '@contexts/settings/domain/agentSettings'
-import { withWorkerCompatibility } from '../../support/workerCompatibilityFetch'
 import { withWebRawWrite } from '../../support/convergence/webRawWrite'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -48,7 +47,7 @@ it.each(['desktop', 'web'] as const)(
       }
       return new Response(JSON.stringify({ __opencoveControlEnvelope: true, ...result }))
     })
-    vi.stubGlobal('fetch', withWorkerCompatibility(fetchMock))
+    vi.stubGlobal('fetch', fetchMock)
     const remote = createRemotePersistenceStore(async () => ({
       hostname: '127.0.0.1',
       port: 4310,

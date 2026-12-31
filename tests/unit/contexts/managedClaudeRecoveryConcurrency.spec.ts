@@ -5,7 +5,7 @@ import type { PtyStreamHub } from '../../../src/app/main/controlSurface/ptyStrea
 import { compatibilityFixture, context, deferred } from './managedClaudeLaunchCompatibility.helpers'
 
 it('recovery follows P2 when the owned P1 launch it joined is superseded during identity resolution', async () => {
-  const f = compatibilityFixture({ enabled: false })
+  const f = compatibilityFixture()
   await f.runtime.ready()
   await f.store.activateManagedClaudeRuntime({
     nodeId: 'agent',
@@ -98,7 +98,7 @@ it('recovery follows P2 when the owned P1 launch it joined is superseded during 
 })
 
 it('uses the current owned tuple after readiness waits for reconciliation', async () => {
-  const f = compatibilityFixture({ enabled: false })
+  const f = compatibilityFixture()
   await f.runtime.ready()
   await f.store.activateManagedClaudeRuntime({
     nodeId: 'agent',
@@ -153,7 +153,7 @@ it('uses the current owned tuple after readiness waits for reconciliation', asyn
 })
 
 it('preserves the original context fence while refreshing the binding after readiness', async () => {
-  const f = compatibilityFixture({ enabled: false })
+  const f = compatibilityFixture()
   await f.runtime.ready()
   await f.store.activateManagedClaudeRuntime({
     nodeId: 'agent',
@@ -209,7 +209,7 @@ it('preserves the original context fence while refreshing the binding after read
 })
 
 it('does not reattach a retired owned node from the workspace snapshot after waiting for launch', async () => {
-  const f = compatibilityFixture({ enabled: false })
+  const f = compatibilityFixture()
   await f.runtime.ready()
   await f.store.activateManagedClaudeRuntime({
     nodeId: 'agent',
@@ -259,7 +259,7 @@ it('does not reattach a retired owned node from the workspace snapshot after wai
 })
 
 it('retains preparation context when its nested launch resolves a newer observation', async () => {
-  const f = compatibilityFixture({ enabled: false })
+  const f = compatibilityFixture()
   await f.runtime.ready()
   await f.store.activateManagedClaudeRuntime({
     nodeId: 'agent',

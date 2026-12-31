@@ -9,69 +9,66 @@ import { absent, compatibilityFixture } from './managedClaudeLaunchCompatibility
 import { admitManagedClaudeLaunch } from '../../../src/app/main/controlSurface/managedClaudeLaunchRuntime'
 import type { ManagedClaudeLifecycleReceipt } from '../../../src/shared/contracts/managedClaudeLaunch'
 describe('existing unowned Claude renderer launches', () => {
-  it.each([false, true])(
-    'selects a conversation in another directory without adopting the unowned node (flag=%s)',
-    async enabled => {
-      const f = fixture(false)
-      const worker = compatibilityFixture({ enabled })
-      worker.spawn.mockImplementation(async () => {
-        await admitManagedClaudeLaunch('claude-code', '/other')
-        return {
-          sessionId: 'replacement',
-          provider: 'claude-code',
-          resumeSessionId: 'selected',
-          executionContext: { endpoint: { kind: 'local' } },
-        }
-      })
-      f.launch.mockImplementation(async request => {
-        const result = await worker.launch(request)
-        if (!result.ok) {
-          throw createAppError(result.error)
-        }
-        const value = result.value as {
-          sessionId: string
-          resumeSessionId: string
-          managedClaudeLifecycle?: ManagedClaudeLifecycleReceipt
-        }
-        return {
-          ...f.response,
-          sessionId: value.sessionId,
-          resumeSessionId: value.resumeSessionId,
-          managedClaudeLifecycle: value.managedClaudeLifecycle,
-          executionContext: { ...f.response.executionContext, workingDirectory: request.cwd },
-        }
-      })
-      try {
-        await act(() =>
-          f.result.current.switchAgentNodeSession('agent', {
-            provider: 'claude-code',
-            sessionId: 'selected',
-            cwd: '/other',
-          } as never),
-        )
-        expect(f.launch).toHaveBeenCalledWith(
-          expect.objectContaining({
-            cwd: '/other',
-            intent: { kind: 'resumeConversation', resumeSessionId: 'selected', expected: absent },
-          }),
-        )
-        expect(f.nodesRef.current[0].data).toMatchObject({
-          sessionId: 'replacement',
-          lastError: null,
-          agent: {
-            executionDirectory: '/other',
-            resumeSessionId: 'selected',
-            resumeSessionIdVerified: true,
-          },
-        })
-        expect(window.opencoveApi.pty.kill).toHaveBeenCalledExactlyOnceWith({ sessionId: 'old' })
-        expect(worker.spawn).toHaveBeenCalledTimes(1)
-        expect(worker.store.activateManagedClaudeRuntime).not.toHaveBeenCalled()
-      } finally {
-        worker.runtime.dispose()
+  it('selects a conversation in another directory without adopting the unowned node', async () => {
+    const f = fixture(false)
+    const worker = compatibilityFixture()
+    worker.spawn.mockImplementation(async () => {
+      await admitManagedClaudeLaunch('claude-code', '/other')
+      return {
+        sessionId: 'replacement',
+        provider: 'claude-code',
+        resumeSessionId: 'selected',
+        executionContext: { endpoint: { kind: 'local' } },
       }
-    },
-  )
+    })
+    f.launch.mockImplementation(async request => {
+      const result = await worker.launch(request)
+      if (!result.ok) {
+        throw createAppError(result.error)
+      }
+      const value = result.value as {
+        sessionId: string
+        resumeSessionId: string
+        managedClaudeLifecycle?: ManagedClaudeLifecycleReceipt
+      }
+      return {
+        ...f.response,
+        sessionId: value.sessionId,
+        resumeSessionId: value.resumeSessionId,
+        managedClaudeLifecycle: value.managedClaudeLifecycle,
+        executionContext: { ...f.response.executionContext, workingDirectory: request.cwd },
+      }
+    })
+    try {
+      await act(() =>
+        f.result.current.switchAgentNodeSession('agent', {
+          provider: 'claude-code',
+          sessionId: 'selected',
+          cwd: '/other',
+        } as never),
+      )
+      expect(f.launch).toHaveBeenCalledWith(
+        expect.objectContaining({
+          cwd: '/other',
+          intent: { kind: 'resumeConversation', resumeSessionId: 'selected', expected: absent },
+        }),
+      )
+      expect(f.nodesRef.current[0].data).toMatchObject({
+        sessionId: 'replacement',
+        lastError: null,
+        agent: {
+          executionDirectory: '/other',
+          resumeSessionId: 'selected',
+          resumeSessionIdVerified: true,
+        },
+      })
+      expect(window.opencoveApi.pty.kill).toHaveBeenCalledExactlyOnceWith({ sessionId: 'old' })
+      expect(worker.spawn).toHaveBeenCalledTimes(1)
+      expect(worker.store.activateManagedClaudeRuntime).not.toHaveBeenCalled()
+    } finally {
+      worker.runtime.dispose()
+    }
+  })
   it.each([false, true])(
     'sends an absent-row launchNew intent for relaunch (mounted=%s)',
     async mounted => {

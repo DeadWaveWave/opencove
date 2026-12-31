@@ -90,14 +90,14 @@
       "lastProducer": "v0.4.0",
       "decidedIn": "#642"
     },
-    "managed-claude-worker-support": {
+    "managed-claude-undeclared-client": {
       "kind": "peer-version",
       "expires": {
-        "until": "0.8.0"
+        "until": "0.10.0"
       },
-      "reason": "Keeps Claude sessions on the legacy creation and resume path when the Worker or the client does not declare managedClaudeResumeBindingV1, and shows the upgrade notice. Renewed when 0.7.0 was prepared: a Desktop, CLI or Worker from before 0.5.0 can still be paired with a current one.",
+      "reason": "The Worker keeps which conversation a Claude window resumes. A client from before 0.5.0 does not declare managedClaudeResumeBindingV1, so its launch or recovery of a Claude window is refused with the text to update the app. From 0.10.0 on the Worker refuses such a client by its version: then drop the check for launches and recoveries. Keep it for a stop, because a plain terminal kill of the current version does not declare the mark either. Clients go on declaring it as long as a Worker reads it.",
       "lastProducer": "v0.4.0",
-      "decidedIn": "#969"
+      "decidedIn": "#970"
     },
     "completed-terminal-spawn-answer": {
       "kind": "peer-version",
@@ -122,7 +122,7 @@
       "expires": {
         "until": "0.10.0"
       },
-      "reason": "What the marks say is always true now and no current client reads them, but a client of 0.6.0 or 0.7.0 does, and takes an older way without them. In the capabilities answer: agentExitObservationV1 and terminalGeometryObservationV1 (without them a window writes agent exits and terminal geometry beside the Worker). In the terminal stream: geometryCommitAck (without it a client matches a size of another viewer to its own resize by a counted revision). When it expires, stop sending them.",
+      "reason": "What the marks say is always true now and no current client reads them, but a client of 0.6.0 or 0.7.0 does, and takes an older way without them. In the capabilities answer: agentExitObservationV1 and terminalGeometryObservationV1 (without them a window writes agent exits and terminal geometry beside the Worker), managedClaudeResumeBindingDeliveryV1 (without it a window starts Claude agents that keep no binding, and restarts none), managedClaudeResumeBindingWritesEnabled (takes away its notice that the updates are paused) and managedClaudeResumeBindingV1, which belongs to them and which no released window reads. In the terminal stream: geometryCommitAck (without it a client matches a size of another viewer to its own resize by a counted revision). When it expires, stop sending them.",
       "lastProducer": "unproven: clients up to and including v0.7.0, the current release when this was written, read the marks.",
       "decidedIn": "#970"
     },
@@ -144,14 +144,14 @@
       "lastProducer": "unproven: plugins and scripts outside this repository read the form; it is the only one up to and including v0.7.0, the current release when this was written.",
       "decidedIn": "#999"
     },
-    "managed-claude-bindings-kill-switch": {
-      "kind": "kill-switch",
+    "managed-claude-paused-worker": {
+      "kind": "peer-version",
       "expires": {
-        "until": "0.8.0"
+        "until": "0.10.0"
       },
-      "reason": "OPENCOVE_MANAGED_CLAUDE_BINDINGS=0 lets a Worker administrator pause managed Claude restarts and new resume targets. Renewed when 0.7.0 was prepared: it stays the Worker administrator's way to pause managed Claude restarts until it is retired together with managed-claude-worker-support.",
-      "lastProducer": "unproven: an administrator sets the variable; no version writes it.",
-      "decidedIn": "#969"
+      "reason": "A Worker of 0.6.0 or 0.7.0 that runs with OPENCOVE_MANAGED_CLAUDE_BINDINGS=0 refuses to restart a Claude agent with the reason writesDisabled. The window and browser page say that the updates are paused and who can resume them. The current Worker does not read the variable. When it expires, remove the reason and its text.",
+      "lastProducer": "unproven: v0.7.0, the current release when this was written, still answers it.",
+      "decidedIn": "#970"
     },
     "legacy-worker-process-identity": {
       "kind": "machine-residue",

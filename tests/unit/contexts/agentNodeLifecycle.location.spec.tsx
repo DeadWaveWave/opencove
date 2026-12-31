@@ -134,9 +134,6 @@ describe('where a relaunched agent starts', () => {
             }
             return { mounts }
           }
-          if (request.id === 'system.capabilities') {
-            return { features: { managedClaudeResumeBindingDeliveryV1: true } }
-          }
           if (request.id === 'node.managedClaudeBinding') {
             return {
               managedClaudeBinding: OWNED_CONVERSATION,

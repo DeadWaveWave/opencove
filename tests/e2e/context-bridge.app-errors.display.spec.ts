@@ -38,10 +38,7 @@ for (const language of ['en', 'zh-CN']) {
       await expect(page.locator('[data-testid="app-message"] .app-message__label')).toHaveText(
         language === 'en' ? 'Error' : '错误',
       )
-      expect(await launchCalls(electronApp)).toEqual([
-        'system.capabilities',
-        'session.launchAgentInMount',
-      ])
+      expect(await launchCalls(electronApp)).toEqual(['session.launchAgentInMount'])
       await expectNoSecret(page)
       await testInfo.attach(`writes-disabled-${language}`, {
         body: await page.screenshot(),

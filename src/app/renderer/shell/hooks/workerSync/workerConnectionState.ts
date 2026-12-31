@@ -1,4 +1,3 @@
-import { currentManagedClaudeCompatibilityNotice } from '@contexts/workspace/presentation/renderer/utils/managedClaudeCompatibilityNotice'
 import { toErrorMessage } from '../../utils/format'
 import { useAppStore } from '../../store/useAppStore'
 import { toAppErrorDescriptor } from '@shared/errors/appError'
@@ -28,10 +27,7 @@ export function clearWorkerConnectionFailure(): void {
     resetTerminalScrollbackCapability()
     useAppStore.setState(state => ({
       workerConnectionError: null,
-      persistNotice:
-        state.persistNotice?.kind === 'connection'
-          ? /* @compat managed-claude-worker-support */ currentManagedClaudeCompatibilityNotice()
-          : state.persistNotice,
+      persistNotice: state.persistNotice?.kind === 'connection' ? null : state.persistNotice,
     }))
   }
 }

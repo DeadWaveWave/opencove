@@ -2,7 +2,6 @@ import { act, renderHook } from '@testing-library/react'
 import { it, expect, vi } from 'vitest'
 import { useWorkspaceCanvasNodeCreation } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useNodesStore.createNodes'
 import * as placement from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useNodesStore.resolvePlacement'
-import { registerOperationIntrospectionHandlers } from '../../../src/app/main/controlSurface/handlers/operationIntrospectionHandlers'
 import { createAppError } from '../../../src/shared/errors/appError'
 import type { CreateNodeInput } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/types'
 import type { ManagedClaudeLifecycleReceipt } from '../../../src/shared/contracts/managedClaudeLaunch'
@@ -27,18 +26,15 @@ const receipt: ManagedClaudeLifecycleReceipt = {
     observedRevision: 0,
   },
 }
-function fixture(cleanupSupport = false) {
-  const worker = compatibilityFixture({ enabled: false, persisted: false })
-  registerOperationIntrospectionHandlers(worker.surface)
+function fixture() {
+  const worker = compatibilityFixture({ persisted: false })
   const cleanup = vi.fn(async () => ({ cleaned: false }))
-  if (cleanupSupport) {
-    worker.surface.register('session.cleanupUnreferenced', {
-      kind: 'command',
-      validate: payload => payload,
-      defaultErrorCode: 'persistence.unavailable',
-      handle: cleanup,
-    })
-  }
+  worker.surface.register('session.cleanupUnreferenced', {
+    kind: 'command',
+    validate: payload => payload,
+    defaultErrorCode: 'persistence.unavailable',
+    handle: cleanup,
+  })
   const kill = vi.fn(async () => {})
   const invoke = vi.fn(async request => {
     const result = await worker.surface.invoke(context, request)
@@ -95,10 +91,9 @@ function fixture(cleanupSupport = false) {
   }
 }
 
-it('cleans a flag-off Claude launch when real placement fails against an older Worker registry', async () => {
+it('stops the runtime of a launch without a binding when its placement fails', async () => {
   const f = fixture()
   try {
-    expect(f.surface.hasOperation('session.cleanupUnreferenced')).toBe(false)
     expect(await f.launch()).toMatchObject({ ok: true, value: { sessionId: 'replacement' } })
     expect(f.store.activateManagedClaudeRuntime).not.toHaveBeenCalled()
     await act(async () => {
@@ -113,31 +108,16 @@ it('cleans a flag-off Claude launch when real placement fails against an older W
   }
 })
 
-it('leaves managed placement cleanup with the Worker after negotiating support', async () => {
-  const f = fixture(true)
+it('leaves the cleanup of a managed launch to the Worker', async () => {
+  const f = fixture()
   try {
     await act(async () => {
       expect(await f.place(receipt)).toBeNull()
     })
     expect(f.invoke.mock.calls.map(([request]) => request.id)).toEqual([
-      'system.operations',
       'session.cleanupUnreferenced',
     ])
     expect(f.cleanup).toHaveBeenCalledTimes(1)
-    expect(f.kill).not.toHaveBeenCalled()
-  } finally {
-    f.dispose()
-  }
-})
-
-it('never speculatively kills a managed receipt when the Worker lacks cleanup support', async () => {
-  const f = fixture()
-  try {
-    await expect(f.place(receipt)).rejects.toMatchObject({
-      code: 'agent.managed_launch_rejected',
-      details: { reason: 'capabilityUnavailable' },
-    })
-    expect(f.invoke.mock.calls.map(([request]) => request.id)).toEqual(['system.operations'])
     expect(f.kill).not.toHaveBeenCalled()
   } finally {
     f.dispose()

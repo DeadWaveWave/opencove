@@ -62,15 +62,11 @@ export const zhCNMessages = {
   agentSpawnCapabilityHint: '请更新 Worker，再从 Agent 会话创建运行时。',
   managedAgentClearSaveUnconfirmed:
     '尚未确认最新 Claude 对话是否已保存。请先重试恢复，再关闭此智能体。',
-  managedAgentWorkerUpgradeRequired:
-    '请升级并重启当前连接的 Worker 后再操作 Claude 智能体。仅更新此窗口无法解决此问题。',
   managedAgentClientUpgradeRequired: '请更新 OpenCove 并重新加载此窗口，然后再操作此智能体。',
+  // @compat managed-claude-paused-worker
   managedAgentWritesDisabled:
     'Claude 智能体重启及新恢复目标的保存已暂停。已保存的目标仍受保护，请联系 Worker 管理员恢复更新。',
   workerConnectionRetry: '重试连接',
-  // @compat managed-claude-worker-support
-  managedAgentLegacyWorker:
-    '当前 Worker 使用旧版 Claude 会话，工作区仍可正常使用。请升级并重启 Worker，以启用托管会话恢复。',
   managedAgentChanged: '此智能体已发生变更，请刷新工作区后重试。',
   managedAgentDirectoryConflict: '此 Agent 属于其他目录。请保留当前目录，或启动新的 Agent。',
   managedAgentLaunchUncertain: '暂时无法确认 Agent 是否已启动。请先检查会话状态，再重试。',

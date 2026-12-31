@@ -1,8 +1,5 @@
 import { registerOperation } from '../registerOperation'
-import {
-  guardLegacyManagedClaudeContext,
-  managedClaudeWritesEnabled,
-} from '../managedClaudeCompatibility'
+import { guardUnmanagedLaunchContext } from '../managedClaudeCompatibility'
 import { assertManagedClaudeLaunchCurrent } from '../managedClaudeLaunchRuntime'
 import { sessionPrepareOrReviveOperation } from '@shared/contracts/controlSurface/operations/domains/session'
 import type { PersistenceStore } from '../../../../platform/persistence/sqlite/PersistenceStore'
@@ -188,12 +185,7 @@ export function registerSessionPrepareOrReviveHandler(
                             assertManagedClaudeLaunchCurrent()
                           },
                         }
-                      : /* @compat managed-claude-worker-support */ guardLegacyManagedClaudeContext(
-                          recoveryContext,
-                          store,
-                          node.id,
-                          managedClaudeWritesEnabled,
-                        )
+                      : guardUnmanagedLaunchContext(recoveryContext, store, node.id)
                     const prepare = async () =>
                       await prepareAgentNode({
                         controlSurface,

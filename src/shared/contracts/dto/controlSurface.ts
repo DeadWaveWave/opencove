@@ -47,8 +47,11 @@ export interface ControlSurfaceCapabilitiesResult {
     terminalGeometryObservationV1?: boolean
     terminalScrollbackCheckpointV1?: boolean
     agentHistoryAfterCloseV1?: boolean
+    // @compat feature-marks-for-older-clients
     managedClaudeResumeBindingV1?: boolean
+    // @compat feature-marks-for-older-clients
     managedClaudeResumeBindingDeliveryV1?: boolean
+    // @compat feature-marks-for-older-clients
     managedClaudeResumeBindingWritesEnabled?: boolean
     eventStreamV1?: boolean
     nodeLineageV1?: boolean

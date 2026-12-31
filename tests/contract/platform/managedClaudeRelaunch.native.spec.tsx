@@ -317,7 +317,7 @@ describeWithElectronNativeModules('UI Claude relaunch during normal persistence'
         const target = mode === 'resume' ? 'initial-conversation' : 'new-conversation'
         const current = hook.result.current.nodesRef.current[0].data
         if (directoryMode === 'workspace') {
-          // Changed-directory unowned launches retain the established legacy boundary.
+          // An unowned launch in another directory gets no binding.
           expect(binding).toBeNull()
         } else {
           expect(binding).toMatchObject({

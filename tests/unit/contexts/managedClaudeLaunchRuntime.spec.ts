@@ -72,7 +72,6 @@ function fixture() {
     getPersistenceStore: async () => store as PersistenceStore,
     killExactRuntime: kill,
     hasRuntime: () => runtimeActive,
-    adoptionEnabled: () => true,
   })
   const firstIdentity = deferred<{ projectId: string; spaceId: string; nodeId: string }>()
   let reads = 0
@@ -211,7 +210,6 @@ it('does not install a commit subscription after disposal during store acquisiti
     getPersistenceStore: () => acquiring.promise,
     hasRuntime: () => false,
     killExactRuntime: vi.fn(async () => {}),
-    adoptionEnabled: () => false,
   })
   const ready = runtime.ready()
   runtime.dispose()

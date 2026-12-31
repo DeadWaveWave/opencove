@@ -22,9 +22,8 @@ vi.mock('../../../src/contexts/agent/infrastructure/cli/AgentLaunchSpawnResolver
 export const failures = ['none', 'identity', 'validation', 'spawn', 'registration'] as const
 type Failure = (typeof failures)[number]
 
-export async function executeLegacyFault(options: {
+export async function executeUnmanagedFault(options: {
   wrapped: boolean
-  enabled: boolean
   provider: 'claude-code' | 'codex'
   failure: Failure
 }) {
@@ -77,7 +76,6 @@ export async function executeLegacyFault(options: {
   const runtime = createManagedClaudeLaunchRuntime({
     getPersistenceStore: async () => store,
     hasRuntime: () => true,
-    adoptionEnabled: () => options.enabled,
     killExactRuntime: async () => {
       effects.push('managedKill')
     },
@@ -105,7 +103,7 @@ export async function executeLegacyFault(options: {
   })
   registerSessionHandlers(surface, {
     ...admission,
-    userDataPath: '/tmp/opencove-legacy-fault-model',
+    userDataPath: '/tmp/opencove-unmanaged-fault-model',
     getPersistenceStore: async () => store,
     approvedWorkspaces: { isPathApproved: async () => options.failure !== 'validation' } as never,
     agentProviderRegistry: registry,

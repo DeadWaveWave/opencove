@@ -1,33 +1,20 @@
-import { requireManagedClaudeWorkerSupport } from './managedClaudeWorkerSupport'
-import { createAppError, toAppErrorDescriptor } from '@shared/errors/appError'
-import type { GetManagedClaudeBindingResult } from '@shared/contracts/managedClaudeLaunch'
-import type { ManagedClaudeBindingObservation } from '@shared/contracts/managedClaudeLaunch'
-import type { ManagedClaudeLifecycleReceipt } from '@shared/contracts/managedClaudeLaunch'
-import { supportsWorkerOperation } from './controlSurfaceOperationSupport'
+import { createAppError } from '@shared/errors/appError'
+import type {
+  GetManagedClaudeBindingResult,
+  ManagedClaudeBindingObservation,
+  ManagedClaudeLifecycleReceipt,
+} from '@shared/contracts/managedClaudeLaunch'
 
-export type ManagedClaudeOwnershipLookup =
-  | { status: 'unsupported' }
-  | { status: 'owned' | 'unowned'; result: GetManagedClaudeBindingResult }
+function mayHaveBinding(provider?: string): boolean {
+  return provider === 'claude-code' && Boolean(window.opencoveApi?.controlSurface?.invoke)
+}
 
-export async function lookupManagedClaudeOwnership(
-  nodeId: string,
-): Promise<ManagedClaudeOwnershipLookup> {
-  let result: GetManagedClaudeBindingResult
-  try {
-    result = await window.opencoveApi.controlSurface.invoke<GetManagedClaudeBindingResult>({
-      kind: 'query',
-      id: 'node.managedClaudeBinding',
-      payload: { nodeId },
-    })
-  } catch (error) {
-    if (toAppErrorDescriptor(error).code !== 'common.invalid_input') {
-      throw error
-    }
-    if (await supportsWorkerOperation('node.managedClaudeBinding')) {
-      throw error
-    }
-    return { status: 'unsupported' }
-  }
+async function readOwnership(nodeId: string): Promise<GetManagedClaudeBindingResult> {
+  const result = await window.opencoveApi.controlSurface.invoke<GetManagedClaudeBindingResult>({
+    kind: 'query',
+    id: 'node.managedClaudeBinding',
+    payload: { nodeId },
+  })
   if (!result || typeof result.retired !== 'boolean' || result.managedClaudeBinding === undefined) {
     throw createAppError('persistence.unavailable')
   }
@@ -36,22 +23,7 @@ export async function lookupManagedClaudeOwnership(
       details: { nodeId, reason: 'nodeGone' },
     })
   }
-  return { status: result.managedClaudeBinding ? 'owned' : 'unowned', result }
-}
-
-async function readOwnership(nodeId: string): Promise<GetManagedClaudeBindingResult> {
-  const lookup = await lookupManagedClaudeOwnership(nodeId)
-  if (lookup.status === 'unsupported') {
-    throw createAppError('agent.managed_launch_rejected', {
-      details: { nodeId, reason: 'workerUpgradeRequired' },
-      debugMessage:
-        'Update and restart the connected Worker before managing Claude agents. Updating this window alone is not enough.',
-    })
-  }
-  if (lookup.status === 'owned') {
-    await requireManagedClaudeWorkerSupport('claude-code')
-  }
-  return lookup.result
+  return result
 }
 
 export async function cleanupFailedNodePlacement(input: {
@@ -61,17 +33,6 @@ export async function cleanupFailedNodePlacement(input: {
   if (!input.managedClaudeLifecycle) {
     await window.opencoveApi.pty.kill({ sessionId: input.sessionId })
     return
-  }
-  if (
-    !window.opencoveApi?.controlSurface?.invoke ||
-    !(await supportsWorkerOperation('session.cleanupUnreferenced'))
-  ) {
-    throw createAppError('agent.managed_launch_rejected', {
-      details: {
-        nodeId: input.managedClaudeLifecycle.binding.nodeId,
-        reason: 'capabilityUnavailable',
-      },
-    })
   }
   await window.opencoveApi.controlSurface.invoke({
     kind: 'command',
@@ -85,7 +46,7 @@ export async function readManagedClaudeBinding(
   nodeId: string,
   provider?: string,
 ): Promise<ManagedClaudeBindingObservation | null> {
-  if (provider !== 'claude-code' || !window.opencoveApi?.controlSurface?.invoke) {
+  if (!mayHaveBinding(provider)) {
     return null
   }
   const result = await readOwnership(nodeId)
@@ -99,7 +60,7 @@ export async function killUnownedNodeRuntime(node: {
   if (!node.data.sessionId) {
     return
   }
-  if (node.data.agent?.provider !== 'claude-code' || !window.opencoveApi?.controlSurface?.invoke) {
+  if (!mayHaveBinding(node.data.agent?.provider)) {
     await window.opencoveApi.pty.kill({ sessionId: node.data.sessionId })
     return
   }
@@ -115,12 +76,11 @@ export async function readManagedClaudeExecutionContext(
   nodeId: string,
   provider?: string,
 ): Promise<{ binding: ManagedClaudeBindingObservation; executionDirectory: string | null } | null> {
-  if (provider !== 'claude-code' || !window.opencoveApi?.controlSurface?.invoke) {
+  if (!mayHaveBinding(provider)) {
     return null
   }
-  await requireManagedClaudeWorkerSupport(provider)
   const result = await readOwnership(nodeId)
-  if (!result?.managedClaudeBinding) {
+  if (!result.managedClaudeBinding) {
     return null
   }
   return {

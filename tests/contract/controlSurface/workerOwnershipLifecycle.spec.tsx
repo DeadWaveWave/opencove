@@ -1,7 +1,6 @@
 import { act } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { workerOwnershipCompatibilityCases } from '../../support/workerOwnershipCompatibility'
-import { checkLegacyPreparationInterleaving } from '../../support/managedClaudePreparationInterleaving'
+import { checkPreparationInterleaving } from '../../support/managedClaudePreparationInterleaving'
 import { rendererLifecycleFixture } from '../../support/managedClaudeRendererLifecycle'
 import { compatibilityFixture } from '../../unit/contexts/managedClaudeLaunchCompatibility.helpers'
 import { admitManagedClaudeLaunch } from '../../../src/app/main/controlSurface/managedClaudeLaunchRuntime'
@@ -18,6 +17,7 @@ import type { PtyStreamHub } from '../../../src/app/main/controlSurface/ptyStrea
 import { invokeBrowserControlSurface } from '../../../src/app/renderer/browser/browserControlSurface'
 import { createBrowserAgentApi } from '../../../src/app/renderer/browser/browserOpenCoveApi.agent'
 import { toAppErrorDescriptor } from '../../../src/shared/errors/appError'
+import { isPublicationBlocked } from '../../../src/contexts/workspace/presentation/renderer/utils/persistence/publicationState'
 
 const originalApi = window.opencoveApi,
   originalState = useAppStore.getState()
@@ -26,28 +26,26 @@ afterEach(() => {
   window.opencoveApi = originalApi
   useAppStore.setState(originalState, true)
 })
+const clients = ['Desktop', 'Web'] as const
+const profiles = ['empty', 'unowned', 'owned'] as const
 const actions = ['creation', 'relaunch', 'switch', 'task-reuse', 'cold-prepare'] as const
 it.each(
-  workerOwnershipCompatibilityCases
-    .filter(row => row.generation === 'PR3b' && row.profile === 'unowned')
-    .flatMap(row => (['mount', 'fallback'] as const).map(phase => ({ ...row, phase }))),
+  clients.flatMap(client => (['mount', 'fallback'] as const).map(phase => ({ client, phase }))),
 )(
-  'fences legacy cold prepare at $phase with concurrent adoption=$adoption client=$client',
-  checkLegacyPreparationInterleaving,
+  'fences cold prepare at $phase with a concurrent launch, client=$client',
+  checkPreparationInterleaving,
 )
+// The version check at the connection has answered for the Worker. 0.10.0 may drop the marks.
 it.each(
-  workerOwnershipCompatibilityCases.flatMap(row => actions.map(action => ({ ...row, action }))),
+  profiles.flatMap(profile =>
+    clients.flatMap(client => actions.map(action => ({ profile, client, action }))),
+  ),
 )(
-  'executes $action against $generation $profile $client adoption=$adoption before any unsafe effect',
-  async ({ generation, profile, client, adoption, action }) => {
-    const lookup = !['pre-W8', 'PR1'].includes(generation) && profile !== 'unknown'
-    const delivery = generation === 'PR3b' && lookup
+  'gives the $profile window one binding on $action from $client, without asking what the Worker supports',
+  async ({ profile, client, action }) => {
     const persisted = profile !== 'empty' && action !== 'creation'
     const f = rendererLifecycleFixture(false, persisted)
-    const worker = compatibilityFixture({
-      enabled: adoption && !['pre-W8', 'PR1'].includes(generation),
-      persisted,
-    })
+    const worker = compatibilityFixture({ persisted })
     worker.spawn.mockImplementation(async () => {
       await admitManagedClaudeLaunch('claude-code', '/repo')
       return {
@@ -84,19 +82,7 @@ it.each(
     f.invoke.mockImplementation(async request => {
       calls.push(request.id)
       const wire = request
-      if (wire.id === 'system.capabilities') {
-        return { features: { managedClaudeResumeBindingDeliveryV1: delivery } }
-      }
-      if (wire.id === 'system.operations') {
-        return {
-          protocolVersion: 1,
-          operations: lookup ? [{ id: 'node.managedClaudeBinding' }] : [],
-        }
-      }
       if (wire.id === 'node.managedClaudeBinding') {
-        if (!lookup) {
-          throw createAppError('common.invalid_input')
-        }
         return {
           managedClaudeBinding: worker.store.observeManagedClaudeNode('agent').binding,
           retired: false,
@@ -120,8 +106,7 @@ it.each(
     })
     const launch = async (request: object) => {
       calls.push('launch')
-      // PR2/PR3a accept managed intent without checking delivery. Execute the real
-      // owner/activation lifecycle so omitting negotiation causes a durable effect.
+      // The real owner and activation: an intent that is not sent has a durable effect.
       const result = await worker.launch(request)
       if (!result.ok) {
         throw createAppError(result.error)
@@ -211,11 +196,6 @@ it.each(
             },
           })
           await runTaskAgentAction('task', taskContext)
-          if (!delivery) {
-            expect(f.nodesRef.current.find(node => node.id === 'task')?.data.lastError).toMatch(
-              /Worker/,
-            )
-          }
         } else {
           const prepared = await prepareWorkspaceRuntimeNodes({
             workspace: ensurePersistedWorkspace(worker.state.workspaces[0])!,
@@ -223,8 +203,6 @@ it.each(
           })
           if (profile === 'empty') {
             expect(prepared).toEqual([])
-          } else if (!delivery) {
-            expect(prepared[0].data.lastError).toMatch(/Worker/)
           }
         }
       })
@@ -232,24 +210,14 @@ it.each(
         expect(calls).toEqual([])
         expect(worker.spawn).not.toHaveBeenCalled()
         expect(worker.store.activateManagedClaudeRuntime).not.toHaveBeenCalled()
-      } else if (delivery || action === 'creation') {
-        expect(calls).toContain('system.capabilities')
-        expect(worker.spawn).toHaveBeenCalledOnce()
-        expect(worker.store.activateManagedClaudeRuntime).toHaveBeenCalledTimes(
-          delivery && (adoption || (profile === 'owned' && action !== 'creation')) ? 1 : 0,
-        )
       } else {
-        expect(worker.store.activateManagedClaudeRuntime).not.toHaveBeenCalled()
-        expect(worker.spawn).not.toHaveBeenCalled()
-        expect(window.opencoveApi.pty.kill).not.toHaveBeenCalled()
-        expect(calls).not.toContain('session.prepareOrRevive')
-        expect(taskContext.updateCanvasDocument).not.toHaveBeenCalled()
-        expect(taskContext.updateSpaces).not.toHaveBeenCalled()
-        expect(persistFlush).not.toHaveBeenCalled()
-        expect(f.nodesRef.current[0].data.agent?.prompt).toBe('fixture')
-        if (action === 'relaunch' || action === 'switch') {
-          expect(f.nodesRef.current[0].data.lastError).toMatch(/Worker/)
-        }
+        expect(calls).not.toContain('system.capabilities')
+        expect(calls).not.toContain('system.operations')
+        expect(worker.spawn).toHaveBeenCalledOnce()
+        expect(worker.store.activateManagedClaudeRuntime).toHaveBeenCalledOnce()
+        expect(f.nodesRef.current.map(node => node.data.lastError ?? null)).toEqual(
+          f.nodesRef.current.map(() => null),
+        )
       }
     } finally {
       f.unmount()
@@ -258,125 +226,50 @@ it.each(
   },
 )
 
-it.each(
-  ['Desktop', 'Web'].flatMap(client =>
-    ['creation', 'cold', 'live'].map(phase => ({ client, phase })),
-  ),
-)('keeps frozen $client workspace usable during $phase negotiation', async ({ client, phase }) => {
-  const f = rendererLifecycleFixture(false, phase !== 'creation')
-  window.opencoveApi = {
-    ...window.opencoveApi,
-    persistence: {} as typeof window.opencoveApi.persistence,
-  }
-  const worker = compatibilityFixture({
-    enabled: true,
-    writesEnabled: false,
-    live: phase === 'live',
-  })
-  await worker.runtime.ready()
-  if (phase !== 'creation') {
-    await worker.store.activateManagedClaudeRuntime({
-      nodeId: 'agent',
-      activationId: 'owned',
-      runtimeSessionId: 'live',
-      tuple: { resumeSessionId: 'cached', resumeSessionIdVerified: true },
-    })
-  }
-  registerSessionPrepareOrReviveHandler(worker.surface, {
-    getPersistenceStore: worker.getPersistenceStore,
-    terminalRecoverySpawnAdmission: worker.admission.terminalRecoverySpawnAdmission,
-    ptyStreamHub: { isSessionActive: () => phase === 'live' } as unknown as PtyStreamHub,
-    ptyRuntime: {} as never,
-  })
-  f.invoke.mockImplementation(async request => {
-    if (request.id === 'system.capabilities') {
-      return {
-        features: {
-          managedClaudeResumeBindingV1: true,
-          managedClaudeResumeBindingDeliveryV1: true,
-          managedClaudeResumeBindingWritesEnabled: false,
-        },
-      }
-    }
-    if (request.id === 'node.managedClaudeBinding') {
-      return {
-        managedClaudeBinding: worker.store.observeManagedClaudeNode('agent').binding,
-        nodeRuntimeSessionId: 'live',
-        retired: false,
-        executionDirectory: '/repo',
-      }
-    }
-    const result = await worker.surface.invoke(
-      { now: () => new Date(), capabilities: {}, clientFeatures: request.clientFeatures } as never,
-      request,
-    )
-    if (!result.ok) {
-      throw createAppError(result.error)
-    }
-    return result.value
-  })
-  if (client === 'Web') {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (_url, options) => {
-        try {
-          return new Response(
-            JSON.stringify({
-              __opencoveControlEnvelope: true,
-              ok: true,
-              value: await f.invoke(JSON.parse(String(options?.body))),
-            }),
-          )
-        } catch (error) {
-          return new Response(
-            JSON.stringify({
-              __opencoveControlEnvelope: true,
-              ok: false,
-              error: toAppErrorDescriptor(error),
-            }),
-          )
-        }
-      }),
-    )
-    window.opencoveApi = {
-      ...window.opencoveApi,
-      controlSurface: { invoke: invokeBrowserControlSurface },
-    }
-  }
-  try {
-    if (phase === 'creation') {
-      const { prepareManagedClaudeCreationIntent } =
-        await import('../../../src/contexts/workspace/presentation/renderer/utils/managedClaudeCreation')
-      expect(
-        await prepareManagedClaudeCreationIntent({
-          kind: 'launchNew',
-          expected: {
-            activationId: null,
-            tuple: { resumeSessionId: null, resumeSessionIdVerified: false },
-          },
-        }),
-      ).toBeDefined()
-    } else {
-      const nodes = await prepareWorkspaceRuntimeNodes({
-        workspace: ensurePersistedWorkspace(worker.state.workspaces[0])!,
-        agentSettings: DEFAULT_AGENT_SETTINGS,
+// A Worker of 0.6.0 or 0.7.0 with OPENCOVE_MANAGED_CLAUDE_BINDINGS=0 answers like this.
+it.each(['relaunch', 'cold-prepare'] as const)(
+  'says that an older Worker has paused its Claude updates, on %s',
+  async action => {
+    const f = rendererLifecycleFixture(false, true)
+    const baseInvoke = f.invoke.getMockImplementation()!
+    const refuse = () => {
+      throw createAppError('agent.managed_launch_rejected', {
+        details: { nodeId: 'agent', reason: 'writesDisabled' },
       })
-      if (phase === 'cold') {
-        expect(nodes[0].data.lastError).toContain('paused')
-      } else {
-        expect(nodes[0].data.sessionId).toBe('live')
-      }
     }
-    expect(useAppStore.getState().persistNotice).toMatchObject({
-      kind: 'compatibility',
-      message: expect.stringContaining('saving new resume targets'),
+    f.launch.mockImplementation(async () => refuse())
+    f.invoke.mockImplementation(async request => {
+      if (request.id === 'node.managedClaudeBinding') {
+        const tuple = { resumeSessionId: 'cached', resumeSessionIdVerified: true }
+        return {
+          managedClaudeBinding: { nodeId: 'agent', activationId: 'owned', tuple },
+          retired: false,
+          executionDirectory: '/repo',
+        }
+      }
+      return request.id === 'session.prepareOrRevive' ? refuse() : baseInvoke(request)
     })
-    expect(useAppStore.getState().workerConnectionError).toBeNull()
-    const { isPublicationBlocked } =
-      await import('../../../src/contexts/workspace/presentation/renderer/utils/persistence/publicationState')
-    expect(isPublicationBlocked()).toBe(false)
-  } finally {
-    f.unmount()
-    worker.runtime.dispose()
-  }
-})
+    try {
+      let lastError: string | null | undefined
+      await act(async () => {
+        if (action === 'relaunch') {
+          await f.result.current.launchAgentInNode('agent', 'new')
+          lastError = f.nodesRef.current[0].data.lastError
+        } else {
+          const state = compatibilityFixture().state
+          const nodes = await prepareWorkspaceRuntimeNodes({
+            workspace: ensurePersistedWorkspace(state.workspaces[0])!,
+            agentSettings: DEFAULT_AGENT_SETTINGS,
+          })
+          lastError = nodes[0].data.lastError
+        }
+      })
+      expect(lastError).toContain('paused')
+      expect(window.opencoveApi.pty.kill).not.toHaveBeenCalled()
+      expect(useAppStore.getState().workerConnectionError).toBeNull()
+      expect(isPublicationBlocked()).toBe(false)
+    } finally {
+      f.unmount()
+    }
+  },
+)

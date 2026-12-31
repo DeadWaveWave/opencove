@@ -163,9 +163,6 @@ export class Server {
       : { ...receipt, ...(response === 'merged' ? { merged: true } : {}) }
   }
   async invoke(id: string, payload: Record<string, unknown>) {
-    if (id === 'system.capabilities') {
-      return { features: { managedClaudeResumeBindingDeliveryV1: true } }
-    }
     if (id === 'sync.state') {
       return this.readSnapshot()
     }

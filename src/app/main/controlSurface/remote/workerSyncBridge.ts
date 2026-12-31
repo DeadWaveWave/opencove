@@ -1,5 +1,5 @@
 import { CLIENT_VERSION_HEADERS } from '../../../../shared/contracts/controlSurface/clientVersion'
-import { isWorkerConnectionRefusal } from '../../../../shared/sync/managedClaudeWorkerCompatibility'
+import { isWorkerConnectionRefusal } from '../../../../shared/sync/workerConnectionRefusal'
 import { toAppErrorDescriptor } from '../../../../shared/errors/appError'
 import { webContents } from 'electron'
 import { Readable } from 'node:stream'

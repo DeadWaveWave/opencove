@@ -7,7 +7,7 @@ import {
   submitPersistenceWrite,
   classifyWriteResult,
 } from '../../../../shared/sync/persistenceWriteOutcome'
-import { isWorkerConnectionRefusal } from '../../../../shared/sync/managedClaudeWorkerCompatibility'
+import { isWorkerConnectionRefusal } from '../../../../shared/sync/workerConnectionRefusal'
 import { Buffer } from 'node:buffer'
 import type {
   AppErrorDescriptor,

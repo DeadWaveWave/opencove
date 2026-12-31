@@ -6,14 +6,11 @@ import { loadArchitectureConfig, runArchitectureAudit } from '../lib/architectur
 import { VARIANT_SOURCE_FILES } from './variantFixtureSupport'
 
 // S9 of #647 retired the canvas-state ratchet. Its `workspace-writer` counter (every mention of
-// `setWorkspaces` and of `useAppStore.setState` under `src/`) is now a forbidden-text rule with two
-// allowed files: the worker connection state (connection state, not workspaces) and the managed
-// Claude compatibility notice (a `@compat-file` that writes the persist notice).
+// `setWorkspaces` and of `useAppStore.setState` under `src/`) is now a forbidden-text rule with one
+// allowed file: the worker connection state (connection state, not workspaces).
 
 const RULE_ID = 'architecture.workspaceStoreWriter'
 const CONNECTION_STATE = 'src/app/renderer/shell/hooks/workerSync/workerConnectionState.ts'
-const COMPAT_NOTICE =
-  'src/contexts/workspace/presentation/renderer/utils/managedClaudeCompatibilityNotice.ts'
 
 async function ruleOf() {
   const config = await loadArchitectureConfig()
@@ -41,14 +38,14 @@ async function audit(files: Record<string, string>) {
 }
 
 describe('architecture.workspaceStoreWriter', () => {
-  it('is configured as an error that allows exactly its two files', async () => {
+  it('is configured as an error that allows exactly its one file', async () => {
     const { rule } = await ruleOf()
 
     expect(rule).toBeDefined()
     expect(rule.severity).toBe('error')
     expect(new RegExp(rule.pattern).test('useAppStore.setState(')).toBe(true)
     expect(new RegExp(rule.pattern).test('setWorkspaces')).toBe(true)
-    expect([...rule.allowedPatterns].sort()).toEqual([COMPAT_NOTICE, CONNECTION_STATE].sort())
+    expect(rule.allowedPatterns).toEqual([CONNECTION_STATE])
     // A glob would let a new writer in under a folder: each allowance is one file.
     for (const pattern of rule.allowedPatterns) {
       expect(pattern).not.toMatch(/[*?{}[\]]/)
@@ -88,10 +85,9 @@ describe('architecture.workspaceStoreWriter', () => {
     expect(found).toEqual([])
   })
 
-  it('allows the two files it names, and reading the store', async () => {
+  it('allows the file it names, and reading the store', async () => {
     const found = await audit({
       [CONNECTION_STATE]: 'export const w = () => useAppStore.setState({ connected: true })\n',
-      [COMPAT_NOTICE]: 'export const n = () => useAppStore.setState({ notice: null })\n',
       'src/contexts/workspace/presentation/renderer/components/Reader.ts':
         'export const read = () => useAppStore.getState().workspaces\n',
     })

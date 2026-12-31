@@ -1,9 +1,9 @@
 import { isAppErrorDescriptor } from '@shared/errors/appError'
 import type { LaunchRequest } from '@contexts/space/application'
 import { resolveWindowLaunchLocation } from './spaceMountLaunchContext'
-import { prepareManagedClaudeCreationIntent } from '../../../utils/managedClaudeCreation'
 import {
   ABSENT_MANAGED_CLAUDE_BINDING,
+  type ManagedClaudeLaunchIntent,
   type ManagedClaudeLifecycleReceipt,
 } from '@shared/contracts/managedClaudeLaunch'
 import { toFileUri } from '@contexts/filesystem/domain'
@@ -133,17 +133,16 @@ export async function launchWorkspaceAgentSession({
   launchGeometry: { terminalGeometry: { cols: number; rows: number } }
   retryResolveMountBinding?: (failedMountId: string) => Promise<WorkspaceAgentLaunchBinding | null>
 }): Promise<WorkspaceAgentSessionLaunchResult> {
-  const intent = await prepareManagedClaudeCreationIntent(
+  const intent: ManagedClaudeLaunchIntent | undefined =
     provider === 'claude-code' && canvasNodeId
       ? mode === 'new'
-        ? { kind: 'launchNew' as const, expected: ABSENT_MANAGED_CLAUDE_BINDING }
+        ? { kind: 'launchNew', expected: ABSENT_MANAGED_CLAUDE_BINDING }
         : {
-            kind: 'resumeConversation' as const,
+            kind: 'resumeConversation',
             resumeSessionId: resumeSessionId!,
             expected: ABSENT_MANAGED_CLAUDE_BINDING,
           }
-      : undefined,
-  )
+      : undefined
   const invokeLaunchInMount = async (
     nextMountId: string,
     nextExecutionDirectory: string,

@@ -423,14 +423,15 @@ a newer Desktop can reuse an older Worker and does not change its configuration.
 After `/clear` and a confirmed completed reply, restarting resumes the new conversation. Clearing
 without completing a reply keeps the previous saved target. See [Claude clear recovery](CLAUDE_CLEAR_RECOVERY.md).
 
-To pause adoption, managed restarts, and saving new resume targets, restart the Worker with
-`OPENCOVE_MANAGED_CLAUDE_BINDINGS=0`. Existing saved bindings, layout edits, live input and compatible
-explicit Stop remain available. Remove the override and restart the Worker to resume updates.
-Freeze does not make a profile safe for an older binary without ledger enforcement; use freeze and
-fix forward. PR1/PR2 storage protection alone does not promise current recovery behavior.
+Up to 0.7.0, a Worker started with `OPENCOVE_MANAGED_CLAUDE_BINDINGS=0` pauses these restarts and new
+resume targets, and a window connected to it says so. Since 0.8.0 the variable does nothing; remove
+it from the service of the Worker.
+A window or script that does not say that it knows about saved resume targets cannot start, recover or
+stop a Claude agent window; it is asked to update OpenCove instead.
 
 符合条件的本地 Claude 智能体窗口默认保护已保存的恢复目标。现有窗口会在下次实际启动 Claude
 进程时加入，包括正常冷恢复；仅重新附着存活进程不会接管。升级时请升级并重启实际 Worker，
 仅更新 Desktop 不会改变已运行 Worker 的行为。清空后完成并确认新响应，才保存新恢复目标。
-以 `OPENCOVE_MANAGED_CLAUDE_BINDINGS=0` 重启 Worker 可暂停接管、重启和新目标保存；
-移除该设置并重启后恢复。已保存目标仍受保护，冻结不代表可以安全降级数据库。
+0.7.0 及更早版本的 Worker 若以 `OPENCOVE_MANAGED_CLAUDE_BINDINGS=0` 启动，会暂停这些重启和新目标的保存，
+连接它的窗口会给出说明。自 0.8.0 起该变量没有作用，请从 Worker 的服务配置中移除。
+没有声明支持恢复目标的窗口或脚本不能启动、恢复或停止 Claude 智能体窗口，会收到更新 OpenCove 的提示。

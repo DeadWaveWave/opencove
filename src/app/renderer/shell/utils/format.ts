@@ -96,15 +96,13 @@ export function toErrorMessage(error: unknown): string {
       return translate(
         details?.reason === 'resumeBindingDrainExpired'
           ? 'messages.managedAgentClearSaveUnconfirmed'
-          : details?.reason === 'workerUpgradeRequired'
-            ? 'messages.managedAgentWorkerUpgradeRequired'
-            : details?.reason === 'clientUpgradeRequired'
-              ? 'messages.managedAgentClientUpgradeRequired'
-              : details?.reason === 'writesDisabled'
-                ? 'messages.managedAgentWritesDisabled'
-                : details?.reason === 'resumeUnavailable'
-                  ? 'messages.managedAgentResumeUnavailable'
-                  : 'messages.managedAgentChanged',
+          : details?.reason === 'clientUpgradeRequired'
+            ? 'messages.managedAgentClientUpgradeRequired'
+            : /* @compat managed-claude-paused-worker */ details?.reason === 'writesDisabled'
+              ? 'messages.managedAgentWritesDisabled'
+              : details?.reason === 'resumeUnavailable'
+                ? 'messages.managedAgentResumeUnavailable'
+                : 'messages.managedAgentChanged',
       )
     }
     const spawn = agentSpawnErrorPresentation(error)

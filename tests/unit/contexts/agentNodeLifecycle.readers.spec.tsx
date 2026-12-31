@@ -358,9 +358,6 @@ describe('the agent lifecycle in two workspaces', () => {
     })
     let bindingReads = 0
     const invoke = vi.fn(async (request: { id: string }) => {
-      if (request.id === 'system.capabilities') {
-        return { features: { managedClaudeResumeBindingDeliveryV1: true } }
-      }
       if (request.id === 'node.get') {
         return { node: { data: { kind: 'agent', executionDirectory: '/tmp/agent-a' } } }
       }

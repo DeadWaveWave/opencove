@@ -66,16 +66,12 @@ export const enMessages = {
   agentSpawnCapabilityHint: agentSpawnPresentations.agentSpawnCapability.hint,
   managedAgentClearSaveUnconfirmed:
     'The latest Claude conversation could not be confirmed. Try resuming again before closing this agent.',
-  managedAgentWorkerUpgradeRequired:
-    'Update and restart the connected Worker before managing Claude agents. Updating this window alone is not enough.',
   managedAgentClientUpgradeRequired:
     'Update OpenCove and reload this window before controlling this agent.',
+  // @compat managed-claude-paused-worker
   managedAgentWritesDisabled:
     'Managed Claude restarts and saving new resume targets are paused. Existing saved targets remain protected. Ask the Worker administrator to enable updates.',
   workerConnectionRetry: 'Retry connection',
-  // @compat managed-claude-worker-support
-  managedAgentLegacyWorker:
-    'This Worker uses legacy Claude sessions. Your workspace remains available. Upgrade and restart the Worker to enable managed recovery.',
   managedAgentChanged: 'This agent has changed. Refresh the workspace and try again.',
   managedAgentDirectoryConflict:
     'This agent belongs to a different folder. Keep its current folder or start a new agent.',

@@ -127,10 +127,7 @@ for (const [label, error] of [
       )
       const result = await page.evaluate(() => window.__opencoveBridgeAcceptance!.launch())
       expect(result).toMatchObject({ repairs: 0, sessionId: null })
-      expect(await launchCalls(electronApp)).toEqual([
-        'system.capabilities',
-        'session.launchAgentInMount',
-      ])
+      expect(await launchCalls(electronApp)).toEqual(['session.launchAgentInMount'])
     } finally {
       await electronApp.close()
     }
@@ -158,7 +155,6 @@ test('synthetic beforeSpawn mountUnavailable contract permits exactly one repair
       error: null,
     })
     expect(await launchCalls(electronApp)).toEqual([
-      'system.capabilities',
       'session.launchAgentInMount',
       'session.launchAgentInMount',
     ])

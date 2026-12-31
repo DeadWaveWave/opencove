@@ -1,4 +1,3 @@
-import { withWorkerCompatibility } from '../../support/workerCompatibilityFetch'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createRemotePersistenceStore } from '../../../src/app/main/controlSurface/remote/remotePersistenceStore'
 import { DEFAULT_AGENT_SETTINGS } from '../../../src/contexts/settings/domain/agentSettings'
@@ -82,7 +81,7 @@ describe('remote persistence conflict validation', () => {
         value: { revision: 4, state: legacyState },
       }),
     )
-    vi.stubGlobal('fetch', withWorkerCompatibility(fetchMock as typeof fetch))
+    vi.stubGlobal('fetch', fetchMock)
     const store = createRemotePersistenceStore(async () => ({
       hostname: '127.0.0.1',
       port: 4310,
@@ -122,7 +121,7 @@ describe('remote persistence conflict validation', () => {
       .mockResolvedValue(
         response({ __opencoveControlEnvelope: true, ok: true, value: { revision: 4, state } }),
       )
-    vi.stubGlobal('fetch', withWorkerCompatibility(fetchMock as typeof fetch))
+    vi.stubGlobal('fetch', fetchMock)
     const store = createRemotePersistenceStore(async () => ({
       hostname: '127.0.0.1',
       port: 4310,
@@ -172,7 +171,7 @@ describe('remote persistence conflict validation', () => {
           value: { revision: 9 },
         }),
       )
-    vi.stubGlobal('fetch', withWorkerCompatibility(fetchMock as typeof fetch))
+    vi.stubGlobal('fetch', fetchMock)
     const store = createRemotePersistenceStore(async () => ({
       hostname: '127.0.0.1',
       port: 4310,
@@ -216,7 +215,7 @@ describe('remote persistence conflict validation', () => {
       )
       .mockResolvedValueOnce(reply({ ok: true, value: { revision: 8, state: latestState } }))
       .mockResolvedValueOnce(reply({ ok: true, value: { revision: 9, corrected: false } }))
-    vi.stubGlobal('fetch', withWorkerCompatibility(fetchMock as typeof fetch))
+    vi.stubGlobal('fetch', fetchMock)
     const store = createRemotePersistenceStore(async () => ({
       hostname: '127.0.0.1',
       port: 4310,

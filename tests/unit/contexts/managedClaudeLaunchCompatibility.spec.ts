@@ -9,9 +9,9 @@ import {
   deferred,
 } from './managedClaudeLaunchCompatibility.helpers'
 
-describe('managed Claude launch legacy compatibility', () => {
-  it('joins an owned replacement before its deferred identity read with the flag off', async () => {
-    const f = compatibilityFixture({ enabled: false })
+describe('managed Claude launch and a concurrent recovery', () => {
+  it('joins an owned replacement before its deferred identity read', async () => {
+    const f = compatibilityFixture()
     await f.runtime.ready()
     await f.store.activateManagedClaudeRuntime({
       nodeId: 'agent',
@@ -79,12 +79,8 @@ describe('managed Claude launch legacy compatibility', () => {
       f.runtime.dispose()
     }
   })
-  it.each([
-    { enabled: false, explicit: true },
-    { enabled: true, explicit: false },
-    { enabled: false, explicit: false },
-  ])('rejects retired identities before legacy execution: %j', async ({ enabled, explicit }) => {
-    const f = compatibilityFixture({ enabled, retired: true, persisted: false })
+  it.each([true, false])('rejects a retired identity, intent=%s', async explicit => {
+    const f = compatibilityFixture({ retired: true, persisted: false })
     try {
       expect(
         await f.launch(explicit ? { intent: { kind: 'launchNew', expected: absent } } : {}),
@@ -97,8 +93,8 @@ describe('managed Claude launch legacy compatibility', () => {
       f.runtime.dispose()
     }
   })
-  it('reattaches an unowned live Codex node with the flag off while launch identity is pending', async () => {
-    const f = compatibilityFixture({ provider: 'codex', enabled: false })
+  it('reattaches an unowned live Codex node while launch identity is pending', async () => {
+    const f = compatibilityFixture({ provider: 'codex' })
     await f.runtime.ready()
     const identityRead = deferred<typeof f.state>(),
       entered = deferred<void>()
@@ -144,7 +140,7 @@ describe('managed Claude launch legacy compatibility', () => {
 })
 
 it('does not reserve a preparation after the caller retires during store readiness', async () => {
-  const f = compatibilityFixture({ enabled: true, live: false })
+  const f = compatibilityFixture({ live: false })
   const handle = vi.fn(async () => ({ nodes: [] }))
   f.surface.register('session.prepareOrRevive', {
     kind: 'command',
@@ -174,6 +170,36 @@ it('does not reserve a preparation after the caller retires during store readine
     expect(result.ok).toBe(false)
     expect(reserve).not.toHaveBeenCalled()
     expect(handle).not.toHaveBeenCalled()
+  } finally {
+    f.runtime.dispose()
+  }
+})
+
+it('stops a launch without a binding when another launch takes the node over', async () => {
+  const f = compatibilityFixture()
+  try {
+    const launching = f.runtime.run(
+      context,
+      { canvasNodeId: 'agent' },
+      { provider: 'codex', cwd: '/repo', prompt: '' },
+      async () => ({ nodeId: 'agent', projectId: 'workspace', spaceId: '' }),
+      async admitted => {
+        admitted.assertActive?.()
+        await f.store.activateManagedClaudeRuntime({
+          nodeId: 'agent',
+          activationId: 'other',
+          runtimeSessionId: 'other',
+          tuple: absent.tuple,
+        })
+        admitted.assertActive?.()
+        return f.spawn()
+      },
+    )
+    await expect(launching).rejects.toMatchObject({
+      code: 'agent.managed_launch_rejected',
+      details: { nodeId: 'agent', reason: 'conflict' },
+    })
+    expect(f.spawn).not.toHaveBeenCalled()
   } finally {
     f.runtime.dispose()
   }

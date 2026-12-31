@@ -462,29 +462,30 @@ app revision。预存 settlement、row-only 写入和 `alreadyApplied` 只提供
 unknown outcome 保留 runtime 与 reconciliation obligation，未到 clean transaction boundary 时
 不能确认成功、重启或补偿。Worker 重启不重建旧 token。
 
-新 adoption 默认启用；仅 `OPENCOVE_MANAGED_CLAUDE_BINDINGS=0` 冻结更新。
+未拥有的 Claude 节点在下一次实际启动时接管，没有关闭它的开关。
 首次接管在 activation 事务中比较原 unowned tuple、runtime 及执行上下文；
-并发 legacy publication 改变目标时取消 stale candidate，重新读取后再尝试。UI 状态、结束信息与布局不冲突。
+并发 publication 改变目标时取消 stale candidate，重新读取后再尝试。UI 状态、结束信息与布局不冲突。
 冷恢复另在同一事务检查并发 `stopped`；显式 relaunch 可恢复 stopped 节点，不套用该冷恢复限制。
-最终 route 使用本地 mount fallback 的未拥有节点保持 legacy；owned 节点仍拒绝 route 变化。
+最终 route 使用本地 mount fallback 的未拥有节点不接管（`unmanaged`）；owned 节点仍拒绝 route 变化。
 
 
 `node.managedClaudeBinding` 在 node 尚未持久化时也返回 definitive ledger observation，
 明确区分 absence、row-only ownership 和 retirement；`node.get` 的 not-found 不代表 unowned。
 已由 ready store 确认 owned 的启动在 reserve 时登记等待，identity read 尚未完成也不能重连旧 runtime。
 Unowned 启动先保留 candidate attempt，确认 local managed execution 后才启用等待、token fence 和
-managed error 语义；跨目录 unowned switch 沿用 legacy 路径且不 adoption，owned replacement 仍拒绝目录变更。
-Remote execution 保留 legacy guards/retry，已有 owned row 仍拒绝 remote replacement。
-旧 Worker 不支持 ownership query 时，只有 runtime registry 明确缺少该 operation 才沿用 legacy；
-operation 已注册但读取失败时仍拒绝操作，不能把 persistence failure 当作无主。
+managed error 语义；跨目录 unowned switch 不 adoption，owned replacement 仍拒绝目录变更。
+Remote execution 不接管，已有 owned row 仍拒绝 remote replacement。
+不接管的启动（`unmanaged`：其他 provider、remote、跨目录或没有 intent）执行期间，节点被删除时以
+`nodeGone` 拒绝，被另一次启动接管时以 `conflict` 拒绝。
+Ownership 读取失败时拒绝操作，不能把 persistence failure 当作无主。
 Owned fallback shell 的 node runtime 与 null ledger runtime 不同；确认新 managed runtime activation
 后，owner 才对捕获的旧 shell ID 执行 reference-checked cleanup，unknown outcome 不触发此清理。
 即时完成、后台 timer 与下一请求触发的 reconciliation 共用一次 finalization，始终使用原 attempt 的清理上下文。
 无论 activation 被确认、删除或替换，finalization 都结算 candidate 与被替换的 node runtime；
 unknown outcome 同时保护二者。清理 owner 保留读取 references 或 kill 失败的 exact ID，后续请求及删除事件重试；
 只有确认引用或完成 kill 才解除清理责任，已引用 runtime 的责任交回 durable binding/node owner。
-Renderer 的 placement cleanup 按 managed receipt 选择 Worker 路径，并先协商 operation support；
-legacy launch 保留直接 PTY cleanup，不因 provider 或预分配 node ID 改变责任。
+Renderer 的 placement cleanup 按 managed receipt 选择 Worker 路径；
+没有 receipt 的 launch 直接清理 PTY，不因 provider 或预分配 node ID 改变责任。
 Cleanup obligation 按 runtime ID 带独立代际；reference proof 和已完成的 kill 只能解除其观察到的代际，
 不能删除 await 期间新增的清理责任。Recovery 每次等待完成都重新检查 node 当前的 pending launch，
 然后读取 durable observation；已 retired 的 node 不从较早的 workspace snapshot 重连。
@@ -523,11 +524,11 @@ Fallback admission 验证 resolver 的实际 directory/mount/endpoint，已有 e
 helper 只放弃本 attempt 新 shell 的 hold，并 reference-check cleanup，保留前驱 hold 与未来清理义务。
 Fallback 的 PTY profile/activity preparation 之后，以进程内 `terminalSpawnLifecycle` hook 在
 实际 spawn 前检查原 attempt，spawn 返回 ID 后立即登记 custody，再提交 activity/metadata。
-该 hook 不接受 wire payload，legacy PTY 不注入；取消后的 finally 仍结算已创建 runtime。
+该 hook 不接受 wire payload，不接管的 PTY 不注入；取消后的 finally 仍结算已创建 runtime。
 
 ### Managed binding client convergence
 
-Managed Claude adoption is enabled by default. Canonical ownership markers are derived from the ledger;
+Canonical ownership markers are derived from the ledger;
 renderer metadata cannot promote an owned null or unverified resume tuple. Lifecycle observations use
 `observedRevision`, without a second prepare clock. Tuple acceptance and runtime attachment are separate:
 an older tuple cannot replace canonical content, while the current operation may attach the same definitive
@@ -543,38 +544,26 @@ A null ledger runtime does not prove an empty node association: another canonica
 fallback. Definitive row-only lookup validates settlement and node association separately.
 These are existing ownership and process-boundary contracts: no executable-rule impact.
 
-### Managed Claude 混合版本与冻结
+### Managed Claude 与其他版本
 
-`managedClaudeResumeBindingV1` 与 `managedClaudeResumeBindingDeliveryV1` 均为 true，
-分别表示支持 managed lifecycle 和 ledger lookup、投影、纠正回执与安全通知协议。
-`managedClaudeResumeBindingWritesEnabled` 独立表示当前 Worker 是否允许更新，不能证明节点 ownership。
-Desktop/Web 的 open、save 和 refresh 不以 ownership lookup 或 delivery capability 为门槛，
-包括冻结、CLI 启动的旧 Worker 与 lookup unsupported 的 profile。unsupported 始终是 unknown，
-不证明 unowned，也不阻止普通工作区同步。pre-W8 Worker 没有 ledger tables；让它处理带 owned
-rows 的 profile 属于不支持的 database downgrade。PR1+ 的 writer gate 始终保护磁盘 tuple。
-最低协议只约束 adoption、owned relaunch/switch/stop 等 ownership 操作，拒绝时要求升级并
-重启 **Worker**。不支持的创建入口保留 legacy 会话，省略 managed intent，并显示非阻塞提示；
-不会因该提示阻止工作区使用。Worker 自己创建的新节点使用 trusted、capable internal caller。
-连接读取的 typed refusal 通过应用内启动状态展示；阻断 publication，但允许重新读取，升级后恢复。
+支持的 peer（见 [兼容期限](../development/COMPATIBILITY_EXPIRY.md)）都实现 managed Claude：两侧都不再协商，
+也没有给旧 Worker 的替代路径。Desktop/Web 的 open、save 和 refresh 从不以 ownership lookup 为门槛。
+
+节点的 launch、cold prepare、`session.kill` 和 `session.stopNode` 要求 originating client 在 invoke
+envelope 声明 `managedClaudeResumeBindingV1`，Main 不代为升级。没有声明的 caller 不知道恢复目标由 Worker
+保存，所以对 Claude 节点一律以 `clientUpgradeRequired` 拒绝，也包括尚未接管的节点；没有 `provider`
+的启动按 Claude 处理。没有 node ID 的启动（Home 委派的 remote mount）和其他 provider 不要求声明。
+拒绝先于 reserve，不能取消正在进行的合法 launch 或清除 admitted runtime。
+Worker 自己创建的新节点使用 trusted、capable internal caller；内部 exact-runtime cleanup 不走 public admission。
+
+`OPENCOVE_MANAGED_CLAUDE_BINDINGS` 自 0.8.0 起没有作用。0.6.0 与 0.7.0 的 Worker 仍以 `0` 暂停更新，
+此时以 `writesDisabled` 拒绝，客户端保留该说明。反方向上 0.6.0 与 0.7.0 的客户端仍读取三个
+capability 标记，所以 Worker 继续以常量 true 发送。三者都在兼容登记表中，到 0.10.0 为止。
+
+连接读取的 typed refusal 通过应用内启动状态展示；阻断 publication，但允许重新读取，Worker 升级后恢复。
 每个 renderer 都先安装 listener，再请求一次 canonical connect refresh，覆盖 hydration 与订阅的空档。
 
-旧 Desktop renderer 和 stale Web tab 对当前 Worker 可读取、附着、输入和发布合法 layout；
-不会自动 adoption。已有 owned 节点的 launch、cold prepare、`session.kill` 和
-`session.stopNode` 要求 originating client 在 invoke envelope 声明 V1，Main 不代为升级。
-当前客户端的显式 Stop 在冻结期间仍可使用；内部 exact-runtime cleanup 不走 public admission。
-不承诺旧 tab 无缝收敛，也不支持让任意旧 binary 直接打开已有 owned rows 的 profile。
-
-紧急停止方式：以 `OPENCOVE_MANAGED_CLAUDE_BINDINGS=0` 重启 Worker。
-它禁止 adoption 和 managed restart/rebind，但保留 ledger enforcement、retirement、
-canonical convergence、live attach、显式 Stop 和 committed deletion；绝不删除 ledger。
-`managedClaudeResumeBindingWritesEnabled` 独立表示冻结状态，恢复时移除该 override 并重启。
-所有兼容性/冻结拒绝必须先于 reserve，不能取消正在进行的合法 launch 或清除 admitted runtime。
-
-升级必须升级并重启实际 Worker；新版 Desktop 可能复用旧 Worker。旧 Worker 缺少 writes-enabled
-表示 unknown，不表示 freeze。PR3b 关闭 adoption 不等于 freeze；PR1/PR2 只有存储保护，
-不保证当前 lifecycle/convergence/B4b，不作为 rollback 目标。冻结不使 pre-ledger binary 可安全打开 profile。
 本地 eligible 冷恢复使用已 verified A；失败 activation 不接管，不从 transcript 位置推断目标。
 Home 委派 remote mount、session-only、shell terminal overlay 和非 Claude 不接管；直连 Worker 的本地节点可接管。
-冻结提示非阻塞，保存/连接错误消退后恢复；仅确认 writes-enabled 才清除当前 scope 的提示。
-更多升级与冻结操作见 [Agent guide](../agent/README.md)。no executable-rule impact。
+没有 ledger 的旧 binary 不能安全打开已有 owned rows 的 profile。no executable-rule impact。
 Qualified Claude clear ownership and limits: [Claude clear recovery](../agent/CLAUDE_CLEAR_RECOVERY.md).

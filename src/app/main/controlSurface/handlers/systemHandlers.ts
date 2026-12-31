@@ -1,5 +1,4 @@
 import { readCallerLineageQuota } from '../agentSpawnContext'
-import { managedClaudeWritesEnabled } from '../managedClaudeCompatibility'
 import { registerOperationIntrospectionHandlers } from './operationIntrospectionHandlers'
 import {
   systemCapabilitiesOperation,
@@ -126,9 +125,12 @@ export function registerSystemHandlers(
           terminalScrollbackCheckpointV1: (await deps.hasTerminalScrollbackCheckpoint?.()) ?? false,
           // Closing a window keeps its replies readable by node ID; an older Worker revokes them.
           agentHistoryAfterCloseV1: true,
+          // @compat feature-marks-for-older-clients
+          // A window of 0.6.0 or 0.7.0 starts Claude agents without a binding and refuses to restart
+          // one unless it finds DeliveryV1. WritesEnabled takes away its notice that they are paused.
           managedClaudeResumeBindingV1: true,
           managedClaudeResumeBindingDeliveryV1: true,
-          managedClaudeResumeBindingWritesEnabled: managedClaudeWritesEnabled(),
+          managedClaudeResumeBindingWritesEnabled: true,
           nodeLineageV1:
             controlSurface.hasOperation('node.resolveCallerSelector') &&
             ((await deps.hasNodeLineage?.()) ?? false),

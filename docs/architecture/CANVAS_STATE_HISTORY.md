@@ -12,7 +12,7 @@ issue #647（把画布状态收敛到单一 owner）已在 S9 PR 5 结束，原�
 | --- | --- |
 | `ref-type`、`setter-type` | `checks.canvasHookChannels`（`architecture.canvasHookStateRef`、`architecture.canvasHookStateSetter`，类型感知，`error`，无例外）：不是 DOM 元素句柄的 ref 和 state setter 不得跨越 `workspaceCanvas/` 与 `store/` 的 hook 或组件边界 |
 | `legacy-channel` | `tests/unit/contexts/canvasDocument.channels.guard.spec.ts`：每个已退役的名字固定在它仍然合理出现的文件里（`WorkspacePixelLayer` 的私有 `nodesRef`、插件预览自己的 `setNodes`、退出时刷新的 IPC 名字 `onRequestPersistFlush`），以及同一个 spec 的“整个 hook 结果作为参数”检查（`Pick<…>` 与索引访问允许，白名单为空） |
-| `workspace-writer` | `architecture.workspaceStoreWriter`（`forbiddenText`，`error`）：`setWorkspaces` 与 `useAppStore.setState` 只允许出现在 `workerConnectionState.ts`（连接状态）和 `managedClaudeCompatibilityNotice.ts`（`@compat-file`） |
+| `workspace-writer` | `architecture.workspaceStoreWriter`（`forbiddenText`，`error`）：`setWorkspaces` 与 `useAppStore.setState` 只允许出现在 `workerConnectionState.ts`（连接状态） |
 | `ref-write` | 没有替代：私有 ref 是合理的；镜像 store 状态、props 或设置的 ref（latest-ref）在 review 中拒绝，需要当前值的 hook 在运行时读它的 owner（#647 (d)） |
 
 

@@ -31,8 +31,6 @@ export const absent = {
 }
 export function compatibilityFixture(
   options: {
-    enabled?: boolean
-    writesEnabled?: boolean
     live?: boolean
     hasRuntime?: (id: string) => boolean
     retired?: boolean
@@ -105,8 +103,6 @@ export function compatibilityFixture(
     getPersistenceStore,
     killExactRuntime: kill,
     hasRuntime: id => options.hasRuntime?.(id) ?? options.live ?? true,
-    writesEnabled: () => options.writesEnabled ?? true,
-    adoptionEnabled: () => options.enabled ?? false,
   })
   const surface = createControlSurface({
     run: createCanvasSpawnRunner({

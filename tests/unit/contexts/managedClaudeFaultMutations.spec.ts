@@ -6,7 +6,7 @@ import { ManagedClaudeLaunchOwner as Owner } from '../../../src/contexts/agent/a
 import { ManagedClaudeRuntimeCleanup as Cleanup } from '../../../src/contexts/agent/application/managedClaudeLaunch/ManagedClaudeRuntimeCleanup'
 import type { ManagedClaudeLaunchPorts } from '../../../src/contexts/agent/application/managedClaudeLaunch/ports'
 import { createAppError } from '../../../src/shared/errors/appError'
-import { executeLegacyFault } from './managedClaudeLegacyFaultHarness'
+import { executeUnmanagedFault } from './managedClaudeUnmanagedFaultHarness'
 
 vi.mock('../../../src/contexts/agent/infrastructure/cli/AgentLaunchSpawnResolver', () => ({
   resolveAgentLaunchSpawn: async (input: object) => ({
@@ -258,7 +258,7 @@ it('detects wrong tuple and runtime outcomes from cold preparation', async () =>
   )
 })
 
-it('detects managed cleanup accidentally introduced on a legacy launch', async () => {
+it('detects managed cleanup accidentally introduced on a launch without a binding', async () => {
   const reserve = Owner.prototype.reserve
   vi.spyOn(Owner.prototype, 'reserve').mockImplementation(function (id) {
     const attempt = reserve.call(this, id)
@@ -266,7 +266,7 @@ it('detects managed cleanup accidentally introduced on a legacy launch', async (
     return attempt
   })
   await expect(
-    executeLegacyFault({ wrapped: true, enabled: false, provider: 'claude-code', failure: 'none' }),
+    executeUnmanagedFault({ wrapped: true, provider: 'claude-code', failure: 'none' }),
   ).rejects.toThrow()
 })
 

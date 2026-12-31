@@ -24,7 +24,7 @@ const remote = {
   rootUri: 'file:///repo',
 }
 function fixture() {
-  const f = compatibilityFixture({ enabled: true })
+  const f = compatibilityFixture()
   const resolveMountTarget = vi.fn(async () => remote)
   const network = vi.mocked(invokeControlSurface)
   network.mockImplementation(async (_endpoint, request) => ({
@@ -87,7 +87,7 @@ function fixture() {
     })
   return { ...f, launchRemote: launch, resolveMountTarget, network }
 }
-describe('remote Claude launch legacy execution', () => {
+describe('remote Claude launch of a node without a binding', () => {
   it('allows both remote launches when the first target resolution completes last', async () => {
     const f = fixture()
     const target = deferred<typeof remote>(),

@@ -34,11 +34,6 @@ it.each([
     '请更新 OpenCove 并重新加载此窗口，然后再操作此智能体。',
   ],
   [
-    'workerUpgradeRequired',
-    'Update and restart the connected Worker before managing Claude agents. Updating this window alone is not enough.',
-    '请升级并重启当前连接的 Worker 后再操作 Claude 智能体。仅更新此窗口无法解决此问题。',
-  ],
-  [
     'writesDisabled',
     'Managed Claude restarts and saving new resume targets are paused. Existing saved targets remain protected. Ask the Worker administrator to enable updates.',
     'Claude 智能体重启及新恢复目标的保存已暂停。已保存的目标仍受保护，请联系 Worker 管理员恢复更新。',

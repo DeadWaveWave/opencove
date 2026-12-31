@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { useHydrateAppState } from '../../../src/app/renderer/shell/hooks/useHydrateAppState'
 import { useAppStore } from '../../../src/app/renderer/shell/store/useAppStore'
 import { AppShellBootBoundary } from '../../../src/app/renderer/shell/components/AppShellBootBoundary'
-import { createAppError } from '../../../src/shared/errors/appError'
+import { unsupportedWorkerError } from '../../../src/shared/compat/peerVersion'
 import { fixture } from '../../support/convergence/fixture'
 import { writePersistedState } from '../../../src/contexts/workspace/presentation/renderer/utils/persistence/write'
 const original = useAppStore.getState(),
@@ -35,9 +35,7 @@ it.each(['en', 'zh-CN'] as const)(
       persistence: {
         readAppState: async () => {
           if (!upgraded) {
-            throw createAppError('agent.managed_launch_rejected', {
-              details: { reason: 'workerUpgradeRequired' },
-            })
+            throw unsupportedWorkerError(null, '0.5.3')
           }
           return { state: { ...canonical, workspaces: [] }, revision: 1, recovery: null }
         },
@@ -49,12 +47,12 @@ it.each(['en', 'zh-CN'] as const)(
       await waitFor(() =>
         expect(screen.getByRole('alert').textContent).toContain(
           language === 'en'
-            ? 'Update and restart the connected Worker'
-            : '请升级并重启当前连接的 Worker',
+            ? 'The Worker on this computer runs OpenCove 0.5.3.'
+            : '这台电脑上的 Worker 运行的是 OpenCove 0.5.3。',
         ),
       )
       expect(useAppStore.getState().workerConnectionError).toMatchObject({
-        details: { reason: 'workerUpgradeRequired' },
+        details: { reason: 'worker_too_old' },
       })
       expect(useAppStore.getState().persistNotice).toMatchObject({
         kind: 'connection',

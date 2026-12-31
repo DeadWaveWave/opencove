@@ -1,7 +1,4 @@
-import {
-  assertManagedClaudeMutationAllowed,
-  managedClaudeWritesEnabled,
-} from './managedClaudeCompatibility'
+import { assertManagedClaudeMutationAllowed } from './managedClaudeCompatibility'
 import type { ControlSurfaceContext } from './types'
 import type { ControlSurfaceInvokeRequest } from '../../../shared/contracts/controlSurface'
 import type { LaunchAgentSessionInput } from '../../../shared/contracts/dto'
@@ -38,7 +35,7 @@ export function createCanvasSpawnRunner(deps: {
         managedClaudePreparation: {
           awaitPending: deps.managedClaude.awaitPending,
           reserve: id => {
-            assertManagedClaudeMutationAllowed(context, id, managedClaudeWritesEnabled())
+            assertManagedClaudeMutationAllowed(context, id)
             return deps.managedClaude.owner.reservations.resume(id, context.assertActive)
           },
           attempts,

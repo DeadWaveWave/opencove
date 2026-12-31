@@ -1,4 +1,3 @@
-import { withWorkerCompatibility } from '../../support/workerCompatibilityFetch'
 import {
   managedClaudeResumeState,
   rejectedManagedClaudeAgents,
@@ -32,7 +31,7 @@ it.each(['persistence.invalid_state'] as const)(
       status: 200,
       text: async () => JSON.stringify({ __opencoveControlEnvelope: true, ...values.shift() }),
     }))
-    vi.stubGlobal('fetch', withWorkerCompatibility(fetchMock as typeof fetch))
+    vi.stubGlobal('fetch', fetchMock)
     try {
       const store = createRemotePersistenceStore(async () => ({
         hostname: '127.0.0.1',
@@ -85,7 +84,7 @@ async function writeWithConflicts(conflicts: 2 | 3): Promise<{ result: unknown; 
         JSON.stringify({ __opencoveControlEnvelope: true, ...(values.shift() as object) }),
     }
   })
-  vi.stubGlobal('fetch', withWorkerCompatibility(fetchMock as unknown as typeof fetch))
+  vi.stubGlobal('fetch', fetchMock)
   try {
     const store = createRemotePersistenceStore(async () => ({
       hostname: '127.0.0.1',
@@ -125,12 +124,10 @@ it('returns a non-conflict Worker rejection unchanged', async () => {
   ]
   vi.stubGlobal(
     'fetch',
-    withWorkerCompatibility(
-      vi.fn(async () => ({
-        status: 200,
-        text: async () => JSON.stringify({ __opencoveControlEnvelope: true, ...values.shift() }),
-      })) as unknown as typeof fetch,
-    ),
+    vi.fn(async () => ({
+      status: 200,
+      text: async () => JSON.stringify({ __opencoveControlEnvelope: true, ...values.shift() }),
+    })),
   )
   try {
     const store = createRemotePersistenceStore(async () => ({
@@ -178,7 +175,7 @@ it.each(rejectedManagedClaudeAgents)(
           }),
       }
     })
-    vi.stubGlobal('fetch', withWorkerCompatibility(fetchMock as typeof fetch))
+    vi.stubGlobal('fetch', fetchMock)
     try {
       const store = createRemotePersistenceStore(async () => ({
         hostname: '127.0.0.1',

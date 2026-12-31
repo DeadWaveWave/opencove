@@ -41,7 +41,6 @@ describeWithElectronNativeModules('managed Claude fallback runtime replacement',
     const kill = vi.fn(async () => {})
     const runtime = createManagedClaudeLaunchRuntime({
       getPersistenceStore: async () => store,
-      adoptionEnabled: () => false,
       hasRuntime: () => true,
       killExactRuntime: kill,
     })

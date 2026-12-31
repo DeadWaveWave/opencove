@@ -89,7 +89,6 @@ it.each(['stalled open', 'late publication'] as const)(
       runtimeSessionId: 'r',
       credential: {},
       isCurrent: () => true,
-      enabled: () => true,
       createId: () => `occ-${++sequence}`,
       now: () => performance.now(),
       read,

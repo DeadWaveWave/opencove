@@ -3,7 +3,7 @@ import {
   toRendererAppErrorDescriptor,
   reviveRendererAppError,
 } from '@shared/errors/rendererAppError'
-import { isWorkerConnectionRefusal } from '@shared/sync/managedClaudeWorkerCompatibility'
+import { isWorkerConnectionRefusal } from '@shared/sync/workerConnectionRefusal'
 import { agentPromptErrorPresentation } from '@shared/errors/agentPromptError'
 import { agentSpawnErrorPresentation } from '@shared/errors/agentSpawnError'
 import { nodeParentErrorPresentation } from '@shared/errors/nodeParentError'
@@ -78,14 +78,6 @@ it.each([
   },
 )
 it('preserves refusal reporting through the projected error', () => {
-  expect(
-    isWorkerConnectionRefusal(
-      reviveRendererAppError({
-        code: 'agent.managed_launch_rejected',
-        details: { reason: 'workerUpgradeRequired' },
-      }),
-    ),
-  ).toBe(true)
   expect(
     isWorkerConnectionRefusal(reviveRendererAppError({ code: 'common.protocol_incompatible' })),
   ).toBe(true)

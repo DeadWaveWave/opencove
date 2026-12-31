@@ -11,8 +11,8 @@ const reasons: Record<string, readonly string[]> = {
   'common.unexpected': ['transportFailure'],
   'worker.request_timeout': ['read_timeout'],
   'agent.managed_launch_rejected': [
+    // @compat managed-claude-paused-worker
     'writesDisabled',
-    'workerUpgradeRequired',
     'clientUpgradeRequired',
     'resumeBindingDrainExpired',
     'resumeUnavailable',

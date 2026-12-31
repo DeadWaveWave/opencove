@@ -2,7 +2,7 @@ import { holdClaudeClearCommit } from './managedClaudeClearHold'
 import { reserveManagedClaudePreparation } from './managedClaudePreparationReservations'
 import {
   assertManagedClaudeMutationAllowed,
-  guardLegacyManagedClaudeContext,
+  guardUnmanagedLaunchContext,
 } from './managedClaudeCompatibility'
 import { managedClaudeLaunchScope as scope, type LaunchScope } from './managedClaudeLaunchScope'
 import { randomUUID } from 'node:crypto'
@@ -28,7 +28,7 @@ export async function admitManagedClaudeLaunch(
   mountId: string | null = null,
 ): Promise<void> {
   const current = scope.getStore()
-  if (!current || /* @compat managed-claude-worker-support */ current.phase === 'legacy') {
+  if (!current || current.phase === 'unmanaged') {
     return
   }
   const { attempt } = current
@@ -36,8 +36,7 @@ export async function admitManagedClaudeLaunch(
     if (attempt.expected?.activationId) {
       rejectManagedLaunch(attempt.nodeId, 'identityConflict')
     }
-    // @compat managed-claude-worker-support
-    current.phase = 'legacy'
+    current.phase = 'unmanaged'
     current.releasePending?.()
     return
   }
@@ -46,9 +45,8 @@ export async function admitManagedClaudeLaunch(
   }
   current.phase = 'managed'
   current.trackPending?.()
-  // @compat managed-claude-worker-support
-  if ((await current.owner.admit(attempt, { provider, cwd, mountId })) === 'legacy') {
-    current.phase = 'legacy'
+  if ((await current.owner.admit(attempt, { provider, cwd, mountId })) === 'unmanaged') {
+    current.phase = 'unmanaged'
     current.releasePending?.()
   }
 }
@@ -57,8 +55,6 @@ export function createManagedClaudeLaunchRuntime(deps: {
   getPersistenceStore(): Promise<PersistenceStore>
   killExactRuntime(id: string): Promise<void>
   hasRuntime(id: string): boolean
-  adoptionEnabled(): boolean
-  writesEnabled?(): boolean
   projectCommittedBinding?: ConstructorParameters<
     typeof ManagedClaudeLaunchOwner
   >[0]['projectCommittedBinding']
@@ -159,13 +155,7 @@ export function createManagedClaudeLaunchRuntime(deps: {
     ): Promise<T> => {
       const localStore = await ready()
       const observation = localStore.observeManagedClaudeNode?.(attempt.nodeId)
-      const managed = Boolean(
-        observation?.binding ||
-        (deps.adoptionEnabled() &&
-          deps.writesEnabled?.() !== false &&
-          observation?.context?.provider === 'claude-code'),
-      )
-      if (!managed) {
+      if (!observation?.binding && observation?.context?.provider !== 'claude-code') {
         return execute()
       }
       if (observation?.binding) {
@@ -228,23 +218,9 @@ export function createManagedClaudeLaunchRuntime(deps: {
         typeof nodeId === 'string'
           ? localStoreForAdmission.observeManagedClaudeNode?.(nodeId)
           : null
-      if (initial?.binding) {
-        assertManagedClaudeMutationAllowed(ctx, nodeId as string, deps.writesEnabled?.() !== false)
-      }
-      // @compat managed-claude-worker-support
-      if (
-        !initial?.binding &&
-        !ctx.clientFeatures?.managedClaudeResumeBindingV1 &&
-        !initial?.retired
-      ) {
-        return execute(
-          guardLegacyManagedClaudeContext(
-            ctx,
-            localStoreForAdmission,
-            typeof nodeId === 'string' ? nodeId : null,
-            () => deps.writesEnabled?.() !== false,
-          ),
-        )
+      const mayBeClaude = !payload.provider || payload.provider === 'claude-code'
+      if (typeof nodeId === 'string' && (initial?.binding || mayBeClaude)) {
+        assertManagedClaudeMutationAllowed(ctx, nodeId)
       }
       const reservation =
         inherited?.attempt ??
@@ -305,27 +281,11 @@ export function createManagedClaudeLaunchRuntime(deps: {
         if (observation.retired) {
           rejectManagedLaunch(attempt.nodeId, 'nodeGone')
         }
-        const managed = Boolean(
-          observation.binding ||
-          (deps.adoptionEnabled() &&
-            deps.writesEnabled?.() !== false &&
-            // @compat managed-claude-worker-support
-            ctx.clientFeatures?.managedClaudeResumeBindingV1 &&
-            intent &&
-            (!payload.provider || payload.provider === 'claude-code')),
-        )
-        if (!managed) {
-          // @compat managed-claude-worker-support
-          return execute(
-            guardLegacyManagedClaudeContext(
-              ctx,
-              localStore,
-              attempt.nodeId,
-              () => deps.writesEnabled?.() !== false,
-            ),
-          )
+        if (!observation.binding && !(intent && mayBeClaude)) {
+          return execute(guardUnmanagedLaunchContext(ctx, localStore, attempt.nodeId))
         }
         if (observation.binding) {
+          assertManagedClaudeMutationAllowed(ctx, attempt.nodeId)
           trackPending()
           await owner.assertReady(attempt)
           observation = localStore.observeManagedClaudeNode(attempt.nodeId)
@@ -408,8 +368,7 @@ export function createManagedClaudeLaunchRuntime(deps: {
               },
             })
           }
-          // @compat managed-claude-worker-support
-          if (executionScope.phase === 'legacy') {
+          if (executionScope.phase === 'unmanaged') {
             return candidate
           }
           if (candidate.managedClaudeLifecycle) {

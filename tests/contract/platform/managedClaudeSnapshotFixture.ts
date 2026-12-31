@@ -56,7 +56,6 @@ export async function snapshotFixture(
   preSettled = false,
   options: {
     terminalAgentActivity?: TerminalAgentActivityEnvironmentService
-    adoptionEnabled?: boolean
     wrapStore?: (store: PersistenceStore) => Promise<PersistenceStore>
     beforeIdentity?: () => Promise<void>
   } = {},
@@ -167,7 +166,6 @@ export async function snapshotFixture(
   })
   const runtime = createManagedClaudeLaunchRuntime({
     getPersistenceStore,
-    adoptionEnabled: () => options.adoptionEnabled ?? true,
     publishCommittedActivation: event => {
       publications.push(event)
     },
@@ -258,12 +256,6 @@ export async function snapshotFixture(
     results.push({ id: request.id, value: response.value })
     return response.value as T
   }
-  surface.register('system.capabilities', {
-    kind: 'query',
-    validate: x => x,
-    handle: () => ({ features: { managedClaudeResumeBindingDeliveryV1: true } }),
-    defaultErrorCode: 'common.unexpected',
-  })
   const launch = vi.fn(async (payload: object) =>
     invoke({ kind: 'command', id: 'session.launchAgent', payload }),
   )

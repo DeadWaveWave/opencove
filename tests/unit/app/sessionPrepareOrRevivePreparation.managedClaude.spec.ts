@@ -85,7 +85,6 @@ function fixture(status: string, verified = true) {
     getPersistenceStore: async () => store as PersistenceStore,
     hasRuntime: () => false,
     killExactRuntime: vi.fn(async () => {}),
-    adoptionEnabled: () => true,
   })
   const prepare = () =>
     runtime.withPreparation(runtime.owner.reserve('agent'), () =>

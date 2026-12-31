@@ -1,18 +1,16 @@
 // @vitest-environment node
 import { describe, it, expect, vi } from 'vitest'
-import { executeLegacyFault as execute, failures } from './managedClaudeLegacyFaultHarness'
+import { executeUnmanagedFault as execute, failures } from './managedClaudeUnmanagedFaultHarness'
 
 describe('unowned launch failure compatibility', () => {
   it.each(
     failures.flatMap(failure =>
-      [false, true].flatMap(enabled =>
-        (['claude-code', 'codex'] as const).map(provider => ({ failure, enabled, provider })),
-      ),
+      (['claude-code', 'codex'] as const).map(provider => ({ failure, provider })),
     ),
   )(
-    'preserves the legacy result and effects: $provider / flag=$enabled / $failure',
+    'keeps the result and effects of a launch without a binding: $provider / $failure',
     async config => {
-      // No intent: an unowned interaction remains legacy even when adoption is enabled.
+      // No intent: a launch of a node without an owner keeps no binding.
       vi.useFakeTimers({ toFake: ['Date'] })
       vi.setSystemTime(new Date('2026-01-01T00:00:00Z'))
       try {

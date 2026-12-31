@@ -7,7 +7,7 @@ import { createAppError } from '../../../src/shared/errors/appError'
 it.each(['active', 'execution'] as const)(
   'retains the caller lifecycle %s guard inside managed fallback',
   async fence => {
-    const f = compatibilityFixture({ enabled: true, live: false })
+    const f = compatibilityFixture({ live: false })
     const entered = deferred<void>(),
       release = deferred<void>()
     const pty = terminalSpawnHandlerFixture({

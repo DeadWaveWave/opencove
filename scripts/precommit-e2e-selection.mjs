@@ -108,8 +108,7 @@ export const QUICK_E2E_GROUPS = {
       ),
   },
   managedClaude: {
-    reason:
-      'Default Claude adoption, qualified clear recovery, convergence and restart-based freeze.',
+    reason: 'Claude adoption, qualified clear recovery and convergence.',
     tests: [
       e2e('recovery.managed-claude-launch-lifecycle'),
       e2e('recovery.managed-claude-convergence'),
