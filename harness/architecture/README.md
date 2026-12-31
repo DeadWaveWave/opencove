@@ -77,6 +77,8 @@ DEFERRED 只读例外按文件与最近的具名函数登记，每项须说明�
 
 `architecture.windowErrorMessage`（`error`，`scope` 为两个 renderer 目录）禁止窗口直接显示 `error.message`，也禁止在 `toErrorMessage` 的结果前面自己拼一句“……失败”：见 `docs/architecture/ARCHITECTURE.md#error-messages-in-a-window`。
 
+`architecture.storedAgentStatus`（`error`，同样的 `scope`，逐行匹配）禁止 renderer 代码把保存的 `data.status` 与 `'running'`、`'waiting'`、`'standby'` 比较：见 `docs/architecture/ARCHITECTURE.md#live-agent-state`。
+
 ## 类型感知规则
 
 本目录的分析器（以及 `scripts/lib/` 与读源码的 spec）通过别名 `typescript6`（`npm:@typescript/typescript6@6.0.2`）使用 TypeScript 6 编译器 API：仓库的 `typescript` 是 7.x，只用于 `tsc`，主入口不导出 `createProgram`、`createSourceFile` 等。新规则请 `import ts from 'typescript6'`。每个源文件只由 `lib/source-file.mjs` 的 `parseSourceFile` 解析一次：`runArchitectureAudit` 把同一棵语法树传给所有逐文件规则，处理完该文件即丢弃。新的逐文件规则接收 `sourceFile` 参数，不要自己调用 `ts.createSourceFile`；`tests/parseOnce.spec.ts` 会检查这一点。

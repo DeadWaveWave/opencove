@@ -510,6 +510,16 @@
           "src/contexts/workspace/presentation/renderer/websiteWindowApi.ts"
         ],
         "doc": "docs/architecture/ARCHITECTURE.md#error-messages-in-a-window"
+      },
+      {
+        "id": "architecture.storedAgentStatus",
+        "severity": "error",
+        "scope": ["src/app/renderer/**", "src/contexts/*/presentation/renderer/**"],
+        "pattern": "\\bdata\\??\\.status\\s*[!=]==\\s*'(?:running|waiting|standby)'|'(?:running|waiting|standby)'\\s*[!=]==\\s*[\\w.?]*\\bdata\\??\\.status\\b",
+        "message": "The stored status of an agent stays 'running' while it waits or is idle.",
+        "expected": "Ask isAgentWorking(data), isAgentActive(data) or resolveAgentPresentation(data).status.",
+        "allowedPatterns": ["src/contexts/agent/presentation/renderer/hydrateAgentNode.ts"],
+        "doc": "docs/architecture/ARCHITECTURE.md#live-agent-state"
       }
     ],
     "rendererBridge": {

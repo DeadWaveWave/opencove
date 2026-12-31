@@ -10,6 +10,7 @@ import {
 } from '@shared/errors/terminalSpawnError'
 import type { CanvasDirectories } from '../../store/useProjectMountsStore'
 import type { Point, Size, TerminalNodeData, WorkspaceSpaceState } from '../../types'
+import { isAgentActive } from '../../utils/agentPresentation'
 import { providerTitlePrefix } from '../../utils/agentTitle'
 import { isOtherDirectory, resolveWindowDirectories } from './windowDirectory'
 import type { TrackpadGestureAction, TrackpadGestureTarget } from './types'
@@ -275,14 +276,6 @@ export function normalizeTaskTagOptions(raw: unknown): string[] {
   return normalized
 }
 
-export function isAgentWorking(status: TerminalNodeData['status']): boolean {
-  return status === 'running' || status === 'restoring'
-}
-
-export function isAgentActive(status: TerminalNodeData['status']): boolean {
-  return status === 'running' || status === 'standby' || status === 'restoring'
-}
-
 /**
  * Why the windows cannot go to a Space, or to the root canvas (`null`), as the message to show. The
  * Space may not exist yet: only its directory counts.
@@ -342,7 +335,7 @@ export function validateSpaceTransfer(
       ? nodeById.get(node.data.task.linkedAgentNodeId)
       : null
     const hasActiveLinkedAgent =
-      linkedAgentNode?.data.kind === 'agent' && isAgentActive(linkedAgentNode.data.status)
+      linkedAgentNode?.data.kind === 'agent' && isAgentActive(linkedAgentNode.data)
 
     if (node.data.task.status === 'doing' || hasActiveLinkedAgent) {
       return t('messages.taskSpaceMoveBlocked')

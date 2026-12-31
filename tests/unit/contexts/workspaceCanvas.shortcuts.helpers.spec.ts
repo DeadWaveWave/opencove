@@ -159,4 +159,44 @@ describe('workspace canvas shortcut helpers', () => {
       }),
     ).toEqual(['space-idle', 'space-standby'])
   })
+
+  // The card, the sidebar and Arrange show the live state: the stored one stays 'running' for as long
+  // as the session of an agent lives.
+  it.each([
+    ['works', 'running', []],
+    ['waits for an answer', 'waiting', ['space']],
+    ['is idle', 'standby', ['space']],
+  ] as const)('reads the live state of an agent that %s', (_name, live, idle) => {
+    const spaces: WorkspaceSpaceState[] = [
+      {
+        id: 'space',
+        name: 'Space',
+        directoryPath: '/tmp',
+        targetMountId: null,
+        labelColor: null,
+        nodeIds: ['window'],
+        rect: null,
+      },
+    ]
+    const agent = createNode('window', 'agent')
+    agent.data = {
+      ...agent.data,
+      status: 'running',
+      agentRuntimeObservation: {
+        status: live,
+        source: 'launch',
+        hookInstallState: null,
+        degraded: false,
+      },
+    }
+    expect(resolveIdleSpaceIds({ spaces, nodes: [agent] })).toEqual(idle)
+
+    const terminal = createNode('window', 'terminal')
+    terminal.data = {
+      ...terminal.data,
+      status: null,
+      agentOverlay: { provider: 'codex', status: live, startedAtMs: 0 },
+    }
+    expect(resolveIdleSpaceIds({ spaces, nodes: [terminal] })).toEqual(idle)
+  })
 })

@@ -230,7 +230,7 @@ describe('workspaceCanvas space move guard', () => {
       sessionId: '',
       task: {
         requirement: 'Move me',
-        status: 'doing',
+        status: 'todo',
         priority: 'medium',
         tags: [],
         linkedAgentNodeId: 'agent-active',
@@ -245,5 +245,34 @@ describe('workspaceCanvas space move guard', () => {
     expect(
       validateSpaceTransfer(['task-1'], [taskNode, activeAgent], worktreeSpace, directories, t),
     ).toBe('Tasks with active agents cannot be moved between spaces.')
+
+    // What the agent does now decides, not the status that the window stores.
+    const transferWhile = (status: 'waiting' | 'exited') =>
+      validateSpaceTransfer(
+        ['task-1'],
+        [
+          taskNode,
+          {
+            ...activeAgent,
+            data: {
+              ...activeAgent.data,
+              status: 'running' as const,
+              agentRuntimeObservation: {
+                status,
+                source: 'launch',
+                hookInstallState: null,
+                degraded: false,
+              },
+            },
+          },
+        ],
+        worktreeSpace,
+        directories,
+        t,
+      )
+    expect(transferWhile('waiting')).toBe(
+      'Tasks with active agents cannot be moved between spaces.',
+    )
+    expect(transferWhile('exited')).toBeNull()
   })
 })

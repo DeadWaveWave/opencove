@@ -34,6 +34,21 @@ export function resolveAgentPresentation(data: TerminalNodeData): {
   }
 }
 
+/**
+ * Whether an agent works in the window, or starts. Both questions take the window, not a status: the
+ * stored `data.status` stays 'running' while an agent waits or is idle.
+ */
+export function isAgentWorking(data: TerminalNodeData): boolean {
+  const { status } = resolveAgentPresentation(data)
+  return status === 'running' || status === 'restoring'
+}
+
+/** Whether the agent of the window has a session that did not end: at work, waiting or idle. */
+export function isAgentActive(data: TerminalNodeData): boolean {
+  const { status } = resolveAgentPresentation(data)
+  return isAgentWorking(data) || status === 'standby' || status === 'waiting'
+}
+
 /** The provider whose mark a window shows, or null when it doesn't present as an Agent. */
 export function resolveAgentPresentationProvider(data: TerminalNodeData): AgentProvider | null {
   if (data.kind === 'agent') {

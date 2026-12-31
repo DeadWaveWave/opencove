@@ -157,6 +157,11 @@ hook 与组件之间只交换 DOM 元素句柄、值、命名回调和命令，�
 workspace 列表和画布文档（节点、Space、活动 Space、归档记录、视口、小地图开关）只经 `src/contexts/workspace/presentation/renderer/store/workspaceDocumentCommands.ts` 的命令写入；不得用 `useAppStore.setState` 或 `setWorkspaces`（已从 store 类型中删除）直接写 `workspaces`。
 `architecture.workspaceStoreWriter`（`forbiddenText`，`error`）匹配这两个写能力，只放行一个文件：`workerConnectionState.ts`（写连接状态，不是 workspace）。规则只读代码（`codeOnly`：注释和字符串先被替换成空白），`useAppStore` 与 `.setState` 之间的换行也会被发现。
 
+### Live agent state
+
+节点上保存的 `data.status` 是持久状态：启动时写 `running`，结束或启动失败时才改变；Agent 等待回答或空闲只在实时观察里。窗口代码要问 Agent 在做什么时，把整个节点数据交给 `utils/agentPresentation.ts`：`resolveAgentPresentation(data).status`、`isAgentWorking(data)`、`isAgentActive(data)`。卡片、侧栏、快捷键“下一个空闲 Space”和 CLI 的 Arrange 因此给出同一答案。
+`architecture.storedAgentStatus`（`forbiddenText`，`error`）禁止 renderer 代码把 `data.status` 与 `'running'`、`'waiting'`、`'standby'` 比较；唯一放行的是 `hydrateAgentNode.ts`，它恢复还没有观察的窗口。
+
 ### Error messages in a window
 
 窗口里显示的错误只有一个来源：`src/app/renderer/shell/utils/format.ts` 的 `toErrorMessage(error)`。它把错误翻译成用户的语言；`error.message` 是给日志的英文或技术文本，不直接显示。

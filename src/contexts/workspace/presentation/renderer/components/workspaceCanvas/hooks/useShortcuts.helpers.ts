@@ -1,6 +1,6 @@
 import type { Node } from '@xyflow/react'
 import type { TerminalNodeData, WorkspaceSpaceState } from '../../../types'
-import { isAgentWorking } from '../helpers'
+import { isAgentWorking } from '../../../utils/agentPresentation'
 import {
   resolveSpatialNavigationTargetId,
   type SpatialCandidate,
@@ -58,11 +58,7 @@ export function resolveIdleSpaceIds({
     .filter(space =>
       space.nodeIds.every(nodeId => {
         const node = nodeById.get(nodeId)
-        if (!node || node.data.kind !== 'agent') {
-          return true
-        }
-
-        return !isAgentWorking(node.data.status)
+        return !node || !isAgentWorking(node.data)
       }),
     )
     .map(space => space.id)
