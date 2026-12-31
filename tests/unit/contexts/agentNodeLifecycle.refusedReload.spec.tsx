@@ -6,7 +6,10 @@ import { translate } from '@app/renderer/i18n'
 import { DEFAULT_AGENT_SETTINGS } from '../../../src/contexts/settings/domain/agentSettings'
 import { TerminalNodeNotices } from '../../../src/contexts/workspace/presentation/renderer/components/terminalNode/TerminalNodeNotices'
 import { useWorkspaceCanvasLaunchFeatures } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useCanvasLaunchFeatures'
-import type { TerminalNodeData } from '../../../src/contexts/workspace/presentation/renderer/types'
+import type {
+  TerminalNodeData,
+  WorkspaceSpaceState,
+} from '../../../src/contexts/workspace/presentation/renderer/types'
 import { handleAgentReloadRequest } from '../../../src/contexts/workspace/presentation/renderer/utils/agentReloadRequests'
 import { hostsRunningAgent } from '../../../src/contexts/workspace/domain/workspaceNodeRuntimeStatus'
 import type { WindowIntentOutcome } from '../../../src/shared/contracts/dto/windowIntent'
@@ -79,16 +82,18 @@ function agentNode(agent: Partial<NonNullable<TerminalNodeData['agent']>>): Node
 const kill = vi.fn<(input: { sessionId: string }) => Promise<void>>()
 const launch = vi.fn<() => Promise<unknown>>()
 const readBinding = vi.fn<() => Promise<unknown>>()
+const mounts = vi.fn<() => Promise<unknown[]>>()
 
 beforeEach(() => {
   kill.mockReset().mockResolvedValue(undefined)
   launch.mockReset().mockRejectedValue(new Error('not expected'))
   readBinding.mockReset().mockResolvedValue(BINDING)
+  mounts.mockReset().mockResolvedValue([])
   window.opencoveApi = {
     controlSurface: {
       invoke: vi.fn(async (request: { id: string }) => {
         if (request.id === 'mount.list') {
-          return { mounts: [] }
+          return { mounts: await mounts() }
         }
         if (request.id === 'node.managedClaudeBinding') {
           return {
@@ -105,8 +110,8 @@ beforeEach(() => {
   } as unknown as typeof window.opencoveApi
 })
 
-function openCanvas(node: Node<TerminalNodeData>) {
-  const document = createCanvasDocumentHarness({ workspaceId: 'project', nodes: [node] })
+function openCanvas(node: Node<TerminalNodeData>, spaces: WorkspaceSpaceState[] = []) {
+  const document = createCanvasDocumentHarness({ workspaceId: 'project', nodes: [node], spaces })
   const settings = agentSettingsProps({ ...DEFAULT_AGENT_SETTINGS, defaultTerminalProfileId: null })
   const nodeStore = {
     bumpAgentLaunchToken: () => 1,
@@ -135,8 +140,9 @@ const readData = (document: ReturnType<typeof createCanvasDocumentHarness>): Ter
 /** What `opencove agent restart` learns from this window, or null when the window reports nothing. */
 async function reload(
   node: Node<TerminalNodeData>,
+  ...spaces: WorkspaceSpaceState[]
 ): Promise<{ data: TerminalNodeData; reported: WindowIntentOutcome | null }> {
-  const canvas = openCanvas(node)
+  const canvas = openCanvas(node, spaces)
   const complete = vi.fn<(...input: [string, string, WindowIntentOutcome]) => Promise<void>>()
   complete.mockResolvedValue(undefined)
   await act(async () => {
@@ -153,8 +159,8 @@ async function reload(
   return { data: canvas.data(), reported: complete.mock.calls[0]?.[2] ?? null }
 }
 
-function showNotice(data: TerminalNodeData): void {
-  render(
+function showNotice(data: TerminalNodeData) {
+  return render(
     <TerminalNodeNotices
       isAgentNode
       t={translate}
@@ -297,6 +303,40 @@ describe('an agent of which an earlier request got no answer', () => {
   it('stays unknown when the reload gets no answer either', async () => {
     launch.mockRejectedValue(new RendererTransportError())
     expect((await reload(unconfirmed({}))).reported).toBeNull()
+  })
+})
+
+describe('a window that opened with a folder outside its location', () => {
+  // The Space can hold no window there, or only this window's own folder is elsewhere.
+  it.each(['/elsewhere', '/srv/repo'])('says why once after a reload (Space: %s)', async path => {
+    mounts.mockResolvedValue([
+      { mountId: 'on-worker', endpointId: 'worker', rootPath: '/srv/repo', name: 'repo' },
+    ])
+    const node = agentNode({})
+    Object.assign(node.data, {
+      sessionId: '',
+      status: 'standby',
+      workerBinding: null,
+      recoveryIssue: 'space_outside_worker_mount',
+    })
+    const opened = showNotice(node.data)
+    expect(screen.getByText(translate('messages.spaceOutsideWorkerMount'))).toBeVisible()
+    opened.unmount()
+
+    const { data } = await reload(node, {
+      id: 'space',
+      name: 'Space',
+      directoryPath: path,
+      targetMountId: 'on-worker',
+      labelColor: null,
+      nodeIds: [NODE_ID],
+      rect: null,
+    })
+    expect(launch).not.toHaveBeenCalled()
+    expect(data).toMatchObject({ recoveryIssue: 'space_outside_worker_mount' })
+    showNotice(data)
+    expect(screen.getByText('The agent could not start')).toBeVisible()
+    expect(screen.getAllByText(/ is outside the /)).toHaveLength(1)
   })
 })
 

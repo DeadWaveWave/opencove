@@ -80,6 +80,11 @@ export function TerminalNodeNotices({
       : isAgentRunning && recoveryIssue === null
         ? 'not_reloaded'
         : 'not_started'
+  // Neither issue comes with an error: one beside it is from a later reload, and says what holds now.
+  const showsOutsideLocation =
+    (recoveryIssue === 'space_outside_worker_mount' ||
+      recoveryIssue === 'directory_outside_worker_mount') &&
+    !(isAgentNode && lastError)
   const prepareAgain =
     onRetryPreparation &&
     (() =>
@@ -117,8 +122,7 @@ export function TerminalNodeNotices({
           ) : null}
         </div>
       ) : null}
-      {recoveryIssue === 'space_outside_worker_mount' ||
-      recoveryIssue === 'directory_outside_worker_mount' ? (
+      {showsOutsideLocation ? (
         // The Worker may be fine: nothing to reconnect or retry, only a mount or a folder to change.
         <div className="terminal-node__recovery-issue" role="status">
           <span>

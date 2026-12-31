@@ -7,3 +7,4 @@
 - Agents: Reload session no longer moves an agent in a Space to another computer. When the location of the Space is on another computer than the agent, with the same path on both, the reload is refused and the agent keeps running.
 - Agents: an agent in a Space that runs in another folder keeps the badge "DIR MISMATCH" after Reload session.
 - Canvas: after an app restart, a terminal or agent of an earlier version that is outside a Space, in a project without a local folder, starts in the project's location and not on this computer.
+- Agents: an agent that cannot start because its folder is outside its location gives the reason once after another try, not twice.
