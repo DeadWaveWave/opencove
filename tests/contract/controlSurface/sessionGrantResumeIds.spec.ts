@@ -85,6 +85,18 @@ it.each(['collaborator', 'operator'] as const)(
   },
 )
 
+it('an agent reads that a session of a removed agent cannot be resumed', () => {
+  const past = { ...session('a', 'resume-123'), provider: 'gemini' }
+  const sent = responseForCaller({ kind: 'session-grant' }, 'node.get', {
+    ok: true,
+    value: { agentSessions: [past], archived: { provider: 'gemini', resumeSessionId: 'x' } },
+  })
+  expect(sent.value).toMatchObject({
+    agentSessions: [{ provider: 'gemini', resumable: false }],
+    archived: { provider: 'gemini', resumable: false },
+  })
+})
+
 it('a person (bearer or desktop) keeps the id', async () => {
   expect(await setup()(null)).toMatchObject({
     ok: true,

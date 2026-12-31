@@ -108,9 +108,10 @@ ended changes nothing and succeeds.
 
 An agent never reads a provider's resume id. Where a person sees `resumeSessionId`, an agent's
 result says `resumable: true|false`: `agent read`, `session get`, `session final`, the task's
-recorded agent sessions and `agent.listSessions` rows. Agents cannot launch with a resume id
-either. The guarantee covers these structured fields; terminal text a provider prints (an exit
-banner in the screen or scrollback) is not rewritten.
+recorded agent sessions and `agent.listSessions` rows. A session of an agent that OpenCove no
+longer has says `false`. Agents cannot launch with a resume id either. The guarantee covers these
+structured fields; terminal text a provider prints (an exit banner in the screen or scrollback) is
+not rewritten.
 
 ## What each class of operation covers
 
