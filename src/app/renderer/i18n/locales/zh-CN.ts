@@ -410,7 +410,7 @@ export const zhCN = {
   },
   terminalNodeHeader: {
     directoryMismatch: '目录不匹配',
-    directoryMismatchTitle: '绑定目录：{{executionDirectory}}\n原目录：{{expectedDirectory}}',
+    directoryMismatchTitle: '实际运行目录：{{executionDirectory}}\n此处应为：{{expectedDirectory}}',
     copyLastMessage: '复制上一条 Agent 消息',
     copyingLastMessage: '正在复制上一条 Agent 消息',
     reloadSession: '重载会话',

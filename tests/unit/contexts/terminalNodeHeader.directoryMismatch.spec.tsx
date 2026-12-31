@@ -19,6 +19,9 @@ describe('TerminalNodeHeader directory mismatch badge', () => {
     )
 
     expect(screen.getByText('DIR MISMATCH')).toBeVisible()
+    expect(screen.getByText('DIR MISMATCH').title).toBe(
+      'Runs in: /repo/.opencove/worktrees/a\nExpected here: /repo/.opencove/worktrees/b',
+    )
   })
 
   it('renders DIR MISMATCH badge for terminal nodes', () => {

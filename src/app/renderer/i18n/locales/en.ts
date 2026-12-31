@@ -422,8 +422,7 @@ export const en = {
   },
   terminalNodeHeader: {
     directoryMismatch: 'DIR MISMATCH',
-    directoryMismatchTitle:
-      'Bound directory: {{executionDirectory}}\nCurrent directory: {{expectedDirectory}}',
+    directoryMismatchTitle: 'Runs in: {{executionDirectory}}\nExpected here: {{expectedDirectory}}',
     copyLastMessage: 'Copy last agent message',
     copyingLastMessage: 'Copying last agent message',
     reloadSession: 'Reload session',
