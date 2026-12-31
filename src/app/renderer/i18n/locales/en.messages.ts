@@ -1,5 +1,6 @@
 import { agentSpawnPresentations } from '../../../../shared/errors/agentSpawnError'
 import { initialPromptPresentations as prompts } from '../../../../shared/errors/initialPromptFeedback'
+import { workerTooOldTexts } from '../../../../shared/errors/workerTooOldError'
 export const enMessages = {
   taskAgentAccess: 'You can claim or release tasks only for your own agents or agents you started.',
   taskAgentAccessHint:
@@ -32,11 +33,7 @@ export const enMessages = {
     'The Worker did not answer in time. The change may have been made: check before you repeat it.',
   changeOutcomeUnknown:
     'OpenCove got no clear answer. The change may have been made: check before you repeat it.',
-  workerTooOld:
-    'The Worker {{worker}} runs OpenCove {{workerVersion}}. This is OpenCove {{ownVersion}}, which works with {{oldestVersion}} and later, so it gave that Worker no work. Sessions that run there go on, but you can reach them again only after that Worker is updated, or with the older app. To update it, install OpenCove {{ownVersion}} where it runs and restart it; this ends the programs that run in it.',
-  workerTooOldHere:
-    'The Worker on this computer runs OpenCove {{workerVersion}}. This is OpenCove {{ownVersion}}, which works with {{oldestVersion}} and later, so it gave that Worker no work. Sessions that run there go on, but you can reach them again only after that Worker is updated, or with the older app. To update it, stop it (run opencove worker stop, or quit the app that started it) and start OpenCove {{ownVersion}} again; this ends the programs that run in it.',
-  workerVersionUnknown: '(unknown version)',
+  ...workerTooOldTexts.en,
   fileTooLargeToRead: 'This file is too large to open here.',
   spaceOutsideWorkerMount:
     "This Space's folder is outside the Worker's mounted folder, so terminals and agents can't start in it. Add a mount for it on the Worker, or move the Space into a mounted folder.",

@@ -1,5 +1,6 @@
 import type { UiLanguage } from '../../../contexts/settings/domain'
 import { OpenCoveAppError } from '../../../shared/errors/appError'
+import { readWorkerTooOld, workerTooOldText } from '../../../shared/errors/workerTooOldError'
 import { LocalWorkerStartError } from '../worker/localWorkerStartAttempt'
 
 export type StartupFailureChoice = 'retry' | 'openLogFolder' | 'quit'
@@ -56,7 +57,8 @@ function shorten(text: string): string {
   return text.length > MAX_REASON_LENGTH ? `${text.slice(0, MAX_REASON_LENGTH)}…` : text
 }
 
-function describeReason(wording: Wording, error: unknown): string {
+function describeReason(language: UiLanguage, error: unknown): string {
+  const wording = WORDING[language]
   if (error instanceof LocalWorkerStartError) {
     const reason = {
       timeout: wording.workerTimeout,
@@ -69,6 +71,10 @@ function describeReason(wording: Wording, error: unknown): string {
   if (error instanceof OpenCoveAppError && error.code === 'worker.external_owner_unreachable') {
     return wording.workerOfAnotherOwner
   }
+  const workerTooOld = readWorkerTooOld(error)
+  if (workerTooOld) {
+    return workerTooOldText(workerTooOld, language)
+  }
   return shorten(error instanceof Error ? `${error.name}: ${error.message}` : String(error))
 }
 
@@ -80,7 +86,7 @@ export function startupFailureText(
   const wording = WORDING[language]
   return {
     message: wording.message,
-    detail: `${describeReason(wording, error)}\n\n${wording.log(logFilePath)}`,
+    detail: `${describeReason(language, error)}\n\n${wording.log(logFilePath)}`,
     buttons: wording.buttons,
   }
 }

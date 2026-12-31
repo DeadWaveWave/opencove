@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { startupFailureText } from '../../../src/app/main/startup/startupFailureText'
 import { LocalWorkerStartError } from '../../../src/app/main/worker/localWorkerStartAttempt'
+import { unsupportedWorkerError } from '../../../src/shared/compat/peerVersion'
 import { createAppError } from '../../../src/shared/errors/appError'
 
 const LOG = '/profile/logs/runtime-diagnostics.log'
@@ -53,6 +54,19 @@ describe('startupFailureText', () => {
     const error = createAppError('worker.external_owner_unreachable')
     expect(startupFailureText('en', error, LOG).detail).toContain('Another Worker')
     expect(startupFailureText('zh-CN', error, LOG).detail).toContain('另一个 Worker')
+  })
+
+  it.each([
+    ['en', '0.5.3', 'The Worker on this computer runs OpenCove 0.5.3.'],
+    ['en', undefined, 'The Worker on this computer runs OpenCove (unknown version).'],
+    ['zh-CN', '0.5.3', '这台电脑上的 Worker 运行的是 OpenCove 0.5.3。'],
+    ['zh-CN', undefined, '这台电脑上的 Worker 运行的是 OpenCove （未知版本）。'],
+  ] as const)('says in %s that the running Worker is too old (%s)', (language, version, reason) => {
+    const { detail } = startupFailureText(language, unsupportedWorkerError(null, version), LOG)
+    expect(detail.startsWith(reason)).toBe(true)
+    expect(detail).toContain('opencove worker stop')
+    expect(detail).not.toContain('{{')
+    expect(detail).not.toContain('…')
   })
 
   it('keeps an unexpected reason short enough for a dialog that does not scroll', () => {

@@ -40,7 +40,7 @@ A Worker that is too old is refused before any work, by the version that it repo
 ownVersion, oldestVersion }`; `worker` is null for the Worker on this computer, and `workerVersion` is
 null when it names no version. One function makes it (`src/shared/compat/peerVersion.ts`), and one
 writes its text (`src/shared/errors/workerTooOldError.ts`); a window gets these details through
-`toRendererAppErrorDescriptor` and shows the translated text. It is asked where a Worker is first met:
+`toRendererAppErrorDescriptor` and shows the translated text, as the startup dialog does. It is asked where a Worker is first met:
 
 | Who | Where | Source of the version |
 | --- | --- | --- |

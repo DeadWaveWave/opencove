@@ -1,3 +1,5 @@
+import { workerTooOldTexts } from '../../../../shared/errors/workerTooOldError'
+
 export const zhCNMessages = {
   taskAgentAccess: '只能为你当前的 Agent 或由你启动的 Agent 领取、释放任务。',
   taskAgentAccessHint: '请选择你当前的 Agent 或由你启动的 Agent，或请用户分配任务。',
@@ -27,11 +29,7 @@ export const zhCNMessages = {
   workerRequestOutcomeUnknown:
     'Worker 未在规定时间内响应。更改可能已经生效：请先确认，再决定是否重复操作。',
   changeOutcomeUnknown: '未收到明确答复。更改可能已经生效：请先确认，再决定是否重复操作。',
-  workerTooOld:
-    'Worker {{worker}} 运行的是 OpenCove {{workerVersion}}。当前 OpenCove 是 {{ownVersion}}，只支持 {{oldestVersion}} 及更高版本的 Worker，因此没有让它执行任何操作。在那里运行的会话会继续运行，但要等该 Worker 更新后，或使用旧版应用，才能再次访问它们。更新方法：在它所在的机器上安装 OpenCove {{ownVersion}} 并重启 Worker；重启会结束其中正在运行的程序。',
-  workerTooOldHere:
-    '这台电脑上的 Worker 运行的是 OpenCove {{workerVersion}}。当前 OpenCove 是 {{ownVersion}}，只支持 {{oldestVersion}} 及更高版本的 Worker，因此没有让它执行任何操作。在那里运行的会话会继续运行，但要等该 Worker 更新后，或使用旧版应用，才能再次访问它们。更新方法：先停止它（运行 opencove worker stop，或退出启动它的应用），再重新启动 OpenCove {{ownVersion}}；这会结束其中正在运行的程序。',
-  workerVersionUnknown: '（未知版本）',
+  ...workerTooOldTexts['zh-CN'],
   fileTooLargeToRead: '此文件过大，无法在此打开。',
   spaceOutsideWorkerMount:
     '此 Space 的文件夹不在 Worker 的挂载目录内，无法在其中启动终端或 Agent。请在 Worker 上为它添加挂载，或把 Space 移到已挂载的文件夹内。',
