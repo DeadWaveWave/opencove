@@ -29,8 +29,9 @@ Agent nodes launch external AI CLIs through the Worker/session runtime. The publ
 ## External Tool Versions
 
 This table is the one place for the minimum version of each tool that OpenCove starts but does not
-ship. A minimum is written only when a test or a published change of the tool proves it. OpenCove
-does not check these versions and does not refuse an older tool.
+ship. It leaves out shells, programs of the operating system and the applications of **Open in**. A
+minimum is written only when a test or a published change of the tool proves it. OpenCove does not
+check these versions and does not refuse an older tool.
 
 | Tool | Minimum version | Why |
 | --- | --- | --- |
@@ -43,6 +44,7 @@ does not check these versions and does not refuse an older tool.
 | Git (`git`) | No minimum known | |
 | GitHub CLI (`gh`) | No minimum known | |
 | OpenSSH client (`ssh`) | No minimum known | |
+| npm, pnpm and Node.js, to install an agent CLI or build a plugin | No minimum known | |
 
 [Initial prompts](INITIAL_PROMPTS.md) names the agent versions whose argument handling was checked.
 Those are versions that work, not minimums.
@@ -120,7 +122,9 @@ unchanged. Invocation exit, extension shutdown, and turn completion are separate
 
 Pi 0.80.5 or newer is required for a correct status: `agent_settled`, which Pi sends since that
 version, is the only evidence of completion. An older Pi is not refused and works, but its window
-stays on Working after a run, and a wait for the end of that run ends only with its timeout.
+stays on Working after a run, and a wait for the end of that run ends only with its timeout. The
+former npm package `@mariozechner/pi-coding-agent` stops at 0.73.1, so it is always too old; newer
+versions come only in `@earendil-works/pi-coding-agent`, which OpenCove installs.
 
 Blocking extension UI supplies waiting. Working snapshots renew the existing lease every 60 seconds;
 quiet states do not poll. Delivery permits one active filesystem/network operation and one latest
