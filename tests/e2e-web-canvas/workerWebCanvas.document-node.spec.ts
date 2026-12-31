@@ -15,7 +15,7 @@ const findShortcut = process.platform === 'darwin' ? 'Meta+F' : 'Control+F'
 test.describe('Worker web canvas document node', () => {
   test('saves document edits through the worker-backed filesystem', async ({ page }) => {
     const workspacePath = await createWorkspaceDir('document-save')
-    const documentPath = `${workspacePath}/readme.md`
+    const documentPath = `${workspacePath}/readme.txt`
     await writeTextFile(documentPath, '# original\n')
 
     await writeAppState(page.request, () =>
@@ -33,7 +33,7 @@ test.describe('Worker web canvas document node', () => {
         nodes: [
           {
             id: 'doc-1',
-            title: 'readme.md',
+            title: 'readme.txt',
             kind: 'document',
             position: { x: 240, y: 180 },
             width: 420,
@@ -62,7 +62,7 @@ test.describe('Worker web canvas document node', () => {
     page,
   }) => {
     const workspacePath = await createWorkspaceDir('document-refresh')
-    const documentPath = `${workspacePath}/readme.md`
+    const documentPath = `${workspacePath}/readme.txt`
     await writeTextFile(documentPath, '# original\n')
 
     await writeAppState(page.request, () =>
@@ -80,7 +80,7 @@ test.describe('Worker web canvas document node', () => {
         nodes: [
           {
             id: 'doc-1',
-            title: 'readme.md',
+            title: 'readme.txt',
             kind: 'document',
             position: { x: 240, y: 180 },
             width: 420,
@@ -117,7 +117,7 @@ test.describe('Worker web canvas document node', () => {
 
   test('keeps editor shortcuts scoped to the focused document editor', async ({ page }) => {
     const workspacePath = await createWorkspaceDir('document-editor-shortcuts')
-    const documentPath = `${workspacePath}/long-line.md`
+    const documentPath = `${workspacePath}/long-line.txt`
     const longLine = Array.from({ length: 80 }, (_, index) => `token-${index}`).join(' ')
     await writeTextFile(documentPath, longLine)
 
@@ -136,7 +136,7 @@ test.describe('Worker web canvas document node', () => {
         nodes: [
           {
             id: 'doc-1',
-            title: 'long-line.md',
+            title: 'long-line.txt',
             kind: 'document',
             position: { x: 240, y: 180 },
             width: 420,

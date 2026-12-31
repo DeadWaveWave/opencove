@@ -13,6 +13,7 @@ import {
 } from '../hooks/terminalPreparationRecovery'
 import { readAppliedTerminalDisplayCalibration } from '../hooks/useTerminalDisplayAlignmentLifecycle'
 import { WorkspaceEmptyState } from './WorkspaceEmptyState'
+import { PluginReadme } from '@contexts/plugins/presentation/renderer'
 
 // Module scope, so the memoized canvas gets the same function on every render of the shell.
 function readAgentSettings(): AgentSettings {
@@ -111,6 +112,7 @@ function WorkspaceMainComponent({
         approveNodeFolder={approveTerminalFolder}
         isFocusNodeTargetZoomPreviewing={isFocusNodeTargetZoomPreviewing}
         focusRequest={activeFocusRequest}
+        documentMarkdownRenderer={PluginReadme}
       />
     </main>
   )

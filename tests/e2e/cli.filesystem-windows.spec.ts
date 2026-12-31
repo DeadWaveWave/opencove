@@ -69,7 +69,9 @@ test('node create document and folder open live windows that node delete removes
     const documentWindow = page.locator(`[data-id="${documentNode.id}"]`)
     await expect(documentWindow.locator('.document-node')).toBeVisible({ timeout: 15_000 })
     await expect(documentWindow.locator('.document-node__title-text')).toHaveText('README.md')
-    await expect(documentWindow.locator('.monaco-editor')).toContainText('Opened from the CLI.', {
+    await expect(
+      documentWindow.locator('[data-testid="document-node-markdown-preview"]'),
+    ).toContainText('Opened from the CLI.', {
       timeout: 15_000,
     })
 

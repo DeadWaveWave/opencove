@@ -24,7 +24,7 @@ test.describe('Workspace Canvas - Space Explorer', () => {
       'space-explorer',
       randomUUID(),
     )
-    const fixtureFilePath = path.join(fixtureDir, 'hello.md')
+    const fixtureFilePath = path.join(fixtureDir, 'hello.txt')
     const fixtureImagePath = path.join(fixtureDir, 'pixel.png')
     const fixtureBinaryPath = path.join(fixtureDir, 'data.bin')
     const initialContent = 'hello'
@@ -112,7 +112,7 @@ test.describe('Workspace Canvas - Space Explorer', () => {
       await expect(previewWindow).toBeVisible()
       await expect(
         previewWindow.locator('.workspace-space-quick-preview__drag-handle span'),
-      ).toHaveText('hello.md')
+      ).toHaveText('hello.txt')
       await expect(
         previewWindow.locator('[data-testid="workspace-space-quick-preview-text"]'),
       ).toHaveText(initialContent)
@@ -131,14 +131,14 @@ test.describe('Workspace Canvas - Space Explorer', () => {
         throw new Error('Quick preview bounding box unavailable')
       }
       expect(previewBox.x).toBeGreaterThanOrEqual(explorerBox.x + explorerBox.width - 4)
-      await expect(window.locator('.document-node').filter({ hasText: 'hello.md' })).toHaveCount(0)
+      await expect(window.locator('.document-node').filter({ hasText: 'hello.txt' })).toHaveCount(0)
       await explorer.locator('.workspace-space-explorer__title').click()
       await expect(previewWindow).toHaveCount(0)
       await expect(textEntry).toBeVisible()
 
       await textEntry.dblclick()
 
-      const documentNode = window.locator('.document-node').filter({ hasText: 'hello.md' }).first()
+      const documentNode = window.locator('.document-node').filter({ hasText: 'hello.txt' }).first()
       await expect(documentNode).toBeVisible()
 
       const explorerBoxAfterOpen = await explorer.boundingBox()

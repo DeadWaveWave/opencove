@@ -55,6 +55,19 @@ Document Node 持久化的是：
 - 非文本结果消费终端的 transient navigation intent，但不创建 Monaco 或暴露保存操作。
 - 不支持预览或解码失败时，只有 Electron 确认 HomeWorker 与来源 mount 都在本机，才显示显式的系统默认应用打开操作。Web、远程来源不允许打开客户端同名路径，Main 继续校验 approved path。
 
+## Markdown Preview
+
+`.md`、`.markdown`、`.mdown`、`.mkd` 文本文档默认以渲染后的预览打开：
+
+- 标题栏的 Preview / Source 按钮在渲染预览与 Monaco 源码之间切换；这个选择是 renderer-local 状态，不持久化，重新打开后回到预览。
+- 预览复用插件文档的 Markdown 渲染器（`PluginReadme`）。内容真相仍是文件文本，读取、自动保存、磁盘刷新与冲突规则不变。
+- 预览中指向其他文件的相对链接走与终端文件链接相同的文档导航入口，在画布上打开目标文件并保持同一 mount；外部链接交给浏览器，锚点链接留在当前文档。
+- 磁盘上的文档不是经过审查的内容（可能来自克隆的仓库或由 Agent 写入），因此预览不加载任何图片，只显示其 alt 文本；这样打开文档不会向远程服务器发出请求，也不会经由图片 URL 带出数据。
+- 预览是可聚焦的滚动区域，拥有自己的键盘作用域（`data-cove-focus-scope="document-preview"`）：Ctrl/Cmd+A 选中文档文本，方向键、Page Down、End 与 Space 滚动文本，画布不接收这些按键。
+- 渲染是同步的，只在文本变化时重新解析。空文件与超过 `MARKDOWN_PREVIEW_MAX_LENGTH`（200,000 字符）的文档直接以源码打开，不提供 Preview 按钮；在编辑器中输入不会自动切回预览。
+- 原始 HTML 不会成为标记，而是按字面文本显示；HTML 注释保持隐藏。
+- 带行号的导航只能由编辑器执行，因此会直接切到源码视图；不带行号的导航由预览确认消费。
+
 ## Space Explorer Integration
 
 Space Explorer 是 Document Node 的主要入口：

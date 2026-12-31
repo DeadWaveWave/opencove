@@ -17,6 +17,7 @@ import type { LabelColor } from '@shared/types/labelColor'
 import type { SpaceBoundary } from '@shared/types/spaceBoundary'
 import type { TerminalPtyGeometryDisplayMetrics } from '@contexts/workspace/domain/terminalPtyGeometry'
 import type { CanvasCollapseState } from '../../utils/canvasCollapse'
+import type { DocumentMarkdownRenderer } from '../DocumentNode.markdownRenderer'
 import type { ManagedClaudeLifecycleReceipt } from '@shared/contracts/managedClaudeLaunch'
 
 export type WorkspaceCanvasMessageTone = 'info' | 'warning' | 'error'
@@ -28,6 +29,8 @@ export type ShowWorkspaceCanvasMessage = (
 
 export interface WorkspaceCanvasProps {
   workspaceId: string
+  /** Renders markdown documents; without it they open in the editor. */
+  documentMarkdownRenderer?: DocumentMarkdownRenderer
   onShowMessage?: ShowWorkspaceCanvasMessage
   workspacePath: string
   environmentVariables?: Record<string, string>

@@ -105,7 +105,7 @@ test('Close from a compact dirty document reveals its close prompt and Cancel pr
   try {
     await seedDirtyDocumentFixture(window, fixture)
     await window.locator('.react-flow__controls-fitview').click()
-    const documentPath = path.join(fixture.repo, 'README.md')
+    const documentPath = path.join(fixture.repo, 'README.txt')
     const savedContent = await readFile(documentPath, 'utf8')
     // Exercise the real editor, autosave and close guard with a deterministic write failure.
     // Reads and unrelated commands retain the original IPC handler on every platform.

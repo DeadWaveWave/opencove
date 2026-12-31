@@ -16,7 +16,12 @@ export function isEditableDomTarget(target: EventTarget | null): boolean {
 }
 
 export function shouldFocusCanvasForPointerTarget(target: EventTarget | null): boolean {
-  if (target instanceof Element && target.closest('[data-cove-focus-scope="file-browser"]')) {
+  if (
+    target instanceof Element &&
+    target.closest(
+      '[data-cove-focus-scope="file-browser"], [data-cove-focus-scope="document-preview"]',
+    )
+  ) {
     return false
   }
   return !isEditableDomTarget(target)

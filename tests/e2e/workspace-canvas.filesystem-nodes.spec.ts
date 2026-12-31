@@ -28,7 +28,9 @@ for (const theme of ['dark', 'light'] as const) {
       await dragEntryToCanvas(window, directoryEntry(window, FILESYSTEM_SPACE, fixture.readme))
       const document = window.locator('.document-node').filter({ hasText: 'README.md' })
       await expect(document).toBeVisible()
-      await expect(document.locator('.monaco-editor')).toContainText('Canvas files')
+      await expect(
+        document.locator('[data-testid="document-node-markdown-preview"]'),
+      ).toContainText('Canvas files')
       await expect(document.locator('[data-cove-node-kind-icon="document"]')).toHaveAttribute(
         'data-cove-pixel-glyph',
         'document',
@@ -142,7 +144,9 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(nestedDocument).toHaveCount(1)
       await window.locator('.react-flow__controls-fitview').click()
       await expect(nestedDocument).toBeVisible()
-      await expect(nestedDocument.locator('.monaco-editor')).toContainText('Nested guide')
+      await expect(
+        nestedDocument.locator('[data-testid="document-node-markdown-preview"]'),
+      ).toContainText('Nested guide')
       expect(await readFile(fixture.guide, 'utf8')).toContain('Keep this file in docs/design.')
       await nestedDocument.locator('.document-node__close').click()
 
