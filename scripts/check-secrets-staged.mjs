@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { resolvePnpmCommand } from './lib/pnpm-command.mjs'
+import { isExcludedRepositoryPath } from './lib/repo-files.mjs'
 
 const PNPM_COMMAND = resolvePnpmCommand()
 
@@ -25,11 +26,7 @@ const CHECKED_EXTENSIONS = new Set([
 ])
 
 function shouldCheck(filePath) {
-  if (
-    filePath.includes('node_modules/') ||
-    filePath.includes('dist/') ||
-    filePath.includes('out/')
-  ) {
+  if (isExcludedRepositoryPath(filePath)) {
     return false
   }
 
@@ -67,11 +64,26 @@ function resolveFilesFromStaged() {
     .filter(line => line.length > 0)
 }
 
+// The commit takes the staged text; the working tree can already hold another one.
+function readStagedFile(filePath) {
+  const result = spawnSync('git', ['show', `:${filePath}`], {
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  })
+
+  if (result.status !== 0) {
+    process.stderr.write(result.stderr || `Failed to read staged file: ${filePath}\n`)
+    process.exit(1)
+  }
+
+  return result.stdout
+}
+
 const hasExplicitTargets = process.argv.length > 2
 const targetFiles = hasExplicitTargets ? process.argv.slice(2) : resolveFilesFromStaged()
 const files = targetFiles.filter(shouldCheck)
 
-if (files.length === 0 && !hasExplicitTargets) {
+if (targetFiles.length === 0) {
   process.stderr.write(
     '[gate:secrets] WARNING: no staged files matched — this gate checked NOTHING and is not a pass.\n' +
       'Stage your changes first (git add -A) and confirm: git diff --cached --name-only\n',
@@ -79,15 +91,16 @@ if (files.length === 0 && !hasExplicitTargets) {
   process.exit(process.env.OPENCOVE_REQUIRE_STAGED === '1' ? 1 : 0)
 }
 
+if (files.length === 0 && !hasExplicitTargets) {
+  process.stdout.write(
+    `[gate:secrets] SKIPPED: this gate reads none of the ${targetFiles.length} staged file(s).\n`,
+  )
+}
+
 let hasErrors = false
 
 for (const file of files) {
-  let content
-  try {
-    content = readFileSync(file, 'utf8')
-  } catch {
-    continue
-  }
+  const content = hasExplicitTargets ? readFileSync(file, 'utf8') : readStagedFile(file)
 
   if (isLikelyBinary(content)) {
     continue

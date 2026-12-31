@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { resolveFileReadDependentTests } from './lib/file-read-dependents.mjs'
 import { resolvePnpmCommand } from './lib/pnpm-command.mjs'
+import { isExcludedRepositoryPath } from './lib/repo-files.mjs'
 
 const PNPM_COMMAND = resolvePnpmCommand()
 const WINDOWS_UNSUPPORTED_TEST_GLOBS = [
@@ -57,14 +58,7 @@ function resolveFilesFromStaged(diffFilter) {
 }
 
 function shouldCheck(filePath) {
-  if (
-    filePath.includes('node_modules/') ||
-    filePath.includes('dist/') ||
-    filePath.includes('out/') ||
-    filePath.includes('coverage/') ||
-    filePath.includes('playwright-report/') ||
-    filePath.includes('test-results/')
-  ) {
+  if (isExcludedRepositoryPath(filePath)) {
     return false
   }
 
@@ -81,16 +75,23 @@ const hasExplicitTargets = process.argv.length > 2
 const targetFiles = hasExplicitTargets ? process.argv.slice(2) : resolveFilesFromStaged('ACM')
 // `vitest related` cannot take a deleted path, but a guard that lists the tree notices it is gone.
 const deletedFiles = hasExplicitTargets ? [] : resolveFilesFromStaged('D')
-const fileReadDependents = resolveFileReadDependentTests([...targetFiles, ...deletedFiles])
+const changedFiles = [...targetFiles, ...deletedFiles]
+const fileReadDependents = resolveFileReadDependentTests(changedFiles)
 const files = [...new Set([...targetFiles.filter(shouldCheck), ...fileReadDependents])]
+
+if (changedFiles.length === 0) {
+  process.stderr.write(
+    '[gate:vitest-related] WARNING: no staged files matched — this gate checked NOTHING and is not a pass.\n' +
+      'Stage your changes first (git add -A) and confirm: git diff --cached --name-only\n',
+  )
+  process.exit(process.env.OPENCOVE_REQUIRE_STAGED === '1' ? 1 : 0)
+}
 
 if (files.length === 0) {
   if (!hasExplicitTargets) {
-    process.stderr.write(
-      '[gate:vitest-related] WARNING: no staged files matched — this gate checked NOTHING and is not a pass.\n' +
-        'Stage your changes first (git add -A) and confirm: git diff --cached --name-only\n',
+    process.stdout.write(
+      `[gate:vitest-related] SKIPPED: no spec depends on the ${changedFiles.length} staged file(s). No spec ran.\n`,
     )
-    process.exit(process.env.OPENCOVE_REQUIRE_STAGED === '1' ? 1 : 0)
   }
   process.exit(0)
 }

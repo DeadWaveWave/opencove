@@ -142,12 +142,62 @@ describe.each(gates)('$name staged gate', gate => {
   })
 })
 
+describe('secrets staged gate selection', () => {
+  function scan(change: (path: string) => void, strict = false) {
+    const repository = createRepository()
+    change(repository.path)
+    const result = spawnSync(
+      process.execPath,
+      [join(repositoryRoot, 'scripts/check-secrets-staged.mjs')],
+      {
+        cwd: repository.path,
+        encoding: 'utf8',
+        env: { ...repository.env, OPENCOVE_REQUIRE_STAGED: strict ? '1' : '0' },
+      },
+    )
+    return { status: result.status, stdout: result.stdout, stderr: result.stderr }
+  }
+
+  const stage = (path: string, file: string, content: string): void => {
+    mkdirSync(dirname(join(path, file)), { recursive: true })
+    writeFileSync(join(path, file), content)
+    runGit(['add', file], path)
+  }
+
+  it('takes a source folder whose name ends in `out`, which is no build output', () => {
+    expect(scan(path => stage(path, 'src/layout/grid.ts', 'export {}\n'))).toEqual({
+      status: 0,
+      stdout: '[fake-pnpm] exec secretlint --stdinFileName src/layout/grid.ts\n',
+      stderr: '',
+    })
+  })
+
+  it('scans a staged file that is gone from the working tree: the commit still holds it', () => {
+    const stageAndRemove = (path: string): void => {
+      stage(path, 'notes.txt', 'Neutral text\n')
+      rmSync(join(path, 'notes.txt'))
+    }
+    expect(scan(stageAndRemove).stdout).toBe(
+      '[fake-pnpm] exec secretlint --stdinFileName notes.txt\n',
+    )
+  })
+
+  it('does not take a commit of other formats for an empty one', () => {
+    expect(scan(path => stage(path, 'src/a.css', 'a {}\n'), true)).toEqual({
+      status: 0,
+      stdout: '[gate:secrets] SKIPPED: this gate reads none of the 1 staged file(s).\n',
+      stderr: '',
+    })
+  })
+})
+
 describe('vitest-related staged gate selection', () => {
   const guard = 'tests/unit/tree.guard.spec.ts'
+  const stylesheetSpec = 'tests/unit/terminalNode/terminalNodeStyles.spec.ts'
 
-  function relatedFilesAfter(change: (path: string) => void): string[] {
+  function runAfter(change: (path: string) => void, strict = false) {
     const repository = createRepository()
-    for (const file of ['src/shared/kept.ts', 'src/shared/removed.ts', guard]) {
+    for (const file of ['src/shared/kept.ts', 'src/shared/removed.ts', guard, stylesheetSpec]) {
       mkdirSync(dirname(join(repository.path, file)), { recursive: true })
       writeFileSync(join(repository.path, file), 'export {}\n')
     }
@@ -160,18 +210,33 @@ describe('vitest-related staged gate selection', () => {
     const result = spawnSync(
       process.execPath,
       [join(repositoryRoot, 'scripts/run-vitest-related-staged.mjs')],
-      { cwd: repository.path, encoding: 'utf8', env: repository.env },
+      {
+        cwd: repository.path,
+        encoding: 'utf8',
+        env: { ...repository.env, OPENCOVE_REQUIRE_STAGED: strict ? '1' : '0' },
+      },
     )
     expect(result.stderr).toBe('')
     expect(result.status).toBe(0)
-    expect(result.stdout.startsWith(VITEST_RELATED)).toBe(true)
-    return result.stdout.slice(VITEST_RELATED.length).trim().split(' ')
+    return result.stdout
+  }
+
+  function relatedFilesAfter(change: (path: string) => void): string[] {
+    const stdout = runAfter(change)
+    expect(stdout.startsWith(VITEST_RELATED)).toBe(true)
+    return stdout.slice(VITEST_RELATED.length).trim().split(' ')
+  }
+
+  const write = (file: string, content: string) => (path: string) => {
+    mkdirSync(dirname(join(path, file)), { recursive: true })
+    writeFileSync(join(path, file), content)
   }
 
   it('runs the source-tree guards for a change under src/', () => {
-    expect(
-      relatedFilesAfter(path => writeFileSync(join(path, 'src/shared/kept.ts'), 'export {} //\n')),
-    ).toEqual(['src/shared/kept.ts', guard])
+    expect(relatedFilesAfter(write('src/shared/kept.ts', 'export {} //\n'))).toEqual([
+      'src/shared/kept.ts',
+      guard,
+    ])
   })
 
   it('runs them for a deletion, without handing Vitest the deleted path', () => {
@@ -190,5 +255,18 @@ describe('vitest-related staged gate selection', () => {
     const files = relatedFilesAfter(path => writeFileSync(join(path, 'src/shared/a.css'), 'a {}\n'))
     expect(files.slice(0, 2)).toEqual(['src/shared/a.css', guard])
     expect(files).toContain('tests/unit/terminalNode/terminalNodeStyles.spec.ts')
+  })
+
+  it('takes a source folder whose name ends in `out`, which is no build output', () => {
+    expect(relatedFilesAfter(write('src/shared/layout/grid.ts', 'export {}\n'))).toContain(
+      'src/shared/layout/grid.ts',
+    )
+  })
+
+  // The recommended strict gate must reach the steps behind this one for a commit of prose only.
+  it.each([false, true])('says that no spec depends on what is staged (strict: %s)', strict => {
+    expect(runAfter(write('notes/guide.txt', 'Neutral text\n'), strict)).toBe(
+      '[gate:vitest-related] SKIPPED: no spec depends on the 1 staged file(s). No spec ran.\n',
+    )
   })
 })
