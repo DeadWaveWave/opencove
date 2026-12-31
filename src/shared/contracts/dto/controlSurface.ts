@@ -459,11 +459,13 @@ export interface PreparedRuntimeAgentResult {
  * workspace root yet (#427); it starts after the folder is approved. `space_outside_worker_mount`: the
  * Space is bound to a Worker whose mount does not hold the Space's folder; the Worker may be fine, so
  * there is nothing to retry or reconnect, and no Worker binding is written for the node.
+ * `directory_outside_worker_mount`: the same for the folder of a window outside every Space.
  */
 export type AgentRecoveryIssue =
   | 'codex_writer_locked'
   | 'remote_worker_unavailable'
   | 'space_outside_worker_mount'
+  | 'directory_outside_worker_mount'
   | 'approved_path_required'
 
 export interface PreparedRuntimeNodeResult {

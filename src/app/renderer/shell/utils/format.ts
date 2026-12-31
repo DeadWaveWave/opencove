@@ -6,7 +6,7 @@ import { nodeParentErrorPresentation } from '@shared/errors/nodeParentError'
 import { initialPromptErrorPresentation } from '@shared/errors/initialPromptFeedback'
 import { getActiveUiLanguage, translate } from '@app/renderer/i18n'
 import { unansweredRequestMessageKey } from '@shared/errors/unansweredRequestMessage'
-import { spaceOutsideWorkerMountMessageKey } from '@shared/errors/terminalSpawnError'
+import { outsideMountMessageKey } from '@shared/errors/terminalSpawnError'
 import {
   formatAppErrorMessage,
   isAppErrorDescriptor,
@@ -55,9 +55,9 @@ export function toErrorMessage(error: unknown): string {
       const options = { token: initialPrompt.token }
       return `${translate(`messages.${initialPrompt.key}`, options)} ${translate(`messages.${initialPrompt.key}Hint`, options)}`
     }
-    const outsideWorkerMountKey = spaceOutsideWorkerMountMessageKey(error)
-    if (outsideWorkerMountKey) {
-      return translate(outsideWorkerMountKey)
+    const outsideMountKey = outsideMountMessageKey(error)
+    if (outsideMountKey) {
+      return translate(outsideMountKey)
     }
     if (error.code === 'common.invalid_input') {
       const reason = (error.details as { reason?: string } | undefined)?.reason

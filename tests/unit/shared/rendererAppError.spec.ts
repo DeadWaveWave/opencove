@@ -52,15 +52,19 @@ describe('public renderer errors', () => {
       code: 'common.invalid_input',
     })
   })
-  // #892: the renderer bridge keeps the reason that tells a Worker-mount refusal from any other
-  // invalid input, and only that reason.
-  it('keeps the outside-Worker-mount reason of an invalid input across the renderer bridge', () => {
+  // #892: the renderer bridge keeps the reasons that tell a mount refusal from any other
+  // invalid input, and only these reasons.
+  it.each([
+    'space_outside_worker_mount',
+    'directory_outside_worker_mount',
+    'directory_outside_local_mount',
+  ])('keeps the reason %s of an invalid input across the renderer bridge', reason => {
     expect(
       toRendererAppErrorDescriptor({
         code: 'common.invalid_input',
-        details: { reason: 'space_outside_worker_mount', path: '/secret' },
+        details: { reason, path: '/secret' },
       }),
-    ).toEqual({ code: 'common.invalid_input', details: { reason: 'space_outside_worker_mount' } })
+    ).toEqual({ code: 'common.invalid_input', details: { reason } })
     expect(
       toRendererAppErrorDescriptor({ code: 'common.invalid_input', details: { reason: 'other' } }),
     ).toEqual({ code: 'common.invalid_input' })

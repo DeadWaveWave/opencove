@@ -25,6 +25,16 @@ it.each([
   ['invalid_spawn_arguments', 'launch settings', '启动设置'],
   ['wsl_arguments_unsupported', 'distribution name', '发行版'],
   ['space_outside_worker_mount', "outside the Worker's mounted folder", '不在 Worker 的挂载目录内'],
+  [
+    'directory_outside_worker_mount',
+    "This folder is outside the Worker's mounted folder",
+    '此文件夹不在 Worker 的挂载目录内',
+  ],
+  [
+    'directory_outside_local_mount',
+    'This folder is outside the mounted folder on this computer',
+    '此文件夹不在本机的挂载目录内',
+  ],
 ] as const)('keeps fixed bilingual guidance for %s', async (reason, en, zh) => {
   const descriptor = terminalSpawnApplicationDescriptor(reason)
   expect(publicTerminalSpawnApplicationError({ ...descriptor, debugMessage: 'untrusted' })).toEqual(
@@ -57,12 +67,25 @@ it('translates the outside-mount refusal in full, with no mount-list prefix', as
 })
 
 // B8: the canvas formatter says it in the UI language too, never the English registry text.
-it('translates the outside-mount refusal in the canvas formatter, in both languages', async () => {
-  const error = createAppError(terminalSpawnApplicationDescriptor('space_outside_worker_mount'))
-  await applyUiLanguage('zh-CN')
-  expect(toCanvasErrorMessage(error)).toBe(translate('messages.spaceOutsideWorkerMount'))
-  expect(toCanvasErrorMessage(error)).toContain('不在 Worker 的挂载目录内')
-  expect(toCanvasErrorMessage(error.toDescriptor())).toContain('不在 Worker 的挂载目录内')
-  await applyUiLanguage('en')
-  expect(toCanvasErrorMessage(error)).toBe(translate('messages.spaceOutsideWorkerMount'))
-})
+it.each([
+  ['space_outside_worker_mount', 'messages.spaceOutsideWorkerMount', '不在 Worker 的挂载目录内'],
+  [
+    'directory_outside_worker_mount',
+    'messages.directoryOutsideWorkerMount',
+    '不在 Worker 的挂载目录内',
+  ],
+  ['directory_outside_local_mount', 'messages.directoryOutsideLocalMount', '不在本机的挂载目录内'],
+] as const)(
+  'translates the refusal %s in the canvas formatter, in both languages',
+  async (reason, key, zh) => {
+    const descriptor = terminalSpawnApplicationDescriptor(reason)
+    const error = createAppError(descriptor)
+    await applyUiLanguage('zh-CN')
+    expect(toCanvasErrorMessage(error)).toBe(translate(key))
+    expect(toCanvasErrorMessage(error)).toContain(zh)
+    expect(toCanvasErrorMessage(error.toDescriptor())).toContain(zh)
+    await applyUiLanguage('en')
+    expect(toCanvasErrorMessage(error)).toBe(translate(key))
+    expect(translate(key)).toBe(descriptor.debugMessage)
+  },
+)

@@ -14,23 +14,28 @@ export function createTerminalSpawnApplicationError(reason: TerminalSpawnApplica
   return createAppError(terminalSpawnApplicationDescriptor(reason))
 }
 
-/** A launch for a Space whose folder is outside its Worker's mount (the registry reason). */
-export function isSpaceOutsideWorkerMountError(error: unknown): boolean {
-  const details = publicTerminalSpawnApplicationError(error)?.details as
-    | { reason?: unknown }
-    | undefined
-  return details?.reason === 'space_outside_worker_mount'
-}
+const OUTSIDE_MOUNT_MESSAGE_KEYS = {
+  space_outside_worker_mount: 'messages.spaceOutsideWorkerMount',
+  directory_outside_worker_mount: 'messages.directoryOutsideWorkerMount',
+  directory_outside_local_mount: 'messages.directoryOutsideLocalMount',
+} as const satisfies Partial<Record<TerminalSpawnApplicationReason, string>>
+
+type OutsideMountReason = keyof typeof OUTSIDE_MOUNT_MESSAGE_KEYS
+export type OutsideMountMessageKey = (typeof OUTSIDE_MOUNT_MESSAGE_KEYS)[OutsideMountReason]
 
 /**
- * The translation key of the refusal above, or null for any other error. The one mapping every
- * renderer error formatter reads (#892): the registry text is English only and must never reach a
- * zh-CN window.
+ * The translation key of a launch refused because its location does not hold its folder, or null for
+ * any other error. The one mapping every renderer error formatter reads (#892): the registry text is
+ * English only and must never reach a zh-CN window.
  */
-export function spaceOutsideWorkerMountMessageKey(
-  error: unknown,
-): 'messages.spaceOutsideWorkerMount' | null {
-  return isSpaceOutsideWorkerMountError(error) ? 'messages.spaceOutsideWorkerMount' : null
+export function outsideMountMessageKey(error: unknown): OutsideMountMessageKey | null {
+  const details = publicTerminalSpawnApplicationError(error)?.details as
+    | { reason?: string }
+    | undefined
+  const reason = details?.reason
+  return reason !== undefined && Object.hasOwn(OUTSIDE_MOUNT_MESSAGE_KEYS, reason)
+    ? OUTSIDE_MOUNT_MESSAGE_KEYS[reason as OutsideMountReason]
+    : null
 }
 
 /**

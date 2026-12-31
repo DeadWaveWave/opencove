@@ -30,6 +30,10 @@ export const zhCNMessages = {
   fileTooLargeToRead: '此文件过大，无法在此打开。',
   spaceOutsideWorkerMount:
     '此 Space 的文件夹不在 Worker 的挂载目录内，无法在其中启动终端或 Agent。请在 Worker 上为它添加挂载，或把 Space 移到已挂载的文件夹内。',
+  directoryOutsideWorkerMount:
+    '此文件夹不在 Worker 的挂载目录内，无法在这里用它启动终端或 Agent。请新建窗口，或把此文件夹添加为项目的位置。',
+  directoryOutsideLocalMount:
+    '此文件夹不在本机的挂载目录内，无法在这里用它启动终端或 Agent。请新建窗口，或把此文件夹添加为项目的位置。',
   invalidSpawnEnvironment: '启动环境中包含空字符。请删除环境变量名称和值中的空字符后重试。',
   initialPromptUnsupported:
     '这段提示可能会被识别为智能体命令，无法用于启动对话。请换一种方式描述任务，或打开空白会话后手动输入命令。已保留你的文本。',

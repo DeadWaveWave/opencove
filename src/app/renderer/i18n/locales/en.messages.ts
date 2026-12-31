@@ -35,6 +35,10 @@ export const enMessages = {
   fileTooLargeToRead: 'This file is too large to open here.',
   spaceOutsideWorkerMount:
     "This Space's folder is outside the Worker's mounted folder, so terminals and agents can't start in it. Add a mount for it on the Worker, or move the Space into a mounted folder.",
+  directoryOutsideWorkerMount:
+    "This folder is outside the Worker's mounted folder, so terminals and agents can't start in it here. Start a new window, or add the folder to the project as a location.",
+  directoryOutsideLocalMount:
+    "This folder is outside the mounted folder on this computer, so terminals and agents can't start in it here. Start a new window, or add the folder to the project as a location.",
   invalidSpawnEnvironment:
     'The launch environment contains a null character. Remove null characters from environment variable names and values, then try again.',
   initialPromptUnsupported:

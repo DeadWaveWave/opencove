@@ -10,8 +10,8 @@ import {
 } from '@shared/errors/appError'
 import { unansweredRequestMessageKey } from '@shared/errors/unansweredRequestMessage'
 import {
-  isSpaceOutsideWorkerMountError,
-  spaceOutsideWorkerMountMessageKey,
+  outsideMountMessageKey,
+  type OutsideMountMessageKey,
 } from '@shared/errors/terminalSpawnError'
 import type { Point, Size, TaskPriority, TerminalNodeData, WorkspaceSpaceState } from '../../types'
 import { providerTitlePrefix } from '../../utils/agentTitle'
@@ -367,19 +367,18 @@ export function validateSpaceTransfer(
 }
 
 /**
- * A launch binding that failed: the refusal for a Space outside its Worker's mount is its own
+ * A launch location that was not found: the refusal of a folder its location does not hold is its own
  * sentence, anything else is a failure to load the mounts.
  */
 export function toMountBindingFailureMessage(
   error: unknown,
   t: (
-    key: 'messages.spaceOutsideWorkerMount' | 'messages.mountListFailed',
+    key: OutsideMountMessageKey | 'messages.mountListFailed',
     options?: { message: string },
   ) => string,
 ): string {
-  return isSpaceOutsideWorkerMountError(error)
-    ? t('messages.spaceOutsideWorkerMount')
-    : t('messages.mountListFailed', { message: toErrorMessage(error) })
+  const refusal = outsideMountMessageKey(error)
+  return refusal ? t(refusal) : t('messages.mountListFailed', { message: toErrorMessage(error) })
 }
 
 export function toErrorMessage(error: unknown): string {
@@ -388,9 +387,9 @@ export function toErrorMessage(error: unknown): string {
     return translate(unansweredKey)
   }
   if (error instanceof OpenCoveAppError || isAppErrorDescriptor(error)) {
-    const outsideWorkerMountKey = spaceOutsideWorkerMountMessageKey(error)
-    if (outsideWorkerMountKey) {
-      return translate(outsideWorkerMountKey)
+    const outsideMountKey = outsideMountMessageKey(error)
+    if (outsideMountKey) {
+      return translate(outsideMountKey)
     }
     if (error.code === 'agent.managed_launch_commit_failed') {
       return translate('messages.managedAgentLaunchUncertain')
