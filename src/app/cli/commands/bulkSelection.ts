@@ -377,7 +377,10 @@ export interface BulkRow {
   ok: boolean
   changed: boolean
   node?: { id: string; kind: string; title: string }
-  /** `reason`: why a target that changed after it was selected was kept (unexpected_state, …). */
+  /**
+   * `reason`: why a target that changed after it was selected was kept (unexpected_state, …), or
+   * that its stop was not confirmed (stop_not_confirmed).
+   */
   error?: { code: string; message: string; reason?: string }
   [field: string]: unknown
 }
@@ -401,13 +404,24 @@ const ROW_EXIT_CODES = new WeakMap<object, number>()
 /** Exit codes of a refusal that concerns one target: the rest of the set still goes ahead. */
 const PER_TARGET_EXIT_CODES = [1, 2, 6]
 
+/** `details.reason` of a stop that another Worker did not confirm (`terminal stop`). */
+export const STOP_NOT_CONFIRMED = 'stop_not_confirmed'
+
+function unconfirmedStopReason(error: CliError): string | undefined {
+  const { reason } = (error.details ?? {}) as { reason?: unknown }
+  return reason === STOP_NOT_CONFIRMED ? STOP_NOT_CONFIRMED : undefined
+}
+
 function rowErrorOf(error: unknown): RowError {
   // A target the Worker kept because it changed after it was selected says which way, as the
-  // Worker's own rows do.
-  const changed = error instanceof CliError ? nodeTargetChangedPresentation(error) : undefined
+  // Worker's own rows do. A terminal that may still run says that its stop was not confirmed.
+  const reason =
+    error instanceof CliError
+      ? (nodeTargetChangedPresentation(error)?.reason ?? unconfirmedStopReason(error))
+      : undefined
   const row =
     error instanceof CliError
-      ? { code: error.code, ...(changed ? { reason: changed.reason } : {}), message: error.message }
+      ? { code: error.code, ...(reason ? { reason } : {}), message: error.message }
       : {
           code: 'common.unexpected',
           message: error instanceof Error ? error.message : String(error),

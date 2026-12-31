@@ -76,7 +76,8 @@ carry no such marker: nothing was sent, or nothing could change. `agent prompt` 
 
 A stop that another Worker did not confirm is no success: unless the terminal is seen to have ended,
 `terminal stop` fails with `terminal.kill_failed` and `details.reason: "stop_not_confirmed"`, with the
-marker when no answer came. `next` reads the terminal.
+marker when no answer came. `next` reads the terminal. With several targets it is that terminal's failed
+row, with `error.reason: "stop_not_confirmed"`, and the others are still stopped.
 
 A failed row of a set write (`node delete`, `node update`, `agent stop` with several targets) for
 a node that stopped matching after it was selected carries `error.reason` (`unexpected_kind`,

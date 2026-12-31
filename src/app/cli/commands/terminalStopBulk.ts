@@ -4,6 +4,7 @@ import { CliError, usage } from '../core/errors'
 import { commandLine } from '../core/shellWord'
 import {
   BulkProgress,
+  STOP_NOT_CONFIRMED,
   bulkOutput,
   bulkResult,
   kindFilterOptions,
@@ -116,7 +117,7 @@ function stopNotConfirmed(node: TerminalNode, answer: unknown): CliError {
     `The other Worker did not confirm that it stopped ${node.id}: the terminal may still run.`,
     'Read the terminal before stopping it again.',
     {
-      reason: 'stop_not_confirmed',
+      reason: STOP_NOT_CONFIRMED,
       nodeId: node.id,
       ...(readUnknownOutcome({ details: answer }) ?? {}),
     },

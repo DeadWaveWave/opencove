@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { COMMAND_OUTCOME_UNKNOWN_HINT } from '../../../src/app/cli/core/transport'
 import { run } from '../../../src/app/cli/core/run'
 import { who } from './cliIdentity.helpers'
-import { OLD, failure, fixture } from './cliTerminalRestart.helpers'
+import { NEW, OLD, OLD_FRAME, failure, fixture, terminalNode } from './cliTerminalRestart.helpers'
 
 const lostBehindHome = { outcome: 'unknown', lostAnswer: 'home_to_worker' }
 
@@ -79,6 +79,51 @@ describe('terminal stop that the other Worker did not confirm', () => {
       details: { reason: 'stop_not_confirmed', nodeId: OLD, ...mark },
       next: [`opencove terminal get --node ${OLD}`],
     })
+  })
+
+  it('is not reported as stopped when the terminal cannot be read afterwards', async () => {
+    let stopped = false
+    const f = fixture({
+      handlers: {
+        'session.stopNode': () => {
+          stopped = true
+          return { stopped: false, session: 'stop_failed', ...lostBehindHome }
+        },
+        'node.get': () =>
+          stopped
+            ? failure(500, { code: 'common.unexpected' })
+            : { node: terminalNode(OLD, OLD_FRAME, {}) },
+      },
+    })
+    expect(await run(['terminal', 'stop', '--node', OLD, '-o', 'json'], f.io)).toBe(1)
+    expect(f.error()).toMatchObject({ code: 'terminal.kill_failed', details: lostBehindHome })
+  })
+
+  it('is the failed row of that terminal among several, and the others are stopped', async () => {
+    const f = fixture({
+      handlers: {
+        'session.stopNode': ({ nodeId }) => {
+          f.world.stopped ||= nodeId === OLD
+          return nodeId === OLD
+            ? { ok: true }
+            : { stopped: false, session: 'stop_failed', ...lostBehindHome }
+        },
+      },
+    })
+    f.world.created = true
+    const argv = ['terminal', 'stop', '--node', NEW, '--node', OLD, '-o', 'json']
+    expect(await run(argv, f.io)).toBe(1)
+    const { changed, failed, results } = JSON.parse(f.out())
+    expect({ changed, failed }).toEqual({ changed: 1, failed: 1 })
+    expect(results).toMatchObject([
+      {
+        target: NEW,
+        ok: false,
+        changed: false,
+        error: { code: 'terminal.kill_failed', reason: 'stop_not_confirmed' },
+      },
+      { target: OLD, ok: true, changed: true },
+    ])
   })
 
   it('is a stop when the terminal is seen to have ended', async () => {
