@@ -28,7 +28,7 @@ async function size(file: string): Promise<number | null> {
 }
 
 /** A real CLI-started Worker on a throwaway profile, with a durable write already in its WAL. */
-export async function startStopFixture(): Promise<StopFixture> {
+export async function startStopFixture(options: { parentPid?: number } = {}): Promise<StopFixture> {
   const root = await mkdtemp(join(tmpdir(), 'opencove-worker-stop-'))
   const profile = join(root, 'profile')
   const token = randomUUID()
@@ -39,6 +39,7 @@ export async function startStopFixture(): Promise<StopFixture> {
     userDataDir: profile,
     homeDir: join(root, 'home'),
     approveRoot: root,
+    ...options,
   })
   const exited = new Promise<ExitObservation>(resolve =>
     worker.child.once('exit', (code, signal) => resolve({ code, signal })),

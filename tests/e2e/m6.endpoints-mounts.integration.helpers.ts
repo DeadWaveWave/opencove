@@ -116,6 +116,8 @@ export async function startRemoteWorker(options: {
   approveRoot: string
   agentSessionScenario?: string
   env?: Record<string, string>
+  /** The process the Worker lives and dies with, as the Desktop passes its own. */
+  parentPid?: number
 }): Promise<RemoteWorkerHandle> {
   const electronBinary = await resolveElectronBinaryPath()
   const workerPath = path.resolve(__dirname, '../../out/main/worker.js')
@@ -142,6 +144,7 @@ export async function startRemoteWorker(options: {
       options.userDataDir,
       '--approve-root',
       options.approveRoot,
+      ...(options.parentPid === undefined ? [] : ['--parent-pid', String(options.parentPid)]),
     ],
     {
       env: {

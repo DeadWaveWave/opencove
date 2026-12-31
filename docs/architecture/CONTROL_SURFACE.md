@@ -60,6 +60,10 @@ the handler's default code, and `invoke` writes one `[opencove] unexpected opera
 stderr with the operation id, that code and the error's name, `code`, `errno` and `syscall`. The line
 never holds the message or the payload: either can carry paths, prompts or credentials.
 
+Desktop main, the Worker and the PTY host outlive the reader of their output, so each calls
+`surviveLostOutputReader()` at its start. Node reports a failed write to stdout or stderr as an
+`error` event, which no `try/catch` sees and which ends a process that does not listen to it.
+
 ### Runtime And Listener Lifecycle
 
 Desktop 管理的本机 Worker 把长期运行的 `ControlSurfaceRuntime` 与 HTTP listen socket 分开：

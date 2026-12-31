@@ -44,7 +44,9 @@ import {
   reportLegacyManagedHookCleanupFailures,
 } from '../../contexts/agent/infrastructure/cleanupLegacyManagedHooksAtStartup'
 import { stripParentAgentSessionEnv } from '../../shared/runtime/stripParentAgentSessionEnv'
+import { surviveLostOutputReader } from '../../shared/runtime/lostOutputReader'
 
+surviveLostOutputReader()
 stripParentAgentSessionEnv(process.env)
 
 let ipcDisposable: ReturnType<typeof registerIpcHandlers> | null = null
