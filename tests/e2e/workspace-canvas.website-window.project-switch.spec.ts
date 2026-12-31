@@ -1,7 +1,7 @@
 import type { ConfigureWebsiteWindowPolicyInput } from '../../src/shared/contracts/dto'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
-import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { launchApp, seedWorkspaceState, testWorkspacePath } from './workspace-canvas.helpers'
 import {
   closeWebsiteTestServer,
@@ -221,24 +221,25 @@ test.describe('Website native presentation ownership', () => {
           ),
         )
         .toBe(title)
+    // The live page is a native view above the DOM: what lies behind it only a test can click.
+    const expectAbovePage = (element: Locator) =>
+      expect
+        .poll(async () => {
+          const state = await readWebsiteRuntimeState(electronApp, NODE_ID)
+          const box = await element.boundingBox()
+          return {
+            pageVisible: state?.hostVisible ?? null,
+            abovePage: box && state?.hostBounds && box.y + box.height <= state.hostBounds.y + 1,
+          }
+        })
+        .toEqual({ pageVisible: true, abovePage: true })
     try {
       await seedWebsiteProjects(window, `http://127.0.0.1:${address.port}/`)
       const prompt = window.locator('.website-node__permission')
       await expect(prompt).toContainText('persistent-storage')
       await expectTitle('visit 1: asking')
       await expect(prompt.getByRole('checkbox')).toBeChecked()
-      // The live page is a native view above the DOM: a prompt behind it can only be clicked by a test.
-      await expect
-        .poll(async () => {
-          const state = await readWebsiteRuntimeState(electronApp, NODE_ID)
-          const box = await prompt.boundingBox()
-          return {
-            pageVisible: state?.hostVisible ?? null,
-            promptAbovePage:
-              box && state?.hostBounds && box.y + box.height <= state.hostBounds.y + 1,
-          }
-        })
-        .toEqual({ pageVisible: true, promptAbovePage: true })
+      await expectAbovePage(prompt)
       await prompt.getByRole('button', { name: 'Allow' }).click()
       await expect(prompt).toHaveCount(0)
       await expectTitle('visit 1: true')
@@ -252,6 +253,16 @@ test.describe('Website native presentation ownership', () => {
       await window.locator('.website-node').getByRole('button', { name: 'Reload' }).click()
       await expectTitle('visit 2: true')
       await expect(prompt).toHaveCount(0)
+
+      // The lists of the browser tools lie above the page too, and the page gets its place back.
+      const panel = window.locator('.website-node__panel')
+      const history = window.locator('.website-node').getByRole('button', { name: 'History' })
+      await history.click()
+      await expect(panel).toContainText('visit 1')
+      await expectAbovePage(panel)
+      await history.click()
+      await expect(panel).toHaveCount(0)
+      await expectActive(electronApp, window)
     } finally {
       await electronApp.close()
       await closeWebsiteTestServer(server)
