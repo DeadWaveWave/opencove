@@ -136,18 +136,11 @@ describe('control surface topology handlers', () => {
     invokeControlSurfaceMock.mockReset()
   })
 
-  it('reads endpoint directories when approveRoot is unsupported on the remote', async () => {
+  it('reads endpoint directories after the approval of the remote', async () => {
     invokeControlSurfaceMock
       .mockResolvedValueOnce({
         httpStatus: 200,
-        result: {
-          __opencoveControlEnvelope: true,
-          ok: false,
-          error: {
-            code: 'common.invalid_input',
-            debugMessage: 'Error: Unknown control surface command: workspace.approveRoot',
-          },
-        },
+        result: { __opencoveControlEnvelope: true, ok: true, value: { path: '/remote' } },
       })
       .mockResolvedValueOnce({
         httpStatus: 200,
@@ -188,76 +181,28 @@ describe('control surface topology handlers', () => {
     })
   })
 
-  it('pings endpoints when system.ping is missing (fallback)', async () => {
-    invokeControlSurfaceMock
-      .mockResolvedValueOnce({
-        httpStatus: 200,
-        result: {
-          __opencoveControlEnvelope: true,
-          ok: false,
-          error: {
-            code: 'common.invalid_input',
-            debugMessage: 'Error: Unknown control surface query: system.ping',
-          },
-        },
-      })
-      .mockResolvedValueOnce({
-        httpStatus: 200,
-        result: {
-          __opencoveControlEnvelope: true,
-          ok: true,
-          value: {
-            activeProjectId: null,
-            projects: [],
-          },
-        },
-      })
-
-    const { controlSurface } = createSubject()
-
-    const result = await controlSurface.invoke(ctx, {
-      kind: 'query',
-      id: 'endpoint.ping',
-      payload: { endpointId: 'remote', timeoutMs: 250 },
-    })
-
-    expect(result.ok).toBe(true)
-    if (result.ok) {
-      expect(result.value.ok).toBe(true)
-      expect(result.value.endpointId).toBe('remote')
-      expect(result.value.pid).toBe(0)
+  // Every supported Worker has these operations, so nothing is made up for one that says otherwise.
+  it.each([
+    ['endpoint.ping', { timeoutMs: 250 }, 'query: system.ping'],
+    ['endpoint.homeDirectory', {}, 'query: system.homeDirectory'],
+    ['endpoint.readDirectory', { path: '/remote' }, 'command: workspace.approveRoot'],
+  ])('%s passes on the refusal of the remote and asks nothing more', async (id, input, asked) => {
+    const error = {
+      code: 'common.invalid_input',
+      debugMessage: `Error: Unknown control surface ${asked}`,
     }
-  })
-
-  it('returns a default home directory when system.homeDirectory is missing (fallback)', async () => {
-    invokeControlSurfaceMock.mockResolvedValueOnce({
+    invokeControlSurfaceMock.mockResolvedValue({
       httpStatus: 200,
-      result: {
-        __opencoveControlEnvelope: true,
-        ok: false,
-        error: {
-          code: 'common.invalid_input',
-          debugMessage: 'Error: Unknown control surface query: system.homeDirectory',
-        },
-      },
+      result: { __opencoveControlEnvelope: true, ok: false, error },
     })
 
     const { controlSurface } = createSubject()
 
-    const result = await controlSurface.invoke(ctx, {
-      kind: 'query',
-      id: 'endpoint.homeDirectory',
-      payload: { endpointId: 'remote' },
-    })
+    const payload = { endpointId: 'remote', ...input }
+    const result = await controlSurface.invoke(ctx, { kind: 'query', id, payload })
 
-    expect(result.ok).toBe(true)
-    if (result.ok) {
-      expect(result.value).toEqual({
-        endpointId: 'remote',
-        platform: 'unknown',
-        homeDirectory: '/',
-      })
-    }
+    expect(result).toMatchObject({ ok: false, error })
+    expect(invokeControlSurfaceMock).toHaveBeenCalledTimes(1)
   })
 
   it.each(['source-worker', undefined, '', 123, 'invalid/host'])(

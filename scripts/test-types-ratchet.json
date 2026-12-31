@@ -535,7 +535,7 @@
     "tests/unit/contexts/controlSurface.sessionNodeAddress.spec.ts": 2,
     "tests/unit/contexts/controlSurface.sessionStreamingHandlers.spec.ts": 16,
     "tests/unit/contexts/controlSurface.spaceHandlers.spec.ts": 2,
-    "tests/unit/contexts/controlSurface.topologyHandlers.spec.ts": 13,
+    "tests/unit/contexts/controlSurface.topologyHandlers.spec.ts": 10,
     "tests/unit/contexts/controlSurface.topologyManagedSshUpdate.spec.ts": 3,
     "tests/unit/contexts/controlSurface.worktreeCreateBinding.spec.ts": 2,
     "tests/unit/contexts/controlSurface.worktreeCreateOptions.spec.ts": 1,
