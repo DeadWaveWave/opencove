@@ -47,6 +47,8 @@ export function registerSessionPrepareOrReviveHandler(
     terminalRecoverySpawnAdmission: TerminalRecoverySpawnAdmission
   },
 ): void {
+  const keyOf = (workspaceId: string, nodeId: string): string =>
+    JSON.stringify([workspaceId, nodeId])
   const inFlightNodes = new Map<
     string,
     { operation: Promise<PreparedRuntimeNodeResult | null>; attempt: unknown }
@@ -57,7 +59,7 @@ export function registerSessionPrepareOrReviveHandler(
     prepare: () => Promise<PreparedRuntimeNodeResult | null>,
     attempt: unknown,
   ): Promise<PreparedRuntimeNodeResult | null> => {
-    const key = JSON.stringify([workspaceId, nodeId])
+    const key = keyOf(workspaceId, nodeId)
     const existing = inFlightNodes.get(key)
     if (existing && existing.attempt === attempt) {
       return existing.operation
@@ -70,29 +72,43 @@ export function registerSessionPrepareOrReviveHandler(
     inFlightNodes.set(key, { operation, attempt })
     return operation
   }
-  // Every window that opens a project prepares its nodes. A start that another Worker did not answer is
-  // not sent again for that: only a person asks for it again (`startAgain`), or the node has another
-  // session by then. Kept in memory, so after a restart of this Worker the node starts again.
-  const unconfirmedStarts = new Map<
+  // Every window that opens a project prepares its nodes, and the client that got the result stores its
+  // session. Until then, or when that answer is lost, the document names the session from before
+  // (`storedSessionId`): the last start is the one that counts, not a second one. A start that another
+  // Worker did not answer is not sent again either: only a person asks for it again (`startAgain`).
+  // Kept in memory, so after a restart of this Worker the node starts again.
+  const lastStarts = new Map<
     string,
-    { result: PreparedRuntimeNodeResult; sessionId: string | null }
+    { result: PreparedRuntimeNodeResult; storedSessionId: string | null }
   >()
+  const readLastStart = (
+    key: string,
+    storedSessionId: string | null,
+  ): PreparedRuntimeNodeResult | null => {
+    const last = lastStarts.get(key)
+    return last && (!storedSessionId || storedSessionId === last.storedSessionId)
+      ? last.result
+      : null
+  }
   const startUnlessUnconfirmed = async (
-    node: NormalizedPersistedNode,
-    sessionId: string | null,
+    key: string,
+    input: { store: PersistenceStore; node: NormalizedPersistedNode },
+    storedSessionId: string | null,
     startAgain: boolean,
     start: () => Promise<PreparedRuntimeNodeResult | null>,
   ): Promise<PreparedRuntimeNodeResult | null> => {
-    const unconfirmed = unconfirmedStarts.get(node.id)
-    if (unconfirmed && !startAgain && (!sessionId || sessionId === unconfirmed.sessionId)) {
+    const last = readLastStart(key, storedSessionId)
+    if (last?.recoveryIssue === 'session_unconfirmed' && !startAgain) {
       // The start is as it was; the window may have been renamed or resized since.
-      const { title, terminalGeometry } = node
-      return { ...unconfirmed.result, title, terminalGeometry }
+      const { title, terminalGeometry } = input.node
+      const scrollback = await resolvePreparedScrollback(input)
+      return { ...last, title, terminalGeometry, scrollback }
     }
-    unconfirmedStarts.delete(node.id)
+    lastStarts.delete(key)
     const result = await start()
-    if (result?.recoveryIssue === 'session_unconfirmed') {
-      unconfirmedStarts.set(node.id, { result, sessionId })
+    if (result?.sessionId || result?.recoveryIssue === 'session_unconfirmed') {
+      // The text of a terminal can be long, and the store has it.
+      lastStarts.set(key, { result: { ...result, scrollback: null }, storedSessionId })
     }
     return result
   }
@@ -142,6 +158,18 @@ export function registerSessionPrepareOrReviveHandler(
                   const existingSessionId = normalizeOptionalString(
                     observed?.binding ? observed.nodeRuntimeSessionId : node.sessionId,
                   )
+                  const startKey = keyOf(workspace.id, node.id)
+                  // A binding names its session itself, whatever the document says.
+                  const last = observed?.binding ? null : readLastStart(startKey, existingSessionId)
+                  if (last?.sessionId && deps.ptyStreamHub.isSessionActive(last.sessionId)) {
+                    return {
+                      ...last,
+                      title: node.title,
+                      scrollback: await resolvePreparedScrollback({ store, node }),
+                      recoveryState: 'live',
+                      isLiveSessionReattach: true,
+                    }
+                  }
                   if (
                     existingSessionId &&
                     node.kind === 'terminal' &&
@@ -192,7 +220,8 @@ export function registerSessionPrepareOrReviveHandler(
                   }
 
                   return await startUnlessUnconfirmed(
-                    node,
+                    startKey,
+                    { store, node },
                     existingSessionId,
                     payload.startAgain === true,
                     async () => {

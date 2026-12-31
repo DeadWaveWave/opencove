@@ -7,6 +7,7 @@ import { toFileUri } from '../../../src/contexts/filesystem/domain/fileUri'
 import type {
   AppErrorDescriptor,
   ListMountsResult,
+  ListSessionsResult,
   PrepareOrReviveSessionInput,
   PrepareOrReviveSessionResult,
 } from '../../../src/shared/contracts/dto'
@@ -180,7 +181,7 @@ describe('the recovery of a window on another Worker', () => {
     'a terminal': { kind: 'terminal', status: null, agent: null, sent: 'pty.spawn' },
   } as const
 
-  async function recover(kind: keyof typeof windows) {
+  async function recover(kind: keyof typeof windows, fate: AnswerFate = 'break') {
     const { sent, agent, ...fields } = windows[kind]
     const directory = {
       executionDirectory: workers.remoteRoot,
@@ -207,7 +208,7 @@ describe('the recovery of a window on another Worker', () => {
     Object.assign(state.workspaces[0], { nodes: [node] })
     const { revision } = await workers.call<{ revision: number }>('sync.state', null, 'query')
     await workers.call('sync.writeState', { state, baseRevision: revision })
-    fateOf = operation => (operation === sent ? 'break' : 'deliver')
+    fateOf = operation => (operation === sent ? fate : 'deliver')
     const { nodes } = await workers.call<PrepareOrReviveSessionResult>('session.prepareOrRevive', {
       workspaceId: 'project',
     })
@@ -262,6 +263,33 @@ describe('the recovery of a window on another Worker', () => {
       await workers.call('node.update', { kind: node.kind, nodeId: node.id, title: 'renamed' })
       expect(await prepare()).toEqual({ ...prepared, title: 'renamed' })
       expect(engine.spawn).toHaveBeenCalledTimes(1)
+    },
+  )
+
+  // The answer of Home can be lost too, or the page is loaded again before it stored the session.
+  it.each(Object.keys(windows) as Array<keyof typeof windows>)(
+    'gives the session that it started to the next window that asks, while it runs: %s',
+    async kind => {
+      const { node, prepared } = await recover(kind, 'deliver')
+      expect(engine.spawn).toHaveBeenCalledTimes(1)
+      const { sessionId } = prepared
+      const running = { ...prepared, recoveryState: 'live', isLiveSessionReattach: true }
+      // What the client that got no answer stored of it is no news of the session.
+      await workers.call('node.update', { kind: node.kind, nodeId: node.id, title: 'renamed' })
+      expect(await prepare()).toEqual({ ...running, title: 'renamed' })
+      expect(await prepare({ nodeIds: ['window-1'], startAgain: true })).toMatchObject({
+        sessionId,
+      })
+      expect(engine.spawn).toHaveBeenCalledTimes(1)
+
+      engine.emitExit({ sessionId: 'remote-1', exitCode: 0 })
+      await vi.waitFor(async () =>
+        expect(
+          (await workers.call<ListSessionsResult>('session.list', null, 'query')).sessions,
+        ).toContainEqual(expect.objectContaining({ sessionId, status: 'exited' })),
+      )
+      expect((await prepare()).sessionId).not.toBe(sessionId)
+      expect(engine.spawn).toHaveBeenCalledTimes(2)
     },
   )
 })

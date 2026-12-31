@@ -58,11 +58,14 @@ function WorkspaceCanvasTerminalNodeTypeComponent({
     data.recoveryIssue === 'session_unconfirmed' &&
     data.agent?.prompt.trim() === '' &&
     !isResumeSessionBindingVerified(data.agent)
+  // The Worker may have started the session of a restore that got no answer, and a relaunch would
+  // start a second one: the Worker is asked again.
+  const isRestoreUnanswered = data.runtimeSessionBinding?.phase === 'preparing'
   const canRetryPreparation =
     hasNoSession &&
     (data.recoveryIssue === 'approved_path_required' ||
       isBlankAgentUnconfirmed ||
-      (!data.agent && Boolean(data.lastError)))
+      ((!data.agent || isRestoreUnanswered) && Boolean(data.lastError)))
   const getNodePosition = useCallback(() => {
     return readNodePositionFromStoreState(storeApi.getState(), id)
   }, [id, storeApi])

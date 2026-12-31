@@ -95,11 +95,9 @@ export function TerminalNodeNotices({
           message={lastError}
           outcome={outcome}
           onRetry={
-            outcome === 'unconfirmed'
+            outcome === 'unconfirmed' || (outcome === 'not_started' && recoveryIssue === null)
               ? (prepareAgain ?? onReloadSession)
-              : outcome === 'not_started' && recoveryIssue === null
-                ? onReloadSession
-                : undefined
+              : undefined
           }
         />
       ) : null}

@@ -159,6 +159,34 @@ describe('terminal body approved-path actions', () => {
     expect(spies.reloadAgentSession).not.toHaveBeenCalled()
   })
 
+  // The Worker may have started its session: it is asked for that one, not for a second.
+  it('prepares an agent again whose restore got no answer', () => {
+    const { spies, props } = renderBody(
+      data({
+        kind: 'agent',
+        agent: { ...agent, resumeSessionId: 'conversation-1', resumeSessionIdVerified: true },
+        lastError: 'no answer',
+        runtimeSessionBinding: { phase: 'preparing', sessionId: 'before' },
+      }),
+    )
+    render(
+      <TerminalNodeNotices
+        isAgentNode
+        t={key => key}
+        sessionId=""
+        isAgentRunning={false}
+        lastError="no answer"
+        recoveryIssue={null}
+        approvalFolder={null}
+        onReloadSession={props.onReloadSession}
+        onRetryPreparation={props.onRetryPreparation}
+      />,
+    )
+    fireEvent.click(screen.getByTestId('terminal-node-agent-error-retry'))
+    expect(spies.retryPreparation).toHaveBeenCalledExactlyOnceWith('t-1')
+    expect(spies.reloadAgentSession).not.toHaveBeenCalled()
+  })
+
   it.each([
     { ...agent, prompt: 'hello' },
     { ...agent, resumeSessionId: 'conversation-1', resumeSessionIdVerified: true },

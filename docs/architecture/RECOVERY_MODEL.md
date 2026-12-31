@@ -122,6 +122,8 @@ Renderer 不拥有恢复判定。它消费 worker result，展示 placeholder/re
     （有对话或 prompt 的 Agent 由窗口执行重载，其余以 `startAgain` 重新准备）或节点已有别的会话。别的客户端
     启动了会话后，仍显示恢复问题的窗口改为显示该会话。Home Worker 重启后不再记得，会重新启动该节点；窗口
     自己发出的启动（重载会话）没有回答时，Home 也不记得，窗口重载后会再次启动该节点。
+    Home 也记住自己为节点启动的会话：客户端把它写入文档之前（页面重载，或 Home 的回答丢失），再次准备该
+    节点得到同一个仍在运行的会话，不启动第二个。恢复没有得到 Home 回答的窗口按 Retry 时同样重新准备。
 12. Web listener/auth generation 不是 terminal restart source；Web access apply、rollback、drain 或
     revocation 都不得运行 Worker terminal shutdown/recovery sequence。
 13. Agent 的退出事实（`status` 为 `exited`/`failed`、`exitCode`、`endedAt`）只由观察到该 PTY 退出的
