@@ -507,7 +507,7 @@ agent (`useAgentNodeLifecycle.reloadAgentNode`), so the Worker cannot restart an
    sync event `agent.reload_requested {requestId, projectId, nodeId}` to every connected window.
 2. A window claims the request with `agent.reload.claim` (class `internal`) only when its mounted
    canvas shows that project and holds the agent node. It never switches the user's project.
-3. The Worker grants each `requestId` once (`AgentReloadRequests`: the request leaves a map exactly
+3. The Worker grants each `requestId` once (`WindowIntentRequests`: the request leaves a map exactly
    once, by the first claim or by expiry after 3 s). Only the granted window runs Reload session;
    a second window, a replayed event or a late claim gets `granted: false`.
 4. `agent.reload` returns `accepted: true` when a window claimed it, else `accepted: false` with

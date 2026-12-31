@@ -376,7 +376,7 @@ conversation history.
 - `tests/contract/controlSurface/remoteSessionEndGatedLink.spec.ts`: the same end between two real Workers, with the attach held on the link until the exit has arrived.
 - `tests/contract/platform/terminalRecovery.multiEpoch.native.spec.ts`
 - `tests/unit/terminalRecovery/`: `terminalRecoveryCommitObserver.spec.ts`, `controlSurfaceTerminalRecoveryRuntime.restoreOwners.spec.ts`
-- `tests/integration/recovery/terminalScrollbackRendererWrites.spec.tsx`, `tests/unit/app/terminalScrollbackRendererWriter.guard.spec.ts`
+- `tests/integration/recovery/terminalScrollbackRendererWrites.spec.tsx`, `tests/unit/app/terminalScrollbackUpload.guard.spec.ts`
 - Terminal presentation contract and multi-client control surface tests.
 
 The SQLite recovery contracts load `better-sqlite3` with Electron's native ABI. Run

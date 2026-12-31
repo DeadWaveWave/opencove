@@ -108,7 +108,7 @@ Archive persistence / review:
 
 ## Worktree Eligibility
 
-`canCreateSpaceWorktree(space)` 必须至少满足：
+`getSpaceWorktreeEligibility(…).canCreate` 必须至少满足：
 
 1. 当前 Space 没有 worktree ancestor。
 2. 当前 Space 没有 worktree descendant。
@@ -167,7 +167,7 @@ Settings defaults may preselect deletion checkboxes, but they do not replace exp
 
 ## Verification Anchors
 
-- Unit: Space tree helpers, innermost hit resolution, `canCreateSpaceWorktree`, archive scope calculation, archive record normalization, scoped worktree cleanup choices, node-directory create invariants (mount hit writes `mountId` + directory, outside-mount abort, lifetime abort, in-Space / non-folder guard).
+- Unit: Space tree helpers, innermost hit resolution, `getSpaceWorktreeEligibility`, archive scope calculation, archive record normalization, scoped worktree cleanup choices, node-directory create invariants (mount hit writes `mountId` + directory, outside-mount abort, lifetime abort, in-Space / non-folder guard).
 - Integration: persistence compatibility for old archive records and new subtree archive records, including archive review rendering and node ownership colors.
 - E2E: `Create Space` from blank canvas vs inside Space, absence of `Create Child Space` from `...`, sibling child Space Worktree creation, blocked ancestor/descendant Worktree conversion, ordinary child archive, child Worktree archive, parent archive with descendant Worktrees.
 
