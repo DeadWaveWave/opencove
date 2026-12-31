@@ -1,0 +1,90 @@
+import { BrowserWindow } from 'electron'
+import type { MouseInputEvent, WebContents } from 'electron'
+import type { WebsiteWindowRuntime } from './websiteWindowRuntime'
+
+type Side = 'app' | 'page'
+
+const BUTTONS: ReadonlySet<string | undefined> = new Set(['left', 'middle', 'right'])
+
+/**
+ * Gives the mouse back to the app where the canvas edge cuts a page off. The clip of the host is
+ * only for the eye: on macOS the native view of the page keeps its whole size, so it also gets the
+ * clicks on the part of the sidebar or header that it lies under (#985). Linux and Windows cut the
+ * view itself.
+ *
+ * A press belongs to the side where it began until the button is up, so that text can be selected
+ * out of a page and a sidebar row dragged across it. The wheel stays with the page: Electron does
+ * not tell how far it turned.
+ */
+export function returnCoveredMouseToApp({
+  runtime,
+  contents,
+  platform = process.platform,
+}: {
+  runtime: Pick<WebsiteWindowRuntime, 'bounds'>
+  contents: WebContents
+  platform?: NodeJS.Platform
+}): () => void {
+  if (platform !== 'darwin') {
+    return () => undefined
+  }
+
+  let pressBeganIn: Side | null = null
+  let pointerIn: Side = 'page'
+
+  const onMouse = (event: Electron.Event, mouse: MouseInputEvent) => {
+    const window = BrowserWindow.fromWebContents(contents)
+    const visible = runtime.bounds
+    if (mouse.type === 'mouseLeave' || !window || window.isDestroyed() || !visible) {
+      return
+    }
+
+    // A frame of another site counts `x` and `y` from its own corner. Only the screen is common.
+    const content = window.getContentBounds()
+    const at = {
+      x: (mouse.globalX ?? 0) - content.x,
+      y: (mouse.globalY ?? 0) - content.y,
+    }
+    const isVisible =
+      at.x >= visible.x &&
+      at.y >= visible.y &&
+      at.x < visible.x + visible.width &&
+      at.y < visible.y + visible.height
+    const place: Side = isVisible ? 'page' : 'app'
+
+    if (mouse.type === 'mouseDown') {
+      pressBeganIn ??= place
+    } else if (mouse.type === 'mouseMove' && !BUTTONS.has(mouse.button)) {
+      // The view of a page that was hidden during a press does not hear that the button is up.
+      pressBeganIn = null
+    }
+    const target = pressBeganIn ?? place
+    if (mouse.type === 'mouseUp') {
+      pressBeganIn = null
+    }
+
+    const app = window.webContents
+    if (target !== pointerIn) {
+      pointerIn = target
+      if (target === 'app') {
+        contents.sendInputEvent({ type: 'mouseLeave', x: mouse.x, y: mouse.y })
+      } else {
+        app.sendInputEvent({ type: 'mouseLeave', ...at })
+      }
+    }
+    if (target === 'page') {
+      return
+    }
+
+    event.preventDefault()
+    if (mouse.type === 'mouseDown') {
+      app.focus()
+    }
+    app.sendInputEvent({ ...mouse, ...at })
+  }
+
+  contents.on('before-mouse-event', onMouse)
+  return () => {
+    contents.removeListener('before-mouse-event', onMouse)
+  }
+}

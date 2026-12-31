@@ -80,6 +80,11 @@ Browser profile operations are exposed separately through `browserProfile.*` pre
 
 A live page is a native view and covers any DOM of the renderer. Whatever belongs to the window and must be seen while the page is live (the permission bar, the lists of bookmarks, history and downloads) takes its own place between the toolbar and the page, and the page gives way. Playwright clicks DOM that lies behind the native view without complaint, so a test compares the element with `hostBounds`.
 
+Where the edge of the canvas cuts a page off, main keeps the whole page in its place and cuts what shows. Linux and Windows cut the native view itself. macOS does not (#985), so `websiteWindowHostClip.ts` and `websiteWindowCoveredMouse.ts` do two things there:
+
+- The host has a layer of its own, because only a layer cuts the page in it. Such a host shows nothing at all when it is narrower or lower than 32 points, so it grows to the side on which the page has nothing more to show.
+- The native view still gets the mouse on the part of the sidebar or header that it lies under. Main hands that mouse to the app; a press stays with the side where it began. The wheel scrolls the page there, because Electron does not tell how far it turned.
+
 A page far from the middle of the canvas is released and shown as a picture. `resolveViewportFocusRatio` measures that distance with the place of an open list or bar counted as page: opening one is not a move of the window.
 
 ## Permission Prompts

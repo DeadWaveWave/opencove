@@ -1,5 +1,6 @@
 import { View } from 'electron'
 import type { BrowserWindow } from 'electron'
+import { clipWebsiteHostView } from './websiteWindowHostClip'
 import type { WebsiteWindowRuntime } from './websiteWindowRuntime'
 
 export function attachWebsiteWindowHostView({
@@ -19,6 +20,7 @@ export function attachWebsiteWindowHostView({
   if (!runtime.hostView) {
     const hostView = new View()
     hostView.setBackgroundColor('#00000000')
+    clipWebsiteHostView(hostView)
     runtime.hostView = hostView
   }
 

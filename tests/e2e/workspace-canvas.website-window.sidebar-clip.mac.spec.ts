@@ -39,8 +39,61 @@ async function readLayout(window: Page): Promise<{ sidebar: Area; canvas: Area; 
   return { sidebar, canvas, page }
 }
 
+/**
+ * The window beside the Dock and the menu bar. The first start of a machine can give the window the
+ * whole display after this, so the caller asks again until a photograph shows it.
+ */
+const placeAppWindow = (electronApp: ElectronApplication) =>
+  electronApp.evaluate(({ BrowserWindow, screen }) => {
+    const { x, y, width, height } = screen.getPrimaryDisplay().workArea
+    const win = BrowserWindow.getAllWindows()[0]
+    win.setBounds({ x, y, width: Math.min(width, 1280), height: Math.min(height, 820) })
+    win.moveTop()
+  })
+
 const placePage = (appWindow: Page, input: SetWebsiteWindowBoundsInput) =>
   appWindow.evaluate(place => window.opencoveApi.websiteWindow.setBounds(place), input)
+
+/** Gives the native page a click at a place of the window, as macOS does. */
+const clickNativePage = (electronApp: ElectronApplication, at: { x: number; y: number }) =>
+  electronApp.evaluate(
+    ({ BrowserWindow }, { x, y, nodeId }) => {
+      const win = BrowserWindow.getAllWindows()[0]
+      const { hostView, view } = win.__opencoveWebsiteWindowManager.runtimeByNodeId.get(nodeId)!
+      const [content, host, page] = [
+        win.getContentBounds(),
+        hostView!.getBounds(),
+        view!.getBounds(),
+      ]
+      const place = {
+        x: Math.round(x - host.x - page.x),
+        y: Math.round(y - host.y - page.y),
+        globalX: Math.round(x + content.x),
+        globalY: Math.round(y + content.y),
+      }
+      view!.webContents.sendInputEvent({ type: 'mouseMove', ...place })
+      for (const type of ['mouseDown', 'mouseUp'] as const) {
+        view!.webContents.sendInputEvent({ type, button: 'left', clickCount: 1, ...place })
+      }
+    },
+    { ...at, nodeId: NODE_ID },
+  )
+
+/** The number of clicks that the app and the page saw. The first call starts to count. */
+const countClicks = (electronApp: ElectronApplication) =>
+  electronApp.evaluate(async ({ BrowserWindow }, nodeId) => {
+    const win = BrowserWindow.getAllWindows()[0]
+    const { view } = win.__opencoveWebsiteWindowManager.runtimeByNodeId.get(nodeId)!
+    const count = `if (window.clicksSeen === undefined) {
+      window.clicksSeen = 0
+      window.addEventListener('mousedown', () => { window.clicksSeen += 1 }, { capture: true })
+    }
+    window.clicksSeen`
+    const [app, page] = await Promise.all(
+      [win.webContents, view!.webContents].map(each => each.executeJavaScript(count)),
+    )
+    return { app: Number(app), page: Number(page) }
+  }, NODE_ID)
 
 /** `area` without its edge, where rounded corners and half pixels mix two colours. */
 const inside = ({ x, y, width, height }: Area, edge: number): Area => ({
@@ -69,13 +122,17 @@ async function photographKnownColour(electronApp: ElectronApplication, window: P
     cover.style.cssText = `position:fixed;inset:0;z-index:2147483647;background:rgb(${colour})`
     document.body.append(cover)
   }, PAGE_COLOUR.join())
-  const { sidebar, canvas } = await readLayout(window)
-  const covered = inside({ ...canvas, x: sidebar.x, width: canvas.x + canvas.width - sidebar.x }, 4)
   const lookAtMiddle = async () => {
+    await placeAppWindow(electronApp)
+    const { sidebar, canvas } = await readLayout(window)
+    const covered = inside(
+      { ...canvas, x: sidebar.x, width: canvas.x + canvas.width - sidebar.x },
+      4,
+    )
     const photo = await photographWindow(electronApp)
     const colour = photo.colourAt(covered.x + covered.width / 2, covered.y + covered.height / 2)
     const isPageColour = Math.hypot(...colour.map((value, i) => value - PAGE_COLOUR[i])) < 130
-    return { photo, colour, isPageColour, share: photo.find(colour, covered).share }
+    return { photo, colour, covered, isPageColour, share: photo.find(colour, covered).share }
   }
 
   let look = await lookAtMiddle()
@@ -96,7 +153,7 @@ async function photographKnownColour(electronApp: ElectronApplication, window: P
 
   await window.evaluate(() => document.getElementById('known-colour')?.remove())
   await expect
-    .poll(async () => (await photographWindow(electronApp)).find(look.colour, covered).share)
+    .poll(async () => (await photographWindow(electronApp)).find(look.colour, look.covered).share)
     .toBe(0)
   return look.colour
 }
@@ -119,12 +176,7 @@ test.describe('Workspace Canvas - Website Window', () => {
 
     const records: Record<string, unknown>[] = []
     try {
-      await electronApp.evaluate(({ BrowserWindow, screen }) => {
-        const { x, y, width, height } = screen.getPrimaryDisplay().workArea
-        const win = BrowserWindow.getAllWindows()[0]
-        win.setBounds({ x, y, width: Math.min(width, 1280), height: Math.min(height, 820) })
-        win.moveTop()
-      })
+      await placeAppWindow(electronApp)
       await clearAndSeedWorkspace(
         window,
         [
@@ -173,8 +225,7 @@ test.describe('Workspace Canvas - Website Window', () => {
           const main = await readMain()
           return (
             main?.hostVisible === true &&
-            Math.abs((main.hostBounds?.width ?? 0) - visible.width) < 2 &&
-            Math.abs((main.viewBounds?.x ?? 0) - (page.x - canvas.x)) < 2
+            Math.abs((main.hostBounds?.x ?? NaN) + (main.viewBounds?.x ?? NaN) - page.x) < 2
           )
         }, patience)
         // Let the display show the last move: a picture of the frame before it proves nothing.
@@ -250,6 +301,27 @@ test.describe('Workspace Canvas - Website Window', () => {
 
       expect(records).toHaveLength(2 * MOVES.length + 1)
       expect(faults, 'See numbers.json and the pictures.').toEqual([])
+
+      // The native view of the page still lies under the sidebar, and the system gives it the mouse.
+      await placePage(window, {
+        nodeId: NODE_ID,
+        bounds: { ...page, x: canvas.x, width: page.x + page.width - canvas.x },
+        viewportBounds: page,
+        canvasZoom: (await readCanvasViewport(window)).zoom,
+      })
+      await expect
+        .poll(async () => {
+          const main = await readWebsiteRuntimeState(electronApp, NODE_ID)
+          return Math.abs((main?.hostBounds?.x ?? NaN) + (main?.viewBounds?.x ?? NaN) - page.x)
+        })
+        .toBeLessThan(2)
+      const middle = page.y + page.height / 2
+      expect(await countClicks(electronApp)).toEqual({ app: 0, page: 0 })
+      await clickNativePage(electronApp, { x: canvas.x - 20, y: middle })
+      await expect.poll(() => countClicks(electronApp)).toEqual({ app: 1, page: 0 })
+      // The page sees its clicks in order: one that came too late for the line above shows here.
+      await clickNativePage(electronApp, { x: canvas.x + 20, y: middle })
+      await expect.poll(() => countClicks(electronApp)).toEqual({ app: 1, page: 1 })
     } finally {
       await saveAttachment('numbers.json', 'application/json', JSON.stringify(records, null, 2))
       await electronApp.close()

@@ -2,6 +2,7 @@ import { BrowserWindow } from 'electron'
 import type { WebContents } from 'electron'
 import type { WebsiteWindowEventPayload } from '../../../shared/contracts/dto'
 import type { WebsiteWindowRuntime } from './websiteWindowRuntime'
+import { returnCoveredMouseToApp } from './websiteWindowCoveredMouse'
 import { syncWebsiteWindowDeviceMetrics } from './websiteWindowDeviceMetrics'
 import { syncWebsiteWindowScrollbarStyle } from './websiteWindowScrollbarStyle'
 import { resolveBrowserWindowScaleFactor } from './websiteWindowScaleFactor'
@@ -217,6 +218,7 @@ export function registerWebsiteWebContentsRuntimeListeners({
   contents.on('zoom-changed', handleZoomChanged)
   contents.on('render-process-gone', onDocumentEnd)
   contents.on('destroyed', onDocumentEnd)
+  const stopReturningMouse = returnCoveredMouseToApp({ runtime, contents })
 
   publishState()
 
@@ -234,6 +236,7 @@ export function registerWebsiteWebContentsRuntimeListeners({
     contents.removeListener('zoom-changed', handleZoomChanged)
     contents.removeListener('render-process-gone', onDocumentEnd)
     contents.removeListener('destroyed', onDocumentEnd)
+    stopReturningMouse()
     onDocumentEnd()
   }
 }
