@@ -65,9 +65,10 @@ function menuPointFor(event: MouseEvent<HTMLElement>): { x: number; y: number } 
 }
 
 /**
- * The task card's sessions: a row of avatars, the running one with a live light. The linked Agent
- * window comes first, then past sessions newest first; what does not fit folds into "+N".
- * Clicking the linked avatar opens its window; clicking a past session opens its menu.
+ * The task card's sessions: a row of avatars, each with a light: the working one blinks, one that
+ * waits for an answer is amber and is named beside the count. The linked Agent window comes first,
+ * then past sessions newest first; what does not fit folds into "+N". Clicking the linked avatar
+ * opens its window; clicking a past session opens its menu.
  */
 export function TaskNodeAgentSessions({
   width,
@@ -129,9 +130,8 @@ export function TaskNodeAgentSessions({
   const { visible, folded } = resolveSessionAvatarSlots(width, entries.length)
   const visibleEntries = entries.slice(0, visible)
   const foldedEntries = entries.slice(visible)
-  const runningCount = entries.filter(
-    entry => resolveAgentSessionTone(entry.status) === 'working',
-  ).length
+  const tones = entries.map(entry => resolveAgentSessionTone(entry.status))
+  const runningCount = tones.filter(tone => tone === 'working').length
 
   const menuRecord =
     menu?.kind === 'record'
@@ -207,6 +207,7 @@ export function TaskNodeAgentSessions({
       : [
           t('taskNode.sessionCount', { count: entries.length }),
           ...(runningCount > 0 ? [t('taskNode.sessionsRunning', { count: runningCount })] : []),
+          ...(tones.includes('waiting') ? [getAgentRuntimeLabel(t, 'waiting')] : []),
         ].join(' · ')
 
   return (

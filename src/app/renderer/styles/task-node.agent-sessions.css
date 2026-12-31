@@ -1,6 +1,7 @@
 /*
  * The task card's sessions: a row of avatars, one per session, each with a light for its state.
- * The running one's light blinks (still under reduced motion). What does not fit folds into "+N".
+ * The working one's light blinks (still under reduced motion); one that waits for an answer is
+ * amber. What does not fit folds into "+N".
  */
 /* One line, 26px tall. The hint wraps off it, out of sight, rather than show a few letters. */
 .task-node__sessions {
@@ -55,6 +56,10 @@
 .task-node__session-light--working {
   background: var(--cove-success);
   animation: cove-pixel-blink 1s steps(1, end) infinite;
+}
+
+.task-node__session-light--waiting {
+  background: var(--cove-warning);
 }
 
 .task-node__session-light--failed {

@@ -53,8 +53,11 @@
 - **标签**：优先级是像素小旗（颜色随优先级）加文字，后面是标签，再后面是编辑按钮（打开完整
   编辑弹窗）。标签最先让位：放不下的标签换到被裁掉的第二行，单个过长的标签以省略号结尾。
 - **要求**：占满中间，没有「任务要求」标签；为空时显示占位文字。
-- **会话**：一排 26px 像素头像，关联的 Agent 窗口在前，其余按最近运行排序；运行中的头像带
-  绿色指示灯，按 `steps(1)` 闪烁，减少动态效果时静止。点关联头像聚焦它的窗口，点历史会话
+- **会话**：一排 26px 像素头像，关联的 Agent 窗口在前，其余按最近运行排序，每个头像带一个指示灯。
+  关联 Agent 的状态与它的窗口、侧边栏和整理共用一处来源（`resolveAgentPresentation` →
+  `resolveLiveRuntimeStatus`），不读存储的状态（它从不说 Agent 在等人）：工作中是绿灯，按
+  `steps(1)` 闪烁，减少动态效果时静止；等回答或等批准是琥珀色灯，显示「需要你回复」，摘要里也写明；
+  空闲是灰灯「待命」。只有工作中的 Agent 计入「在跑」。点关联头像聚焦它的窗口，点历史会话
   打开菜单（恢复 / 删除记录），右键在指针处打开同一菜单；放不下的折进最后一格「+N」。头像
   后面的会话摘要最先让位，放不下时整段隐去，不显示残字。
 - **运行**：右下角的主按钮，2px 上亮下暗，按下时反过来。
@@ -116,6 +119,7 @@
   3. 删除确认流程；
   4. 默认宽度下卡片不溢出、控件命中区不小于 24px、进度格可点可用方向键、标题单击改名而按住或
      拖动移动窗口、运行中的指示灯在减少动态效果时静止（`workspace-canvas.tasks.card.spec.ts`）；
+     Agent 等人与空闲时卡片跟着变（`workspace-canvas.claude-hook.spec.ts`）；
   5. 归档回放以只读任务卡呈现（`space-archives.task-card.spec.ts`）。
 
 ## 6. 当前实现锚点（便于追踪）
@@ -126,7 +130,8 @@
 - 样式：`src/app/renderer/styles/task-node.card.css`（任务卡）、`task-node.agent-sessions.css`
   （会话头像）、`task-node.css`（标题栏）、`node-title-editor.css`（可拖动的标题）；弹窗复用
   `cove-window.css`
-- 单元测试：`tests/unit/contexts/taskNode.card.spec.tsx`、`InlineNodeTitleEditor.spec.tsx`、
+- 单元测试：`tests/unit/contexts/taskNode.card.spec.tsx`、`taskCard.liveAgentStatus.spec.tsx`、
+  `InlineNodeTitleEditor.spec.tsx`、
   `SpaceArchiveReplayTaskNode.spec.tsx`
 - E2E：`tests/e2e/workspace-canvas.tasks.edit-delete.spec.ts`、`workspace-canvas.tasks.card.spec.ts`、
   `space-archives.task-card.spec.ts`

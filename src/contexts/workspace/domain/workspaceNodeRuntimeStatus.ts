@@ -43,7 +43,8 @@ export function canObserveAgentRunState(data: RuntimeStatusNodeData): boolean {
 /**
  * A window's runtime status as it is shown: the live run state while an Agent runs in it (that it
  * waits for an approval or an answer lives only there), otherwise the durable status. The Agent
- * chrome, the sidebar, Arrange and the close shortcut read it from here, so GUI and CLI agree.
+ * chrome, the sidebar, the task card, Arrange and the close shortcut read it from here, so GUI and
+ * CLI agree.
  */
 export function resolveLiveRuntimeStatus<S extends string>(
   data: RuntimeStatusNodeData<S>,

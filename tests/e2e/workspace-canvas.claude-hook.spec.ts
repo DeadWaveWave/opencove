@@ -1,5 +1,6 @@
 import type { AgentRunSnapshot } from '../../src/shared/contracts/dto/agentRunState'
 import { expect, test } from '@playwright/test'
+import { sendAppKey } from './application-shortcuts.helpers'
 import { clearAndSeedWorkspace, launchApp } from './workspace-canvas.helpers'
 import { findEmptyPanePoint } from './workspace-canvas.pane.helpers'
 import {
@@ -99,6 +100,10 @@ test.describe('Workspace Canvas - Claude hook channel', () => {
       const { sessionId, agentNode } = await launchClaudeTask(window)
       const status = agentNode.locator('.terminal-node__status')
       const sidebarStatus = window.locator('.workspace-agent-item__status--agent').first()
+      // The card of the task the agent runs shows the state its window shows, not the stored one.
+      const taskSessions = window.locator('.task-node').getByTestId('task-node-agent-sessions')
+      const taskLight = (tone: string) =>
+        taskSessions.locator(`.task-node__session--linked .task-node__session-light--${tone}`)
 
       await waitForInitialHookWorkingSignal(window, sessionId, agentNode)
       await expect(agentNode).toHaveAttribute('data-agent-state-source', 'claude_hook')
@@ -106,6 +111,9 @@ test.describe('Workspace Canvas - Claude hook channel', () => {
       await writeToPty(window, { sessionId, data: '<test-hook-tool>\r' })
       await expect(status).toHaveText('Working')
       await expect(agentNode).toHaveAttribute('data-agent-state-source', 'claude_hook')
+
+      await expect(taskLight('working')).toHaveCount(1)
+      await expect(taskSessions).toContainText('1 running')
 
       const headerActivity = window.getByTestId('app-header-agent-activity')
       await expect(headerActivity).toHaveText('1 working')
@@ -137,6 +145,9 @@ test.describe('Workspace Canvas - Claude hook channel', () => {
       await writeToPty(window, { sessionId, data: '<test-hook-waiting>\r' })
       await expect(status).toHaveText('Needs approval')
       await expect(sidebarStatus).toHaveText('Needs approval')
+      await expect(taskLight('waiting')).toHaveCount(1)
+      await expect(taskSessions).toContainText('Needs your answer')
+      await expect(taskSessions).not.toContainText('running')
       // The top bar summarizes it too; its list names the agent, and the line reaches it.
       await expect(headerActivity).toHaveText('1 needs you')
       expect(Math.abs((await centreY(pillSelector)) - buttonCentre)).toBeLessThanOrEqual(0.5)
@@ -146,10 +157,25 @@ test.describe('Workspace Canvas - Claude hook channel', () => {
       await expect(agentList.getByRole('group', { name: 'Needs you' })).toBeVisible()
       await agentList.locator('[data-agent-activity-row]').first().click()
       await expect(agentList).toHaveCount(0)
-      await expect(agentNode.locator('.xterm-helper-textarea')).toBeFocused()
+      const agentInput = agentNode.locator('.xterm-helper-textarea')
+      await expect(agentInput).toBeFocused()
+
+      // The close shortcut asks before it stops an agent that waits; a second press closes nothing.
+      await sendAppKey(electronApp, 'w')
+      const closeQuestion = window.getByTestId('workspace-node-delete-confirmation')
+      await expect(closeQuestion).toContainText('is waiting for your answer. Closing the window')
+      const keepOpen = closeQuestion.getByRole('button', { name: 'Keep open' })
+      await expect(keepOpen).toBeFocused()
+      await sendAppKey(electronApp, 'w')
+      await window.keyboard.press('Enter')
+      await expect(closeQuestion).toHaveCount(0)
+      await expect(status).toHaveText('Needs approval')
+      await expect(agentInput).toBeFocused()
 
       await writeToPty(window, { sessionId, data: '<test-hook-done>\r' })
       await expect(status).toHaveText('Standby')
+      await expect(taskLight('standby')).toHaveCount(1)
+      await expect(taskSessions).toHaveText('1 session')
       // Runtime is idle; the shell keeps a real completion waiting until acknowledged.
       const completion = window.locator('.agent-island-card')
       await expect(completion).toHaveCount(1)
@@ -165,6 +191,13 @@ test.describe('Workspace Canvas - Claude hook channel', () => {
       await expect(status).toHaveText('Standby')
       await expect(agentNode.getByTestId('agent-hook-degraded')).toHaveCount(0)
       await expect(completion).toHaveCount(0)
+
+      // An idle agent's window closes at once.
+      await agentNode.locator('.xterm').click()
+      await expect(agentInput).toBeFocused()
+      await sendAppKey(electronApp, 'w')
+      await expect(agentNode).toHaveCount(0)
+      await expect(closeQuestion).toHaveCount(0)
     } finally {
       await electronApp.close()
     }
