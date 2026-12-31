@@ -20,6 +20,7 @@
     linear-gradient(var(--cove-warning-surface), var(--cove-warning-surface)), var(--cove-popover);
   color: var(--cove-text);
   font-size: var(--cove-font-size-secondary);
+  overflow-wrap: anywhere;
 }
 
 .persist-notice-row--error {

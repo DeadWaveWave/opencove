@@ -6,6 +6,9 @@ import {
   removePathWithRetry,
 } from './workspace-canvas.helpers'
 
+/** Long and without a space, like a path in the reason of a failed save. */
+const NEWER_KIND = 'whiteboard_with_layers_and_shared_cursors_and_an_own_background'
+
 /** The raw write is a part of the preload API in test mode only. */
 interface RawStateWriter {
   writeWorkspaceStateRaw: (payload: { raw: string }) => Promise<{ ok: boolean }>
@@ -16,6 +19,13 @@ test('a workspace with a window type of a newer version is refused with the reas
   const { electronApp, window: page } = await launchApp({ userDataDir, cleanupUserDataDir: false })
   const readStored = () =>
     page.evaluate(() => window.opencoveApi.persistence.readWorkspaceStateRaw())
+
+  const setContentSize = (width: number, height: number) =>
+    electronApp.evaluate(
+      ({ BrowserWindow }, size) =>
+        BrowserWindow.getAllWindows()[0].setContentSize(size.width, size.height, false),
+      { width, height },
+    )
 
   try {
     await clearAndSeedWorkspace(
@@ -38,7 +48,7 @@ test('a workspace with a window type of a newer version is refused with the reas
       ...state.workspaces[0].nodes[0],
       id: 'newer-board',
       title: 'Newer board',
-      kind: 'whiteboard',
+      kind: NEWER_KIND,
       task: { strokes: [1, 2, 3] },
     })
     expect(
@@ -52,9 +62,10 @@ test('a workspace with a window type of a newer version is refused with the reas
     ).toMatchObject({ ok: true })
     const stored = await readStored()
     expect(stored).toContain('"strokes":[1,2,3]')
-    await expect(page.locator('.workspace-sidebar__persist-alert')).toContainText(
-      '你在这里所做的更改不会被保存。',
-    )
+    const alert = page.locator('.workspace-sidebar__persist-alert')
+    await expect(alert).toContainText('你在这里所做的更改不会被保存。')
+    const cutOff = (element: Element) => element.scrollWidth - element.clientWidth
+    expect(await alert.evaluate(cutOff)).toBe(0)
     // With the sidebar out of sight it stands under the canvas.
     const row = page.getByTestId('persist-notice-row')
     await expect(row).toHaveCount(0)
@@ -67,11 +78,21 @@ test('a workspace with a window type of a newer version is refused with the reas
     expect(canvas!.y + canvas!.height).toBeLessThanOrEqual(notice!.y + 1)
     await page.getByTestId('app-header-sidebar-toggle').click()
     await expect(row).toHaveCount(0)
+    // A narrow window has only a drawer for the sidebar.
+    const { width, height } = await page.evaluate(() => ({
+      width: innerWidth,
+      height: innerHeight,
+    }))
+    await setContentSize(400, 480)
+    await expect(row).toBeInViewport({ ratio: 1 })
+    expect(await row.evaluate(cutOff)).toBe(0)
+    await setContentSize(width, height)
+    await expect(row).toHaveCount(0)
 
     await page.reload()
     const startScreen = page.locator('.app-startup-state')
     await expect(startScreen.getByRole('alert')).toHaveText(
-      '此工作区由更新版本的 OpenCove 保存（未知的窗口类型：whiteboard）。请更新 OpenCove 后再打开。没有更改任何内容。',
+      `此工作区由更新版本的 OpenCove 保存（未知的窗口类型：${NEWER_KIND}）。请更新 OpenCove 后再打开。没有更改任何内容。`,
     )
     await expect(startScreen.getByRole('heading')).toHaveText('此工作区需要更新版本的 OpenCove')
     await expect(startScreen.getByRole('button')).toHaveCount(0)
@@ -84,12 +105,6 @@ test('a workspace with a window type of a newer version is refused with the reas
     await expect(startScreen.getByRole('alert')).toBeVisible()
     expect(await readStored()).toBe(stored)
 
-    const setContentSize = (width: number, height: number) =>
-      electronApp.evaluate(
-        ({ BrowserWindow }, size) =>
-          BrowserWindow.getAllWindows()[0].setContentSize(size.width, size.height, false),
-        { width, height },
-      )
     // The reason is worth more than the drawing beside it, and what does not fit can be reached.
     await setContentSize(480, 480)
     await expect(startScreen.getByRole('alert')).toBeInViewport({ ratio: 1 })
