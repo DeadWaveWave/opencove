@@ -19,7 +19,7 @@ import {
   WorkerLifecycleError,
 } from '../workerLifecycle.mjs'
 import { option } from './remote'
-import { firstLineOf, WORKER_LAUNCH_OPTIONS, workerStartOutcome } from './workerStartOutcome'
+import { readWorkerOutput, WORKER_LAUNCH_OPTIONS, workerStartOutcome } from './workerStartOutcome'
 
 async function childCommand(ctx: CommandContext, worker: boolean, action: string) {
   const runtime = resolveCliRuntime()
@@ -79,7 +79,7 @@ async function childCommand(ctx: CommandContext, worker: boolean, action: string
     }),
   })
   let output = ''
-  const firstLine = firstLineOf()
+  const workerOutput = readWorkerOutput()
   // Retain only a bounded tail; plain child diagnostics must not corrupt JSON stderr.
   let diagnostics = ''
   let diagnosticsTruncated = false
@@ -93,8 +93,9 @@ async function childCommand(ctx: CommandContext, worker: boolean, action: string
   }
   child.stdout!.setEncoding('utf8')
   child.stdout!.on('data', (text: string) => {
-    if (worker || action === 'prepare') {
-      firstLine.add(text)
+    if (worker) {
+      diagnostic(workerOutput.add(text))
+    } else if (action === 'prepare') {
       diagnostic(text)
     } else {
       output += text
@@ -129,6 +130,7 @@ async function childCommand(ctx: CommandContext, worker: boolean, action: string
       child.once('error', reject)
       child.once('close', done)
     })
+    diagnostic(workerOutput.end())
     if (ctx.io.signal?.aborted) {
       throw new CliError('cli.interrupted', 130, 'Interrupted', undefined, {
         diagnostics,
@@ -145,7 +147,7 @@ async function childCommand(ctx: CommandContext, worker: boolean, action: string
       )
     }
     return worker
-      ? workerStartOutcome(ctx, firstLine.read())
+      ? workerStartOutcome(ctx, workerOutput.ready())
       : action === 'prepare'
         ? { status: 'prepared' }
         : JSON.parse(output)

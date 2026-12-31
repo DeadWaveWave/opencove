@@ -46,9 +46,10 @@ too old from `0.10.0` on; none does now.
 `{"status":"stopped"}` when that Worker has ended. When a Worker already runs for the profile it
 starts none: it prints `{"status":"running","started":false,"reason":"already_running","worker":{…}}`
 with the `pid`, address, `startedBy` and `appVersion` of that Worker, never its token, and exits 0,
-because the state asked for is there. With an option that only a new Worker could take over
-(`--hostname`, `--advertise-hostname`, `--port`, `--token`, `--web-ui-password`,
-`--web-ui-password-hash`, `--approve-root`) it fails with `worker.already_running` (exit 1), and
+because the state asked for is there. An option that it cannot find in the running Worker makes it
+fail with `worker.already_running` (exit 1): another `--port`, `--token` or `--advertise-hostname`
+than that Worker has, and any `--hostname`, `--web-ui-password`, `--web-ui-password-hash` or
+`--approve-root`, which that Worker does not report.
 `details.notApplied` names those options. `worker status` lists every known profile; `worker stop` acts inside
 the resolved profile only and refuses a managed Worker (`startedBy: "managed"`) without
 `--force`. `worker stop` first asks the Worker to shut down through its control surface,
