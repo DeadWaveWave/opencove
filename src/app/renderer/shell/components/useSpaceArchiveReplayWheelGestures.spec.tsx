@@ -56,7 +56,7 @@ describe('Space archive replay: the wheel', () => {
 
     const event = replay.wheel({ deltaX: 240, deltaY: 80 })
 
-    const panned = { x: 30 - 120, y: -20 - 40, zoom }
+    const panned = { x: 30 - 240, y: -20 - 80, zoom }
     expect(replay.setViewport).toHaveBeenCalledExactlyOnceWith(panned, { duration: 0 })
     expect(replay.viewportRef.current).toEqual(panned)
     expect(event.preventDefault).toHaveBeenCalledOnce()

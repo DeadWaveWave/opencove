@@ -191,8 +191,8 @@ export function resolveCanvasWheelGesture({
 }
 
 // The one place that turns a wheel event into a pan (#988). A viewport's `x` and `y` are screen
-// pixels, and so are the wheel deltas, so the zoom takes no part: the same swipe moves the canvas
-// by the same distance on screen at every zoom.
+// pixels, and so are the wheel deltas, so the zoom takes no part: a swipe moves the canvas by
+// the distance it asks for on screen, at every zoom.
 export function resolveWheelPanViewport(
   viewport: Viewport,
   event: Pick<WheelEvent, 'deltaX' | 'deltaY' | 'deltaMode' | 'shiftKey'>,

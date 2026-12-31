@@ -347,14 +347,15 @@ describe('canvas wheel gesture decisions', () => {
   })
 })
 
-// #988: a viewport's x and y are screen pixels, as wheel deltas are.
+// #988: a viewport's x and y are screen pixels, as wheel deltas are, and the canvas moves by exactly
+// the distance the wheel asks for.
 describe('canvas wheel pan', () => {
   const wheel = { deltaX: 240, deltaY: 80, deltaMode: 0, shiftKey: false }
 
-  it.each([0.1, 0.5, 1, 2])('moves by the same distance on screen at zoom %s', zoom => {
+  it.each([0.1, 0.5, 1, 2])('moves as far as the wheel asks on screen at zoom %s', zoom => {
     expect(resolveWheelPanViewport({ x: 30, y: -20, zoom }, wheel, { isMac: true })).toEqual({
-      x: 30 - 120,
-      y: -20 - 40,
+      x: 30 - 240,
+      y: -20 - 80,
       zoom,
     })
   })
@@ -364,8 +365,8 @@ describe('canvas wheel pan', () => {
     const lines = { ...wheel, deltaX: 3, deltaY: 1, deltaMode: 1 }
 
     expect(resolveWheelPanViewport(viewport, lines, { isMac: false })).toEqual({
-      x: -30,
-      y: -10,
+      x: -60,
+      y: -20,
       zoom: 2,
     })
   })
@@ -375,13 +376,13 @@ describe('canvas wheel pan', () => {
     const shifted = { ...wheel, deltaX: 0, shiftKey: true }
 
     expect(resolveWheelPanViewport(viewport, shifted, { isMac: false })).toEqual({
-      x: -40,
+      x: -80,
       y: 0,
       zoom: 0.5,
     })
     expect(resolveWheelPanViewport(viewport, shifted, { isMac: true })).toEqual({
       x: 0,
-      y: -40,
+      y: -80,
       zoom: 0.5,
     })
   })

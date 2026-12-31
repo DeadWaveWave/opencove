@@ -8,7 +8,8 @@ import { resolveAgentNodeSize, resolveCanonicalNodeSize } from '../../utils/work
 
 export const MIN_CANVAS_ZOOM = 0.1
 export const MAX_CANVAS_ZOOM = 2
-export const TRACKPAD_PAN_SCROLL_SPEED = 0.5
+// 1: the canvas moves as far as a page would scroll for the same swipe or wheel turn.
+export const TRACKPAD_PAN_SCROLL_SPEED = 1
 export const TRACKPAD_PINCH_SENSITIVITY = 0.01
 export const TRACKPAD_GESTURE_LOCK_GAP_MS = 220
 export const VIEWPORT_INTERACTION_SETTLE_MS = 220

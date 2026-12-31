@@ -192,7 +192,7 @@ describe('useWorkspaceCanvasTrackpadGestures', () => {
     mounted.wheel(mounted.canvas, { deltaX: 100 })
 
     expect(mounted.setViewport).toHaveBeenCalledTimes(1)
-    expect(mounted.camera()).toEqual({ x: -50, y: 0, zoom: 1 })
+    expect(mounted.camera()).toEqual({ x: -100, y: 0, zoom: 1 })
     expect(mounted.result().isCanvasWheelGestureCaptureActive).toBe(true)
 
     await mounted.advance(VIEWPORT_INTERACTION_SETTLE_MS)
@@ -275,7 +275,7 @@ describe('useWorkspaceCanvasTrackpadGestures', () => {
     pointerMove()
     expect(mounted.result().isCanvasWheelGestureCaptureActive).toBe(true)
     mounted.wheel(nodeTarget, { deltaX: 100, timeStamp: 116 })
-    expect(mounted.camera().x).toBe(-100)
+    expect(mounted.camera().x).toBe(-200)
 
     await mounted.advance(TRACKPAD_GESTURE_LOCK_GAP_MS)
 
@@ -300,7 +300,7 @@ describe('useWorkspaceCanvasTrackpadGestures', () => {
     // intentionally routes the next wheel to the node, without another canvas pan.
     const nodeWheel = mounted.wheel(nodeTarget, { deltaX: 100, timeStamp: 700 })
     expect(mounted.setViewport).toHaveBeenCalledTimes(3)
-    expect(mounted.camera().x).toBe(-150)
+    expect(mounted.camera().x).toBe(-300)
     expect(nodeWheel.preventDefault).not.toHaveBeenCalled()
   })
 
@@ -339,7 +339,7 @@ describe('useWorkspaceCanvasTrackpadGestures', () => {
 
     expect(mounted.setViewport).toHaveBeenCalledTimes(1)
     expect(afterSwitch.preventDefault).not.toHaveBeenCalled()
-    expect(mounted.camera().x).toBe(-50)
+    expect(mounted.camera().x).toBe(-100)
   })
 
   // The timer that settles the interaction flag is private to the hook and ends with the hook. A
@@ -434,7 +434,7 @@ describe('useWorkspaceCanvasTrackpadGestures', () => {
       mounted.wheel(mounted.canvas, { deltaX: 100 })
 
       expect(mounted.setViewport).toHaveBeenCalledTimes(1)
-      expect(mounted.setViewport).toHaveBeenCalledWith({ x: -350, y: 0, zoom: 1 }, { duration: 0 })
+      expect(mounted.setViewport).toHaveBeenCalledWith({ x: -400, y: 0, zoom: 1 }, { duration: 0 })
     })
 
     it('zooms from the camera an animation moved, anchored at the pointer', () => {
@@ -503,9 +503,9 @@ describe('useWorkspaceCanvasTrackpadGestures', () => {
       mounted.wheel(mounted.canvas, { deltaX: 100, timeStamp: 132 })
 
       expect(mounted.setViewport.mock.calls.map(([viewport]) => viewport.x)).toEqual([
-        -50, -100, -150,
+        -100, -200, -300,
       ])
-      expect(mounted.camera()).toEqual({ x: -150, y: 0, zoom: 1 })
+      expect(mounted.camera()).toEqual({ x: -300, y: 0, zoom: 1 })
     })
 
     // a pinch reads React Flow's camera at its start, then scales that camera;
@@ -533,7 +533,7 @@ describe('useWorkspaceCanvasTrackpadGestures', () => {
       mounted.wheel(mounted.canvas, { deltaX: 100, timeStamp: 400 })
 
       expect(zoomed.zoom).not.toBe(1)
-      expect(mounted.camera().x).toBeCloseTo(zoomed.x - 50, 6)
+      expect(mounted.camera().x).toBeCloseTo(zoomed.x - 100, 6)
     })
 
     it.each([0.1, 0.5, 1, 2])('pans the same distance on screen at zoom %s (#988)', zoom => {
@@ -542,7 +542,7 @@ describe('useWorkspaceCanvasTrackpadGestures', () => {
       mounted.moveCamera({ x: 30, y: -20, zoom })
       mounted.wheel(mounted.canvas, { deltaX: 240, deltaY: 80 })
 
-      expect(mounted.camera()).toEqual({ x: 30 - 120, y: -20 - 40, zoom })
+      expect(mounted.camera()).toEqual({ x: 30 - 240, y: -20 - 80, zoom })
     })
   })
 })
