@@ -176,7 +176,8 @@ The Worker's own runtime is six operations: `worker.config.get`, `worker.config.
 `worker.shutdown`, `worker.webAccess.setSettings`, `worker.webAccess.setSecurity` and
 `auth.issueWebSessionTicket`. An Operator-level agent may call them while **Settings → Agent →
 Permissions → Agents manage the Worker** is on (`agentWorkerAccess`, on by default). They have no
-command of their own; an agent calls them through `opencove api call`.
+command of their own; an agent calls them through `opencove api call`. The `worker.config` and
+`worker.webAccess` ones exist only on the Worker that the desktop app starts.
 
 - Turn the switch off to keep the Worker to yourself and stay at Operator for everything else.
   An agent can turn it off, but only a person turns it on: an agent's `settings set` or

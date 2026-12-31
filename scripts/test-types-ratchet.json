@@ -426,7 +426,6 @@
     "tests/unit/app/cliSelectionKept.spec.ts": 1,
     "tests/unit/app/cliSettings.spec.ts": 1,
     "tests/unit/app/cliTaskRun.spec.ts": 1,
-    "tests/unit/app/cliWorkerCompatibility.spec.ts": 2,
     "tests/unit/app/codexHookLifecycle.spec.ts": 1,
     "tests/unit/app/controlSurfaceHttpListener.spec.ts": 4,
     "tests/unit/app/controlSurfaceHttpRuntime.persistence.spec.ts": 1,

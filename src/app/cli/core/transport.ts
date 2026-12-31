@@ -26,6 +26,7 @@ import type { ErrorTarget, OptionSpec } from './command'
 import { CliError, inputChoiceIssues, inputErrorMessage, validationError } from './errors'
 import { shellWord } from './shellWord'
 import { authorizationError } from './authorizationError'
+import { missingOperationMessage } from './missingOperation'
 import { initialPromptErrorPresentation } from '../../../shared/errors/initialPromptFeedback'
 /** The node an `agent.prompt` request addressed, when it named one. */
 function promptNodeId(payload: unknown): string | undefined {
@@ -137,7 +138,7 @@ export async function invoke(
         throw new CliError(
           error.code,
           5,
-          `The connected OpenCove Worker is older than this CLI and does not support ${request.id}. Restart or update OpenCove.`,
+          missingOperationMessage(request.id),
           undefined,
           error.details,
           // Capability negotiation still needs the canonical diagnostic.

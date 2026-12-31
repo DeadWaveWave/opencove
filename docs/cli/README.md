@@ -189,7 +189,7 @@ true after a write was sent unless the Worker itself says so. See [Output](OUTPU
 | 2 | Invalid input; nothing was changed |
 | 3 | No Worker answered |
 | 4 | Not allowed for this caller |
-| 5 | The Worker is older than this CLI and lacks the operation or option |
+| 5 | The Worker does not have the operation or option, in most cases because it is older than this CLI |
 | 6 | A selector matched several targets |
 | 10 | An agent is waiting for the user |
 | 11 | The target exited during a wait |
@@ -380,8 +380,11 @@ parts or `$variables` is treated as a synopsis and skipped.
   space create. Nothing was changed." The list of such options is `GATED_INPUT_FIELDS` in
   `src/app/cli/core/wireFeatures.ts`.
 - A whole operation missing from an older Worker also exits 5; restart or update OpenCove
-  and retry. Features negotiated through `system.capabilities` (for example near placement
-  and agent creation from agent terminals) refuse with exit 5 before any write.
+  and retry. A few operations are not for every Worker: `worker.config.get`, for example, exists
+  only on the one that the desktop app starts. `api call` of it exits 5 on any other Worker too,
+  and the message says which Worker offers it. Features negotiated through `system.capabilities`
+  (for example near placement and agent creation from agent terminals) refuse with exit 5 before
+  any write.
 - Older Workers may omit newer result fields such as `blockedSummary` and `lineageQuota`.
   Against a Worker that does not keep a closed window's replies, `agent stop` adds a
   stderr notice that they may not stay readable; the exit code is unchanged.
