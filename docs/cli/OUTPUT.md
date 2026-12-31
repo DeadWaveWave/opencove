@@ -37,6 +37,12 @@ time out with `retryable: true`; `terminal send --until` and `terminal run --wai
 with `retryable: false`, since running them again types or starts again. Their `next` is the
 `terminal wait …` that continues the wait.
 
+A refusal exits 2 when the input was refused before the operation started, and 1 when the operation
+itself refused or failed (not found, wrong state, conflict): correct the input in the first case, look
+at the state in the second. A refused permission exits 4. The same holds for `api call`, where the
+Worker checks the input: whatever code the operation uses for bad input, the error then is
+`common.invalid_input` or lists the problems in `details.issues` (`path`, `code`, `message`).
+
 An unregistered Worker selector returns `worker.unavailable` with
 `reason: "worker_not_found"`; a missing endpoint ID returns it with
 `reason: "endpoint_not_found"`. A registered endpoint without a resolved connection

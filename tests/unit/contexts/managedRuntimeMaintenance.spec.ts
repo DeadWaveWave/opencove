@@ -69,7 +69,8 @@ it.each(['acquire', 'release', 'activate', 'stop'])(
       ok: false,
       error: {
         code: 'common.unavailable',
-        debugMessage: 'Error: Invalid maintenance target or lease.',
+        debugMessage: 'Invalid maintenance target or lease.',
+        details: { issues: [{ path: [], message: 'Invalid maintenance target or lease.' }] },
       },
     })
     expect(mutation).not.toHaveBeenCalled()

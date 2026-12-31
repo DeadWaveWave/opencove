@@ -55,6 +55,15 @@ leaves the right one missing. The CLI checks payloads with the same function
 `invalidInputCode`: older callers branch on `plugin.operation_failed`, `common.unavailable` or
 `worker.unavailable` for some operations, so a new operation should not declare one.
 
+`normalize` runs after the schema and before the handler, so what it refuses is refused input too.
+`registerOperation` answers a plain `Error` of it with the same code and one issue at the root
+(`path: []`, `code: "custom"`, the sentence as `message`). It adds that issue as well to a refusal
+that has a code other than `common.invalid_input` and no details (`plugin.operation_failed`), and
+leaves one with details of its own as it is. A caller therefore always sees refused input in the code
+`common.invalid_input` or in `details.issues`, and the CLI exits with 2 for either and with 1 for what
+the operation itself refuses. An error of another class (`TypeError`) is a fault of the check, not a
+refusal: the next paragraph applies to it.
+
 A handler answers a known failure with an application error. For any other exception the caller gets
 the handler's default code, and `invoke` writes one `[opencove] unexpected operation error` line to
 stderr with the operation id, that code and the error's name, `code`, `errno` and `syscall`. The line

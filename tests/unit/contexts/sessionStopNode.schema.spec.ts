@@ -61,7 +61,12 @@ describe('session.stopNode is only the node-addressed process control', () => {
     'refuses a request that still carries agentOnly %j instead of silently dropping the guard',
     agentOnly => {
       const input = { nodeId: 'node', sessionId: 'session', agentOnly }
-      expect(() => validateOperationInput(sessionStopNodeOperation, input)).toThrow(/agentOnly/)
+      expect(() => validateOperationInput(sessionStopNodeOperation, input)).toThrow(
+        expect.objectContaining({
+          code: 'common.invalid_input',
+          debugMessage: expect.stringContaining('agentOnly'),
+        }),
+      )
     },
   )
 

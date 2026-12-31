@@ -9,7 +9,7 @@ import type { Command, OptionSpec } from './command'
 export const EXIT_CODES: readonly { code: number; short: string; meaning: string }[] = [
   { code: 0, short: 'ok', meaning: 'success' },
   { code: 1, short: 'failed', meaning: 'the operation failed or was refused' },
-  { code: 2, short: 'usage', meaning: 'invalid input; nothing was sent' },
+  { code: 2, short: 'usage', meaning: 'invalid input; nothing was changed' },
   { code: 3, short: 'unreachable', meaning: 'no Worker answered' },
   { code: 4, short: 'not allowed', meaning: 'unauthorized for this caller' },
   { code: 5, short: 'old Worker', meaning: 'the Worker lacks this operation' },

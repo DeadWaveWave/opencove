@@ -186,7 +186,7 @@ true after a write was sent unless the Worker itself says so. See [Output](OUTPU
 | --- | --- |
 | 0 | Success |
 | 1 | The operation failed or was refused |
-| 2 | Invalid input; nothing was sent |
+| 2 | Invalid input; nothing was changed |
 | 3 | No Worker answered |
 | 4 | Not allowed for this caller |
 | 5 | The Worker is older than this CLI and lacks the operation or option |

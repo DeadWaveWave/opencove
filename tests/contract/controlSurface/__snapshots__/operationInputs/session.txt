@@ -307,16 +307,16 @@ session.spawnTerminal
 session.stopNode
   {dryRun:true,expectedKinds:["note"],expectedSpaceIds:["space-1",null],expectedState:"todo",expectedTitles:["One"],includingSelf:true,nodeId:"node-1",sessionId:"session-1"}
   = {dryRun:true,expectedKinds:["note"],expectedSpaceIds:["space-1",null],expectedState:"todo",expectedTitles:["One"],includingSelf:true,nodeId:"node-1",sessionId:"session-1"}
-    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: terminal.kill_failed
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
     (root) | extra field | own __proto__ -> same
-    nodeId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: terminal.kill_failed
+    nodeId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     nodeId | "" -> nodeId: ""
     nodeId | " " -> nodeId: " "
     nodeId | "\t\n" -> nodeId: "\t\n"
     nodeId | "-flag" -> nodeId: "-flag"
     nodeId | " hello " -> nodeId: " hello "
     nodeId | long -> nodeId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
-    sessionId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: terminal.kill_failed
+    sessionId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     sessionId | "" -> sessionId: ""
     sessionId | " " -> sessionId: " "
     sessionId | "\t\n" -> sessionId: "\t\n"
@@ -330,8 +330,7 @@ session.stopNode
     dryRun | null | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     dryRun | true -> same
     expectedKinds | missing | undefined -> no expectedKinds
-    expectedKinds | null | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep -> refused: common.invalid_input
-    expectedKinds | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | {} -> refused: terminal.kill_failed
+    expectedKinds | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     expectedKinds.0 | null | 0 | "" | " " | " hello " | {} -> refused: common.invalid_input
     expectedState | missing | undefined -> no expectedState
     expectedState | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
@@ -340,18 +339,16 @@ session.stopNode
     expectedState | "-flag" -> expectedState: "-flag"
     expectedState | " hello " -> expectedState: " hello "
     expectedTitles | missing | undefined -> no expectedTitles
-    expectedTitles | null | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep -> refused: common.invalid_input
-    expectedTitles | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | {} -> refused: terminal.kill_failed
+    expectedTitles | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     expectedTitles.0 | null | 0 | "" | {} -> refused: common.invalid_input
     expectedTitles.0 | " " -> expectedTitles: [" "]
     expectedTitles.0 | " hello " -> expectedTitles: [" hello "]
     expectedSpaceIds | missing | undefined -> no expectedSpaceIds
-    expectedSpaceIds | null | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep -> refused: common.invalid_input
-    expectedSpaceIds | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | {} -> refused: terminal.kill_failed
+    expectedSpaceIds | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
     expectedSpaceIds.0 | null -> expectedSpaceIds: [null]
     expectedSpaceIds.0 | 0 | "" | " " | {} -> refused: common.invalid_input
     expectedSpaceIds.0 | " hello " -> expectedSpaceIds: [" hello ",null]
-    (also) | agentOnly -> refused: terminal.kill_failed
+    (also) | agentOnly -> refused: common.invalid_input
 
 session.terminalAgentActivity.list
   null
