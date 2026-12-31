@@ -28,7 +28,6 @@ import { isWindowTitleGesture } from '@contexts/workspace/presentation/renderer/
 import { WindowPlate } from '@contexts/workspace/presentation/renderer/components/shared/WindowPlate'
 import { EditIcon } from '@app/renderer/components/ui/pixelIcons'
 import { IconButton } from '@app/renderer/components/ui/IconButton'
-import { PixelSpinner } from '@app/renderer/components/ui/PixelSpinner'
 
 interface TaskNodeInteractionOptions {
   normalizeViewport?: boolean
@@ -42,7 +41,6 @@ interface TaskNodeProps {
   status: TaskRuntimeStatus
   priority: TaskPriority
   tags: string[]
-  isEnriching: boolean
   lastError?: string | null
   labelColor?: LabelColor | null
   linkedAgentNode: {
@@ -75,7 +73,6 @@ export function TaskNode({
   status,
   priority,
   tags,
-  isEnriching,
   lastError = null,
   labelColor,
   linkedAgentNode,
@@ -199,7 +196,7 @@ export function TaskNode({
       data-cove-part="window"
       data-cove-kind="task"
       data-task-status={status}
-      className={`task-node nowheel${isEnriching ? ' task-node--enriching' : ''}`}
+      className="task-node nowheel"
       style={style}
       onClickCapture={event => {
         if (event.button !== 0 || !(event.target instanceof Element)) {
@@ -244,14 +241,6 @@ export function TaskNode({
     >
       <Handle type="target" position={Position.Left} className="workspace-node-handle" />
       <Handle type="source" position={Position.Right} className="workspace-node-handle" />
-
-      {isEnriching ? (
-        <PixelSpinner
-          size={12}
-          className="task-node__enriching-spinner"
-          data-testid="task-node-enrichment"
-        />
-      ) : null}
 
       <WindowHeader
         className="task-node__header"

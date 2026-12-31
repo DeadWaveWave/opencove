@@ -92,23 +92,12 @@ vi.mock('../../../src/contexts/workspace/presentation/renderer/components/Termin
 
 vi.mock('../../../src/contexts/workspace/presentation/renderer/components/TaskNode', () => {
   return {
-    TaskNode: ({
-      title,
-      priority,
-      tags,
-      isEnriching,
-    }: {
-      title: string
-      priority: string
-      tags: string[]
-      isEnriching?: boolean
-    }) => {
+    TaskNode: ({ title, priority, tags }: { title: string; priority: string; tags: string[] }) => {
       return (
         <div data-testid="task-node">
           <span data-testid="task-node-title">{title}</span>
           <span data-testid="task-node-priority">{priority}</span>
           <span data-testid="task-node-tags">{tags.join(',')}</span>
-          {isEnriching ? <span data-testid="task-node-enrichment" /> : null}
         </div>
       )
     },
@@ -192,7 +181,6 @@ describe('WorkspaceCanvas task creation from the menu', () => {
     expect(screen.getByTestId('task-node-title')).toHaveTextContent('New task')
     expect(screen.getByTestId('task-node-priority')).toHaveTextContent('medium')
     expect(screen.getByTestId('task-node-tags')).toHaveTextContent('')
-    expect(screen.queryByTestId('task-node-enrichment')).toBeNull()
     const expectedSize = resolveDefaultTaskWindowSize()
     expect(latestNodes).toHaveLength(1)
     expect(latestNodes[0]?.position).toEqual({

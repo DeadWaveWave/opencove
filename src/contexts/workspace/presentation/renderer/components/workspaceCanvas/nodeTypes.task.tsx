@@ -98,7 +98,6 @@ export function WorkspaceCanvasTaskNodeType({
       status={data.task.status}
       priority={data.task.priority}
       tags={data.task.tags}
-      isEnriching={data.task.isEnriching === true}
       lastError={data.lastError}
       linkedAgentNode={linkedAgentSummary}
       agentSessions={data.task.agentSessions ?? []}

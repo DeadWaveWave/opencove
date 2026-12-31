@@ -9,7 +9,6 @@ const ROOT = '/src/'
 const DISPOSABLE_MODULES: Array<[string, string]> = [
   ['contexts/agent/presentation/main-ipc/register', 'registerAgentIpcHandlers'],
   ['contexts/terminal/presentation/main-ipc/register', 'registerPtyIpcHandlers'],
-  ['contexts/task/presentation/main-ipc/register', 'registerTaskIpcHandlers'],
   ['contexts/update/presentation/main-ipc/register', 'registerAppUpdateIpcHandlers'],
   ['contexts/releaseNotes/presentation/main-ipc/register', 'registerReleaseNotesIpcHandlers'],
   ['contexts/filesystem/presentation/main-ipc/register', 'registerFilesystemIpcHandlers'],

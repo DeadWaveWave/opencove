@@ -122,9 +122,6 @@ describe('registerIpcHandlers', () => {
     vi.doMock('../../../src/app/main/terminal/mainTerminalProcessEngineFactory', () => ({
       createMainTerminalProcessEngine,
     }))
-    vi.doMock('../../../src/contexts/task/presentation/main-ipc/register', () => ({
-      registerTaskIpcHandlers: () => ({ dispose: vi.fn() }),
-    }))
     vi.doMock('../../../src/contexts/workspace/presentation/main-ipc/register', () => ({
       registerWorkspaceIpcHandlers: () => ({ dispose: vi.fn() }),
     }))
@@ -239,9 +236,6 @@ describe('registerIpcHandlers', () => {
     }))
     vi.doMock('../../../src/contexts/terminal/presentation/main-ipc/runtime', () => ({
       createPtyRuntime: () => ({}),
-    }))
-    vi.doMock('../../../src/contexts/task/presentation/main-ipc/register', () => ({
-      registerTaskIpcHandlers: () => ({ dispose: vi.fn() }),
     }))
     vi.doMock('../../../src/contexts/update/presentation/main-ipc/register', () => ({
       registerAppUpdateIpcHandlers: () => ({ dispose: vi.fn() }),
