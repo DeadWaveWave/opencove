@@ -44,6 +44,15 @@ describe('mock-target', () => {
     ])
   })
 
+  // One mock in each source: a file is parsed as soon as one of its mocks looks broken.
+  it.each([
+    "vi.mock<typeof import('./gone.helpers')>('./gone.helpers', factory)",
+    "vi.mock(/* moved */ './gone.helpers')",
+    "vi.mock(\n  // moved\n  './gone.helpers',\n)",
+  ])('finds the only mock of a file, written as %j', source => {
+    expect(broken(source)).toEqual([{ line: 1, target: 'tests/unit/app/gone.helpers' }])
+  })
+
   it.each([
     "vi.mock('../../../src/app/main/runtime')",
     "vi.mock('../../../src/app/main/runtime.ts')",

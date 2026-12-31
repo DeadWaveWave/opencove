@@ -19,9 +19,10 @@ export const SOURCE_ALIASES = {
 
 const MOCK_CALLS = new Set(['mock', 'doMock', 'unmock', 'doUnmock'])
 const MOCK_OWNERS = new Set(['vi', 'vitest', 'jest'])
-// Finds the calls without parsing: a file is parsed only when one of them may break the rule.
+// Finds the calls without parsing. A file is parsed only when one of them breaks the rule, or is
+// written in a way that this expression does not read.
 const CANDIDATE =
-  /\b(?:vi|vitest|jest)\s*\.\s*(?:mock|doMock|unmock|doUnmock)\b\s*(?:<[^()]*>)?\(\s*(?:import\(\s*)?(?:(['"`])([^'"`$\n]+)\1)?/g
+  /\b(?:vi|vitest|jest)\s*\.\s*(?:mock|doMock|unmock|doUnmock)\b(?:\s*\(\s*(?:import\(\s*)?(['"`])([^'"`$\n]+)\1)?/g
 const EXTENSIONS = ['', '.ts', '.tsx', '.mts', '.mjs', '.js', '.jsx', '.json', '.d.ts']
 
 /** The path of a mocked module without its extension, from the repository root; `null` for a package. */
