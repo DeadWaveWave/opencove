@@ -119,6 +119,18 @@ describe('format', () => {
     expect(toErrorMessage(unsupportedWorkerError(worker, null))).toContain('（未知版本）')
   })
 
+  it.each([
+    ['en', 'Storage is unavailable; changes will not be saved.'],
+    ['zh-CN', '存储不可用；更改将不会被保存。'],
+  ] as const)('says in %s that nothing will be saved', async (language, text) => {
+    await applyUiLanguage(language)
+    const error = createAppError('persistence.unavailable')
+    // The sidebar gets the descriptor, a failed action the error.
+    for (const value of [error, error.toDescriptor()]) {
+      expect([toErrorMessage(value), toCanvasErrorMessage(value)]).toEqual([text, text])
+    }
+  })
+
   it('calls a Worker that was not reached unavailable', async () => {
     await applyUiLanguage('en')
     const error = createAppError('worker.unavailable')

@@ -7,12 +7,14 @@ const MESSAGE_KEYS = {
   timedOutChange: 'messages.workerRequestOutcomeUnknown',
   unknownChange: 'messages.changeOutcomeUnknown',
   tooLarge: 'messages.fileTooLargeToRead',
+  storageUnavailable: 'persistence.unavailable',
 } as const
 
 /**
- * The translation key of a request without a clear answer, or of a file above the size a read carries;
- * null for any other error. The app's and the canvas' `toErrorMessage` read this one mapping: the
- * registry text and the text of the error itself are English only (#999).
+ * The translation key of a request without a clear answer, of a file above the size a read carries, or
+ * of a workspace that cannot be read or saved; null for any other error. The app's and the canvas'
+ * `toErrorMessage` read this one mapping: the registry text and the text of the error itself are
+ * English only (#999).
  */
 export function unansweredRequestMessageKey(
   error: unknown,
@@ -28,6 +30,9 @@ export function unansweredRequestMessageKey(
   }
   if (error.code === 'worker.unavailable') {
     return readUnknownOutcome(error) ? MESSAGE_KEYS.unknownChange : null
+  }
+  if (error.code === 'persistence.unavailable') {
+    return MESSAGE_KEYS.storageUnavailable
   }
   return error.code.startsWith('filesystem.read_file_') && error.params?.reason === 'too_large'
     ? MESSAGE_KEYS.tooLarge
