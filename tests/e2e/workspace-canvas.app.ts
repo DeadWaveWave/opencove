@@ -356,9 +356,15 @@ export function resolveAppLaunchEnvironment(options: {
   }
 }
 
-/** Arguments for spawning the app directly (the Electron binary comes from `require('electron')`). */
+/**
+ * Arguments for spawning the app directly (the Electron binary comes from `require('electron')`).
+ * Playwright's own launch turns the Chromium sandbox off; without it Electron refuses to start as
+ * root, the user of most containers.
+ */
 export function resolveAppLaunchArguments(): string[] {
-  return resolveElectronLaunchArgs()
+  const args = resolveElectronLaunchArgs()
+  const needsFlag = process.platform === 'linux' && process.getuid?.() === 0
+  return needsFlag && !args.includes('--no-sandbox') ? ['--no-sandbox', ...args] : args
 }
 
 async function launchAppInMode(
