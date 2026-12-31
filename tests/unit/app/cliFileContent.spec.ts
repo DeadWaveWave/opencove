@@ -14,7 +14,8 @@ import { identityFixture } from './cliIdentity.helpers'
 // base64 for a caller that asks for that.
 
 const uri = 'file:///example/picture.png'
-const bytes = Uint8Array.from({ length: 300 }, (_, index) => index % 256)
+// Never the byte's own index, so a key printed in place of its byte is seen.
+const bytes = Uint8Array.from({ length: 300 }, (_, index) => (index * 7 + 3) % 256)
 const answer = (value: unknown) =>
   JSON.stringify({ __opencoveControlEnvelope: true, ok: true, value })
 const earlierForm = answer({ bytes: Object.fromEntries(bytes.entries()) })
@@ -23,7 +24,7 @@ const base64Form = answer({ bytes: { base64: Buffer.from(bytes).toString('base64
 afterEach(() => vi.useRealTimers())
 
 /** What `opencove api call` prints for an answer of the Worker, and what it asked for. */
-async function printed(raw: string, args: string[] = []) {
+async function printed(raw: string, args: string[] = [], id = 'filesystem.readFileBytes') {
   const f = identityFixture(false)
   const requests: Array<{ id: string; clientFeatures?: unknown }> = []
   let stdout = ''
@@ -33,17 +34,14 @@ async function printed(raw: string, args: string[] = []) {
   const original = f.io.fetch!
   f.io.fetch = async (url, init) => {
     const request = JSON.parse(String(init?.body ?? '{}'))
-    if (request.id !== 'filesystem.readFileBytes') {
+    if (request.id !== id) {
       return await original(url, init)
     }
     requests.push(request)
     return new Response(raw)
   }
   const params = JSON.stringify({ uri })
-  const exit = await run(
-    ['api', 'call', 'filesystem.readFileBytes', '--input', params, ...args],
-    f.io,
-  )
+  const exit = await run(['api', 'call', id, '--input', params, ...args], f.io)
   return { exit, stdout, stderr, requests }
 }
 
@@ -74,6 +72,19 @@ describe('the bytes of a file', () => {
     expect(stderr).toBe('')
   })
 
+  it('are printed in the same two forms for a file in a mounted folder', async () => {
+    const id = 'filesystem.readFileBytesInMount'
+
+    expect(await printed(base64Form, ['--bytes', 'base64'], id)).toMatchObject({
+      stdout: (await printed(base64Form, ['--bytes', 'base64'])).stdout,
+      stderr: '',
+    })
+    expect(await printed(base64Form, [], id)).toMatchObject({
+      stdout: (await printed(base64Form)).stdout,
+      stderr: 'This form will change to base64. Use --bytes base64.\n',
+    })
+  })
+
   it('are complete for a file whose earlier form is longer than any text can be', async () => {
     const file = Buffer.alloc(48 * 1024 * 1024, bytes)
     const raw = answer({ bytes: { base64: file.toString('base64') } })
@@ -91,6 +102,7 @@ it.each([
     '--bytes is for the operations that read the bytes of a file: filesystem.readFileBytes, filesystem.readFileBytesInMount.',
   ],
   [['filesystem.readFileBytes', '--bytes', 'hex'], 'Invalid --bytes "hex": expected one of base64'],
+  [['filesystem.readBytes', '--bytes', 'base64'], 'Unknown operation: filesystem.readBytes'],
 ])('refuses --bytes where it says nothing, before connecting: %j', async (args, message) => {
   const f = identityFixture(false)
   let stderr = ''
