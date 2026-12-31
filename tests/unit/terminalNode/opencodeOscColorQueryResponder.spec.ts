@@ -121,6 +121,24 @@ describe('registerOpenCodeOscColorQueryResponder', () => {
     expect(ptyWriteQueue.enqueue).toHaveBeenCalledWith('\u001b]10;#111827\u0007')
   })
 
+  it('answers special color queries from the terminal theme until an appearance is applied', () => {
+    const { terminal, handlers } = createTerminalHarness({
+      background: '#0a0f1d',
+      foreground: '#d6e4ff',
+    })
+    const ptyWriteQueue = { enqueue: vi.fn(), flush: vi.fn() }
+    registerOpenCodeOscColorQueryResponder({
+      terminal,
+      ptyWriteQueue,
+      getAppliedAppearance: () => null,
+    })
+
+    expect(handlers.get(11)?.('?')).toBe(true)
+    expect(ptyWriteQueue.enqueue).toHaveBeenLastCalledWith('\u001b]11;#0a0f1d\u0007')
+    expect(handlers.get(10)?.('?')).toBe(true)
+    expect(ptyWriteQueue.enqueue).toHaveBeenLastCalledWith('\u001b]10;#d6e4ff\u0007')
+  })
+
   it('answers OSC from the applied snapshot instead of a newer desired or stale terminal option', () => {
     const { terminal, handlers } = createTerminalHarness({
       background: '#stale',
