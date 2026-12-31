@@ -1,6 +1,6 @@
 ### Changed
 
-- CLI: a request that another Worker did not answer in time fails with `worker.request_timeout` and exit code 124, no longer with `worker.unavailable`. When the request was a change, the error says that it may have been made.
+- CLI: a request that another Worker did not answer in time fails with `worker.request_timeout` and exit code 124, no longer with `worker.unavailable`. When a change was sent, the error says that it may have been made.
 
 ### Fixed
 

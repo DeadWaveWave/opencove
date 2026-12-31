@@ -110,6 +110,11 @@ describe('a file on a remote Worker', () => {
       id: 'filesystem.createDirectoryInMount',
       payload: { mountId: fixture.remoteMountId, uri: `${uri}-folder` },
     })
+    const unsent = await fixture.post(fixture.home, {
+      kind: 'command',
+      id: 'filesystem.writeFileTextInMount',
+      payload: { mountId: fixture.remoteMountId, uri, content: 'new', overwrite: true },
+    })
 
     expect(JSON.parse(read.text).error).toEqual({
       code: 'worker.request_timeout',
@@ -119,6 +124,11 @@ describe('a file on a remote Worker', () => {
     expect(JSON.parse(write.text).error).toEqual({
       code: 'worker.request_timeout',
       details: { outcome: 'unknown' },
+    })
+    // Home asks first whether the other Worker knows `overwrite`: the write itself never left.
+    expect(JSON.parse(unsent.text).error).toEqual({
+      code: 'worker.request_timeout',
+      details: { reason: 'read_timeout' },
     })
   })
 

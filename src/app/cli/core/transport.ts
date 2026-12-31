@@ -242,7 +242,7 @@ export async function invoke(
               ? 'Use a path inside an approved root: a project folder or one of its mounts (the next commands list them).'
               : target
                 ? 'List the available targets with the next command.'
-                : timedOut && mutation
+                : timedOut && error.details?.outcome === 'unknown'
                   ? COMMAND_OUTCOME_UNKNOWN_HINT
                   : undefined),
         prompt && !attemptsKnown

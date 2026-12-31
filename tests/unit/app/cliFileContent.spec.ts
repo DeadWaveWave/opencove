@@ -1,7 +1,11 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { run } from '../../../src/app/cli/core/run'
-import { COMMAND_OUTCOME_UNKNOWN_HINT, invoke } from '../../../src/app/cli/core/transport'
+import {
+  COMMAND_OUTCOME_UNKNOWN_HINT,
+  invoke,
+  outcomeUnknown,
+} from '../../../src/app/cli/core/transport'
 import { CliError } from '../../../src/app/cli/core/errors'
 import { errorRetryable } from '../../../src/app/cli/core/errorPresentation'
 import { identityFixture } from './cliIdentity.helpers'
@@ -155,5 +159,14 @@ describe('a Worker behind Home that did not answer in time', () => {
 
     expect(error).toMatchObject({ exitCode: 124, hint: COMMAND_OUTCOME_UNKNOWN_HINT })
     expect(errorRetryable(error, true)).toBe(false)
+  })
+
+  // Home asks the other Worker what it supports before it sends some writes (`overwrite`, `recursive`).
+  it('does not say that a write was made when only the question before it got no answer', async () => {
+    const error = await refused('command', { reason: 'read_timeout' })
+
+    expect(error).toMatchObject({ exitCode: 124, hint: undefined })
+    expect(outcomeUnknown(error)).toBe(false)
+    expect(errorRetryable(error, true)).toBe(true)
   })
 })
