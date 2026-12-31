@@ -130,3 +130,18 @@ it('keeps a directory as written, because a folder name may end with a space', (
     expectedDirectory: null,
   })
 })
+
+it('gives a website window without a page state an empty page, because its view needs one', () => {
+  const website = { ...terminal, kind: 'website', agent: null }
+  for (const task of [null, undefined]) {
+    expect(normalizeDurableNode({ ...website, task })!.task).toEqual({
+      url: '',
+      pinned: false,
+      sessionMode: 'shared',
+      profileId: null,
+      browserMode: 'native',
+      isFullscreen: false,
+      previousFrame: null,
+    })
+  }
+})

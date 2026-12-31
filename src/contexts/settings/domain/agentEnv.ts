@@ -1,5 +1,5 @@
 import { AGENT_PROVIDERS, type AgentProvider } from './agentSettings.providers'
-import { normalizeBoolean, normalizeTextValue } from './settingsNormalization'
+import { normalizeBoolean, normalizeLimitedText, normalizeTextValue } from './settingsNormalization'
 
 export type AgentEnvRow = {
   id: string
@@ -26,7 +26,7 @@ function normalizeAgentEnvRow(value: unknown): AgentEnvRow | null {
 
   const id = normalizeTextValue(value.id)
   const key = normalizeTextValue(value.key).slice(0, MAX_ENV_KEY_LENGTH)
-  const envValue = normalizeTextValue(value.value).slice(0, MAX_ENV_VALUE_LENGTH)
+  const envValue = normalizeLimitedText(value.value, MAX_ENV_VALUE_LENGTH)
   const enabled = normalizeBoolean(value.enabled) ?? true
 
   if (id.length === 0 || key.length === 0) {

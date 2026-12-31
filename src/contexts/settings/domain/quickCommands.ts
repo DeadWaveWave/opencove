@@ -1,4 +1,4 @@
-import { normalizeBoolean, normalizeTextValue } from './settingsNormalization'
+import { normalizeBoolean, normalizeLimitedText, normalizeTextValue } from './settingsNormalization'
 
 export type QuickCommand =
   | {
@@ -32,7 +32,7 @@ function normalizeQuickCommand(value: unknown): QuickCommand | null {
   }
 
   const id = normalizeTextValue(value.id)
-  const title = normalizeTextValue(value.title).slice(0, MAX_QUICK_COMMAND_TITLE_LENGTH)
+  const title = normalizeLimitedText(value.title, MAX_QUICK_COMMAND_TITLE_LENGTH)
   const enabled = normalizeBoolean(value.enabled) ?? true
   const pinned = normalizeBoolean(value.pinned) ?? false
 
@@ -41,7 +41,7 @@ function normalizeQuickCommand(value: unknown): QuickCommand | null {
   }
 
   if (value.kind === 'terminal') {
-    const command = normalizeTextValue(value.command).slice(0, MAX_QUICK_COMMAND_VALUE_LENGTH)
+    const command = normalizeLimitedText(value.command, MAX_QUICK_COMMAND_VALUE_LENGTH)
     if (command.length === 0) {
       return null
     }
@@ -57,7 +57,7 @@ function normalizeQuickCommand(value: unknown): QuickCommand | null {
   }
 
   if (value.kind === 'url') {
-    const url = normalizeTextValue(value.url).slice(0, MAX_QUICK_COMMAND_VALUE_LENGTH)
+    const url = normalizeLimitedText(value.url, MAX_QUICK_COMMAND_VALUE_LENGTH)
     if (url.length === 0) {
       return null
     }

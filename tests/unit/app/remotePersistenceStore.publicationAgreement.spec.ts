@@ -159,3 +159,17 @@ it('accepts its own save when it reads it back', async () => {
   expect(canAcceptCanonicalState(state!, revision)).toBe(true)
   expect(state!.workspaces[0]!.nodes[0]!.terminalAgentBinding).toEqual(binding)
 })
+
+it('accepts its own save of a setting that was cut at its limit behind a word', async () => {
+  const worker = connectWorker(documentWith({ nodes: [node] }))
+  const local = await open()
+  // 79 characters, a space, and more: the limit of a title is 80.
+  const title = `${'a'.repeat(79)} and the rest of the title`
+  local.settings.quickPhrases = [{ id: 'phrase', title, content: 'Review', enabled: true }]
+  expect(await writePersistedState(local)).toMatchObject({ ok: true })
+
+  const { state, revision } = await readPersistedStateWithMeta()
+  expect(revision).toBe(worker.revision)
+  expect(canAcceptCanonicalState(state!, revision)).toBe(true)
+  expect(state!.settings.quickPhrases[0]!.title).toBe('a'.repeat(79))
+})

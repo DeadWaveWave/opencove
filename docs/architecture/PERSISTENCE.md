@@ -154,6 +154,11 @@ Adapter 保留原始读取结果给 hydration/migration。有规范形式的值�
 文档（每个字段的缺省、`null`、空白与带空格写法）验证，新字段要加入
 `tests/support/convergence/generatedDocuments.ts` 的字段表；native contract 让同一批文档经过真实 SQLite。
 
+Settings 是文档内容的一部分，它的 normalizer 遵守同样的不变量：再规范化一次不变，结果也与读取时间无关。
+有长度上限的文字用 `normalizeLimitedText`（截断处的空白一并去掉），缺失的时间不得用当前时间补。
+`tests/unit/contexts/agentSettings.normalForm.property.spec.ts` 逐个替换每个设置值来验证；新的列表或记录
+设置要在 `tests/support/convergence/generatedSettings.ts` 里有内容，否则该测试失败。
+
 两条规则不要改成“顺手清理”：
 
 - 带有效 `managedClaudeResumeBindingOwnership` 的 Agent，其恢复元组归 Worker 所有，规范形式逐字保留；

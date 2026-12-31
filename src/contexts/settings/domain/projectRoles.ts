@@ -1,4 +1,4 @@
-import { normalizeTextValue } from './settingsNormalization'
+import { normalizeLimitedText, normalizeTextValue } from './settingsNormalization'
 
 export interface ProjectRoleDefinition {
   id: string
@@ -30,9 +30,9 @@ function normalizeProjectRoleDefinition(value: unknown): ProjectRoleDefinition |
   }
 
   const id = normalizeTextValue(value.id)
-  const name = normalizeTextValue(value.name).slice(0, MAX_PROJECT_ROLE_NAME_LENGTH)
-  const promptTemplate = normalizeTextValue(value.promptTemplate).slice(
-    0,
+  const name = normalizeLimitedText(value.name, MAX_PROJECT_ROLE_NAME_LENGTH)
+  const promptTemplate = normalizeLimitedText(
+    value.promptTemplate,
     MAX_PROJECT_ROLE_PROMPT_TEMPLATE_LENGTH,
   )
 
@@ -43,16 +43,10 @@ function normalizeProjectRoleDefinition(value: unknown): ProjectRoleDefinition |
   return {
     id,
     name,
-    description: normalizeTextValue(value.description).slice(
-      0,
-      MAX_PROJECT_ROLE_DESCRIPTION_LENGTH,
-    ),
+    description: normalizeLimitedText(value.description, MAX_PROJECT_ROLE_DESCRIPTION_LENGTH),
     promptTemplate,
-    inputHint: normalizeTextValue(value.inputHint).slice(0, MAX_PROJECT_ROLE_INPUT_HINT_LENGTH),
-    outputFormat: normalizeTextValue(value.outputFormat).slice(
-      0,
-      MAX_PROJECT_ROLE_OUTPUT_FORMAT_LENGTH,
-    ),
+    inputHint: normalizeLimitedText(value.inputHint, MAX_PROJECT_ROLE_INPUT_HINT_LENGTH),
+    outputFormat: normalizeLimitedText(value.outputFormat, MAX_PROJECT_ROLE_OUTPUT_FORMAT_LENGTH),
     createdAt: normalizeTextValue(value.createdAt),
     updatedAt: normalizeTextValue(value.updatedAt),
   }

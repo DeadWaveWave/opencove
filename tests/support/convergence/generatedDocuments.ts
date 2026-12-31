@@ -3,7 +3,7 @@ import {
   type PersistedSpaceArchiveNodeSnapshot,
   type PersistedWorkspaceNodeKind,
 } from '@shared/contracts/persistedAppState'
-import { DEFAULT_AGENT_SETTINGS } from '@contexts/settings/domain/agentSettings'
+import { SETTINGS_VARIANTS } from './generatedSettings'
 
 /**
  * Documents a Worker can hold: everything `isPersistedAppState` accepts, including what older
@@ -347,7 +347,7 @@ function buildDocument(choose: Choose): RecordValue {
   return structuredClone({
     formatVersion: 1,
     activeWorkspaceId: choose(['project', 'missing', null]),
-    settings: DEFAULT_AGENT_SETTINGS,
+    settings: choose(SETTINGS_VARIANTS),
     workspaces: [
       {
         id: 'project',

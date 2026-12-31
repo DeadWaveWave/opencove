@@ -40,6 +40,11 @@ export function normalizeTextValue(value: unknown): string {
   return value.trim()
 }
 
+/** Trims once more behind the cut: a blank left there would go the next time, so the text would have two forms. */
+export function normalizeLimitedText(value: unknown, maxLength: number): string {
+  return normalizeTextValue(value).slice(0, maxLength).trimEnd()
+}
+
 export function normalizeBoolean(value: unknown): boolean | null {
   if (typeof value !== 'boolean') {
     return null
