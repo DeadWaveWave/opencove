@@ -1,3 +1,10 @@
+import {
+  CLIENT_VERSION_HEADERS,
+  CLIENT_VERSION_QUERY,
+  OWN_VERSION,
+  ptyStreamClient,
+} from '../../../shared/contracts/controlSurface/clientVersion'
+
 export function renderWorkerWebShellClientScript(): string {
   return `
 const tokenInput = document.getElementById('token')
@@ -18,7 +25,10 @@ function setOutput(value) {
 
 async function invoke(kind, id, payload) {
   const token = tokenInput.value.trim()
-  const headers = { 'content-type': 'application/json' }
+  const headers = {
+    'content-type': 'application/json',
+    ...${JSON.stringify(CLIENT_VERSION_HEADERS)},
+  }
   if (token) {
     headers.authorization = 'Bearer ' + token
   }
@@ -86,7 +96,11 @@ document.getElementById('watchSync').addEventListener('click', () => {
       eventSource = null
     }
 
-    const url = token ? '/events?token=' + encodeURIComponent(token) : '/events'
+    const query = new URLSearchParams(${JSON.stringify({ [CLIENT_VERSION_QUERY]: OWN_VERSION })})
+    if (token) {
+      query.set('token', token)
+    }
+    const url = '/events?' + query
     eventSource = new EventSource(url)
     setOutput({ ok: true, watching: true, url })
 
@@ -200,7 +214,7 @@ function ptyConnect(sessionId) {
       ptySendJson({
         type: 'hello',
         protocolVersion: PTY_PROTOCOL_VERSION,
-        client: { kind: 'web', version: 'worker-web-shell' },
+        client: ${JSON.stringify(ptyStreamClient('web'))},
       })
     } catch (err) {
       appendPty('\\n[hello error] ' + String(err && err.message ? err.message : err) + '\\n')

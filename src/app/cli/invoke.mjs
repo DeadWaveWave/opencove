@@ -1,3 +1,4 @@
+import { CLIENT_VERSION_HEADERS } from '../../shared/contracts/controlSurface/clientVersion'
 import { DEFAULT_TIMEOUT_MS } from './constants.mjs'
 
 export async function invokeControlSurface(connection, request, options) {
@@ -12,6 +13,7 @@ export async function invokeControlSurface(connection, request, options) {
       headers: {
         authorization: `Bearer ${connection.token}`,
         'content-type': 'application/json',
+        ...CLIENT_VERSION_HEADERS,
       },
       body: JSON.stringify(request),
       signal: controller.signal,

@@ -1,3 +1,4 @@
+import { CLIENT_VERSION_HEADERS } from '../../../shared/contracts/controlSurface/clientVersion'
 import { shellWord } from './shellWord'
 import { canvasUnreachableStreamError } from './eventStreamRefusal'
 import { loadEventCheckpoint, saveEventCheckpoint } from './eventCheckpoint'
@@ -121,7 +122,11 @@ export async function runEvents(ctx: CommandContext): Promise<number> {
     const response = await abortable(
       io.fetch(url.toString(), {
         signal,
-        headers: { authorization: `Bearer ${ctx.connection!.token}`, accept: 'text/event-stream' },
+        headers: {
+          authorization: `Bearer ${ctx.connection!.token}`,
+          accept: 'text/event-stream',
+          ...CLIENT_VERSION_HEADERS,
+        },
       }),
       signal,
     )

@@ -1,3 +1,4 @@
+import { CLIENT_VERSION_HEADERS } from '@shared/contracts/controlSurface/clientVersion'
 import { createAppError } from '@shared/errors/appError'
 import { reviveRendererAppError } from '@shared/errors/rendererAppError'
 import { RendererTransportError } from '@shared/errors/rendererTransportError'
@@ -51,6 +52,7 @@ function fetchInvokeResponse(
 async function postInvoke(body: string): Promise<{ raw: string; status: number }> {
   const headers: Record<string, string> = {
     'content-type': 'application/json',
+    ...CLIENT_VERSION_HEADERS,
   }
 
   const token = resolveQueryToken()

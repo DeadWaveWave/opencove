@@ -1,3 +1,4 @@
+import { CLIENT_VERSION_HEADERS } from '../../../shared/contracts/controlSurface/clientVersion'
 import { canvasUnreachableStreamError } from './eventStreamRefusal'
 import { sseFrames } from './sseFrames'
 import type { Connection } from './context'
@@ -29,6 +30,7 @@ export async function* agentEvents(options: {
       authorization: `Bearer ${options.connection.token}`,
       'x-opencove-protocol': String(CONTROL_SURFACE_PROTOCOL_VERSION),
       accept: 'text/event-stream',
+      ...CLIENT_VERSION_HEADERS,
     },
     signal: options.signal,
   })

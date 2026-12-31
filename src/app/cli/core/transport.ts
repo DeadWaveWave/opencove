@@ -19,6 +19,7 @@ import { isAppErrorDescriptor, formatAppErrorMessage } from '../../../shared/err
 import { nodeParentErrorPresentation } from '../../../shared/errors/nodeParentError'
 import { nodeTargetChangedPresentation } from '../../../shared/errors/nodeTargetChangedError'
 import { CONTROL_SURFACE_PROTOCOL_VERSION } from '../../../shared/contracts/controlSurface/protocol'
+import { CLIENT_VERSION_HEADERS } from '../../../shared/contracts/controlSurface/clientVersion'
 import type { Connection } from './context'
 import { get } from './render'
 import type { ErrorTarget, OptionSpec } from './command'
@@ -92,6 +93,7 @@ export async function invoke(
         authorization: `Bearer ${connection.token}`,
         'content-type': 'application/json',
         'x-opencove-protocol': String(CONTROL_SURFACE_PROTOCOL_VERSION),
+        ...CLIENT_VERSION_HEADERS,
       },
       body: JSON.stringify(
         askForFileContent({ ...request, clientFeatures: clientFeaturesForOperation(request.id) }),

@@ -30,6 +30,14 @@ error envelope with `common.protocol_incompatible` and params `{ client, server 
 received header string and server version number), before operation dispatch or persistence
 access. Missing headers retain existing behavior. Desktop IPC is unaffected.
 
+#### Versions of the two sides
+
+Every client sends its own version, which no Worker acts on yet; a Worker may refuse clients that are too
+old from 0.10.0 on. Requests and event streams carry the header `x-opencove-client-version`, a browser
+`EventSource` the query field `clientVersion`, and a PTY stream `hello.client.version`. Older Workers
+ignore all three. `src/shared/contracts/controlSurface/clientVersion.ts` owns the names; a new client
+takes them from there.
+
 `system.capabilities.features.operationRegistry` is `true`. The read-scope schema query
 `system.operations` accepts `{}` and returns `{ protocolVersion, operations }`, sorted by id.
 Each entry contains `id`, `kind`, `scope`, `availability`, `contract` and `summary`. Only

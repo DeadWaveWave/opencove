@@ -28,6 +28,8 @@ const workerAllowedRoots = [
   'src/platform/terminal',
   'src/contexts',
   'src/shared',
+  // The version of this program, which the build writes into the bundle.
+  'package.json',
 ]
 
 async function collectTypeScriptFiles(pathname: string): Promise<string[]> {

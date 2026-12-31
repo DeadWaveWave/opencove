@@ -1,3 +1,4 @@
+import { ptyStreamClient } from '../../../../shared/contracts/controlSurface/clientVersion'
 import type { RemotePtyEndpointProxyOptions } from './remotePtyEndpointProxy.types'
 import { RemoteAgentRunMirror } from './remoteAgentRunMirror'
 import WebSocket from 'ws'
@@ -290,10 +291,7 @@ export class RemotePtyEndpointProxy {
       type: 'hello',
       ...this.agentMirror.hello(),
       protocolVersion: PTY_STREAM_PROTOCOL_VERSION,
-      client: {
-        kind: 'worker',
-        version: null,
-      },
+      client: ptyStreamClient('worker'),
     })
 
     const handshakeTimeout = setTimeout(() => {

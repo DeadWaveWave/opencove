@@ -1,6 +1,7 @@
 {
   "extends": "@electron-toolkit/tsconfig/tsconfig.web.json",
   "include": [
+    "package.json",
     "src/app/renderer/**/*",
     "src/app/renderer/*.d.ts",
     "src/app/preload/**/*",

@@ -1,3 +1,4 @@
+import { ptyStreamClient } from '../../../../shared/contracts/controlSurface/clientVersion'
 import WebSocket from 'ws'
 import type {
   ListTerminalProfilesResult,
@@ -275,10 +276,7 @@ export function createRemotePtyRuntime(options: {
       JSON.stringify({
         type: 'hello',
         protocolVersion: PTY_STREAM_PROTOCOL_VERSION,
-        client: {
-          kind: 'desktop',
-          version: null,
-        },
+        client: ptyStreamClient('desktop'),
       }),
     )
 

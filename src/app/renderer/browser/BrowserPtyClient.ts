@@ -1,3 +1,4 @@
+import { ptyStreamClient } from '@shared/contracts/controlSurface/clientVersion'
 import type {
   AttachTerminalInput,
   AttachTerminalResult,
@@ -48,7 +49,7 @@ export class BrowserPtyClient {
       send({
         type: 'hello',
         protocolVersion: 1,
-        client: { kind: 'web', version: null },
+        client: ptyStreamClient('web'),
       })
       this.sessionAuthority.onConnected(lease, send)
     },

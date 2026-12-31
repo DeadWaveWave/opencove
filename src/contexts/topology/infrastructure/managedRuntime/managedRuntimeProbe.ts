@@ -1,3 +1,4 @@
+import { CLIENT_VERSION_HEADERS } from '../../../../shared/contracts/controlSurface/clientVersion'
 import {
   parseRuntimeBuildIdentity,
   hasManagedRuntimeCapabilities,
@@ -20,7 +21,11 @@ export async function invokeManagedRuntime(
   try {
     response = await fetch(`http://127.0.0.1:${connection.port}/invoke`, {
       method: 'POST',
-      headers: { authorization: `Bearer ${connection.token}`, 'content-type': 'application/json' },
+      headers: {
+        authorization: `Bearer ${connection.token}`,
+        'content-type': 'application/json',
+        ...CLIENT_VERSION_HEADERS,
+      },
       body: JSON.stringify({
         kind: id === 'system.capabilities' || id.endsWith('.status') ? 'query' : 'command',
         id,

@@ -10,6 +10,7 @@ import {
   readResponseText,
   readsFileContent,
 } from '../../../../shared/contracts/controlSurface/fileContent'
+import { CLIENT_VERSION_HEADERS } from '../../../../shared/contracts/controlSurface/clientVersion'
 
 export interface ControlSurfaceRemoteEndpoint {
   hostname: string
@@ -62,6 +63,7 @@ export async function invokeControlSurface(
       headers: {
         authorization: `Bearer ${endpoint.token}`,
         'content-type': 'application/json',
+        ...CLIENT_VERSION_HEADERS,
       },
       body: JSON.stringify(
         canvasSpawnOperations.has(request.id) && canvasSpawnIdentity.getStore()
