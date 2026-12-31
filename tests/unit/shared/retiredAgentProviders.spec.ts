@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeAgentSettings } from '@contexts/settings/domain/agentSettings'
+import {
+  DEFAULT_AGENT_SETTINGS,
+  normalizeAgentSettings,
+} from '@contexts/settings/domain/agentSettings'
 import { parsePersistedStateValue } from '@contexts/workspace/presentation/renderer/utils/persistence/read'
 import { normalizePersistedAppStateForMerge } from '@shared/sync/normalizePersistedAppStateForMerge'
 import { retireRemovedAgent } from '@shared/sync/retiredAgentProviders'
@@ -46,16 +49,28 @@ describe('a document that names a removed agent', () => {
     expect(placesOfRemovedAgent({ workspaces, settings: {} })).toMatchObject(PLACES_AFTER_READING)
   })
 
-  it('starts nothing with it from the settings either', () => {
+  it('leaves the settings with the default agent of OpenCove, not with the next one in the order', () => {
     const { settings } = forMerge(documentOfRemovedAgent())
     expect(placesNaming(settings)).toEqual([])
-    expect(settings.defaultProvider).toBe('codex')
+    expect(settings.defaultProvider).toBe(DEFAULT_AGENT_SETTINGS.defaultProvider)
+    expect(settings.agentProviderOrder.slice(0, 2)).toEqual(['codex', 'claude-code'])
   })
 
   it('has one content for all of its readers', () => {
     const merged = forMerge(documentOfRemovedAgent())
     expect(forMerge(sqliteWireState(documentOfRemovedAgent()))).toEqual(merged)
     expect(forMerge(parsePersistedStateValue(documentOfRemovedAgent()).state)).toEqual(merged)
+  })
+
+  it.each(READERS)('%s keeps the data of a plugin, whatever its fields are called', (_, read) => {
+    const document = documentOfRemovedAgent()
+    const [workspace] = document.workspaces
+    const task = { pluginId: 'notes', schemaVersion: 1, selectedProvider: 'gemini' }
+    const plugin = { ...workspace.nodes[3], id: 'plugin', kind: 'plugin', task }
+    const [{ nodes }] = read({ ...document, workspaces: [{ ...workspace, nodes: [plugin] }] }) as [
+      { nodes: unknown[] },
+    ]
+    expect(nodes).toMatchObject([{ kind: 'plugin', task }])
   })
 
   it('also forgets the conversation a canvas window kept for a terminal', () => {

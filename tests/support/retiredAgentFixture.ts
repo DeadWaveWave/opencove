@@ -19,7 +19,7 @@ export function documentOfRemovedAgent() {
       ...DEFAULT_AGENT_SETTINGS,
       language: 'zh-CN',
       defaultProvider: 'gemini',
-      agentProviderOrder: ['gemini', 'codex', 'claude-code'],
+      agentProviderOrder: ['gemini', 'claude-code', 'codex'],
       agentFullAccess: false,
     },
     workspaces: [

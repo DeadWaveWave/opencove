@@ -7,6 +7,14 @@ function namesRetiredAgent(value: unknown): boolean {
   return isRecord(value) && isRetiredAgentProviderId(value.provider)
 }
 
+/** Only a role chooses an agent here; a plugin may give the same field another meaning. */
+function withoutRetiredRoleAgent({ kind, task }: Record<string, unknown>): { task?: object } {
+  if (kind !== 'role' || !isRecord(task) || !isRetiredAgentProviderId(task.selectedProvider)) {
+    return {}
+  }
+  return { task: { ...task, selectedProvider: null } }
+}
+
 /**
  * A window on the canvas as this version reads it: whatever could still start a removed agent no
  * longer names it. An agent window becomes a plain terminal in the same place, a terminal loses its
@@ -25,8 +33,6 @@ export function retireRemovedAgent<TNode>(node: TNode): TNode {
       : {}),
     ...(namesRetiredAgent(node.terminalAgentBinding) ? { terminalAgentBinding: null } : {}),
     ...(isRetiredAgentProviderId(node.terminalProviderHint) ? { terminalProviderHint: null } : {}),
-    ...(isRecord(node.task) && isRetiredAgentProviderId(node.task.selectedProvider)
-      ? { task: { ...node.task, selectedProvider: null } }
-      : {}),
+    ...withoutRetiredRoleAgent(node),
   }
 }
