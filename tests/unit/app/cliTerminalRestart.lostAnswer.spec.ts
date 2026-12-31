@@ -248,6 +248,24 @@ describe('terminal restart when the answer to its creation is lost', () => {
     expect(f.requests.filter(r => r.id === 'node.create')).toHaveLength(1)
   })
 
+  // This restart's own stop may have been applied: it cannot say that another one came first.
+  it('a lost answer to the stop keeps its unknown outcome when the old terminal is gone', async () => {
+    const f = fixture({
+      handlers: {
+        'session.stopNode': () => {
+          f.world.deleted = true
+          throw reset()
+        },
+      },
+    })
+    expect(await run(['terminal', 'restart', OLD, '-o', 'json'], f.io)).not.toBe(0)
+    expect(f.error()).toMatchObject({
+      code: 'context.unreachable',
+      details: { outcome: 'unknown' },
+    })
+    expect(f.steps()).toEqual(['node.delete(dryRun)', 'session.stopNode'])
+  })
+
   it('a lost answer to the delete of the old terminal is not reported as a failed delete', async () => {
     const f = fixture({
       handlers: {
