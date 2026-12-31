@@ -22,7 +22,7 @@ describe('specs that read source files instead of importing them', () => {
 
     expect(select('src/shared/contracts/dto/system.ts')).toEqual(guards)
     expect(select('src/not/created/yet.ts')).toEqual(guards)
-    expect(select('scripts/impact.mjs', 'docs/cli/README.md', 'tests/unit/a.spec.ts')).toEqual([])
+    expect(select('scripts/impact.mjs', 'docs/README.md', 'tests/unit/a.spec.ts')).toEqual([])
   })
 
   it('knows the specs that sit next to the source, and no fixture', () => {
@@ -53,6 +53,17 @@ describe('specs that read source files instead of importing them', () => {
     expect(select('src/app/cli/command.ts')).not.toContain('tests/unit/app/cliSkill.spec.ts')
   })
 
+  it('selects the specs of a document and of a changelog fragment', () => {
+    expect(select('docs/cli/README.md')).toContain('tests/unit/app/cliDocExamples.spec.ts')
+    expect(select('docs/plugins/API.md')).toEqual([
+      'tests/unit/app/cliPluginCommands.spec.ts',
+      'tests/unit/app/pluginGuide.packaged.spec.ts',
+    ])
+    expect(select('changelog.d/canvas-pan.md')).toContain(
+      'tests/unit/app/cliDocCommandNames.spec.ts',
+    )
+  })
+
   it('registers only specs that exist', () => {
     const missing = FILE_READ_DEPENDENTS.flatMap(({ tests }) => tests).filter(
       file => !vitestSpecs.includes(file),
@@ -69,24 +80,32 @@ describe('specs that read source files instead of importing them', () => {
 
 // These name source paths without reading them: sample input for a script, or a path rule.
 const NAME_PATHS_ONLY = [
+  'src/contexts/settings/presentation/renderer/settingsPanel/PluginRepositoryDetail.spec.tsx',
+  'tests/unit/app/cliFilesystemPathFlavour.spec.ts',
+  'tests/unit/app/cliNodeCreateFilesystem.spec.ts',
   'tests/unit/scripts/check-max-lines.spec.ts',
   'tests/unit/scripts/ci-web-suites.spec.ts',
+  'tests/unit/scripts/documentation-gates.spec.ts',
   'tests/unit/scripts/file-read-dependents.spec.ts',
+  'tests/unit/scripts/impact.cochange.spec.ts',
+  'tests/unit/scripts/impact.graph.spec.ts',
+  'tests/unit/scripts/impact.readFirst.spec.ts',
+  'tests/unit/scripts/packagedAppFileSet.spec.ts',
   'tests/unit/scripts/precommit-e2e-selection.spec.ts',
   'tests/unit/scripts/ui-style-check.spec.ts',
 ]
 
-/** The existing `src/` directories, stylesheets and guides a spec names outside an import. */
+/** The existing directories, stylesheets and documents a spec names outside an import. */
 function namedSourcePaths(source: string): string[] {
   const lists = /ls-files|\breaddir(?:Sync)?\(|listRepositoryFiles\(|scanStylesheets\(/.test(source)
   const literals = source.matchAll(
-    /(?<!from |[mM]ock\(|import\(|importActual\()(['"`])(?:\.\.?\/)*(src(?:\/[^'"`$\n]*)?)/g,
+    /(?<!from |[mM]ock\(|import\(|importActual\()(['"`])(?:\.\.?\/)*((?:src|docs|changelog\.d)(?:\/[^'"`$\n]*)?)/g,
   )
   return [
     ...new Set([...literals].map(match => posix.normalize(match[2]).replace(/\/$/, ''))),
   ].filter(path => {
     const absolute = join(root, path)
-    if (!/^src(?:\/|$)/.test(path) || !existsSync(absolute)) {
+    if (!/^(?:src|docs|changelog\.d)(?:\/|$)/.test(path) || !existsSync(absolute)) {
       return false
     }
     return statSync(absolute).isDirectory() ? lists : /\.(?:css|md|html)$/.test(path)
@@ -94,7 +113,7 @@ function namedSourcePaths(source: string): string[] {
 }
 
 describe('completeness', () => {
-  it('selects every spec that lists a source directory or reads a stylesheet or guide', () => {
+  it('selects every spec that lists a source directory or reads a stylesheet or document', () => {
     const selectedBy = new Map<string, string[]>()
     const selects = (path: string, spec: string): boolean => {
       if (!selectedBy.has(path)) {

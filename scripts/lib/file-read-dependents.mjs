@@ -2,7 +2,8 @@
 // dependency. Shared by the staged test runner and `pnpm impact`.
 //
 // A spec that scans the source tree is named `*.guard.spec.ts`: the name selects it for any change
-// under `src/`, so there is no list to maintain. A spec that reads one area is registered below.
+// under `src/`, so there is no list to maintain. A spec that reads one area, documents included, is
+// registered below.
 // `tests/unit/scripts/file-read-dependents.spec.ts` fails when a spec needs either and has neither.
 import { listRepositoryFiles } from './repo-files.mjs'
 
@@ -37,6 +38,33 @@ export const FILE_READ_DEPENDENTS = [
       'tests/unit/app/cliInitialPromptRules.spec.ts',
       'tests/unit/app/cliSkill.spec.ts',
       'tests/unit/scripts/pnpm-toolchain.spec.ts',
+    ],
+  },
+  {
+    prefixes: ['docs/cli/', 'docs/agent/'],
+    tests: [
+      'tests/unit/app/cliAgentHelpConcise.spec.ts',
+      'tests/unit/app/cliAgentPrompt.spec.ts',
+      'tests/unit/app/cliDocCommandNames.spec.ts',
+      'tests/unit/app/cliDocExamples.spec.ts',
+      'tests/unit/app/cliDocumentation.spec.ts',
+      'tests/unit/app/cliInitialPromptRules.spec.ts',
+      'tests/unit/app/cliRootCanvas.spec.ts',
+      'tests/unit/app/cliShippedGuidance.spec.ts',
+    ],
+  },
+  {
+    prefixes: ['docs/plugins/'],
+    tests: [
+      'tests/unit/app/cliPluginCommands.spec.ts',
+      'tests/unit/app/pluginGuide.packaged.spec.ts',
+    ],
+  },
+  {
+    prefixes: ['changelog.d/'],
+    tests: [
+      'tests/unit/app/cliDocCommandNames.spec.ts',
+      'tests/unit/scripts/changelog-fragments.spec.ts',
     ],
   },
   {
