@@ -9,11 +9,7 @@ import type {
   AgentRunSnapshot,
 } from '../../../src/shared/contracts/dto/agentRunState'
 
-export function registryWaitFixture(
-  legacy = false,
-  staleBindings = false,
-  archive?: AgentTurnArchive,
-) {
+export function registryWaitFixture(staleBindings = false, archive?: AgentTurnArchive) {
   let time = 100,
     sequence = 0,
     turn = 0
@@ -44,9 +40,6 @@ export function registryWaitFixture(
   const wire = (value: unknown) =>
     JSON.parse(
       JSON.stringify(value, function (this: { sessionId?: string }, key, v) {
-        if (legacy && key === 'lastEndedTurn') {
-          return undefined
-        }
         if (staleBindings && key === 'nodeId' && this.sessionId === 's' && v === null) {
           return 'n'
         }

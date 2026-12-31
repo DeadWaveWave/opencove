@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  normalizeCanonicalPersistedAppStateForMerge,
-  normalizePersistedAppStateForMerge,
-} from '../../../src/app/renderer/browser/browserOpenCoveApi.helpers'
-import { DEFAULT_AGENT_SETTINGS } from '../../../src/contexts/settings/domain/agentSettings'
+import { normalizePersistedAppStateForMerge } from '../../../src/app/renderer/browser/browserOpenCoveApi.helpers'
 
 function legacyState() {
   return {
@@ -31,7 +27,7 @@ function legacyState() {
 }
 
 describe('browser persisted-state merge normalization', () => {
-  it('normalizes remote legacy omissions but requires canonical local settings', () => {
+  it('normalizes legacy omissions, in settings as in the workspace', () => {
     const legacy = legacyState()
     expect(normalizePersistedAppStateForMerge(legacy)).toMatchObject({
       activeWorkspaceId: 'workspace-1',
@@ -45,17 +41,12 @@ describe('browser persisted-state merge normalization', () => {
       ],
       settings: { language: 'zh-CN' },
     })
-    expect(normalizeCanonicalPersistedAppStateForMerge(legacy)).toBeNull()
-
-    const canonical = { ...legacy, settings: DEFAULT_AGENT_SETTINGS }
-    expect(normalizeCanonicalPersistedAppStateForMerge(canonical)).not.toBeNull()
   })
 
-  it('rejects malformed present durable fields on both paths', () => {
+  it('rejects malformed present durable fields', () => {
     const malformed = legacyState()
     malformed.workspaces[0]!.nodes[0]!.width = Number.NaN
 
     expect(normalizePersistedAppStateForMerge(malformed)).toBeNull()
-    expect(normalizeCanonicalPersistedAppStateForMerge(malformed)).toBeNull()
   })
 })

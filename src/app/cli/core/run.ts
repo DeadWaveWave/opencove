@@ -11,6 +11,7 @@ import { listLimitNotice, cappedListNotice } from './listOutput'
 import { promptValidationPresentation } from '../../../shared/errors/agentPromptError'
 import { commands } from '../commands'
 import { getControlSurfaceOperation } from '../../../shared/contracts/controlSurface/operations'
+import { describeInputIssues } from '../../../shared/contracts/controlSurface/operations/inputIssues'
 import {
   canonicalWords,
   commandHelpNext,
@@ -57,17 +58,24 @@ import type { ZodType } from 'zod'
  * The part of an operation the CLI validates with. Narrowing to this view keeps the call path
  * independent of the registry's full union, which grows past what TypeScript can represent.
  */
-type CliOperation =
-  // @compat control-surface-legacy-validation
-  | { kind: 'query' | 'command'; contract: 'legacy' }
-  | {
-      kind: 'query' | 'command'
-      contract: 'schema'
-      input: ZodType
-      normalize(wire: never): unknown
-      // @compat control-surface-legacy-validation
-      legacyNormalize?(payload: unknown): unknown
-    }
+type CliOperation = {
+  kind: 'query' | 'command'
+  input: ZodType
+  normalize(wire: never): unknown
+}
+
+/**
+ * The operations whose input the CLI refuses with the Worker's `common.invalid_input`; every other
+ * one answers `cli.usage`. Scripts branch on both codes.
+ */
+const WORKER_CODED_INPUTS = new Set([
+  'canvas.focus',
+  'node.create',
+  'node.delete',
+  'node.get',
+  'node.list',
+  'node.update',
+])
 
 /**
  * -q prints the new ID alone; a result without one (a dry run creates nothing) prints nothing, and
@@ -312,13 +320,17 @@ async function runGuarded(argv: string[], io: CliIo, check?: LineCheck): Promise
       command.selectRender?.(args) ??
       (command.rawQueryFields ? rawRenderSpec(commandForOperation(id!)?.render) : command.render)
     validateRenderOptions(args.options, renderSpec, nextWords, { path: command.path, commands })
-    if (operation?.contract === 'schema' && !command.serverValidation) {
+    if (operation && !command.serverValidation) {
       try {
         const validation = operation.input.safeParse(input)
         if (!validation.success) {
-          // @compat control-surface-legacy-validation
-          operation.legacyNormalize?.(input)
-          throw validationError(id!, validation.error.issues, 2, 'cli.usage', input)
+          throw validationError(
+            id!,
+            describeInputIssues(operation.input, input, validation.error),
+            2,
+            WORKER_CODED_INPUTS.has(id!) ? 'common.invalid_input' : 'cli.usage',
+            input,
+          )
         }
         const parsed = validation.data
         operation.normalize(parsed as never)
@@ -448,6 +460,9 @@ async function runGuarded(argv: string[], io: CliIo, check?: LineCheck): Promise
                       command.timeoutMs ??
                       20000,
                   )),
+            timeoutIsTotal:
+              callOptions?.timeoutMs !== undefined ||
+              (args.options['request-timeout'] ?? args.options.timeout) !== undefined,
             fetch: io.fetch,
             signal: callOptions?.signal ?? io.signal,
             errorTargets: command.errorTargets,

@@ -95,8 +95,10 @@ function ArchivedTerminalLikeNode({ data }: NodeProps<TerminalLikeNode>): React.
         return t('agentRuntime.stopped')
       case 'restoring':
         return t('agentRuntime.restoring')
+      case 'waiting':
+        return t('agentRuntime.waiting')
       case 'running':
-      default:
+      case null:
         return t('agentRuntime.working')
     }
   })()

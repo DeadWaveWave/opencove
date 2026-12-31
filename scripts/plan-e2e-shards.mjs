@@ -42,8 +42,14 @@ export function shardInvocation(plan, os, current, maxFailures, env = process.en
   }
 }
 
-function main() {
+// The command line. `cases` lists the Playwright inventory, which takes seconds and is what a test
+// replaces; there is no flag for it, so CI always plans what Playwright really declares.
+export function runPlanner(
+  args,
+  { cases = listCases, write = text => process.stdout.write(text) } = {},
+) {
   const { values } = parseArgs({
+    args,
     options: {
       os: { type: 'string' },
       shards: { type: 'string' },
@@ -70,7 +76,7 @@ function main() {
   if (values.run && !values.shard) {
     throw new Error('--run requires --shard <index>.')
   }
-  const ids = listCases()
+  const ids = cases()
   for (const os of values.check ? OSES : [values.os]) {
     const baseline = readBaselineParts(resolve(ROOT, BUDGET_DIRECTORY), `duration-${os}`)
     const plan = { os, ...planShards(ids, baseline, shardCountFor(os, values.shards)) }
@@ -82,21 +88,21 @@ function main() {
     }
     if (values['lowest-shard']) {
       // Only the number, for $GITHUB_OUTPUT: the macOS checks of a push run go to this shard.
-      process.stdout.write(`${lowestShard(plan.shards)}\n`)
+      write(`${lowestShard(plan.shards)}\n`)
       continue
     }
     if (values.json) {
-      process.stdout.write(`${JSON.stringify(plan, null, 2)}\n`)
+      write(`${JSON.stringify(plan, null, 2)}\n`)
     } else {
-      process.stdout.write(
+      write(
         `[e2e-shards] ${os}: ${plan.caseCount} cases, ${plan.fileCount} files; ${plan.unknownCases} unknown cases at ${plan.defaultMs} ms each.\n`,
       )
       for (const shard of plan.shards) {
-        process.stdout.write(
+        write(
           `  shard ${shard.shard}/${plan.shards.length}: ${(shard.estimatedMs / 60000).toFixed(2)} estimated min, ${shard.files.length} files\n`,
         )
         if (!values.check && (selected === null || selected === shard.shard)) {
-          process.stdout.write(shard.files.map(file => `    ${file}\n`).join(''))
+          write(shard.files.map(file => `    ${file}\n`).join(''))
         }
       }
     }
@@ -125,7 +131,7 @@ function main() {
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   try {
-    main()
+    runPlanner(process.argv.slice(2))
   } catch (error) {
     process.stderr.write(`[e2e-shards] ${error.message}\n`)
     process.exitCode = 1

@@ -314,8 +314,23 @@ presentation snapshot, then replaces only the current presentation and establish
 fence. After reset commit, it publishes the snapshot cursor, sorts buffered events, drops sequences
 covered by the snapshot/current cursor, and emits the remaining data and first exit once. If reset
 fails, it discards the buffer and reconnects from the unchanged public cursor so replay or another
-snapshot resync can close the gap. Home clients behind the replacement baseline, including
-cursorless attaches after a reset, receive overflow instead of an unsafe delta.
+snapshot resync can close the gap. The same holds when the buffer does not continue the snapshot,
+because the connection changed in between: it reconnects from the snapshot, once for each cursor.
+Home clients behind the replacement baseline, including cursorless attaches after a reset, receive
+overflow instead of an unsafe delta.
+
+A remote session ends at Home only behind the output the Remote Hub still holds for it. The Remote
+Hub sends an exit to every client, but output only to the ones that are attached, so an exit can
+arrive before the attach is answered. Home then only remembers it: the answer to the attach replays
+the output and closes with the same exit. An answer holds for one connection: a new one starts
+without any, also when it opens while the old one is still closing. An exit carries the sequence of
+the last output before it, which tells whether anything is missing. When the remote Worker no longer
+knows the session or has dropped a part of the output, Home ends the session and marks its
+scrollback `truncated`; a session that ended with output missing never looks complete. Remote
+Workers from 0.5 on already send what this rule needs, so it holds with an older one too.
+
+While Home has a session to attach, it tries again 500 ms after every lost connection and every
+failed attempt, also when the endpoint has no address because its SSH tunnel is down.
 
 If recovery finds that a remote session already exited, it requires an authoritative presentation
 snapshot, commits that final frame on the existing generation, and does not reattach it as live. Only
@@ -334,12 +349,14 @@ conversation history.
 - `tests/integration/recovery/useHydrateAppState.workerPrepare.spec.tsx`
 - `tests/contract/controlSurface/controlSurfaceHttpServer.sessionPrepareOrRevive.spec.ts`
 - `tests/contract/controlSurface/controlSurfaceHttpServer.sessionPrepareOrRevive.parallel.spec.ts`
-- `tests/contract/controlSurface/controlSurfaceHttpServer.terminalRecovery.spec.ts`: a `node.create` terminal and a session that exited before any commit get records (invariant 15).
-- `tests/contract/controlSurface/controlSurfaceHttpServer.remoteTerminalRecovery.spec.ts`
-- `tests/contract/controlSurface/controlSurfaceHttpServer.nodeWorkerBindingRecovery.spec.ts`
-- `tests/contract/controlSurface/controlSurfaceHttpServer.transcriptShutdown.spec.ts`: a read-only transcript query that shutdown cancelled settles without publishing anything, and an accepted write still keeps disposal waiting until it is durable.
+- `tests/contract/controlSurface/controlSurfaceHttpServer.terminalRecovery.native.spec.ts`: a `node.create` terminal and a session that exited before any commit get records (invariant 15).
+- `tests/contract/controlSurface/controlSurfaceHttpServer.remoteTerminalRecovery.native.spec.ts`
+- `tests/contract/controlSurface/controlSurfaceHttpServer.nodeWorkerBindingRecovery.native.spec.ts`
+- `tests/contract/controlSurface/controlSurfaceHttpServer.transcriptShutdown.native.spec.ts`: a read-only transcript query that shutdown cancelled settles without publishing anything, and an accepted write still keeps disposal waiting until it is durable.
 - `tests/contract/controlSurface/remotePtyOverflowRecovery.loopback.spec.ts`
-- `tests/contract/platform/terminalRecovery.multiEpoch.spec.ts`
+- `tests/contract/controlSurface/remoteSessionEndOrdering.spec.ts`: plays the end of a remote session in every order of spawn answer, output, exit, attach, connection loss and overflow.
+- `tests/contract/controlSurface/remoteSessionEndGatedLink.spec.ts`: the same end between two real Workers, with the attach held on the link until the exit has arrived.
+- `tests/contract/platform/terminalRecovery.multiEpoch.native.spec.ts`
 - `tests/unit/terminalRecovery/`: `terminalRecoveryCommitObserver.spec.ts`, `controlSurfaceTerminalRecoveryRuntime.restoreOwners.spec.ts`
 - `tests/integration/recovery/terminalScrollbackRendererWrites.spec.tsx`, `tests/unit/app/terminalScrollbackRendererWriter.guard.spec.ts`
 - Terminal presentation contract and multi-client control surface tests.
@@ -383,8 +400,8 @@ handle 时不根据 `startedBy=desktop` 宣称生命周期所有权。
 compare-then-delete 不能与旧版写入实现原子互斥。Windows 文件锁行为需要 Windows CI
 验证；网络文件系统不保证本地 SQLite VFS 的锁语义，userData 应放在本地文件系统。
 
-回归：`tests/integration/worker/workerOwnerLock.spec.ts`、
-`tests/unit/app/worker.singleInstanceLock.spec.ts`、
+回归：`tests/integration/worker/workerOwnerLock.native.spec.ts`、
+`tests/unit/app/worker.singleInstanceLock.native.spec.ts`、
 `tests/unit/app/localWorkerManager.connectionFile.spec.ts`。
 
 ## Agent runtime state

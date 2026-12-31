@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, expect, it, vi } from 'vitest'
-import { AGENT_PROVIDER_IDS } from '../../../src/shared/contracts/dto'
+import { AGENT_PROVIDER_IDS } from '../../../src/shared/contracts/dto/agent'
 import { isSelectableAgentProvider } from '../../../src/shared/contracts/agentProviderSelection'
 import { resolveAgentCliCommand } from '../../../src/contexts/agent/infrastructure/cli/AgentCommandFactory'
 import { createPromptWorker, cwd, rootUri } from './sessionGrantPromptLiteral.testUtils'

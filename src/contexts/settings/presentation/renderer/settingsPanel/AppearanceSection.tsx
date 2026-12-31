@@ -1,5 +1,5 @@
 import React from 'react'
-import { NumberInput } from '@app/renderer/components/ui/NumberInput'
+import { BoundedNumberInput } from '@app/renderer/components/ui/BoundedNumberInput'
 import { SettingRow } from '@app/renderer/components/ui/SettingRow'
 import { useTranslation } from '@app/renderer/i18n'
 import {
@@ -76,14 +76,14 @@ export function AppearanceSection({
             label={t('settingsPanel.general.interfaceFontSize')}
             description={t('settingsPanel.appearance.interfaceFontSizeHelp')}
             control={
-              <NumberInput
+              <BoundedNumberInput
                 id="settings-ui-font-size"
                 data-testid="settings-ui-font-size"
                 min={MIN_UI_FONT_SIZE}
                 max={MAX_UI_FONT_SIZE}
                 value={uiFontSize}
                 unit={t('common.pixelUnit')}
-                onChange={event => onChangeUiFontSize(Number(event.target.value))}
+                onCommit={onChangeUiFontSize}
               />
             }
           />

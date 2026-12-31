@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest'
 import type { Node } from '@xyflow/react'
 import type { TerminalNodeData, WorkspaceState } from '../../types'

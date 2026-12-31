@@ -1,13 +1,13 @@
 import * as z from 'zod'
-// @compat control-surface-legacy-validation
-// Legacy normalization inspects these values shallowly. Do not recursively validate
-// ignored contents or reject numeric overflow produced by JSON.parse (e.g. 1e400).
-export const legacyValue = z.unknown().optional()
+/**
+ * Any value, checked by the normalizer only where it is used: contents that are ignored must not
+ * refuse a request, nor a number too large for JSON (1e400 parses to Infinity).
+ */
+export const uncheckedValue = z.unknown().optional()
 export const branchModeWire = z.object({
   kind: z.string().describe('Use new or existing; surrounding whitespace is trimmed'),
   name: z.string().describe('Branch name; surrounding whitespace is trimmed'),
-  // @compat control-surface-legacy-validation
-  startPoint: legacyValue.describe(
+  startPoint: uncheckedValue.describe(
     'Starting revision required for a new branch; ignored for an existing branch',
   ),
 })

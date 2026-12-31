@@ -7,13 +7,7 @@ import {
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
-import {
-  chromium,
-  expect,
-  test,
-  type ElectronApplication,
-  type BrowserContext,
-} from '@playwright/test'
+import { expect, test, type ElectronApplication, type BrowserContext } from '@playwright/test'
 import { staleManagedPublication } from '../support/convergence/staleManagedPublication'
 import type { CreateNodeResult } from '../../src/shared/contracts/dto'
 import {
@@ -22,6 +16,7 @@ import {
   removePathWithRetry,
   seedWorkspaceState,
 } from './workspace-canvas.helpers'
+import { launchHeadlessChromium } from './headless-chromium'
 import { startWorker, stopWorker } from './worker-client.helpers'
 import { publishManagedLayout } from './managedClaudeContinuityLayout'
 import {
@@ -81,7 +76,7 @@ test('managed Claude stale publications retain layout and cold-resume the curren
   let app: ElectronApplication | undefined
   let webContext: BrowserContext | undefined
   let diagnosticPage: import('@playwright/test').Page | undefined
-  const browser = await chromium.launch({ headless: true })
+  const browser = await launchHeadlessChromium()
   try {
     worker = (await startWorker({ userDataDir, env })).child
     worker.stdout.resume()

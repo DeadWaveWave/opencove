@@ -13,11 +13,12 @@ import {
   findExpired,
   nextMinorVersion,
   parseVersion,
+  unprovenReason,
   validateRegistry,
 } from './lib/compatRegistry.mjs'
 import { compareRatchet, formatRatchetIssues, serializeRatchet } from './lib/ratchet.mjs'
 import { guardRatchetUpdate, parseAcceptRises } from './lib/ratchet-git.mjs'
-import { isCompatScannedFile, isOracleFile, isParitySpecFile } from './lib/compatScope.mjs'
+import { isCompatScannedFile } from './lib/compatScope.mjs'
 import { listRepositoryFiles, resolveRepositoryRoot } from './lib/repo-files.mjs'
 
 const REGISTRY_FILE = 'src/shared/compat/compatRegistry.json'
@@ -79,7 +80,14 @@ function printReport({ current, support, entries, fileMarkers }) {
   )
   lines.push(`Entries that expire at ${next}:${expiring.length === 0 ? ' none' : ''}`)
   for (const [id, entry] of expiring) {
-    lines.push(`- ${id} (until ${entry.expires.until}): ${entry.reason}`)
+    lines.push(
+      `- ${id} (until ${entry.expires.until}, last producer ${entry.lastProducer}): ${entry.reason}`,
+    )
+  }
+  const unproven = Object.entries(entries).filter(([, entry]) => unprovenReason(entry) !== null)
+  lines.push(`Entries without a proven last producer (${unproven.length}):`)
+  for (const [id, entry] of unproven) {
+    lines.push(`- ${id}: ${unprovenReason(entry)}`)
   }
   if (support) {
     lines.push(`Upgrade floor ${support.floor}, reviewed by ${support.reviewBy}`)
@@ -134,7 +142,7 @@ function run() {
         message: problem.message,
       })
     }
-    for (const usage of [...scan.markers, ...scan.anchors]) {
+    for (const usage of scan.markers) {
       usedIds.add(usage.id)
       if (!knownIds.has(usage.id)) {
         issues.push({
@@ -158,23 +166,6 @@ function run() {
           'Feature flags are compatibility code: add `// @compat-file <id>` in the first lines.',
       })
     }
-    if (isOracleFile(file) && scan.markers.length + scan.anchors.length === 0) {
-      issues.push({
-        file,
-        line: 1,
-        rule: 'oracle-unmarked',
-        message: 'Legacy oracle files need `// @compat-file <id>` in the first lines.',
-      })
-    }
-    if (isParitySpecFile(file) && !hasFileMarker(scan)) {
-      issues.push({
-        file,
-        line: 1,
-        rule: 'parity-spec-unmarked',
-        message:
-          'Parity specs compare the legacy oracles with the schemas: add `// @compat-file <id>` in the first lines.',
-      })
-    }
     if (!file.startsWith(REGISTRY_INFRASTRUCTURE_DIRECTORY)) {
       for (const signal of scan.signals) {
         counts[signal.rule][file] = (counts[signal.rule][file] ?? 0) + 1
@@ -187,7 +178,7 @@ function run() {
       issues.push({
         rule: 'stale-entry',
         id,
-        message: `entry \`${id}\` is used by no marker or typed anchor: delete the entry, or mark the code it covers.`,
+        message: `entry \`${id}\` is used by no marker: delete the entry, or mark the code it covers.`,
       })
     }
   }

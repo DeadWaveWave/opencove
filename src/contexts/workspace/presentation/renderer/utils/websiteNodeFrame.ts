@@ -1,4 +1,4 @@
-import type { NodeFrame, Size } from '../types'
+import type { NodeFrame, Point, Size } from '../types'
 
 export const WEBSITE_NODE_MAX_VIEWPORT_RATIO = 0.9
 
@@ -36,18 +36,24 @@ export function clampWebsiteNodeFrameToMaxSize(frame: NodeFrame, maxSize: Size |
   }
 }
 
+/**
+ * `viewportBounds` and `canvasOrigin` are window coordinates. The transform is measured from the
+ * canvas origin, which lies below the header and beside the sidebar.
+ */
 export function resolveWebsiteFullscreenFrame({
   viewportBounds,
+  canvasOrigin,
   transform,
 }: {
   viewportBounds: { x: number; y: number; width: number; height: number }
+  canvasOrigin: Point
   transform: [number, number, number]
 }): NodeFrame {
   const zoom = Number.isFinite(transform[2]) && transform[2] > 0 ? transform[2] : 1
   return {
     position: {
-      x: Math.round((viewportBounds.x - transform[0]) / zoom),
-      y: Math.round((viewportBounds.y - transform[1]) / zoom),
+      x: Math.round((viewportBounds.x - canvasOrigin.x - transform[0]) / zoom),
+      y: Math.round((viewportBounds.y - canvasOrigin.y - transform[1]) / zoom),
     },
     size: {
       width: Math.max(1, Math.round(viewportBounds.width / zoom)),

@@ -3,9 +3,9 @@ import { createAppError } from '../../../../shared/errors/appError'
 import type { TerminalSpawnAdmission } from '../../../../contexts/terminal/application/TerminalRuntimeAvailability'
 import type { ControlSurfaceContext } from '../types'
 import type { WorkerTopologyStore } from '../topology/topologyStore'
-import { assertFileUriWithinRootUri } from '../topology/fileUriScope'
+import { mountUriPath } from '../topology/fileUriScope'
 import { logAgentLaunchInfo } from '../../../../shared/diagnostics/agentLaunchRuntimeDiagnostics'
-import { resolvePathFromFileSystemUriOrThrow } from './sessionLaunchPayloadSupport'
+import { fenceMountUriOrThrow } from './filesystemMountSupport'
 
 type MountTarget = NonNullable<Awaited<ReturnType<WorkerTopologyStore['resolveMountTarget']>>>
 
@@ -42,16 +42,16 @@ export async function resolveAdmittedMountAgentLaunch(input: {
   }
   input.admission.assertSpawnAllowed(target.projectId, ctx.terminalRecoverySpawnScope)
 
-  const cwdUri = payload.cwdUri ?? target.rootUri
-  assertFileUriWithinRootUri({
-    rootUri: target.rootUri,
-    uri: cwdUri,
-    debugMessage: 'session.launchAgentInMount cwdUri is outside mount root',
+  const cwdUri = await fenceMountUriOrThrow({
+    topology: input.topology,
+    target,
+    uri: payload.cwdUri ?? target.rootUri,
+    label: 'session.launchAgentInMount cwdUri',
   })
 
   return {
     target,
-    cwd: resolvePathFromFileSystemUriOrThrow(cwdUri, 'session.launchAgentInMount cwdUri'),
+    cwd: mountUriPath(cwdUri, 'session.launchAgentInMount cwdUri'),
     mode: payload.mode ?? 'new',
   }
 }

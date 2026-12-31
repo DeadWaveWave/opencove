@@ -8,8 +8,9 @@ OpenCove 文件系统能力以 `uri + provider + guardrails` 建模。Desktop、
 - **Provider port**：application 层通过 `FileSystemPort` 读写文件；本地实现位于 `src/contexts/filesystem/infrastructure/localFileSystemPort.ts`。
 - **Approved roots**：本机文件访问必须位于 approved roots 内。Main 和 Worker 各有一份内存缓存，共用 `<userData>/approved-workspaces.json` 这一份记录：任一进程批准的 root，另一进程无需重启即生效（缓存未命中且文件已变化时重读并合并，批准只增不减）；Worker 可达时只有 Worker 写这个文件，Main 只更新自己的缓存，Worker 不可达时 Main 才写；每次写入先合并磁盘上已有的 roots，再以临时文件加 rename 原子替换（`ApprovedWorkspaceStoreCore.ts`、`WorkerWorkspaceApproval.ts`）。
 - **Approved roots 的信任模型（#889）**：数据不批准 root，只有人的动作批准。批准来自：Main 原生对话（选择文件夹、路径授权、拖放）、渲染进程里人点击的 Approve folder / Add Project（渲染进程只运行第一方代码且无 Node 集成，信任边界与 VS Code Workspace Trust 相同；插件跑在不是沙箱的可信 Node 进程里，所以这道门从来不是插件边界）、CLI 的 `project.add` / `--approve-root`。写状态（`sync.writeState`、`persistence.writeAppState`）、同步、重启、自动 mount 修复（`mount.create` 带 `approve: false`）都不批准任何 root。`persistence.writeWorkspaceStateRaw` / `sync.writeWorkspaceStateRaw` 会批准其中的 roots，因此只在测试门（`isTestGateEnabled`，`NODE_ENV=test` 或 `OPENCOVE_TEST_USER_DATA_DIR`）内由 Main 注册、由 preload 暴露，Main 的 `control-surface:invoke` 在门外拒绝它。启动门只做一次性接管：升级后第一次启动，Main 批准状态里已有的 roots，全部批准后才写 `<userData>/approved-roots-adoption.json`；Main 能看到的批准文件（独立 Main，或本机 Worker）缺失或不可读时再接管一次（#210 的恢复意图），远程 Worker 的文件看不到，不适用。
-- **Approved roots 的比较（#901）**：路径先 resolve（存在则 realpath，缺失部分保留调用方拼写），再按段精确比较；win32 上只折叠盘符和 UNC `\\host\share` 前缀，其余每一段（包括尚不存在的后缀）大小写必须一致，不使用 `path.relative`（它在 win32 上自己折叠大小写）。文件写入 `"spelling": "exact"`；没有该字段的文件视为旧格式（win32 上被全部小写化），逐条 `realpath` 还原，同目录下只差大小写的多个兄弟（无法判断批准的是哪个）丢弃，暂时解析不了的条目在下次未命中时重试；旧版本写回会丢掉该字段，下次启动重新迁移。macOS / Linux 的行为不变。
+- **Approved roots 的比较（#901）**：登记 root 时取它的真实路径（存在则 realpath，缺失部分保留调用方拼写）。检查一个路径时先按调用方的写法比较，写法在某个 root 内就通过；不在时才取真实路径再比较一次。所以这道门不拦已批准 root 内指向 root 外的符号链接：以 root 的真实路径写出的路径经过它仍可读写，经过另一种写法（root 本身是符号链接）时才按真实路径拒绝。两次比较都按段精确进行；win32 上只折叠盘符和 UNC `\\host\share` 前缀，其余每一段（包括尚不存在的后缀）大小写必须一致，不使用 `path.relative`（它在 win32 上自己折叠大小写）。文件写入 `"spelling": "exact"`；没有该字段的文件视为旧格式（win32 上被全部小写化），逐条 `realpath` 还原，同目录下只差大小写的多个兄弟（无法判断批准的是哪个）丢弃，暂时解析不了的条目在下次未命中时重试；旧版本写回会丢掉该字段，下次启动重新迁移。macOS / Linux 的行为不变。
 - **Mount root**：mount-aware 文件访问必须位于对应 mount root 内。
+- **Mount root 的真实路径（#995）**：mount root 是符号链接时有两种写法：人选择的 `rootPath`，和程序打印的真实路径。`rootPath` 是唯一保存、比较和转发的写法；真实路径（`canonicalRootPath`）只是别名，用来把传入的路径改写到 `rootPath` 上，改写后的路径还要通过同一道 mount 校验。别名不授予访问权，也不是身份；只有 root 有别名，root 内部的符号链接从不在这里解析，仍由拥有文件的 Worker 的 approved roots 判断。别名按段精确比较，不折叠大小写；等于文件系统根（`/`、盘符根、UNC share 根）的别名不采用。规则在 `src/shared/utils/mountPathScope.ts`，校验在 `src/app/main/controlSurface/topology/fileUriScope.ts`。
 - **Structured errors**：调用方依赖 `AppErrorDescriptor.code`，不得解析错误字符串。
 
 当前公开支持的 URI scheme 是 `file:`。
@@ -28,6 +29,7 @@ OpenCove 文件系统能力以 `uri + provider + guardrails` 建模。Desktop、
 - `filesystem.renameEntry`
 - `filesystem.stat`
 - `filesystem.readDirectory`
+- `filesystem.canonicalPath`：返回一个已批准目录的真实路径；传入路径和真实路径都必须已批准，否则 `common.approved_path_required`，所以它不会透露已批准目录里的符号链接指向哪里。
 
 Mount-aware 文件操作：
 
@@ -64,12 +66,20 @@ itself; see [plugin filesystem access](../plugins/FILESYSTEM.md).
 
 `*InMount` 操作先通过 `mountId` 解析 mount target：
 
-1. `mountTarget.resolve` 返回 `endpointId`、`rootPath`、`rootUri`。
-2. 所有请求校验目标 `uri` 是否在 mount root 内。
+1. `mountTarget.resolve` 返回 `endpointId`、`rootPath`、`rootUri`，以及已知时的 `canonicalRootPath`。
+2. 所有请求校验目标 `uri` 是否在 mount root 内。校验返回 `MountUri`（mount 写法的 URI），而不是只抛错；处理函数经 `fencedMountHandler` 只拿到校验后的输入，转发只接受 `MountUri`，因此不可能校验一个字符串却转发另一个。
 3. `local` endpoint 额外校验 approved roots，然后调用本地 filesystem usecase。
 4. `remote_worker` endpoint 将请求转发给远端 Worker 的普通 `filesystem.*` contract。
 
 远端 mount 的 approved root 由远端 Worker 自己执行，Desktop 只负责 mount root scope 和远端调用路由。
+
+Mount root 的真实路径由拥有文件的 Worker 回答（`filesystem.canonicalPath`），topology store 与 mount 一起保存（`mountCanonicalRoot.ts`）：
+
+- 创建 mount 之后在后台取得，创建不等待它（远端 mount 在批准 root 之后）。
+- 已经是 mount 写法的路径不查询，也没有额外开销。其他路径先确认真实路径（同一 mount 的并发请求只问一次，60 秒内不重复问），再判断是否在 root 内；符号链接改指别处后最多 60 秒生效，无需重启。
+- Worker 没有回答时沿用上次的结果；从未知道、或 Worker 太旧没有这个操作时没有别名，真实路径写法和以前一样以 `outside_mount` 拒绝。
+- `filesystem.statInMount` 回答校验后的 `uri`：经别名匹配的路径回答 mount 写法，同一个文件在画布上只有一个身份。
+- 远端 mount 的 `gitWorktree.createInMount` / `listWorktreesInMount` 把 Git 给出的真实路径改写成 mount 写法，Space 目录因此留在 mount 内。本机 worktree 仍是真实路径：本机 worktree Space 的创建、归档和不一致提示都按真实路径比较。Space 目录同理：只有远端 mount 的目录按别名改写并修复，没有绑定 mount 的 Space 不按真实路径猜测 mount，因为另一台机器可能有相同的真实路径。
 
 ## Renderer Integration
 
@@ -111,11 +121,12 @@ Renderer 不拥有文件访问规则：
 1. 文件内容真相在 filesystem，不在 workspace state。
 2. Mount-aware 调用不得静默回退到非 mount-aware 本机 path。
 3. 本机文件读写必须通过 approved roots。
-4. Remote mount 文件读写必须由目标 Worker 执行，Desktop 不直接访问远端文件系统。
+4. Remote mount 文件读写必须由目标 Worker 执行，Desktop 不直接访问远端文件系统。文件字节的传输形式、大小上限（256 MiB）、时限和错误码见 `docs/architecture/CONTROL_SURFACE.md` 的 “File Content In Answers”。
 5. Copy / move / rename 同时校验 source 与 target。
+6. 经别名匹配的路径总是以 mount 自己的写法发给 Worker；真实路径写法能访问的，不多于 mount 写法能访问的。例外（#995 之前就有）：macOS 系统目录的别名 `/private/{var,tmp,etc}` 由 mount 校验直接当作同一路径，按传入的写法转发和回答，不经过别名改写。
 
 ## Verification Anchors
 
 - Unit：URI normalize、approved roots、mount root scope。
-- Contract：`tests/contract/controlSurface/controlSurfaceHttpServer.multiEndpoint.controlPlane.spec.ts`。
+- Contract：`tests/contract/controlSurface/controlSurfaceHttpServer.multiEndpoint.controlPlane.spec.ts`；符号链接 root 的两种写法、逃逸和旧 Worker 见 `tests/contract/controlSurface/mountSymlinkedRoot.spec.ts`（两个真实 Worker，覆盖每个 `*InMount` 操作）。
 - E2E：`tests/e2e/m6.endpoints-mounts.integration.spec.ts` 与 Space Explorer / Document Node 文件用例。

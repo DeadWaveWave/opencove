@@ -210,7 +210,7 @@ interface InteractionSnapshot<T> {
  *
  * The selector must be a module-scope `const` arrow function that returns a field of the slice or
  * a primitive, never a new object or array: an inline function re-subscribes on every render and a
- * new value is never equal to the last one. `canvasUi.leafSubscribers.spec.ts` reads every caller
+ * new value is never equal to the last one. `canvasUi.leafSubscribers.guard.spec.ts` reads every caller
  * and fails on either. In the render that receives a new store the hook returns that store's
  * value, never the old one's.
  */
@@ -288,7 +288,7 @@ export function useReadCanvasDocument(): () => WorkspaceDocument {
  * Subscribes to a part of this canvas's committed document, for a leaf that renders it. The
  * selector must be a module-scope function that returns a value the document stores (`document.nodes`)
  * or a primitive, never a new object or array: a new value is never equal to the last one, and the
- * leaf would render on every write to the app store. `canvasUi.leafSubscribers.spec.ts` reads every
+ * leaf would render on every write to the app store. `canvasUi.leafSubscribers.guard.spec.ts` reads every
  * caller. The document is the one of the workspace of this render: in the render that receives a
  * new workspace the hook returns that workspace's value, and an empty document when it is gone.
  */

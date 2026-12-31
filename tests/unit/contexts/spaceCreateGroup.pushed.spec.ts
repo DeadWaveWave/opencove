@@ -32,7 +32,13 @@ function tightGrid() {
 describe('space create --move reports exactly what moved', () => {
   it('pushed equals the before/after position diff of everything but the new Space and the moved nodes', () => {
     const { state, workspace, space } = tightGrid()
-    const plan = planSpaceGroup({ state, workspace, space, nodeIds: ['r0c2-note', 'r1c1-note'] })
+    const plan = planSpaceGroup({
+      state,
+      workspace,
+      space,
+      nodeIds: ['r0c2-note', 'r1c1-note'],
+      rootDirectory: null,
+    })
     const after = plan.state.workspaces[0]
     const expected = oracleExpectedPushed(
       workspace,

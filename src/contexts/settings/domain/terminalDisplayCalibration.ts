@@ -65,6 +65,11 @@ function normalizeRuntime(value: unknown): TerminalDisplayRuntime {
   return value === 'desktop' || value === 'browser' || value === 'unknown' ? value : 'unknown'
 }
 
+/** An unknown time is not the present: the same stored value has to read the same at any moment. */
+function normalizeMeasuredAt(value: unknown): string {
+  return normalizeTextValue(value) || new Date(0).toISOString()
+}
+
 function normalizeReferenceCapture(value: unknown): TerminalDisplayReferenceCapture | null {
   if (
     !isRecord(value) ||
@@ -114,7 +119,7 @@ function normalizeMeasurement(value: unknown): TerminalDisplayMeasurement | null
       ? value.visualViewportScale
       : null,
     runtime: normalizeRuntime(value.runtime),
-    measuredAt: normalizeTextValue(value.measuredAt) || new Date().toISOString(),
+    measuredAt: normalizeMeasuredAt(value.measuredAt),
   }
 }
 
@@ -361,6 +366,6 @@ export function normalizeTerminalClientDisplayCalibration(
     },
     ...(normalizedMeasured ? { measured: normalizedMeasured } : {}),
     score: value.score,
-    measuredAt: normalizeTextValue(value.measuredAt) || new Date().toISOString(),
+    measuredAt: normalizeMeasuredAt(value.measuredAt),
   }
 }

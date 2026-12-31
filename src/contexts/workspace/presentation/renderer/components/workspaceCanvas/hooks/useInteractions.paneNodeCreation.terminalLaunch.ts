@@ -1,4 +1,4 @@
-import { isAllocateProjectPlaceholderPath } from '@app/renderer/shell/utils/projectPlaceholderPath'
+import { isAllocateProjectPlaceholderPath } from '@shared/utils/projectPlaceholderPath'
 import { resolveSpaceWorkingDirectory } from '@contexts/space/application/resolveSpaceWorkingDirectory'
 import type { ListMountsResult } from '@shared/contracts/dto'
 import type { PersistedAppState, Point, WorkspaceSpaceState } from '../../../types'

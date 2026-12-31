@@ -46,6 +46,11 @@ import {
   createManagedSshEndpointRegistration,
   createManualEndpointRegistration,
 } from './topologyEndpointRegistration'
+import {
+  createMountCanonicalRoots,
+  type MountRootRef,
+  type ReadCanonicalRoot,
+} from './mountCanonicalRoot'
 import { removeTopologyEndpoint } from './topologyEndpointRemoval'
 import { runManagedSshEndpointUpdate } from './topologyManagedSshUpdate'
 import { createTopologyMutationQueue, type TopologyPersistenceIssue } from './topologyWriteQueue'
@@ -57,6 +62,7 @@ export function createWorkerTopologyStore(options: {
   userDataPath: string
   resolveManagedSshEndpointConnection?: ManagedSshEndpointConnectionResolver
   disposeManagedSshEndpointRuntime?: ManagedSshEndpointRuntimeDisposer
+  readCanonicalRoot?: ReadCanonicalRoot
   writeFileImpl?: typeof writeFile
 }): WorkerTopologyStore {
   const topologyPath = resolve(options.userDataPath, TOPOLOGY_FILE_NAME)
@@ -475,7 +481,47 @@ export function createWorkerTopologyStore(options: {
       targetId: mount.targetId,
       rootPath: mount.rootPath,
       rootUri: mount.rootUri,
+      ...(mount.canonicalRootPath ? { canonicalRootPath: mount.canonicalRootPath } : {}),
     }
+  }
+
+  // A mount that was removed, or made again with another root, must not receive an older answer.
+  const findRoot = (mounts: MountRecord[], root: MountRootRef): MountRecord | undefined =>
+    mounts.find(
+      mount =>
+        mount.mountId === root.mountId &&
+        mount.endpointId === root.endpointId &&
+        mount.rootPath === root.rootPath,
+    )
+  const canonicalRoots = createMountCanonicalRoots({
+    read:
+      options.readCanonicalRoot ??
+      (async () => {
+        throw createAppError('common.unavailable')
+      }),
+    recall: root => {
+      const mount = findRoot(topology.mounts, root)
+      return mount ? (mount.canonicalRootPath ?? null) : undefined
+    },
+    remember: async (root, canonicalRootPath) =>
+      await mutationQueue.enqueue(
+        {
+          operation: 'mount.canonicalRoot',
+          apply: draft => {
+            const mount = findRoot(draft.topology.mounts, root)
+            if (mount && canonicalRootPath) {
+              mount.canonicalRootPath = canonicalRootPath
+            } else if (mount) {
+              delete mount.canonicalRootPath
+            }
+          },
+        },
+        { recordFailure: false },
+      ),
+  })
+  const checkMountCanonicalRoot = async (root: MountRootRef): Promise<string | null> => {
+    await ensureLoaded()
+    return await canonicalRoots.check(root)
   }
 
   return {
@@ -493,6 +539,7 @@ export function createWorkerTopologyStore(options: {
     removeMount,
     promoteMount,
     resolveMountTarget,
+    checkMountCanonicalRoot,
     getPersistenceIssue,
     retryPersistence,
   }

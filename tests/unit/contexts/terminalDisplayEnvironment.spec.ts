@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TerminalDisplayReference } from '../../../src/contexts/settings/domain/terminalDisplayCalibration'
 import {

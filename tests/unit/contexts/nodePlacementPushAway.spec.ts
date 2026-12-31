@@ -29,7 +29,12 @@ function gridFixture(rows = 3, cols = 3) {
   const create = (spaceId: string) =>
     f.run({ near: undefined, projectId: 'project', space: { kind: 'spaceId', spaceId } })
   const move = (input: MoveNodesInput) =>
-    moveNodesForNodeControl({ store: f.store, input, assertActive: f.runtime.assertActive })
+    moveNodesForNodeControl({
+      store: f.store,
+      input,
+      listMounts: async () => [],
+      assertActive: f.runtime.assertActive,
+    })
   const snapshot = () => structuredClone(f.state().workspaces[0]) as NodeControlWorkspace
   return { ...f, template, create, move, snapshot, workspace: () => f.state().workspaces[0] }
 }

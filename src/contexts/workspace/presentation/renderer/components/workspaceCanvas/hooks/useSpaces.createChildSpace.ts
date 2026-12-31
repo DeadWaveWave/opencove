@@ -5,7 +5,9 @@ import { createChildSpace } from '@contexts/space/application/createChildSpace'
 import { resolveInnermostSpaceAtPoint } from '@contexts/space/application/spaceContainment'
 import type { TerminalNodeData, WorkspaceSpaceState } from '../../../types'
 import type { ShowWorkspaceCanvasMessage } from '../types'
+import { expectDirectoryForNodes } from '../windowDirectory'
 import { useCanvasUiCommands, useReadCanvasDocument } from '../../../store/canvasStoreContext'
+import { useReadRootCanvasDirectory } from '../../../store/useProjectMountsStore'
 import { useCanvasNodeWriter } from './useCanvasNodeWriter'
 
 function resolveNodeCenter(node: Node<TerminalNodeData>): { x: number; y: number } {
@@ -35,69 +37,6 @@ export function resolveSelectedChildSpaceParent(options: {
   return parentIds.size === 1 ? resolvedParent : null
 }
 
-// The nodes that moved into the child Space take its directory; the same array when none changes.
-function moveNodesIntoChildSpaceDirectory(options: {
-  nodes: Node<TerminalNodeData>[]
-  movedNodeIds: readonly string[]
-  directoryPath: string
-  workspacePath: string
-}): Node<TerminalNodeData>[] {
-  const movedNodeIdSet = new Set(options.movedNodeIds)
-  let hasChanged = false
-  const nextNodes = options.nodes.map(node => {
-    if (!movedNodeIdSet.has(node.id)) {
-      return node
-    }
-
-    if (node.data.kind === 'agent' && node.data.agent) {
-      if (node.data.agent.expectedDirectory === options.directoryPath) {
-        return node
-      }
-
-      hasChanged = true
-      return {
-        ...node,
-        data: {
-          ...node.data,
-          agent: {
-            ...node.data.agent,
-            expectedDirectory: options.directoryPath,
-          },
-        },
-      }
-    }
-
-    if (node.data.kind === 'terminal') {
-      const executionDirectory =
-        typeof node.data.executionDirectory === 'string' &&
-        node.data.executionDirectory.trim().length > 0
-          ? node.data.executionDirectory
-          : options.workspacePath
-
-      if (
-        node.data.executionDirectory === executionDirectory &&
-        node.data.expectedDirectory === options.directoryPath
-      ) {
-        return node
-      }
-
-      hasChanged = true
-      return {
-        ...node,
-        data: {
-          ...node.data,
-          executionDirectory,
-          expectedDirectory: options.directoryPath,
-        },
-      }
-    }
-
-    return node
-  })
-
-  return hasChanged ? nextNodes : options.nodes
-}
-
 export function useWorkspaceCanvasCreateChildSpace({
   workspacePath,
   onShowMessage,
@@ -112,6 +51,7 @@ export function useWorkspaceCanvasCreateChildSpace({
 } {
   const ui = useCanvasUiCommands()
   const readDocument = useReadCanvasDocument()
+  const readRootDirectory = useReadRootCanvasDirectory(workspacePath)
   const { updateCanvasDocument } = useCanvasNodeWriter()
 
   const { t } = useTranslation()
@@ -157,15 +97,11 @@ export function useWorkspaceCanvasCreateChildSpace({
       // The Spaces and the directories of the moved nodes are one store update.
       updateCanvasDocument(
         ({ nodes }) => ({
-          nodes:
-            result.movedNodeIds.length > 0
-              ? moveNodesIntoChildSpaceDirectory({
-                  nodes,
-                  movedNodeIds: result.movedNodeIds,
-                  directoryPath: result.childSpace.directoryPath,
-                  workspacePath,
-                })
-              : nodes,
+          nodes: expectDirectoryForNodes(nodes, {
+            nodeIds: new Set(result.movedNodeIds),
+            expectedDirectory: result.childSpace.directoryPath,
+            fallbackExecutionDirectory: readRootDirectory(),
+          }),
           spaces: result.nextSpaces,
         }),
         { syncLayout: false, flush: true },
@@ -174,7 +110,7 @@ export function useWorkspaceCanvasCreateChildSpace({
       ui.cancelSpaceRename()
       return result.childSpace.id
     },
-    [onShowMessage, readDocument, t, ui, updateCanvasDocument, workspacePath],
+    [onShowMessage, readDocument, readRootDirectory, t, ui, updateCanvasDocument, workspacePath],
   )
 
   return {

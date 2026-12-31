@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { refreshTerminalNodeSize } from '../../../src/contexts/workspace/presentation/renderer/components/terminalNode/syncTerminalNodeSize'
 
@@ -133,7 +134,6 @@ describe('DOM renderer terminal geometry sync', () => {
   beforeEach(() => {
     ptyResize.mockReset()
     vi.stubGlobal('window', {
-      ...window,
       requestAnimationFrame: (callback: FrameRequestCallback) => {
         callback(0)
         return 1

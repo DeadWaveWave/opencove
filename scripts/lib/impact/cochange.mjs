@@ -31,6 +31,9 @@ export const QUERY_MIN_SUPPORT = 5
 export const QUERY_MIN_CONFIDENCE = 0.5
 export const ALWAYS_TOGETHER_CONFIDENCE = 0.9
 export const ALWAYS_TOGETHER_SUPPORT = 10
+// ... and when the pull request must say why the partner stays untouched.
+const REASON_MIN_SUPPORT = 10
+const REASON_MIN_CONFIDENCE = 0.7
 export const STALE_AFTER_DAYS = 45
 
 const EXCLUDED_PATTERNS = [
@@ -361,6 +364,17 @@ export function findMissingPartners(index, files, { exists = () => true } = {}) 
       compareText(a.partner, b.partner),
   )
   return { missing, noHistory, droppedStalePaths: [...stale].sort(compareText) }
+}
+
+/**
+ * The missing partners a pull request must explain. `pnpm impact` lists the weaker pairs too, as
+ * advice only: most of them are coincidence, and a demanded reason for each taught nothing.
+ */
+export function partnersNeedingReason(missing) {
+  return missing.filter(
+    ({ together, fileChanges }) =>
+      together >= REASON_MIN_SUPPORT && together >= fileChanges * REASON_MIN_CONFIDENCE,
+  )
 }
 
 export function indexAgeDays(index, now = new Date()) {

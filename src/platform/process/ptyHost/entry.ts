@@ -29,7 +29,9 @@ import { PtyHostForegroundObservationScheduler } from './foregroundObservationSc
 import { WindowsConsoleGeometryObserver } from './windowsConsoleObserver'
 import { WindowsPtyResizeOwner } from './windowsPtyResizeOwner'
 import { systemErrorFields } from '../../../shared/errors/systemErrorFields'
+import { surviveLostOutputReader } from '../../../shared/runtime/lostOutputReader'
 
+surviveLostOutputReader()
 const parentPort = resolvePtyHostParentPort()
 parentPort.start()
 const hostInstanceId = crypto.randomUUID()

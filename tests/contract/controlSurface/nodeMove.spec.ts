@@ -15,7 +15,7 @@ import {
   createMinimalState,
 } from './controlSurfaceHttpServer.sessionStreaming.testUtils'
 
-async function setup() {
+async function setup(topology: Partial<WorkerTopologyStore> = {}) {
   const store = createInMemoryPersistenceStore(),
     surface = createControlSurface()
   const initial = createMinimalState('/repo', 'project', 'space') as NodeControlAppState
@@ -37,7 +37,7 @@ async function setup() {
   })
   await store.writeAppState(initial)
   registerNodeControlHandlers(surface, {
-    topology: {} as WorkerTopologyStore,
+    topology: topology as WorkerTopologyStore,
     getPersistenceStore: async () => store,
   })
   const invoke = (payload: unknown) =>
@@ -61,6 +61,33 @@ it('moves a node through the registered operation with one CAS write', async () 
   expect(rectsOverlap(space.rect!, review.rect!)).toBe(false)
   const again = await invoke({ nodeIds: ['note-node'], to: { kind: 'space', spaceId: 'review' } })
   expect(again).toMatchObject({ ok: true, value: { changed: false, revision: 2 } })
+})
+
+// #981: the project's path is an allocated metadata directory, its one location is elsewhere.
+it('expects a window moved to the root canvas in the default location of a remote project', async () => {
+  const listMounts = vi.fn(async () => ({
+    projectId: 'project',
+    mounts: [{ rootPath: '/srv/work' }],
+  }))
+  const { store, invoke } = await setup({ listMounts } as never)
+  const state = (await store.readAppState()) as NodeControlAppState
+  state.workspaces[0].path = '/data/projects/project'
+  Object.assign(state.workspaces[0].nodes[0], {
+    kind: 'terminal',
+    task: null,
+    executionDirectory: '/srv/work',
+    expectedDirectory: '/srv/work/review',
+  })
+  await store.writeAppState(state)
+
+  expect(await invoke({ nodeIds: ['note-node'], to: { kind: 'root' } })).toMatchObject({ ok: true })
+
+  const saved = (await store.readAppState()) as NodeControlAppState
+  expect(saved.workspaces[0].nodes[0]).toMatchObject({
+    executionDirectory: '/srv/work',
+    expectedDirectory: '/srv/work',
+  })
+  expect(listMounts).toHaveBeenCalledExactlyOnceWith({ projectId: 'project' })
 })
 
 it.each([

@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { applyThemeMotion } from '@contexts/plugins/presentation/renderer/themeMotion'
 import { createThemeEffects } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/view/pixelLayer/themeEffects'

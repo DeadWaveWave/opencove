@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, expect, it, vi } from 'vitest'
-import { AGENT_PROVIDER_IDS } from '../../../src/shared/contracts/dto'
+import { AGENT_PROVIDER_IDS } from '../../../src/shared/contracts/dto/agent'
 import { createPromptWorker, cwd, rootUri } from './sessionGrantPromptLiteral.testUtils'
 
 const remote = vi.hoisted(() => vi.fn())

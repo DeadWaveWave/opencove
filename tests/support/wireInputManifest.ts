@@ -6,8 +6,9 @@
 export type UnknownKeys = 'strict' | 'strip' | 'passthrough' | 'mixed'
 
 export interface WireInputShape {
+  /** `legacy` only in the baseline of a release that had operations without a schema. */
   contract: 'schema' | 'legacy'
-  /** Sorted top-level keys across every object branch of the input; empty for legacy operations. */
+  /** Sorted top-level keys across every object branch of the input. */
   keys: string[]
   /**
    * What the Worker does with a key it does not know: refuse (strict) or silently drop (strip).
@@ -89,14 +90,10 @@ function unknownKeysOf(object: ZodLike): Exclude<UnknownKeys, 'mixed'> {
 }
 
 export function wireInputManifest(
-  operations: readonly { id: string; contract: string; input?: unknown }[],
+  operations: readonly { id: string; input: unknown }[],
 ): WireInputManifest {
   const manifest: WireInputManifest = {}
   for (const operation of [...operations].sort((a, b) => a.id.localeCompare(b.id))) {
-    if (operation.contract !== 'schema') {
-      manifest[operation.id] = { contract: 'legacy', keys: [] }
-      continue
-    }
     const branches = objectBranches(operation.input as ZodLike)
     const keys = new Set<string>()
     // null: some branch accepts any value for the key.

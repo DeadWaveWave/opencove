@@ -7,6 +7,7 @@ const REASONS = {
   not_empty: 'The directory is not empty.',
   not_directory: 'A path component is not a directory.',
   is_directory: 'The path is a directory, not a file.',
+  too_large: 'The file is too large.',
 } as const
 
 export type FileSystemErrorReason = keyof typeof REASONS

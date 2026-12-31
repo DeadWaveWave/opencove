@@ -2,7 +2,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { selectPrecommitE2E } from '../../precommit-e2e-selection.mjs'
-import { resolveFileReadDependentTests } from '../file-read-dependents.mjs'
+import { isRelatedTestPath, resolveFileReadDependentTests } from '../file-read-dependents.mjs'
 import { areaOf } from './areas.mjs'
 import { STALE_AFTER_DAYS, findMissingPartners, indexAgeDays } from './cochange.mjs'
 import {
@@ -11,14 +11,14 @@ import {
   findImportLink,
   findImporters,
   groupImportersByArea,
-  isRelatedTestPath,
 } from './graph.mjs'
+import { resolveReadFirst } from './read-first.mjs'
 
 export const REPORT_SCHEMA_VERSION = 1
 
 export const LIMITS = [
   'Not covered: string, IPC and DI coupling, CSS and locale files, dynamic imports, files with no history. See DEVELOPMENT.md.',
-  'Related tests follow static imports (re-exports included) and FILE_READ_DEPENDENTS, not runtime behaviour.',
+  'Related tests follow static imports (re-exports included), paths that a test writes down, FILE_READ_DEPENDENTS and the guard specs, not runtime behaviour.',
   'Co-change partners say what usually changes together, not what must.',
 ]
 
@@ -53,7 +53,16 @@ export async function buildReport({ root, input, index, source, now = new Date()
   }
 
   const importers = {}
-  const testSet = new Set(resolveFileReadDependentTests(files))
+  const readers = resolveFileReadDependentTests(files, root)
+  const testSet = new Set(readers.filter(isRelatedTestPath))
+  // A helper that reads a changed file stands for the specs that import it.
+  for (const helper of readers.filter(file => !isRelatedTestPath(file))) {
+    for (const importer of findImporters(graph, helper)) {
+      if (isRelatedTestPath(importer.file)) {
+        testSet.add(importer.file)
+      }
+    }
+  }
   for (const file of files) {
     if (isRelatedTestPath(file)) {
       testSet.add(file)
@@ -64,7 +73,9 @@ export async function buildReport({ root, input, index, source, now = new Date()
         testSet.add(importer.file)
       }
     }
-    const sourceImporters = found.filter(importer => importer.file.startsWith('src/'))
+    const sourceImporters = found.filter(
+      importer => importer.file.startsWith('src/') && !isRelatedTestPath(importer.file),
+    )
     if (sourceImporters.length > 0) {
       importers[file] = {
         byArea: groupImportersByArea(sourceImporters),
@@ -78,6 +89,7 @@ export async function buildReport({ root, input, index, source, now = new Date()
   return {
     schemaVersion: REPORT_SCHEMA_VERSION,
     input: { mode: input.mode, ...(input.base ? { base: input.base } : {}), files },
+    readFirst: resolveReadFirst(files),
     areas: [...areaMap.values()].sort((a, b) => (a.area < b.area ? -1 : 1)),
     importers,
     cochange: {

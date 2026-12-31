@@ -67,6 +67,51 @@ describe('terminal link target resolution', () => {
     expect(stat).toHaveBeenCalledTimes(1)
   })
 
+  // #995: a program prints the real path of a mount root that is a symlink. A window is looked up by
+  // its URI, so both spellings have to give the same one.
+  it('takes the URI the mount answers and keeps the printed path', async () => {
+    const stat = vi.fn().mockResolvedValue({ kind: 'file', uri: 'file:///repo/worktree/a.ts' })
+    const resolve = async (rawTarget: string) =>
+      await resolveTerminalLinkTarget({ kind: 'file', rawTarget }, observed, stat)
+
+    expect(await resolve('/data/worktree/a.ts')).toEqual({
+      status: 'resolved',
+      target: {
+        kind: 'file',
+        uri: 'file:///repo/worktree/a.ts',
+        path: '/data/worktree/a.ts',
+        mountId: 'source-mount',
+        endpointId: 'source-worker',
+      },
+    })
+    expect(stat).toHaveBeenCalledExactlyOnceWith({
+      uri: 'file:///data/worktree/a.ts',
+      mountId: 'source-mount',
+      endpointId: 'source-worker',
+    })
+    expect(await resolve('/repo/worktree/a.ts')).toMatchObject({
+      target: { uri: 'file:///repo/worktree/a.ts' },
+    })
+  })
+
+  it('keeps the printed URI of a local file for a Space outside the mount, and no remote one', async () => {
+    const stat = vi.fn().mockResolvedValue({ kind: 'file', uri: 'file:///repo/worktree/a.ts' })
+    const unmountedUri = async (endpointId: string | undefined, rawTarget: string) => {
+      const result = await resolveTerminalLinkTarget(
+        { kind: 'file', rawTarget },
+        { ...observed, endpointId },
+        stat,
+      )
+      return (result as { target: { unmountedUri?: string } }).target.unmountedUri
+    }
+
+    expect(await unmountedUri('local', '/data/worktree/a.ts')).toBe('file:///data/worktree/a.ts')
+    expect(await unmountedUri(undefined, '/data/worktree/a.ts')).toBe('file:///data/worktree/a.ts')
+    expect(await unmountedUri('local', '/repo/worktree/a.ts')).toBeUndefined()
+    // This computer cannot read another Worker's path.
+    expect(await unmountedUri('source-worker', '/data/worktree/a.ts')).toBeUndefined()
+  })
+
   it('verifies exactly the source route and carries the full editor selection', async () => {
     const stat = vi.fn().mockResolvedValue({ kind: 'file' })
     const result = await resolveTerminalLinkTarget(

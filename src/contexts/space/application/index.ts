@@ -8,7 +8,12 @@ export type { RectLike } from './spaceContainment'
 export { createChildSpace, type CreateChildSpaceResult } from './createChildSpace'
 export { expandRectToContain, growSpaceAncestors } from './spaceGeometryGrowth'
 export { collectAncestorSpaces, collectSpaceSubtree, mapNodeIdToOwningSpaceId } from './spaceTree'
-export { resolveSpaceWorkingDirectory } from './resolveSpaceWorkingDirectory'
+export {
+  loadRootCanvasDirectory,
+  resolveRootCanvasDirectory,
+  resolveSpaceDirectory,
+  type RootCanvasDirectory,
+} from './rootCanvasDirectory'
 export { resolveSpaceWorktreeBindings, type SpaceWorktreeBinding } from './spaceWorktreeEligibility'
 export { resolveSpaceArchiveScope } from './spaceArchiveScope'
 export { computeSpaceDirectoryUpdate } from './updateSpaceDirectory'

@@ -50,7 +50,7 @@ function copyDefinedEnv(
   return next
 }
 
-/** With OPENCOVE_E2E_WORKERS>1 the global setup starts one Xvfb per worker slot. */
+/** The global setup starts one Xvfb per worker slot where the host cannot provide the display. */
 function resolveWorkerDisplay(): string | undefined {
   const displays = process.env['OPENCOVE_E2E_DISPLAYS']?.split(',').filter(Boolean)
   if (!displays?.length) {
@@ -147,7 +147,10 @@ function shouldDisableElectronSandboxForLinuxCi(): boolean {
   return process.platform === 'linux' && isTruthyEnv(process.env['CI'])
 }
 
-function resolveElectronLaunchArgs(deviceScaleFactor?: number): string[] {
+function resolveElectronLaunchArgs({
+  deviceScaleFactor,
+  softwareWebgl = false,
+}: { deviceScaleFactor?: number; softwareWebgl?: boolean } = {}): string[] {
   const chromiumArgs = [
     ...(shouldDisableElectronSandboxForLinuxCi()
       ? ['--no-sandbox', '--disable-dev-shm-usage']
@@ -156,6 +159,10 @@ function resolveElectronLaunchArgs(deviceScaleFactor?: number): string[] {
     Number.isFinite(deviceScaleFactor) &&
     deviceScaleFactor > 0
       ? [`--force-device-scale-factor=${deviceScaleFactor}`]
+      : []),
+    ...((softwareWebgl || isTruthyEnv(process.env['OPENCOVE_E2E_SOFTWARE_WEBGL'])) &&
+    process.platform === 'linux'
+      ? ['--enable-unsafe-swiftshader']
       : []),
   ]
 
@@ -352,9 +359,15 @@ export function resolveAppLaunchEnvironment(options: {
   }
 }
 
-/** Arguments for spawning the app directly (the Electron binary comes from `require('electron')`). */
+/**
+ * Arguments for spawning the app directly (the Electron binary comes from `require('electron')`).
+ * Playwright's own launch turns the Chromium sandbox off; without it Electron refuses to start as
+ * root, the user of most containers.
+ */
 export function resolveAppLaunchArguments(): string[] {
-  return resolveElectronLaunchArgs()
+  const args = resolveElectronLaunchArgs()
+  const needsFlag = process.platform === 'linux' && process.getuid?.() === 0
+  return needsFlag && !args.includes('--no-sandbox') ? ['--no-sandbox', ...args] : args
 }
 
 async function launchAppInMode(
@@ -365,6 +378,7 @@ async function launchAppInMode(
     userDataDir?: string
     cleanupUserDataDir?: boolean
     deviceScaleFactor?: number
+    softwareWebgl?: boolean
     recordVideo?: E2EVideoOptions
   } = {},
   attempt = 0,
@@ -384,7 +398,7 @@ async function launchAppInMode(
     electronApp = await electron.launch({
       timeout: E2E_APP_LAUNCH_TIMEOUT_MS,
       executablePath: coreLimitLaunch?.executablePath,
-      args: resolveElectronLaunchArgs(options.deviceScaleFactor),
+      args: resolveElectronLaunchArgs(options),
       recordVideo: options.recordVideo,
       env: {
         ...resolveAppLaunchEnvironment({ userDataDir, launchMode, env: envOverrides }),
@@ -458,6 +472,7 @@ async function launchAppWithModes(
     userDataDir?: string
     cleanupUserDataDir?: boolean
     deviceScaleFactor?: number
+    softwareWebgl?: boolean
     recordVideo?: E2EVideoOptions
   } = {},
   index = 0,
@@ -485,6 +500,8 @@ export async function launchApp(options?: {
   userDataDir?: string
   cleanupUserDataDir?: boolean
   deviceScaleFactor?: number
+  /** WebGL2 without a GPU, for terminal rendering: Linux runners otherwise fall back to DOM. */
+  softwareWebgl?: boolean
   recordVideo?: E2EVideoOptions
 }): Promise<LaunchedApp> {
   const launchModes = resolveLaunchModes(options?.windowMode)

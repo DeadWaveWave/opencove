@@ -58,7 +58,7 @@ export function createOpenCodeTuiThemeBridge({
       appliedAppearance?.terminalScheme ?? resolveTerminalUiTheme(terminalThemeMode)
     const reportKey = appliedAppearance
       ? `revision:${appliedAppearance.revision}`
-      : /* @compat opencode-tui-legacy-theme */ `legacy:${resolvedTheme}`
+      : `no-appearance:${resolvedTheme}`
 
     const altScreenActive = isAltScreenActive || isTerminalInAltScreen(terminal)
     if (!altScreenActive || lastReportedKey === reportKey) {

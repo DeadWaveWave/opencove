@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest'
 import { isSeededWorkspaceNavigationReady } from '../e2e/workspace-canvas.seed-readiness'
 

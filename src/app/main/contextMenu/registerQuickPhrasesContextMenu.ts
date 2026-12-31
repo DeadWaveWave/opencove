@@ -108,7 +108,7 @@ export function registerQuickPhrasesContextMenu({
 
               try {
                 if (!window.webContents.isDestroyed()) {
-                  window.webContents.insertText(phrase.content)
+                  void window.webContents.insertText(phrase.content).catch(() => undefined)
                 }
               } catch (error) {
                 void error

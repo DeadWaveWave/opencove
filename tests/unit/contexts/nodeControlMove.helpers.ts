@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { vi } from 'vitest'
 import { moveNodesForNodeControl } from '../../../src/contexts/workspace/application/nodeControl/nodeControlMove'
 import { updateNodeForNodeControl } from '../../../src/contexts/workspace/application/nodeControl/nodeControlUpdate'
 import { nodeNearSpaceRects } from '../../../src/contexts/workspace/application/nodeControl/nodeNearSpaceRects'
@@ -47,10 +48,12 @@ export function moveFixture() {
       rect: { x: 1450, y: 50, width: 400, height: 300 },
     },
   ]
+  const listMounts = vi.fn(async (_projectId: string) => [] as { rootPath: string }[])
   const move = (input: Partial<MoveNodesInput>) =>
     moveNodesForNodeControl({
       store: f.store,
       input: { nodeIds: ['n1'], ...input },
+      listMounts,
       assertActive: f.runtime.assertActive,
     })
   const update = (input: Partial<UpdateNodeInput>) =>
@@ -59,7 +62,7 @@ export function moveFixture() {
       input: { nodeId: 'n1', kind: 'note', ...input },
       assertActive: f.runtime.assertActive,
     })
-  return { ...f, move, update, workspace: () => f.state().workspaces[0] }
+  return { ...f, listMounts, move, update, workspace: () => f.state().workspaces[0] }
 }
 
 export function newOverlaps(before: NodeControlWorkspace, after: NodeControlWorkspace) {

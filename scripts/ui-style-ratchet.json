@@ -108,7 +108,7 @@
     "src/app/renderer/styles/terminal-node.recovery.css": 1,
     "src/app/renderer/styles/themes/space-color-identity.css": 1,
     "src/app/renderer/styles/ui-overlays.css": 1,
-    "src/app/renderer/styles/website-node.browser.css": 7,
+    "src/app/renderer/styles/website-node.browser.css": 5,
     "src/app/renderer/styles/website-node.css": 8,
     "src/app/renderer/styles/whats-new.css": 1,
     "src/app/renderer/styles/workspace-agent-item.css": 2,

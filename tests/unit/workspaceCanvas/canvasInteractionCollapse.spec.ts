@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import type { Node, ReactFlowInstance } from '@xyflow/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type {

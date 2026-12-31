@@ -1,6 +1,7 @@
 import * as z from 'zod'
 import { normalizeBootstrapInput } from '../workspaceBootstrapNormalize'
 import { defineOperation } from '../defineOperation'
+import { noInput, normalizeNoInput } from '../noInput'
 import {
   normalizeProjectRemoveInput,
   normalizeProjectRenameInput,
@@ -11,14 +12,8 @@ export const projectListOperation = defineOperation({
   scope: 'read',
   availability: 'always',
   summary: 'List persisted projects',
-  input: z.union([
-    z.looseObject({}),
-    // This no-argument query accepts and preserves any payload, including non-JSON numbers.
-    z.unknown(),
-  ]),
-  normalize: (payload: unknown) => payload ?? null,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: (payload: unknown) => payload ?? null,
+  input: noInput,
+  normalize: normalizeNoInput,
   errors: ['persistence.unavailable'],
 })
 

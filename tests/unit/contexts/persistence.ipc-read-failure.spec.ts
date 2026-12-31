@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readPersistedState } from '../../../src/contexts/workspace/presentation/renderer/utils/persistence'
 import { STORAGE_KEY } from '../../../src/contexts/workspace/presentation/renderer/utils/persistence/constants'

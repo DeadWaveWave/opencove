@@ -16,6 +16,23 @@ const DATA_BEFORE_KINDS = ['user-data', 'machine-residue']
 
 const VERSION_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/
 
+// `lastProducer` is the last released version that still produced the old state: a tag of this
+// repository, or for a `third-party` entry the tool and its version. The third form is for what no
+// released version proves, and says why.
+const RELEASE_TAG_PATTERN = /^v(\d+\.\d+\.\d+)(?:-nightly\.\d{8}\.\d+)?$/
+const TOOL_VERSION_PATTERN = /^[A-Z][\w.-]*(?: [A-Z][\w.-]*)* \d+(?:\.\d+)+$/
+const UNPROVEN_PATTERN = /^unproven: (\S.*)$/
+
+/** The x.y.z of the release that the last producer names, or `undefined`. */
+function lastProducerVersion(entry) {
+  return RELEASE_TAG_PATTERN.exec(entry.lastProducer)?.[1]
+}
+
+/** Why the last producer of `entry` is unproven, or `null` when it names a version. */
+export function unprovenReason(entry) {
+  return UNPROVEN_PATTERN.exec(entry.lastProducer)?.[1] ?? null
+}
+
 export function parseVersion(value) {
   const match = typeof value === 'string' ? VERSION_PATTERN.exec(value) : null
   return match ? [Number(match[1]), Number(match[2]), Number(match[3])] : null
@@ -54,6 +71,27 @@ function checkVersionField(issues, rule, where, value, id) {
     return false
   }
   return true
+}
+
+// The registry is judged by the version in the same commit: a path whose old state the current
+// release still produces is live code, not a compatibility path.
+function lastProducerProblem(entry, baseVersion) {
+  const value = entry.lastProducer
+  if (UNPROVEN_PATTERN.test(value)) {
+    return null
+  }
+  if (entry.kind === 'third-party') {
+    return TOOL_VERSION_PATTERN.test(value)
+      ? null
+      : `must be an external tool and its version like "Pi 0.80.3", or "unproven: <why>"`
+  }
+  const release = lastProducerVersion(entry)
+  if (parseVersion(release) === null) {
+    return `must be a release tag like "v0.4.0", or "unproven: <why>"`
+  }
+  return compareVersions(release, baseVersion) < 0
+    ? null
+    : `names the current release or a later one (${baseVersion}): code whose old state that version still produces is not a compatibility path; when only an unreleased change ended it, write "unproven: <why>"`
 }
 
 // Shape of the registry (rule d). Returns the entries that are well-formed enough to evaluate.
@@ -96,7 +134,7 @@ export function validateRegistry(registry, issues, baseVersion) {
       })
       ok = false
     }
-    for (const field of ['reason', 'decidedIn']) {
+    for (const field of ['reason', 'decidedIn', 'lastProducer']) {
       if (!isFilled(entry?.[field])) {
         issues.push({
           rule: 'missing-field',
@@ -105,6 +143,17 @@ export function validateRegistry(registry, issues, baseVersion) {
         })
         ok = false
       }
+    }
+    const producerProblem = isFilled(entry?.lastProducer)
+      ? lastProducerProblem(entry, baseVersion)
+      : null
+    if (producerProblem) {
+      issues.push({
+        rule: 'invalid-last-producer',
+        id,
+        message: `${where} \`lastProducer\` ${JSON.stringify(entry.lastProducer)} ${producerProblem}.`,
+      })
+      ok = false
     }
     const expires = entry?.expires
     const keys = expires && typeof expires === 'object' ? Object.keys(expires) : []
@@ -131,6 +180,17 @@ export function validateRegistry(registry, issues, baseVersion) {
         rule: 'invalid-expiry',
         id,
         message: `${where} uses \`dataBefore\`, which only \`${DATA_BEFORE_KINDS.join('` and `')}\` entries may use; a ${entry.kind} entry needs \`until\`.`,
+      })
+      ok = false
+    }
+    // The floor names the oldest version whose data still upgrades, so data of the last producer
+    // itself is only out of support once the floor is above it. A nightly counts as its release.
+    const produced = ok && expires.dataBefore !== undefined ? lastProducerVersion(entry) : undefined
+    if (produced !== undefined && compareVersions(expires.dataBefore, produced) <= 0) {
+      issues.push({
+        rule: 'invalid-expiry',
+        id,
+        message: `${where} covers data written before ${expires.dataBefore}, which must be later than its last producer ${entry.lastProducer}: an upgrade floor of ${expires.dataBefore} would expire the path while data that version wrote is still supported.`,
       })
       ok = false
     }

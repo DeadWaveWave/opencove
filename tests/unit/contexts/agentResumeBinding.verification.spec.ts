@@ -28,7 +28,6 @@ describe('Claude resume binding verification', () => {
   it.each([null, '', '   '])('does not verify an empty ID (%s)', resumeSessionId => {
     expect(
       isResumeSessionBindingVerified({
-        provider: 'claude-code',
         resumeSessionId,
         resumeSessionIdVerified: true,
       }),

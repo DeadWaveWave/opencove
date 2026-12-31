@@ -1,7 +1,7 @@
 import './scripts/lib/isolateHostEnvironment.mjs'
 import { defineConfig } from '@playwright/test'
 import { resolveE2ERetries } from './scripts/lib/e2e-retries.mjs'
-import { resolveE2EWorkers } from './scripts/lib/e2e-workers.mjs'
+import { countVirtualDisplays, resolveE2EWorkers } from './scripts/lib/e2e-workers.mjs'
 
 // E2E 默认使用后台窗口模式，避免抢占焦点/干扰本地开发。
 // 可通过 OPENCOVE_E2E_WINDOW_MODE 覆盖：inactive / offscreen / hidden。
@@ -103,8 +103,8 @@ export default defineConfig({
   // 输出目录（截图、视频等）
   outputDir: './test-results',
 
-  // 全局设置/清理
-  globalSetup: e2eWorkers > 1 ? './scripts/e2e-xvfb-global-setup.mjs' : undefined,
+  // 全局设置/清理：多个 worker，或没有图形显示的 Linux（云容器）时启动 Xvfb。
+  globalSetup: countVirtualDisplays() > 0 ? './scripts/e2e-xvfb-global-setup.mjs' : undefined,
   globalTeardown: undefined,
 
   // 项目配置

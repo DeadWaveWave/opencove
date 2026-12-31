@@ -1,4 +1,5 @@
-import { chromium, expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+import { launchHeadlessChromium } from './headless-chromium'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
@@ -84,7 +85,7 @@ test('Desktop and Web share one canonical PTY grid while both remain interactive
     windowMode: 'offscreen',
     userDataDir,
   })
-  const browser = await chromium.launch({ headless: true })
+  const browser = await launchHeadlessChromium()
   try {
     await clearAndSeedWorkspace(desktop, [
       {

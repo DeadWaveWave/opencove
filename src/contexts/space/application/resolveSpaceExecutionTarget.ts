@@ -1,5 +1,6 @@
 import { toFileUri } from '@contexts/filesystem/domain'
 import type { MountTarget } from '../domain/mountTarget'
+import { resolveSpaceDirectory, type RootCanvasDirectory } from './rootCanvasDirectory'
 
 export interface SpaceLike {
   id: string
@@ -12,20 +13,21 @@ export interface SpaceExecutionTarget {
   mountTarget: MountTarget
 }
 
+/** `null` while the node is on a root canvas whose directory is not known. */
 export function resolveSpaceExecutionTarget({
   spaces,
   nodeId,
-  workspacePath,
+  rootDirectory,
 }: {
   spaces: SpaceLike[]
   nodeId: string
-  workspacePath: string
-}): SpaceExecutionTarget {
+  rootDirectory: RootCanvasDirectory | null
+}): SpaceExecutionTarget | null {
   const owningSpace = spaces.find(space => space.nodeIds.includes(nodeId)) ?? null
-  const workingDirectory =
-    owningSpace && owningSpace.directoryPath.trim().length > 0
-      ? owningSpace.directoryPath
-      : workspacePath
+  const workingDirectory = resolveSpaceDirectory(owningSpace, rootDirectory)
+  if (workingDirectory === null) {
+    return null
+  }
 
   return {
     workingDirectory,

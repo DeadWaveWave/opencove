@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { TerminalFileLinkOpenRequest } from '@shared/types/terminalLinkNavigation'
 import {
   resolveDocumentNavigationDestination,
+  resolveDocumentNavigationRequest,
   type DocumentNavigationIntent,
 } from '../../../../../domain/documentNavigation'
 import type { WorkspaceDocumentNavigation } from '../WorkspaceDocumentNavigationContext'
@@ -98,7 +99,12 @@ export function useWorkspaceDocumentNavigation(
   }, [])
 
   const openFileLink = useCallback(
-    async (sourceNodeId: string, request: TerminalFileLinkOpenRequest): Promise<boolean> => {
+    async (sourceNodeId: string, resolved: TerminalFileLinkOpenRequest): Promise<boolean> => {
+      const request = resolveDocumentNavigationRequest(
+        readDocument().spaces,
+        sourceNodeId,
+        resolved,
+      )
       const source = readDocument().nodes.find(node => node.id === sourceNodeId)
       const sourceMountId = source?.data.workerBinding?.mountId ?? null
       const sourceEndpointId = source?.data.workerBinding?.endpointId ?? 'local'

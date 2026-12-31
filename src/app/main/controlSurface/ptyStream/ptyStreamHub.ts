@@ -315,7 +315,11 @@ export class PtyStreamHub {
     this.queueSessionData(sessionId, data)
   }
 
-  public handlePtyExit(sessionId: string, exitCode: number): void {
+  public handlePtyExit(
+    sessionId: string,
+    exitCode: number,
+    options: { outputIncomplete?: boolean } = {},
+  ): void {
     this.agentRuns.exit(sessionId)
     if (this.retiredSessions.has(sessionId)) {
       return
@@ -328,6 +332,7 @@ export class PtyStreamHub {
     this.flushSession(session)
     session.status = 'exited'
     session.exitCode = exitCode
+    session.truncated ||= options.outputIncomplete === true
     session.agentStateBySource.clear()
     session.agentMetadata = null
     this.broadcast.exit(sessionId, session.seq, exitCode)

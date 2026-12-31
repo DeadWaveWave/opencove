@@ -3,21 +3,14 @@ import { defineOperation } from '../defineOperation'
 import { normalizeResolveInMount } from '../integrationMountNormalize'
 import { normalizeResolveGitHubPullRequestsPayload } from '../integrationNormalize'
 export const integrationGithubResolvePullRequestsOperation = defineOperation({
-  input: z.union([
-    z.object({
-      repoPath: z.string().describe('Absolute repository path'),
-      branches: z
-        .unknown()
-        .optional()
-        .describe(
-          'Branch names; retain at most 40 nonblank string entries, or none for non-arrays',
-        ),
-    }),
-    z.array(z.unknown()),
-  ]),
+  input: z.object({
+    repoPath: z.string().describe('Absolute repository path'),
+    branches: z
+      .unknown()
+      .optional()
+      .describe('Branch names; retain at most 40 nonblank string entries, or none for non-arrays'),
+  }),
   normalize: normalizeResolveGitHubPullRequestsPayload,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeResolveGitHubPullRequestsPayload,
   errors: ['integration.github.resolve_failed'],
   id: 'integration.github.resolvePullRequests',
   kind: 'query',
@@ -31,9 +24,7 @@ export const integrationGithubResolvePullRequestsInMountOperation = defineOperat
     branches: z.array(z.string()).describe('Branch names to resolve; blank names are ignored'),
   }),
   normalize: normalizeResolveInMount,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeResolveInMount,
-  errors: ['integration.github.resolve_failed', 'worker.unavailable'],
+  errors: ['integration.github.resolve_failed', 'worker.unavailable', 'worker.request_timeout'],
   id: 'integration.github.resolvePullRequestsInMount',
   kind: 'query',
   scope: 'read',

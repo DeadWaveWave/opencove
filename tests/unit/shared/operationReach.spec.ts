@@ -21,6 +21,7 @@ const HOST_OPERATIONS = [
   'endpoint.repair',
   'endpoint.sshConfigHosts',
   'endpoint.updateManagedSsh',
+  'filesystem.canonicalPath',
   'filesystem.copyEntry',
   'filesystem.createDirectory',
   'filesystem.deleteEntry',

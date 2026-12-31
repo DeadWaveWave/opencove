@@ -5,7 +5,7 @@ import type {
 } from '@contexts/workspace/presentation/renderer/types'
 import { toPersistedState } from '@contexts/workspace/presentation/renderer/utils/persistence/toPersistedState'
 import { isNodeGuardedFromSyncOverwrite } from '@contexts/workspace/presentation/renderer/utils/syncNodeGuards'
-import { normalizeNodeForMerge } from '@shared/sync/normalizePersistedAppStateForMerge'
+import { normalizeDurableNode } from '@shared/sync/durableNode'
 import { mergeNodeNaming, mergePersistedNode } from '@shared/sync/mergePersistedNode'
 import type { NormalizedPersistedNodeContract } from '@shared/contracts/normalizedPersistedAppState'
 import { normalizeFolderNodeData } from '@shared/utils/folderNodeData'
@@ -53,24 +53,21 @@ export function rebaseGuardedNodesForSync(
     toPersistedState([local], local.id).workspaces[0].nodes.map(node => [node.id, node]),
   )
   const baseNodes = new Map(base?.nodes.map(node => [node.id, node]) ?? [])
-  // The parser consumes durable nodes, including unguarded terminals whose
-  // hydrated binding no longer lives in agent.
+  // The merge compares durable nodes: a hydrated terminal carries its agent in another field.
   const rebased = ensurePersistedWorkspace({
     ...latest,
     nodes: latest.nodes.map(node => {
-      const localNode = localNodes.get(node.id)
-      const baseNode = baseNodes.get(node.id)
-      const latestNode = normalizeNodeForMerge(node)
-      if (!localNode || !isNodeGuardedFromSyncOverwrite(node.id)) {
-        return latestNode
+      const localNode = isNodeGuardedFromSyncOverwrite(node.id)
+        ? normalizeDurableNode(localNodes.get(node.id))
+        : null
+      const latestNode = localNode && normalizeDurableNode(node)
+      if (!localNode || !latestNode) {
+        return node
       }
+      const baseNode = normalizeDurableNode(baseNodes.get(node.id))
       return baseNode
-        ? mergePersistedNode(
-            latestNode,
-            normalizeNodeForMerge(localNode),
-            normalizeNodeForMerge(baseNode),
-          )
-        : mergeUnacknowledgedView(latestNode, normalizeNodeForMerge(localNode))
+        ? mergePersistedNode(latestNode, localNode, baseNode)
+        : mergeUnacknowledgedView(latestNode, localNode)
     }),
   })
   if (!rebased) {

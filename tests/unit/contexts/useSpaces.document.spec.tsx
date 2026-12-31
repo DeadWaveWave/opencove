@@ -157,6 +157,40 @@ describe('useWorkspaceCanvasSpaces reads and writes the committed document', () 
     expect(harness.flush).toHaveBeenCalledTimes(1)
   })
 
+  // #981: the windows go into the Space being created, so its directory is one to compare with. A
+  // window of the root canvas may also go into a Space of another location, picked in the dialog.
+  it.each([
+    { where: 'where the Space is', runsIn: '/srv/work', created: true },
+    { where: 'where the root canvas is', runsIn: WORKSPACE_PATH, created: true },
+    { where: 'in neither', runsIn: '/srv/elsewhere', created: false },
+  ])(
+    'creates a Space of another location around a terminal that runs $where: $created',
+    async ({ runsIn, created }) => {
+      vi.stubGlobal('opencoveApi', {
+        controlSurface: {
+          invoke: vi.fn().mockResolvedValue({ mounts: [{ ...mount, rootPath: '/srv/work' }] }),
+        },
+      })
+      const [node] = createRowNodes(['t1'])
+      const harness = createCanvasDocumentHarness({
+        nodes: [{ ...node, data: { ...node.data, kind: 'terminal', executionDirectory: runsIn } }],
+      })
+      const view = renderSpaces(harness)
+      act(() => view.result.current.selection.setNodeIds(['t1']))
+
+      await act(async () => {
+        view.result.current.spacesApi.createSpaceFromSelectedNodes()
+      })
+
+      const { nodes, spaces } = harness.readStoreDocument()
+      expect(spaces.map(item => item.directoryPath)).toEqual(created ? ['/srv/work'] : [])
+      expect(nodes[0].data.expectedDirectory).toBe(created ? '/srv/work' : undefined)
+      expect(onShowMessage.mock.calls).toEqual(
+        created ? [] : [['messages.terminalSpaceDirectoryMismatch', 'warning']],
+      )
+    },
+  )
+
   it('creates a child Space in one store update and returns its id', () => {
     const terminals = createRowNodes(['t1']).map(node => ({
       ...node,

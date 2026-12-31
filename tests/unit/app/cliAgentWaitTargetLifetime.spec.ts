@@ -10,7 +10,7 @@ it.each(['before', 'during'] as const)(
   'ignores an unrelated replacement exit %s subscription while the selected turn runs',
   async when => {
     const archive = new InMemoryAgentTurnArchive({ now: () => 100 })
-    const f = registryWaitFixture(false, false, archive)
+    const f = registryWaitFixture(false, archive)
     f.observe('working', 'start')
     const replaceAndExit = () => {
       f.registry.register({ sessionId: 'r', nodeId: 'n', incarnation: 'r', provider: 'codex' })

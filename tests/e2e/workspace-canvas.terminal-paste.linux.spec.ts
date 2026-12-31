@@ -3,10 +3,10 @@ import { clearAndSeedWorkspace, launchApp } from './workspace-canvas.helpers'
 
 const linuxOnly = process.platform !== 'linux'
 const PASTED_TOKEN = 'OPENCOVE_LINUX_PASTE_TOKEN'
-const DOUBLE_PASTED_TOKEN = `${PASTED_TOKEN}${PASTED_TOKEN}`
 
-async function readVisibleTerminalTranscript(terminal: Locator): Promise<string> {
-  return (await terminal.locator('.terminal-node__transcript').textContent()) ?? ''
+async function readTranscriptLines(terminal: Locator): Promise<string[]> {
+  const transcript = await terminal.locator('.terminal-node__transcript').textContent()
+  return (transcript ?? '').split(/\r?\n/u).map(line => line.trim())
 }
 
 test.describe('Workspace Canvas - Terminal Paste (Linux)', () => {
@@ -44,19 +44,9 @@ test.describe('Workspace Canvas - Terminal Paste (Linux)', () => {
       await window.keyboard.type('"')
       await window.keyboard.press('Enter')
 
-      await expect(terminal).toContainText(PASTED_TOKEN)
-      await expect
-        .poll(async () => {
-          const text = await readVisibleTerminalTranscript(terminal)
-          return {
-            hasPastedToken: text.includes(PASTED_TOKEN),
-            hasDuplicatedPaste: text.includes(DOUBLE_PASTED_TOKEN),
-          }
-        })
-        .toEqual({
-          hasPastedToken: true,
-          hasDuplicatedPaste: false,
-        })
+      // The line the command printed. A paste that reaches the shell after Enter also shows the
+      // text, but at the next prompt.
+      await expect.poll(() => readTranscriptLines(terminal)).toContain(PASTED_TOKEN)
     } finally {
       await electronApp.close()
     }

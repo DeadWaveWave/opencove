@@ -11,6 +11,11 @@ import {
 } from '@contexts/workspace/presentation/renderer/utils/persistence/publicationState'
 import { markPersistedStateAsSynced } from '@contexts/workspace/presentation/renderer/utils/persistence/write'
 import { drainPersistedStateAtQuit } from '@contexts/workspace/presentation/renderer/utils/persistence/drain'
+import { parsePersistedStateValue } from '@contexts/workspace/presentation/renderer/utils/persistence/read'
+import {
+  enumerateStoredDocuments,
+  generateStoredDocument,
+} from '../../support/convergence/generatedDocuments'
 import type { PersistedAppState } from '@contexts/workspace/presentation/renderer/types'
 
 describeWithElectronNativeModules('persistence canonical storage representation', () => {
@@ -48,4 +53,30 @@ describeWithElectronNativeModules('persistence canonical storage representation'
       },
     )
   }
+
+  it.each(['web', 'remote'] as const)(
+    'reads generated documents back through %s with the content that was saved',
+    { timeout: 60_000 },
+    async adapter => {
+      const seeds = Array.from({ length: 25 }, (_, seed) => generateStoredDocument(seed + 1))
+      for (const { label, state } of [...enumerateStoredDocuments(), ...seeds]) {
+        const saved = structuredClone(state) as unknown as PersistedAppState
+        for (const node of saved.workspaces[0]!.nodes) {
+          // Only the Worker's own tables grant this ownership; a client cannot save it.
+          delete node.managedClaudeResumeBindingOwnership
+        }
+        const store = await createPersistenceStore({ dbPath: ':memory:', strictRecovery: true })
+        try {
+          const api = connectSqliteAdapter(store, adapter)
+          expect(await api.write(saved), label).toMatchObject({ ok: true, corrected: false })
+          const { state: stored } = (await store.readAppStateSnapshot!())!
+          expect(content(stored as PersistedAppState), label).toBe(content(saved))
+          expect(content(parsePersistedStateValue(stored).state!), label).toBe(content(saved))
+        } finally {
+          store.dispose()
+          vi.unstubAllGlobals()
+        }
+      }
+    },
+  )
 })

@@ -1,10 +1,11 @@
+// @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
   DEFAULT_AGENT_SETTINGS,
-  isNormalizedAgentSettings,
   normalizeAgentSettings,
   type AgentSettings,
 } from '../../../src/contexts/settings/domain/agentSettings'
+import { isNormalizedAgentSettings } from '../../support/normalizedAgentSettings'
 import { createSettingsPanelUpdaters } from '../../../src/contexts/settings/presentation/renderer/useSettingsPanelUpdaters'
 import {
   readPersistedState,

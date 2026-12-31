@@ -6,6 +6,7 @@ import { renderNextIn } from './shellFlavour'
 const retryableReasons: Readonly<Record<string, readonly string[]>> = {
   'context.unreachable': ['connection_refused'],
   'worker.unavailable': ['connection_refused'],
+  'worker.request_timeout': ['read_timeout'],
   'transport.timeout': ['read_timeout'],
   'agent.wait_timeout': ['wait_timeout'],
   'terminal.wait_timeout': ['wait_timeout'],

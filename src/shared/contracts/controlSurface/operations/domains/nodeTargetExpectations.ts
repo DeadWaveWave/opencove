@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { READABLE_CANVAS_NODE_KINDS } from '../../../dto'
+import { READABLE_CANVAS_NODE_KINDS } from '../../../dto/nodeControl'
 import type { NodeTargetExpectations } from '../../../dto/nodeTargetMatch'
 
 /**

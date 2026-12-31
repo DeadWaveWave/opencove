@@ -6,7 +6,13 @@ import {
   sessionGrantAllowsOperation,
   sessionGrantDeniedError,
 } from './http/sessionGrantAuthorization'
-import { toAppErrorDescriptor } from '../../../shared/errors/appError'
+import {
+  isAppErrorDescriptor,
+  OpenCoveAppError,
+  toAppErrorDescriptor,
+} from '../../../shared/errors/appError'
+import { errorEvidence } from '../../../shared/errors/systemErrorFields'
+import { writeDiagnosticLine } from './diagnosticLine'
 import type {
   ControlSurfaceInvokeRequest,
   ControlSurfaceInvokeResult,
@@ -23,6 +29,13 @@ export interface ControlSurface {
     ctx: ControlSurfaceContext,
     request: ControlSurfaceInvokeRequest,
   ) => Promise<ControlSurfaceInvokeResult<unknown>>
+}
+
+function endedWithItsCaller(error: unknown, caller: AbortSignal | undefined): boolean {
+  return (
+    !!caller?.aborted &&
+    (error === caller.reason || (error instanceof Error && error.name === 'AbortError'))
+  )
 }
 
 export function createControlSurface(
@@ -112,6 +125,20 @@ export function createControlSurface(
           value,
         }
       } catch (error) {
+        // An application error is an answer. Anything else is about to lose its identity to the
+        // default code, so its type and system call are recorded here, for every handler (#947).
+        // The abort of a caller that left is no failure: nobody waits for the answer.
+        if (
+          !(error instanceof OpenCoveAppError) &&
+          !isAppErrorDescriptor(error) &&
+          !endedWithItsCaller(error, ctx.signal)
+        ) {
+          writeDiagnosticLine('unexpected operation error', {
+            operation: request.id,
+            code: handler.defaultErrorCode,
+            error: errorEvidence(error),
+          })
+        }
         return {
           __opencoveControlEnvelope: true,
           ok: false,

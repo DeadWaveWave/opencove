@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { act } from '@testing-library/react'
 import { getViewportForBounds, type Edge, type Node, type ReactFlowInstance } from '@xyflow/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'

@@ -7,6 +7,10 @@ import { useWorkspaceCanvasNodeTypes } from '../../../src/contexts/workspace/pre
 import { WorkspaceCanvasNodeTypesProvider } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/nodeTypes.context'
 import { commitCanvasDocument } from '../../../src/contexts/workspace/presentation/renderer/store/workspaceDocumentCommands'
 import type { WorkspaceSpaceState } from '../../../src/contexts/workspace/presentation/renderer/types'
+import {
+  publishProjectMounts,
+  useProjectMountsStore,
+} from '../../../src/contexts/workspace/presentation/renderer/store/useProjectMountsStore'
 import { CanvasStoreTestProvider } from '../../support/canvasStoreTestHarness'
 import { createCanvasDocumentHarness } from '../../support/canvasDocumentHarness'
 import { replaceSpacesInStore } from '../../support/workspaceCanvasStoreHarness'
@@ -19,7 +23,7 @@ import { pixelNode } from './workspacePixelLayer.fixtures'
 
 const probe = vi.hoisted(() => ({
   mounts: {} as Record<string, Array<string | null | undefined>>,
-  directories: {} as Record<string, string[]>,
+  directories: {} as Record<string, Array<string | null>>,
 }))
 
 vi.mock(
@@ -54,7 +58,7 @@ vi.mock(
   }),
 )
 vi.mock('@contexts/workspace/presentation/renderer/components/TaskNode', () => ({
-  TaskNode: ({ title, currentDirectory }: { title: string; currentDirectory: string }) => {
+  TaskNode: ({ title, currentDirectory }: { title: string; currentDirectory: string | null }) => {
     ;(probe.directories[title] ??= []).push(currentDirectory)
     return null
   },
@@ -133,9 +137,9 @@ const BASE = spaces(
   { mount: 'mount-2', directory: '/repo/two' },
 )
 
-function Canvas() {
+function Canvas({ workspacePath = '/repo' }: { workspacePath?: string }) {
   const composed = useWorkspaceCanvasNodeTypes({
-    workspacePath: '/repo',
+    workspacePath,
     agentProviderOrder: DEFAULT_AGENT_SETTINGS.agentProviderOrder,
     defaultProvider: DEFAULT_AGENT_SETTINGS.defaultProvider,
     browserDefaultMode: DEFAULT_AGENT_SETTINGS.browserDefaultMode,
@@ -175,6 +179,15 @@ const renderCounts = () => ({
   ),
 })
 
+const renderCanvas = (workspacePath?: string) =>
+  render(
+    <CanvasStoreTestProvider workspaceId={WORKSPACE}>
+      <ReactFlowProvider>
+        <Canvas workspacePath={workspacePath} />
+      </ReactFlowProvider>
+    </CanvasStoreTestProvider>,
+  )
+
 const write = (next: WorkspaceSpaceState[]) =>
   act(() => {
     replaceSpacesInStore(WORKSPACE, next)
@@ -188,16 +201,13 @@ beforeEach(() => {
     nodes: [...folders, ...files, ...tasks, noteNode()],
     spaces: BASE,
   })
-  render(
-    <CanvasStoreTestProvider workspaceId={WORKSPACE}>
-      <ReactFlowProvider>
-        <Canvas />
-      </ReactFlowProvider>
-    </CanvasStoreTestProvider>,
-  )
+  renderCanvas()
 })
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  useProjectMountsStore.setState({ mountsByProjectId: {} })
+})
 
 describe('windows follow their Space (#810)', () => {
   it('shows the first mount and directory of the Space', () => {
@@ -241,6 +251,20 @@ describe('windows follow their Space (#810)', () => {
     expect(latest(probe.directories['task-1'])).toBe('/repo/moved')
     expect(latest(probe.directories['task-2'])).toBe('/repo/two')
   })
+})
+
+// #981: the path of a project without a local folder is an allocated metadata directory. No window
+// runs there: the task window shows no directory until the locations of the project are known.
+it('a task window on the root canvas of a remote project shows its default location', () => {
+  cleanup()
+  probe.directories = {}
+  write(BASE.map((space, index) => (index === 0 ? { ...space, nodeIds: [] } : space)))
+  renderCanvas(`/data/projects/${WORKSPACE}`)
+  expect(probe.directories['task-1']).toEqual([null])
+
+  act(() => publishProjectMounts(WORKSPACE, [{ rootPath: '/srv/work' }]))
+  expect(probe.directories['task-1']).toEqual([null, '/srv/work'])
+  expect(new Set(probe.directories['task-2'])).toEqual(new Set(['/repo/two']))
 })
 
 describe('window render counts on a document write (#810)', () => {

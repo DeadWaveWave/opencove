@@ -1,63 +1,20 @@
 // @vitest-environment node
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, it } from 'vitest'
-import {
-  CLEAR_SEEDS,
-  capacityCases,
-  replayCases,
-  minimizeClearCase,
-  type ClearCase,
-} from '../../support/claudeClearProperty/cases'
-import { runClearCase } from '../../support/claudeClearProperty/run'
+import { CLEAR_SEEDS, capacityCases, replayCases } from '../../support/claudeClearProperty/cases'
 
-// The limit per seed is 600 s. A seed needs 30 to 45 s without coverage. Under coverage on the CI
-// runner (the push run on main) instrumented code runs about four times slower: the first seed
-// needs 139 to 250 s and the others up to 153 s, measured in seven runs on 2026-11-14 and
-// 2026-11-15. The limit was 120 s, then 360 s, of which the slowest run used 69%.
-for (const seed of CLEAR_SEEDS) {
-  it(`preserves capacity safety and liveness for seed ${seed}`, async () => {
-    let failed = 0,
-      unsafe = 0,
-      lockout = 0,
-      steps = 0,
-      first: ClearCase | undefined
-    for (const value of [...capacityCases(seed), ...replayCases(seed)]) {
-      // oxlint-disable-next-line no-await-in-loop -- invocation-local fixture and exact delivery order
-      const result = await runClearCase(value)
-      steps += result.steps
-      if (result.errors.length) {
-        failed++
-        first ??= value
-      }
-      if (result.errors.some(e => !e.reason.includes('lockout'))) {
-        unsafe++
-      }
-      if (result.errors.some(e => e.reason.includes('lockout'))) {
-        lockout++
-      }
-    }
-    process.stdout.write(
-      JSON.stringify({
-        seed,
-        capacitySequences: capacityCases(seed).length + replayCases(seed).length,
-        steps,
-        failed,
-        unsafe,
-        lockout,
-      }) + '\n',
-    )
-    const minimal = first
-      ? await minimizeClearCase(first, async value => (await runClearCase(value)).errors.length > 0)
-      : undefined
-    expect(
-      failed,
-      JSON.stringify(
-        { minimal, evidence: minimal ? await runClearCase(minimal) : undefined },
-        null,
-        2,
-      ),
-    ).toBe(0)
-  }, 600_000)
-}
+it('runs every seed, each in its own spec file', () => {
+  const files = CLEAR_SEEDS.map((_, n) => `claudeClearCapacityProperty.seed${n + 1}.spec.ts`)
+  expect(
+    readdirSync(__dirname)
+      .filter(name => name.startsWith('claudeClearCapacityProperty.seed'))
+      .sort(),
+  ).toEqual(files.toSorted())
+  for (const [n, file] of files.entries()) {
+    expect(readFileSync(join(__dirname, file), 'utf8')).toContain(`\ntestCapacitySeed(${n + 1})\n`)
+  }
+})
 it('crosses twice each journal bound with histories, receipts, unknown captures and tied Starts', () => {
   const all = CLEAR_SEEDS.flatMap(seed => [...capacityCases(seed), ...replayCases(seed)])
   expect(all).toHaveLength(445)

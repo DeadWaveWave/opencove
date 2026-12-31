@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import type { Node } from '@xyflow/react'
 import { act } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'

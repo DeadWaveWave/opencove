@@ -2,8 +2,10 @@ import type { PersistWriteResult } from '../../../shared/contracts/dto'
 import type { EffectiveAppStateWrite } from './write'
 import { createAppErrorDescriptor } from '../../../shared/errors/appError'
 
-// @compat remote-persistence-legacy-outcome
-/** Remote adapters remain legacy until PR3; local SQLite always supplies the effective state. */
+/**
+ * What a store returns inside its own process. SQLite adds the state it actually wrote; the store
+ * of a remote Worker has none to add, because `persistWriteWireResult` removes it before sending.
+ */
 export type InternalPersistWriteResult = PersistWriteResult & {
   effectiveState?: EffectiveAppStateWrite['effectiveState']
 }

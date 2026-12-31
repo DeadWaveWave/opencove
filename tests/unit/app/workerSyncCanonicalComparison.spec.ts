@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { toPersistedState } from '@contexts/workspace/presentation/renderer/utils/persistence/toPersistedState'
 import { expect, it } from 'vitest'
 import {

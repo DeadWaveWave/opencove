@@ -16,7 +16,7 @@ import {
   pluginUninstallOperation,
   pluginSetEnabledOperation,
 } from '@shared/contracts/controlSurface/operations/domains/plugin'
-import { registerOperation } from '../registerOperation'
+import { registerOperation, type RawBytesNeedTheEncoder } from '../registerOperation'
 import { assertGrantNodeTarget, assertGrantProjectTarget } from '../grantTargetGuard'
 import { registerPluginPreferenceHandlers } from './pluginPreferenceHandlers'
 import type { PluginDistributionService } from '@contexts/plugins/application/PluginDistributionService'
@@ -56,9 +56,10 @@ export function registerPluginHandlers(
   }
   const registerSchema = <Wire extends z.ZodType, T, R>(
     operation: SchemaOperation<string, 'query' | 'command', Wire, T>,
-    handler: Pick<ControlSurfaceHandler<T, R>, 'handle' | 'defaultErrorCode'>,
+    handler: Pick<ControlSurfaceHandler<T, R>, 'handle' | 'defaultErrorCode'> &
+      RawBytesNeedTheEncoder<string, R>,
   ): void => {
-    registerOperation(controlSurface, operation, {
+    registerOperation<string, 'query' | 'command', Wire, T, unknown>(controlSurface, operation, {
       ...handler,
       handle: async (ctx, value) => {
         try {

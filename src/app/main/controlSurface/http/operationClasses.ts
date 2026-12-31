@@ -57,6 +57,7 @@ export const OPERATION_CLASSES = {
   'endpoint.repair': 'human',
   'endpoint.sshConfigHosts': 'read',
   'endpoint.updateManagedSsh': 'human',
+  'filesystem.canonicalPath': 'read',
   'filesystem.copyEntry': 'runtime',
   'filesystem.copyEntryInMount': 'runtime',
   'filesystem.createDirectory': 'runtime',

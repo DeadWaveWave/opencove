@@ -76,6 +76,7 @@ export const QUICK_E2E_GROUPS = {
       e2e('workspace-canvas.website-window'),
       e2e('workspace-canvas.website-window.device-pixel-ratio'),
       e2e('workspace-canvas.website-window.freeze'),
+      e2e('workspace-canvas.website-window.fullscreen'),
       e2e('workspace-canvas.website-window.iframe'),
       e2e('workspace-canvas.website-window.project-switch'),
       e2e('workspace-canvas.website-window.cli'),
@@ -155,6 +156,7 @@ export const QUICK_E2E_GROUPS = {
     tests: [
       e2e('workspace-canvas.filesystem-drop-position'),
       e2e('workspace-canvas.space-explorer.layout'),
+      e2e('workspace-canvas.document-keyboard-focus'),
     ],
     matches: path =>
       /filesystem|space-explorer|spaceexplorer|directorybrowser|foldernode|documentnode/.test(path),
@@ -170,6 +172,18 @@ const isConfiguration = path =>
   /^(?:scripts\/|\.github\/)/.test(path)
 const isSource = path =>
   /^(?:src\/|tests\/|harness\/)/.test(path) && /\.(?:[cm]?[jt]sx?|css|json)$/.test(path)
+
+// Prose that no build and no package contains. Markdown under src/ is bundled into the CLI (its
+// skill), and docs/plugins/ ships with the app (`build.files` in package.json): both are runtime.
+const isDocumentation = path =>
+  /^(?:[^/]+|changelog\.d\/[^/]+|docs\/(?!plugins\/).+)\.md$/.test(path)
+
+/** True when nothing staged can change what runs, so there is no behaviour to test. */
+export function isDocumentationOnly(changes) {
+  return (
+    changes.length > 0 && changes.every(({ path }) => isDocumentation(path.replaceAll('\\', '/')))
+  )
+}
 
 /** Git's NUL-delimited status form preserves spaces and reports both sides of renames. */
 export function parseStagedE2EChanges(output) {
@@ -207,6 +221,14 @@ export function selectPrecommitE2E({ changes, full = false }) {
     throw new Error(
       'No staged changes: quick E2E checked NOTHING. Stage changes before running it.',
     )
+  }
+  if (isDocumentationOnly(changes)) {
+    return {
+      mode: 'documentation',
+      groups: [],
+      tests: [],
+      unmatchedPaths: changes.map(({ path }) => path),
+    }
   }
   const selected = new Map([['core', { ...QUICK_E2E_GROUPS.core, paths: [] }]])
   const expandedPaths = new Set()

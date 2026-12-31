@@ -1,11 +1,16 @@
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { expect, test, type ElectronApplication } from '@playwright/test'
+import { readTerminalText } from './terminal-text.helpers'
 import { clearAndSeedWorkspace, launchApp, readCanvasViewport } from './workspace-canvas.helpers'
 import {
   closeWebsiteTestServer,
   enableWebsiteWindowPolicy,
+  focusWebsitePage,
+  pressCloseShortcutInPage,
+  readKeyboardOwner,
   readWebsiteRuntimeState,
+  takeKeyboard,
 } from './workspace-canvas.website-window.shared'
 
 test.describe('Workspace Canvas - Website Window', () => {
@@ -232,6 +237,30 @@ test.describe('Workspace Canvas - Website Window', () => {
       const beforeWidth = before?.viewBounds?.width ?? null
       expect(typeof beforeWidth).toBe('number')
 
+      // The canvas area changes size with the sidebar; the page stays on screen and follows it.
+      const sidebar = window.getByTestId('workspace-sidebar')
+      const sidebarToggle = window.getByTestId('app-header-sidebar-toggle')
+      const expectPageShownInPlace = async (): Promise<void> => {
+        await expect
+          .poll(async () => {
+            const state = await readWebsiteRuntimeState(electronApp, 'website-edge-node')
+            const nodeLeft = await websiteNode
+              .locator('.website-node__viewport')
+              .evaluate(element => element.getBoundingClientRect().left)
+            return {
+              hostVisible: state?.hostVisible ?? null,
+              inPlace: Math.abs((state?.hostBounds?.x ?? Number.NaN) - nodeLeft) <= 1,
+            }
+          })
+          .toEqual({ hostVisible: true, inPlace: true })
+      }
+      await sidebarToggle.click()
+      await expect(sidebar).toBeHidden()
+      await expectPageShownInPlace()
+      await sidebarToggle.click()
+      await expect(sidebar).toBeVisible()
+      await expectPageShownInPlace()
+
       const pane = window.locator('.workspace-canvas .react-flow__pane')
       await expect(pane).toBeVisible()
       // Refresh activation to avoid the focus-based snapshot heuristic flipping us to warm/cold
@@ -311,6 +340,99 @@ test.describe('Workspace Canvas - Website Window', () => {
       if (typeof after?.viewBounds?.x === 'number') {
         expect(after.viewBounds.x).toBeLessThan(0)
       }
+    } finally {
+      if (electronApp) {
+        await electronApp.close()
+      }
+      await closeWebsiteTestServer(server)
+    }
+  })
+
+  test('close shortcut in a page closes that page and returns the keyboard to the canvas', async () => {
+    const server = createServer((_request, response) => {
+      response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+      response.end('<!doctype html><html><body><input id="page-input" autofocus></body></html>')
+    })
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    server.unref()
+    const address = server.address()
+    if (!address || typeof address === 'string') {
+      throw new Error('Failed to resolve website test server address')
+    }
+
+    let electronApp: ElectronApplication | null = null
+    try {
+      const launched = await launchApp()
+      electronApp = launched.electronApp
+      const window = launched.window
+      await clearAndSeedWorkspace(
+        window,
+        [
+          {
+            id: 'close-terminal',
+            title: 'close-terminal',
+            position: { x: 40, y: 80 },
+            width: 420,
+            height: 320,
+          },
+          {
+            id: 'close-website',
+            title: 'close-website',
+            position: { x: 500, y: 80 },
+            width: 480,
+            height: 360,
+            kind: 'website',
+            task: {
+              url: `http://127.0.0.1:${address.port}`,
+              pinned: false,
+              sessionMode: 'shared',
+              profileId: null,
+            },
+          },
+        ],
+        // Without the pan that follows a click, the page stays in view and live beside the terminal.
+        { settings: { focusNodeOnClick: false, websiteWindowPolicy: { enabled: true } } },
+      )
+      const terminal = window.locator('.react-flow__node[data-id="close-terminal"]')
+      const website = window.locator('.react-flow__node[data-id="close-website"]')
+      const terminalInput = terminal.locator('.xterm-helper-textarea')
+      await enableWebsiteWindowPolicy(window)
+      await website.locator('.website-node__viewport').click({ noWaitAfter: true })
+      await expect
+        .poll(() => readWebsiteRuntimeState(launched.electronApp, 'close-website'))
+        .toMatchObject({ lifecycle: 'active', hostVisible: true })
+
+      await terminal.locator('.xterm').click()
+      await expect(terminalInput).toBeFocused()
+      await window.keyboard.type('echo before')
+      await expect.poll(() => readTerminalText(window, 'close-terminal')).toContain('echo before')
+
+      expect(await readWebsiteRuntimeState(electronApp, 'close-website')).toMatchObject({
+        lifecycle: 'active',
+        hostVisible: true,
+      })
+
+      // The user clicks into the page: only main sees that the keyboard moved.
+      const hasKeyboard = await takeKeyboard(electronApp)
+      test.info().annotations.push({ type: 'app-has-keyboard', description: String(hasKeyboard) })
+      await focusWebsitePage(electronApp, 'close-website')
+      if (hasKeyboard) {
+        await expect.poll(() => readKeyboardOwner(launched.electronApp)).toBe('close-website')
+      }
+      await expect(terminalInput).toBeFocused()
+      await pressCloseShortcutInPage(electronApp, 'close-website')
+
+      await expect(website).toHaveCount(0)
+      await expect(terminal).toBeVisible()
+      if (hasKeyboard) {
+        await expect.poll(() => readKeyboardOwner(launched.electronApp)).toBe('canvas')
+      }
+      await expect(terminalInput).toBeFocused()
+      await window.keyboard.type(' after')
+      await expect
+        .poll(() => readTerminalText(window, 'close-terminal'))
+        .toContain('echo before after')
     } finally {
       if (electronApp) {
         await electronApp.close()

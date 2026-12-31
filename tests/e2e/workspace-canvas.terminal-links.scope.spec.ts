@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, symlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { CreateMountResult } from '../../src/shared/contracts/dto'
@@ -12,6 +12,7 @@ import {
   createTestUserDataDir,
 } from './workspace-canvas.helpers'
 import {
+  clearTerminalLinkSelection,
   printTerminalLinkFixture,
   terminalLinkCellPoint,
 } from './workspace-canvas.terminal-links.helpers'
@@ -21,6 +22,7 @@ const sourceId = 'link-source'
 const spaceId = 'source-space'
 const modifier = process.platform === 'darwin' ? 'Meta' : 'Control'
 const actions = '[data-testid="terminal-link-actions"][role="dialog"]'
+const MOUNT_SPELLING_ROW = 8
 
 async function documents(window: Page) {
   return window.evaluate(async () => {
@@ -52,6 +54,8 @@ for (const scenario of [
   'consent-file',
   'consent-cancel',
   'inside-mount',
+  // #995: the mount root is a symlink, and the terminal prints the file's real path.
+  'symlinked-mount-root',
 ] as const) {
   test(`terminal paths: ${scenario}`, async ({ browserName }, testInfo) => {
     void browserName
@@ -63,13 +67,19 @@ for (const scenario of [
       randomUUID(),
     )
     const approvedRoot = path.join(root, 'approved')
-    const mountRoot = path.join(approvedRoot, 'mount')
+    const realMountRoot = path.join(approvedRoot, 'mount')
+    const mountRoot =
+      scenario === 'symlinked-mount-root' ? path.join(root, 'linked', 'mount') : realMountRoot
     const privateRoot = path.join(root, 'private')
-    await mkdir(mountRoot, { recursive: true })
+    await mkdir(realMountRoot, { recursive: true })
     await mkdir(privateRoot, { recursive: true })
+    if (scenario === 'symlinked-mount-root') {
+      // A junction on Windows, where a symbolic link needs a privilege.
+      await symlink(approvedRoot, path.join(root, 'linked'), 'junction')
+    }
     const filePath = path.join(
-      scenario === 'inside-mount'
-        ? mountRoot
+      scenario === 'inside-mount' || scenario === 'symlinked-mount-root'
+        ? realMountRoot
         : scenario === 'approved-outside-mount'
           ? approvedRoot
           : privateRoot,
@@ -78,7 +88,8 @@ for (const scenario of [
     const siblingPath = path.join(path.dirname(filePath), 'sibling.txt')
     await writeFile(filePath, 'LINK_SCOPE_CONTENT\n')
     await writeFile(siblingPath, 'PRIVATE_SIBLING\n')
-    const uri = pathToFileURL(filePath).href
+    const mountFilePath = path.join(mountRoot, path.basename(filePath))
+    const uri = pathToFileURL(scenario === 'symlinked-mount-root' ? mountFilePath : filePath).href
     const userDataDir = await createTestUserDataDir()
     const env = {
       OPENCOVE_TEST_WORKSPACE: approvedRoot,
@@ -137,7 +148,13 @@ for (const scenario of [
         settings: { language: 'en', canvasInputMode: 'mouse' },
       })
       await expect(window.locator(`[data-id="${sourceId}"] .terminal-node`)).toHaveCount(1)
-      await printTerminalLinkFixture(window, sourceId, `${filePath}\r\n`)
+      await printTerminalLinkFixture(
+        window,
+        sourceId,
+        scenario === 'symlinked-mount-root'
+          ? `${filePath}\x1b[${MOUNT_SPELLING_ROW};1H${mountFilePath}\r\n`
+          : `${filePath}\r\n`,
+      )
       await expect(
         window.locator(`[data-id="${sourceId}"] [data-cove-source-key]`),
       ).toHaveAttribute(
@@ -168,12 +185,29 @@ for (const scenario of [
         const expected = [
           {
             uri,
-            binding: { endpointId: 'local', mountId: scenario === 'inside-mount' ? mountId : null },
+            binding: {
+              endpointId: 'local',
+              mountId:
+                scenario === 'inside-mount' || scenario === 'symlinked-mount-root' ? mountId : null,
+            },
             spaceId,
           },
         ]
         await expect.poll(() => documents(window)).toEqual(expected)
         await expect(window.locator('.document-node')).toContainText('LINK_SCOPE_CONTENT')
+        if (scenario === 'symlinked-mount-root') {
+          // The same file by the mount's spelling is the same window.
+          await window.locator('.document-node').getByTestId('node-collapse').click()
+          await expect(window.locator('.document-node')).toBeHidden()
+          await window.locator('.react-flow__controls-fitview').click()
+          await clearTerminalLinkSelection(window, sourceId)
+          const mountPoint = await terminalLinkCellPoint(window, sourceId, 3, MOUNT_SPELLING_ROW)
+          await window.keyboard.down(modifier)
+          await window.mouse.click(mountPoint.x, mountPoint.y)
+          await window.keyboard.up(modifier)
+          await expect(window.locator('.document-node')).toBeVisible()
+          expect(await documents(window)).toEqual(expected)
+        }
         if (scenario === 'consent-file') {
           const siblingError = await window.evaluate(async siblingUri => {
             try {

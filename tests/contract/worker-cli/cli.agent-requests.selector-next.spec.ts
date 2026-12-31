@@ -12,11 +12,14 @@ import type { WorkerFixture } from './fixture'
 
 test.setTimeout(120_000)
 
+/** A real node ID is a UUID; only that form is looked up outside the named Space. */
+const REMOTE = '4e307e00-0000-4000-8000-000000000001'
+
 const notes = [
   note('note-block', 'Blocker', 900, 100),
   note('note-twin-a', 'Twin', 900, 400, 'first'),
   note('note-twin-b', 'Twin', 900, 700, 'second'),
-  note('note-remote', 'Remote', 2500, 100),
+  note(REMOTE, 'Remote', 2500, 100),
 ]
 const workspace = {
   nodes: [
@@ -38,7 +41,7 @@ const workspace = {
     },
   ],
   mainNodeIds: ['note-block', 'note-twin-a', 'note-twin-b', 'task-builder'],
-  reviewNodeIds: ['note-remote'],
+  reviewNodeIds: [REMOTE],
 }
 
 /** Runs one `next` entry exactly as printed and expects it to succeed. */
@@ -78,16 +81,16 @@ test('every next command of a selector miss runs as printed', async () => {
     expect(outside.error().message).toBe(
       'No node titled "Remote" in Space "Main". It is in Space "Review".',
     )
-    expect(outside.error().next[0]).toBe(`opencove node get --node note-remote --space ${REVIEW}`)
+    expect(outside.error().next[0]).toBe(`opencove node get --node ${REMOTE} --space ${REVIEW}`)
     await runs(cli, outside.error().next[0])
 
     // An exact ID outside the searched Space gets the same answer.
-    const exact = await cli.run(['node', 'get', '--node', 'note-remote', '--space', 'Main'])
+    const exact = await cli.run(['node', 'get', '--node', REMOTE, '--space', 'Main'])
     expect(exact.status).toBe(1)
     expect(exact.error().message).toBe(
-      'No node with ID "note-remote" in Space "Main". It is in Space "Review".',
+      `No node with ID "${REMOTE}" in Space "Main". It is in Space "Review".`,
     )
-    expect(exact.error().next[0]).toBe(`opencove node get --node note-remote --space ${REVIEW}`)
+    expect(exact.error().next[0]).toBe(`opencove node get --node ${REMOTE} --space ${REVIEW}`)
     await runs(cli, exact.error().next[0])
 
     // An ambiguous title: one command per candidate, each selecting that candidate.

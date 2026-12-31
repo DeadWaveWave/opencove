@@ -1,5 +1,6 @@
 import type { StandardWindowSizeBucket } from '@contexts/settings/domain/agentSettings'
-import { CANVAS_IMAGE_MIME_TYPES, type CanvasImageMimeType } from '@shared/contracts/dto'
+import type { CanvasImageMimeType } from '@shared/contracts/dto'
+import { CANVAS_IMAGE_MIME_TYPES } from '@shared/contracts/dto/workspace'
 import {
   resolveDocumentNodeSizeFromMediaMetadata,
   resolveImageNodeSizeFromNaturalDimensions,

@@ -26,8 +26,7 @@ it('waits for A via its ended event even when the event already starts B', async
   const f = turnFixture(),
     pending = f.wait()
   await vi.waitFor(() => expect(f.streams).toHaveLength(1))
-  const event = f.event('a', 'working', true)
-  event.endedTurn = active
+  const event = f.event('a', 'working', active)
   event.snapshot.turn = { ...active, id: 'turn-b' }
   f.streams[0].send(event)
   expect(await pending).toMatchObject({
@@ -137,17 +136,20 @@ it.each(['permission', 'question'] as const)(
     expect(f.streams.every(s => s.cancelled)).toBe(true)
   },
 )
-it('supports an older Worker with no lastEndedTurn through exact ended events', async () => {
-  const legacy = { ...snapshot(), turn: active }
-  delete (legacy as Partial<AgentRunSnapshot>).lastEndedTurn
-  const f = turnFixture(legacy),
+it('asks history for the outcome of an end whose snapshot retains no ended turn', async () => {
+  const f = turnFixture(),
     pending = f.wait()
+  const original = f.query.getMockImplementation()!
+  f.query.mockImplementation(async (id, payload) =>
+    id === 'agent.finalMessage'
+      ? { sessionId: 'session-a', turnId: active.id, outcome: 'completed' }
+      : original(id, payload),
+  )
   await vi.waitFor(() => expect(f.streams).toHaveLength(1))
-  const event = f.event('a', 'idle', true)
-  event.endedTurn = active
-  delete (event.snapshot as Partial<AgentRunSnapshot>).lastEndedTurn
+  const event = f.event('a', 'idle', active)
+  event.snapshot.lastEndedTurn = null
   f.streams[0].send(event)
-  expect(await pending).toMatchObject({ turnId: active.id, outcome: 'failed' })
+  expect(await pending).toMatchObject({ turnId: active.id, outcome: 'completed' })
 })
 it('rechecks history after a nonmatching newer completion', async () => {
   const f = turnFixture(),

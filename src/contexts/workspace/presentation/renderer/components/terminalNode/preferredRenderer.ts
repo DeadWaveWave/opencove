@@ -182,8 +182,8 @@ export function activatePreferredTerminalRenderer(
       },
       refresh: () => {
         if (!disposed) {
-          // xterm shares its atlas across terminals. Clearing it leaves sibling glyph models
-          // pointing at reused texture coordinates; layout refresh must never mutate that cache.
+          // xterm shares its atlas across terminals, and the patched addon bounds it. Clearing it
+          // makes every sibling draw all its glyphs again; layout refresh must never mutate it.
           terminal.refresh(0, Math.max(0, terminal.rows - 1))
         }
       },

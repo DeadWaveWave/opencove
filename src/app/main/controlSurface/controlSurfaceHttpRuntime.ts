@@ -30,6 +30,7 @@ import { createPtyStreamService, PTY_STREAM_PROTOCOL_VERSION } from './ptyStream
 import { observeTerminalAgentActivity } from './sessionAgentHosting'
 import { createMultiEndpointPtyRuntime } from './ptyStream/multiEndpointPtyRuntime'
 import type { RegisterControlSurfaceHttpServerOptions } from './controlSurfaceHttpServerOptions'
+import { readMountCanonicalRoot } from './topology/mountCanonicalRoot'
 import { createWorkerTopologyStore } from './topology/topologyStore'
 import { registerControlSurfaceHandlers } from './registerControlSurfaceHandlers'
 import { createManagedSshEndpointRuntime } from './topology/managedSshEndpointRuntime'
@@ -111,6 +112,11 @@ export function createControlSurfaceHttpRuntime(
       const resourceDrain = managedSshRuntime.disposeEndpoint(access)
       await Promise.all([operationDrain, resourceDrain])
     },
+    readCanonicalRoot: async root =>
+      await readMountCanonicalRoot(root, {
+        approvedWorkspaces: options.approvedWorkspaces,
+        resolveConnection: endpointId => topology.resolveRemoteEndpointConnection(endpointId),
+      }),
   })
   const topology: typeof topologyStore = {
     ...topologyStore,

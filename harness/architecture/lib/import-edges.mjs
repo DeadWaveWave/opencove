@@ -1,20 +1,5 @@
-import { extname } from 'node:path'
 import ts from 'typescript6'
-
-function getScriptKind(filePath) {
-  switch (extname(filePath)) {
-    case '.tsx':
-      return ts.ScriptKind.TSX
-    case '.jsx':
-      return ts.ScriptKind.JSX
-    case '.js':
-    case '.mjs':
-    case '.cjs':
-      return ts.ScriptKind.JS
-    default:
-      return ts.ScriptKind.TS
-  }
-}
+import { parseSourceFile } from './source-file.mjs'
 
 function getLine(sourceFile, node) {
   return sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1
@@ -70,14 +55,11 @@ function getImportTypeModuleSpecifierText(node) {
   return getStaticModuleSpecifierText(argument.literal)
 }
 
-export function readImportEdgesFromSource(filePath, source) {
-  const sourceFile = ts.createSourceFile(
-    filePath,
-    source,
-    ts.ScriptTarget.Latest,
-    true,
-    getScriptKind(filePath),
-  )
+export function readImportEdgesFromSource(
+  filePath,
+  source,
+  sourceFile = parseSourceFile(filePath, source),
+) {
   const edges = []
 
   const addEdge = (node, specifier, kind, extra = {}) => {

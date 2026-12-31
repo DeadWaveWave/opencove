@@ -60,7 +60,7 @@ export function isSupersededRun({ runNumber, newestCompletedRunNumber }) {
 }
 
 // What a capacity-only attempt says in its step summary and in the comment on an open issue. The
-// automatic re-run is requested by ci-capacity-rerun, once per run: only attempt 1 gets it.
+// automatic re-run is requested by ci-capacity-rerun, for the first MAX_RERUN_ATTEMPT attempts.
 export function describeCapacityOnly({ classification, run, decision = null }) {
   const lost = classification.jobs.filter(job => job.class === 'unacquired')
   const lines = [
@@ -72,7 +72,7 @@ export function describeCapacityOnly({ classification, run, decision = null }) {
     )
   } else if (decision.rerun) {
     lines.push(
-      'An automatic re-run will be requested (workflow ci-capacity-rerun, once, only while this run is still the newest).',
+      'An automatic re-run will be requested (workflow ci-capacity-rerun, only while this run is still the newest).',
     )
   } else {
     lines.push(

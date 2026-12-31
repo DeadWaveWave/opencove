@@ -291,6 +291,21 @@ async function supersededError(
   )
 }
 
+/**
+ * Step a: stop the old terminal. The Worker finds its session through its node, so once another
+ * restart has deleted the node the refusal is about a session: read again, the node tells.
+ */
+async function stopOld(ctx: CommandContext, old: TerminalNode): Promise<TerminalNode> {
+  try {
+    return await stopAndSettle(ctx, old, false)
+  } catch (error) {
+    if (outcomeUnknown(error) || (await oldStillThere(ctx, old))) {
+      throw error
+    }
+    throw await supersededError(ctx, old, startedNothing(0))
+  }
+}
+
 /** The terminal the Worker says already took the old one's place, from its refusal. */
 function alreadyReplacedBy(error: CliError): string | undefined {
   const details = error.details as { reason?: unknown; replacedBy?: unknown } | undefined
@@ -495,7 +510,7 @@ async function restart(ctx: CommandContext) {
     }
   }
   const wasRunning = old.terminal.state === 'running' && !!old.terminal.sessionId
-  const ended = wasRunning ? await stopAndSettle(ctx, old, false) : old
+  const ended = wasRunning ? await stopOld(ctx, old) : old
   const replaced = replacedFacts(ended, await outputTail(ctx, ended))
   const warnings: string[] = []
   // One attempt per restart: a creation asked again after a lost answer is the same request.

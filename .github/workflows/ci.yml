@@ -312,6 +312,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          # The merge commit of the pull request and its parents: the base of the changed specs.
+          fetch-depth: 2
       - name: Install pnpm
         uses: ./.github/actions/setup-pnpm
       - name: Setup Node.js
@@ -333,9 +336,10 @@ jobs:
       - name: Worker ownership native contracts
         run: node scripts/run-terminal-recovery-native-tests.mjs --worker-ownership
       # The files are selected by scripts/run-macos-platform-e2e.mjs: every tracked macOS-only E2E
-      # file plus the core group of the quick gate. None of them needs the Playwright Chromium
-      # browser (they launch Electron), so there is no browser install here.
-      - name: macOS-only and core E2E files
+      # file, the core group of the quick gate, and the E2E files that the pull request adds or
+      # changes. None of them needs the Playwright Chromium browser (they launch Electron), so there
+      # is no browser install here; the script names a changed file that waits for main.
+      - name: macOS-only, core and changed E2E files
         timeout-minutes: 20
         env:
           OPENCOVE_E2E_SKIP_BUILD: '1'
@@ -516,8 +520,8 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       # Every Vitest file whose name carries the .windows.spec. suffix runs here, selected by the
-      # name pattern, so a new file needs no edit to this list. The one exclusion is the file that
-      # has its own Electron and WSL step below:
+      # name pattern, so a new file needs no edit to this list. Each excluded file has a step of its
+      # own below. The first one needs Electron and WSL:
       # Verify native PowerShell and WSL argument boundaries
       # Any other exclusion must cite an issue number in this comment.
       # tests/unit/app/cliPathInstaller.wsl.windows.spec.ts runs in its own step after the WSL guest is prepared (#839).

@@ -1,9 +1,15 @@
 import type {
+  MountDto,
   MovedNodeDto,
   MoveNodesInput,
   MoveNodesResult,
 } from '../../../../shared/contracts/dto'
-import { resolveSpaceWorkingDirectory, type RectLike } from '../../../space/application'
+import {
+  loadRootCanvasDirectory,
+  resolveSpaceDirectory,
+  type RectLike,
+  type RootCanvasDirectory,
+} from '../../../space/application'
 import { normalizeAgentSettings } from '../../../settings/domain'
 import { commitNodeMutation } from './nodeMutationCommit'
 import {
@@ -45,7 +51,7 @@ function boundingBox(rects: RectLike[]): RectLike {
 type DirectoryExpectation = (
   node: NodeControlNode,
   directory: string,
-  workspacePath: string,
+  rootDirectory: RootCanvasDirectory | null,
 ) => Partial<NodeControlNode>
 
 /** Runtime windows record the directory their new Space expects, as a canvas drop does. */
@@ -54,8 +60,10 @@ const DIRECTORY_EXPECTATION: Partial<Record<string, DirectoryExpectation>> = {
     node.agent && typeof node.agent === 'object'
       ? { agent: { ...(node.agent as Record<string, unknown>), expectedDirectory: directory } }
       : {},
-  terminal: (node, directory, workspacePath) => ({
-    executionDirectory: node.executionDirectory?.trim() ? node.executionDirectory : workspacePath,
+  terminal: (node, directory, rootDirectory) => ({
+    executionDirectory: node.executionDirectory?.trim()
+      ? node.executionDirectory
+      : (rootDirectory ?? node.executionDirectory),
     expectedDirectory: directory,
   }),
 }
@@ -67,6 +75,7 @@ function placeNode(
   destinationId: string | null,
   seedRects: ReturnType<typeof nodeNearSpaceRects>,
   pushAway: boolean,
+  rootDirectory: RootCanvasDirectory | null,
 ): NodeControlWorkspace {
   const destination = destinationId
     ? workspace.spaces.find(space => space.id === destinationId)!
@@ -75,13 +84,14 @@ function placeNode(
     destination?.nodeIds.includes(node.id) ??
     !workspace.spaces.some(space => space.nodeIds.includes(node.id))
   )
-  const directory = resolveSpaceWorkingDirectory(destination, workspace.path)
-  // Same directory expectation as a canvas drop; the running process is never touched.
+  const directory = resolveSpaceDirectory(destination, rootDirectory)
+  // Same directory expectation as a canvas drop, which records none that is not known; the running
+  // process is never touched.
   const moved: NodeControlNode = {
     ...node,
     position,
-    ...(membershipChanges
-      ? DIRECTORY_EXPECTATION[node.kind]?.(node, directory, workspace.path)
+    ...(membershipChanges && directory !== null
+      ? DIRECTORY_EXPECTATION[node.kind]?.(node, directory, rootDirectory)
       : {}),
   }
   const placed: NodeControlWorkspace = {
@@ -113,6 +123,7 @@ function placeNode(
 export function planNodeMove(
   state: NodeControlAppState,
   input: MoveNodesInput,
+  rootDirectory: RootCanvasDirectory | null,
   observeTerminalRun?: NodeControlTerminalRunObserver,
 ): { state: NodeControlAppState; value: MoveValue } {
   const {
@@ -190,6 +201,7 @@ export function planNodeMove(
       destinationId,
       seedRects,
       placement?.kind !== 'at',
+      rootDirectory,
     )
     pending.delete(current.id)
   }
@@ -270,23 +282,30 @@ function grownSpaces(
 export async function moveNodesForNodeControl(options: {
   store: NodeControlAppStateStore
   input: MoveNodesInput
+  listMounts: (projectId: string) => Promise<readonly Pick<MountDto, 'rootPath'>[]>
   assertActive?: () => void
 }): Promise<MoveNodesResult> {
-  const revision = await options.store.readAppStateRevision()
-  const preview = planNodeMove(
-    requireNodeControlState(await options.store.readAppState()),
-    options.input,
-    options.store.observeTerminalRun,
-  )
-  if (options.input.dryRun || !preview.value.changed) {
-    return toMoveResult(preview.value, revision, options.input.dryRun === true)
+  const { input, store } = options
+  const revision = await store.readAppStateRevision()
+  const state = requireNodeControlState(await store.readAppState())
+  const { workspace } = resolveMoveTargets(state, input, store.observeTerminalRun)
+  const rootDirectory = await loadRootCanvasDirectory({
+    projectId: workspace.id,
+    workspacePath: workspace.path,
+    listMounts: options.listMounts,
+  })
+  const plan = (from: NodeControlAppState) =>
+    planNodeMove(from, input, rootDirectory, store.observeTerminalRun)
+  const preview = plan(state)
+  if (input.dryRun || !preview.value.changed) {
+    return toMoveResult(preview.value, revision, input.dryRun === true)
   }
   const committed = await commitNodeMutation({
-    store: options.store,
+    store,
     assertActive: options.assertActive,
-    plan: state => {
-      const plan = planNodeMove(state, options.input, options.store.observeTerminalRun)
-      return { ...plan, unchanged: !plan.value.changed }
+    plan: from => {
+      const next = plan(from)
+      return { ...next, unchanged: !next.value.changed }
     },
   })
   return toMoveResult(committed, committed.revision, false)

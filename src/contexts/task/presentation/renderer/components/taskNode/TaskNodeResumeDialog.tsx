@@ -2,9 +2,13 @@ import type { JSX } from 'react'
 import { useTranslation } from '@app/renderer/i18n'
 import { Dialog } from '@app/renderer/components/ui/Dialog'
 import { Button } from '@app/renderer/components/ui/Button'
+import { isSameScopePath } from '@shared/utils/mountPathScope'
 import type { TaskAgentSessionRecord } from '@contexts/workspace/presentation/renderer/types'
 
-/** Confirms resuming a past session, warning when its bound directory is not the task's. */
+/**
+ * Confirms resuming a past session, warning when its bound directory is not the task's. `null` is a
+ * task directory the app does not know yet: the dialog then says nothing about it.
+ */
 export function TaskNodeResumeDialog({
   record,
   currentDirectory,
@@ -12,12 +16,13 @@ export function TaskNodeResumeDialog({
   onResume,
 }: {
   record: TaskAgentSessionRecord
-  currentDirectory: string
+  currentDirectory: string | null
   onCancel: () => void
   onResume: () => void
 }): JSX.Element {
   const { t } = useTranslation()
-  const isDirectoryMismatch = record.boundDirectory !== currentDirectory
+  const isDirectoryMismatch =
+    currentDirectory !== null && !isSameScopePath(record.boundDirectory, currentDirectory)
 
   return (
     <Dialog
@@ -36,15 +41,19 @@ export function TaskNodeResumeDialog({
         <input value={record.boundDirectory} disabled />
       </div>
 
-      <div className="cove-window__field-row">
-        <label>{t('taskNode.resumeDialog.currentDirectory')}</label>
-        <input value={currentDirectory} disabled />
-      </div>
+      {currentDirectory === null ? null : (
+        <>
+          <div className="cove-window__field-row">
+            <label>{t('taskNode.resumeDialog.currentDirectory')}</label>
+            <input value={currentDirectory} disabled />
+          </div>
 
-      {isDirectoryMismatch ? (
-        <p className="cove-window__error">{t('taskNode.resumeDialog.mismatch')}</p>
-      ) : (
-        <p className="cove-window__meta">{t('taskNode.resumeDialog.aligned')}</p>
+          {isDirectoryMismatch ? (
+            <p className="cove-window__error">{t('taskNode.resumeDialog.mismatch')}</p>
+          ) : (
+            <p className="cove-window__meta">{t('taskNode.resumeDialog.aligned')}</p>
+          )}
+        </>
       )}
 
       <div className="cove-window__actions">

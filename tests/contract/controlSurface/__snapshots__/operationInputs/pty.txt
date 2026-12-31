@@ -1,0 +1,124 @@
+pty.listProfiles
+  null
+  = null
+    (payload) | undefined | null -> null
+    (payload) | false -> false
+    (payload) | true -> true
+    (payload) | 0 -> 0
+    (payload) | -1 -> -1
+    (payload) | 1.5 -> 1.5
+    (payload) | 1e300 -> 1e+300
+    (payload) | NaN -> NaN
+    (payload) | 1e400 -> Infinity
+    (payload) | "" -> ""
+    (payload) | " " -> " "
+    (payload) | "\t\n" -> "\t\n"
+    (payload) | "-flag" -> "-flag"
+    (payload) | " hello " -> " hello "
+    (payload) | long -> "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    (payload) | [] -> []
+    (payload) | ["a",1," b ",""] -> ["a",1," b ",""]
+    (payload) | deep -> [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[… 1001 chars, sha256 bcceb0294795
+    (payload) | {} -> {}
+    (payload) | own __proto__ only -> {__proto__:{nodeId:"node-1"}}
+
+pty.spawn
+  {args:["hi"],cols:80,command:"echo",cwd:"/repo",env:{TERM:"xterm"},profileId:"default",rows:24,shell:"/bin/sh",workspaceId:"project-1"}
+  = {args:["hi"],cols:80,command:"echo",cwd:"/repo",env:{TERM:"xterm"},profileId:"default",rows:24,shell:"/bin/sh",workspaceId:"project-1"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (root) | extra field | own __proto__ -> same
+    cwd | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    cwd | "-flag" -> cwd: "-flag"
+    cwd | " hello " -> cwd: "hello"
+    cwd | long -> cwd: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    workspaceId | missing | undefined -> no workspaceId
+    workspaceId | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    workspaceId | "-flag" -> workspaceId: "-flag"
+    workspaceId | " hello " -> workspaceId: "hello"
+    workspaceId | long -> workspaceId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    profileId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> no profileId
+    profileId | "-flag" -> profileId: "-flag"
+    profileId | " hello " -> profileId: "hello"
+    profileId | long -> profileId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    shell | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> no shell
+    shell | "-flag" -> shell: "-flag"
+    shell | " hello " -> shell: "hello"
+    shell | long -> shell: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    command | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> no command
+    command | "-flag" -> command: "-flag"
+    command | " hello " -> command: "hello"
+    command | long -> command: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    args | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | ["a",1," b ",""] | deep | {} -> no args
+    args | [] -> args: []
+    args.0 | null | 0 | {} -> no args
+    args.0 | "" -> args: [""]
+    args.0 | " " -> args: [" "]
+    args.0 | " hello " -> args: [" hello "]
+    env | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | name of 257 | value of 32769 -> no env
+    env | unusable names and values -> env: {A:" x "}
+    env | 201 entries -> env: {K0:"v",K1:"v",K10:"v",K11:"v",K12:"v",K… 791 chars, sha256 93c925bc6c9a
+    env | extra field | own __proto__ -> same
+    env.TERM | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | long | [] | ["a",1," b ",""] | deep | {} -> no env
+    env.TERM | "" -> env: {TERM:""}
+    env.TERM | " " -> env: {TERM:" "}
+    env.TERM | "\t\n" -> env: {TERM:"\t\n"}
+    env.TERM | "-flag" -> env: {TERM:"-flag"}
+    env.TERM | " hello " -> env: {TERM:" hello "}
+    cols | missing | undefined | null | false | true | 0 | -1 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> same
+    cols | 1.5 -> cols: 1
+    cols | 1e300 -> cols: 1e+300
+    rows | missing | undefined | null | false | true | 0 | -1 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> same
+    rows | 1.5 -> rows: 1
+    rows | 1e300 -> rows: 1e+300
+
+pty.spawnInMount
+  {args:["hello"],cols:80,command:"echo",cwdUri:"file:///repo",env:{TERM:"xterm"},mountId:"mount-1",profileId:"default",rows:24,shell:"/bin/sh"}
+  = {args:["hello"],cols:80,command:"echo",cwdUri:"file:///repo",env:{TERM:"xterm"},mountId:"mount-1",profileId:"default",rows:24,shell:"/bin/sh"}
+    (payload) | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | own __proto__ only -> refused: common.invalid_input
+    (root) | extra field | own __proto__ -> same
+    mountId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> refused: common.invalid_input
+    mountId | "-flag" -> mountId: "-flag"
+    mountId | " hello " -> mountId: "hello"
+    mountId | long -> mountId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    cwdUri | missing | undefined | null -> cwdUri: null
+    cwdUri | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | "https://example.com" | "-file:///a" -> refused: common.invalid_input
+    cwdUri | " file:///tmp/a " -> cwdUri: "file:///tmp/a"
+    cwdUri | "file:relative" -> cwdUri: "file:relative"
+    cwdUri | "FILE:///tmp/a" -> cwdUri: "FILE:///tmp/a"
+    cwdUri | "file://host/a" -> cwdUri: "file://host/a"
+    cwdUri | "file:///a%ZZ" -> cwdUri: "file:///a%ZZ"
+    profileId | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> profileId: null
+    profileId | "-flag" -> profileId: "-flag"
+    profileId | " hello " -> profileId: "hello"
+    profileId | long -> profileId: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    shell | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> shell: null
+    shell | "-flag" -> shell: "-flag"
+    shell | " hello " -> shell: "hello"
+    shell | long -> shell: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    command | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | [] | ["a",1," b ",""] | deep | {} -> command: null
+    command | "-flag" -> command: "-flag"
+    command | " hello " -> command: "hello"
+    command | long -> command: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 100002 chars, sha256 55bb3c98333f
+    args | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | {} -> args: null
+    args | [] | deep -> args: []
+    args | ["a",1," b ",""] -> args: ["a"," b ",""]
+    args.0 | null | 0 | {} -> args: []
+    args.0 | "" -> args: [""]
+    args.0 | " " -> args: [" "]
+    args.0 | " hello " -> args: [" hello "]
+    cols | missing | undefined | null | false | true | 0 | -1 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> cols: null
+    cols | 1.5 -> cols: 1
+    cols | 1e300 -> cols: 1e+300
+    rows | missing | undefined | null | false | true | 0 | -1 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} -> rows: null
+    rows | 1.5 -> rows: 1
+    rows | 1e300 -> rows: 1e+300
+    env | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | "" | " " | "\t\n" | "-flag" | " hello " | long | [] | ["a",1," b ",""] | deep | {} | name of 257 | value of 32769 -> env: null
+    env | unusable names and values -> env: {A:" x "}
+    env | 201 entries -> env: {K0:"v",K1:"v",K10:"v",K11:"v",K12:"v",K… 791 chars, sha256 93c925bc6c9a
+    env | extra field | own __proto__ -> same
+    env.TERM | missing | undefined | null | false | true | 0 | -1 | 1.5 | 1e300 | NaN | 1e400 | long | [] | ["a",1," b ",""] | deep | {} -> env: null
+    env.TERM | "" -> env: {TERM:""}
+    env.TERM | " " -> env: {TERM:" "}
+    env.TERM | "\t\n" -> env: {TERM:"\t\n"}
+    env.TERM | "-flag" -> env: {TERM:"-flag"}
+    env.TERM | " hello " -> env: {TERM:" hello "}

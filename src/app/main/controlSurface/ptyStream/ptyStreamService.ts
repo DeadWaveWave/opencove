@@ -101,8 +101,9 @@ export function createPtyStreamService(options: {
     recoveryOwner?.noteOutput({ sessionId, data })
   })
 
-  const disposeExitListener = options.ptyRuntime.onExit(({ sessionId, exitCode }) => {
-    hub.handlePtyExit(sessionId, exitCode)
+  const disposeExitListener = options.ptyRuntime.onExit(event => {
+    const { sessionId } = event
+    hub.handlePtyExit(sessionId, event.exitCode, { outputIncomplete: event.outputIncomplete })
     const owner = recoveryOwner
     if (owner) {
       void owner

@@ -10,7 +10,7 @@ import { CoveSelect } from '@app/renderer/components/CoveSelect'
 import { Button } from '@app/renderer/components/ui/Button'
 import { SettingRow } from '@app/renderer/components/ui/SettingRow'
 import type { AppUpdateChannel, AppUpdatePolicy, AppUpdateState } from '@shared/contracts/dto'
-import { APP_UPDATE_CHANNELS, APP_UPDATE_POLICIES } from '@shared/contracts/dto'
+import { APP_UPDATE_CHANNELS, APP_UPDATE_POLICIES } from '@shared/contracts/dto/update'
 import { SettingsGroup, SettingsGroupBody } from './SettingsGroup'
 
 function getUpdateStatusText(

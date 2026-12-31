@@ -22,6 +22,11 @@ const BASELINE_PATH = join(__dirname, 'fixtures/wireInputKeys.baseline.json')
 const live = wireInputManifest(CONTROL_SURFACE_OPERATIONS as never)
 const writeFrom = process.env.OPENCOVE_WIRE_BASELINE_FROM
 
+/** Keys that the released Worker reads although its schema took any value and so named none. */
+const RELEASED_KEYS_WITHOUT_SCHEMA: Record<string, readonly string[]> = {
+  'filesystem.writeFileText': ['content', 'overwrite', 'uri'],
+}
+
 function readBaseline(): { commit: string; operations: WireInputManifest } {
   return JSON.parse(readFileSync(BASELINE_PATH, 'utf8'))
 }
@@ -59,12 +64,9 @@ describe('wire inputs a released Worker lacks', () => {
       if (!old) {
         continue
       } // A new operation: its command requires operation discovery.
-      if (old.contract === 'legacy' && shape.contract === 'schema') {
-        missing.push(`${id}.* (legacy in the baseline: its released keys are unknown)`)
-        continue
-      }
+      const released = [...old.keys, ...(RELEASED_KEYS_WITHOUT_SCHEMA[id] ?? [])]
       for (const key of shape.keys) {
-        if (!old.keys.includes(key) && !GATED_INPUT_FIELDS[id as never]?.[key]) {
+        if (!released.includes(key) && !GATED_INPUT_FIELDS[id as never]?.[key]) {
           missing.push(`${id}.${key}`)
         }
       }

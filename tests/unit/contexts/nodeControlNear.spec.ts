@@ -3,6 +3,7 @@ import { expect, it } from 'vitest'
 import { fixture, concurrentNote } from './nodeControlNear.helpers'
 import { isRectInsideRect } from '../../../src/contexts/space/application/spaceContainment'
 import { nodeCreateOperation } from '../../../src/shared/contracts/controlSurface/operations/domains/node'
+import { validateOperationInput } from '../../support/validateOperationInput'
 
 type Rect = { x: number; y: number; width: number; height: number }
 function separate(a: Rect, b: Rect) {
@@ -193,7 +194,7 @@ it('treats all Space locator forms as consistency constraints', async () => {
 })
 it('rejects root intent plus the API spaceId alias', () => {
   expect(() =>
-    nodeCreateOperation.legacyNormalize!({
+    validateOperationInput(nodeCreateOperation, {
       kind: 'note',
       spaceId: 'space',
       near: { nodeId: 'reference', target: 'root-canvas' },

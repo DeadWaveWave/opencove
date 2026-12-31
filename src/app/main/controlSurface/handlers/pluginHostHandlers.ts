@@ -1,6 +1,10 @@
 import { pluginString } from '@contexts/plugins/domain/localPluginValidation'
 import { pluginJsonValue } from '@contexts/plugins/domain/pluginJsonValue'
 import { pluginHostFields as fields } from '@shared/contracts/controlSurface/operations/pluginRequestNormalize'
+import {
+  COMPLETED_SPAWN_CLIENT_FEATURES,
+  type ControlSurfaceClientFeatures,
+} from '@shared/contracts/controlSurface/clientFeatures'
 import { registerOperation } from '../registerOperation'
 import { pluginHostRequestOperation } from '@shared/contracts/controlSurface/operations/domains/plugin'
 import { publicFileSystemError } from '../../../../shared/errors/filesystemError'
@@ -39,9 +43,13 @@ export function registerPluginHostHandlers(
     kind: 'query' | 'command',
     payload: unknown,
     assertActive?: () => void,
+    clientFeatures?: ControlSurfaceClientFeatures,
   ): Promise<T> => {
     assertActive?.()
-    const result = await control.invoke({ ...deps.context, assertActive }, { id, kind, payload })
+    const result = await control.invoke(
+      { ...deps.context, assertActive },
+      { id, kind, payload, clientFeatures },
+    )
     if (!result.ok) {
       throw createAppError(result.error)
     }
@@ -78,6 +86,8 @@ export function registerPluginHostHandlers(
             rows: 30,
           },
           assertActive,
+          // A job is its result: a command that has already ended is a finished job, not a failed one.
+          COMPLETED_SPAWN_CLIENT_FEATURES,
         )
         return result.sessionId
       },

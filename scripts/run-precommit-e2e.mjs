@@ -3,12 +3,9 @@ import './lib/isolateHostEnvironment.mjs'
 
 import { spawnSync } from 'node:child_process'
 import { createRequiredE2EEnvironment } from './precommit-e2e-env.mjs'
-import {
-  parseStagedE2EChanges,
-  selectPrecommitE2E,
-  shouldRunWorkerCliContracts,
-} from './precommit-e2e-selection.mjs'
+import { selectPrecommitE2E, shouldRunWorkerCliContracts } from './precommit-e2e-selection.mjs'
 import { resolvePnpmCommand } from './lib/pnpm-command.mjs'
+import { readStagedChanges } from './lib/staged-changes.mjs'
 
 const PNPM_COMMAND = resolvePnpmCommand()
 const args = process.argv.slice(2)
@@ -27,20 +24,22 @@ if (!full) {
 let selection
 let workerCli = full
 try {
-  const staged = full
-    ? null
-    : spawnSync('git', ['diff', '--cached', '--name-status', '-z'], {
-        encoding: 'utf8',
-      })
-  if (staged && (staged.error || staged.status !== 0)) {
-    throw staged.error ?? new Error(staged.stderr || 'Failed to list staged changes.')
-  }
-  const changes = parseStagedE2EChanges(staged?.stdout ?? '')
+  const changes = full ? [] : readStagedChanges()
   selection = selectPrecommitE2E({ changes, full })
   workerCli = shouldRunWorkerCliContracts(changes, full)
 } catch (error) {
   process.stderr.write(`[e2e] ${error instanceof Error ? error.message : String(error)}\n`)
   process.exit(1)
+}
+if (selection.mode === 'documentation') {
+  process.stdout.write(
+    '[e2e:quick] SKIPPED: only documentation is staged, and nothing that is built or shipped. No E2E ran.\n',
+  )
+  for (const path of selection.unmatchedPaths) {
+    process.stdout.write(`  documentation: ${path}\n`)
+  }
+  // Without a file argument the E2E command would run the whole suite.
+  process.exit(0)
 }
 if (full) {
   process.stdout.write('[e2e:full] Running the complete required platform suite.\n')

@@ -40,3 +40,22 @@ export function systemErrorFields(error: unknown): SystemErrorFields {
     ...(isSystemErrorIdentifier(syscall) ? { syscall } : {}),
   }
 }
+
+/**
+ * What a log may say about an unexpected error: its type and its system-call evidence, taken from
+ * the error or, for a wrapper such as a failed `fetch`, from its cause. Never its message.
+ */
+export function errorEvidence(error: unknown): { name: string } & SystemErrorFields {
+  const own = systemErrorFields(error)
+  return {
+    name:
+      error instanceof Error
+        ? isSystemErrorIdentifier(error.name)
+          ? error.name
+          : 'Error'
+        : typeof error,
+    ...(Object.keys(own).length > 0 || !(error instanceof Error)
+      ? own
+      : systemErrorFields(error.cause)),
+  }
+}

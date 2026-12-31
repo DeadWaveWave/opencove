@@ -149,7 +149,9 @@ export function createLocalFileSystemPort(): FileSystemPort {
     readFileBytes: async ({ uri }) => {
       const path = fileUriToPath(uri)
       const bytes = await readFile(path)
-      return { bytes: new Uint8Array(bytes) }
+      // Copied only when other data lies in the same memory: a message to a window carries all of it.
+      const owned = bytes.byteLength === bytes.buffer.byteLength
+      return { bytes: new Uint8Array(owned ? bytes.buffer : bytes) }
     },
     readFileText: async ({ uri, maxBytes }) => {
       const path = fileUriToPath(uri)

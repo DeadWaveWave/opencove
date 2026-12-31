@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // #889: the raw workspace-state write is a test-only API. The preload exposes it only when it was

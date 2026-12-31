@@ -16,6 +16,8 @@ const SYSTEM_REASONS: Record<string, FileSystemErrorReason> = {
   ENOTDIR: 'not_directory',
   EISDIR: 'is_directory',
   ERR_FS_EISDIR: 'is_directory',
+  ERR_FS_FILE_TOO_LARGE: 'too_large',
+  ERR_STRING_TOO_LONG: 'too_large',
 }
 
 /** Normalize at the provider/application boundary before local or remote envelopes erase errno. */

@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Terminal } from '@xterm/xterm'
 import { TerminalPresentationSession } from '../../../src/platform/terminal/presentation/TerminalPresentationSession'

@@ -5,7 +5,6 @@ import {
   EMPTY_CANVAS_COLLAPSE,
   normalizeCanvasCollapse,
   canvasCollapseFromPersistedLists,
-  normalizeCollapsedIdList,
   projectCollapsedNodes,
   revealCollapsedNode,
   collectSpaceNodeIds,
@@ -86,7 +85,10 @@ describe('canvas collapse presentation boundary', () => {
     expect(
       canvasCollapseFromPersistedLists(persisted.collapsedNodeIds, persisted.collapsedSpaceIds),
     ).toEqual(state)
-    expect(normalizeCollapsedIdList([' agent ', 'agent', '', 4, null])).toEqual(['agent'])
+    expect(canvasCollapseFromPersistedLists([' agent ', 'agent', '', 4, null], null)).toEqual({
+      collapsedNodeIds: { agent: true },
+      collapsedSpaceIds: {},
+    })
     expect(canvasCollapseFromPersistedLists([], [])).toBeNull()
   })
   it('keeps every runtime mounted and leaves canonical dimensions and session identity intact', () => {

@@ -1,6 +1,6 @@
 import React from 'react'
 import { useTranslation } from '@app/renderer/i18n'
-import { OPEN_TARGET_FAILURE_REASONS } from '@shared/contracts/dto'
+import { OPEN_TARGET_FAILURE_REASONS } from '@shared/contracts/dto/workspace'
 import type { OpenTargetFailureReason } from '@shared/contracts/dto'
 import { OpenCoveAppError } from '@shared/errors/appError'
 import type { WorkspaceCanvasViewProps } from '../WorkspaceCanvasView.types'

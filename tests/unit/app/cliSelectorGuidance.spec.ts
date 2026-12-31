@@ -8,14 +8,14 @@ function scopedFixture() {
   const notes = [
     {
       ...node,
-      id: 'abcdef-note-1',
+      id: 'abcdef00-0000-4000-8000-000000000001',
       kind: 'note',
       title: 'Notes',
       data: { kind: 'note', text: 'First\n  note ' + 'x'.repeat(65) },
     },
     {
       ...node,
-      id: 'abcdef-note-2',
+      id: 'abcdef00-0000-4000-8000-000000000002',
       kind: 'note',
       title: 'Notes',
       spaceId: 'space-other',
@@ -92,7 +92,7 @@ it.each([
       message: '"Notes" is a note, not an agent.',
       next: [
         `opencove agent list --project ${project.id}`,
-        'opencove node get --node abcdef-note-1',
+        'opencove node get --node abcdef00-0000-4000-8000-000000000001',
       ],
     })
   }
@@ -141,12 +141,12 @@ it('names the Space it searched and offers at most five near matches, without ch
   expect(await run(['node', 'delete', '--node', 'notes', '--space', 'Main'], f.io)).toBe(1)
   expect(f.error().message).toBe('No node titled "notes" in Space "Main". Nothing was changed.')
   expect(f.error().candidates).toEqual([
-    { id: 'abcdef-note-1', kind: 'note', title: 'Notes', space: 'Main' },
+    { id: 'abcdef00-0000-4000-8000-000000000001', kind: 'note', title: 'Notes', space: 'Main' },
   ])
   // A fuzzy guess is read first; the write is offered only as a dry run.
   expect(f.error().next).toEqual([
-    'opencove node get --node abcdef-note-1',
-    'opencove node delete --node abcdef-note-1 --space Main --dry-run',
+    'opencove node get --node abcdef00-0000-4000-8000-000000000001',
+    'opencove node delete --node abcdef00-0000-4000-8000-000000000001 --space Main --dry-run',
     `opencove node list --space ${space.id}`,
   ])
   expect(f.requests.some(r => r.id === 'node.delete')).toBe(false)

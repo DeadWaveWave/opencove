@@ -32,6 +32,8 @@ export interface TerminalResolvedFileTarget
   extends TerminalLinkFileReference, TerminalLinkSelection {
   kind: 'file' | 'directory'
   path: string
+  /** See `TerminalFileLinkOpenRequest`. */
+  unmountedUri?: string
 }
 
 export interface TerminalResolvedUrlTarget {

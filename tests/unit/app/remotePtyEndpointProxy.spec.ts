@@ -5,6 +5,7 @@ import type { WorkerTopologyStore } from '../../../src/app/main/controlSurface/t
 describe('RemotePtyEndpointProxy', () => {
   function createProxy() {
     const emitData = vi.fn()
+    const emitExit = vi.fn()
     const emitMetadata = vi.fn()
     const proxy = new RemotePtyEndpointProxy({
       endpointId: 'endpoint-1',
@@ -12,7 +13,7 @@ describe('RemotePtyEndpointProxy', () => {
         resolveRemoteEndpointConnection: vi.fn(),
       } as unknown as WorkerTopologyStore,
       emitData,
-      emitExit: vi.fn(),
+      emitExit,
       emitForeground: vi.fn(),
       emitState: vi.fn(),
       emitMetadata,
@@ -23,6 +24,7 @@ describe('RemotePtyEndpointProxy', () => {
     return {
       proxy,
       emitData,
+      emitExit,
       emitMetadata,
       internals: proxy as unknown as {
         handleMessage: (raw: string) => void
@@ -127,8 +129,9 @@ describe('RemotePtyEndpointProxy', () => {
   })
 
   it('does not advance replay cursor from attached acknowledgements', () => {
-    const { internals, emitData } = createProxy()
+    const { proxy, internals, emitData } = createProxy()
 
+    proxy.prepareAttach('session-1')
     internals.handleMessage(JSON.stringify({ type: 'attached', sessionId: 'session-1', seq: 9 }))
 
     expect(internals.attachedSessions.get('session-1')?.lastSeq).toBe(0)
@@ -139,6 +142,36 @@ describe('RemotePtyEndpointProxy', () => {
 
     expect(internals.attachedSessions.get('session-1')?.lastSeq).toBe(9)
     expect(emitData).toHaveBeenCalledWith('session-1', 'hello')
+  })
+
+  it('does not attach a session that was forgotten while the connection was opening', async () => {
+    const { proxy, internals } = createProxy()
+    const send = vi.fn()
+    vi.spyOn(internals, 'ensureSocket').mockResolvedValue(undefined)
+    internals.socket = { readyState: 1, send }
+
+    proxy.attach('session-1')
+    proxy.forget('session-1')
+    await new Promise(resolve => setImmediate(resolve))
+
+    expect(send).not.toHaveBeenCalled()
+    expect(internals.attachedSessions.has('session-1')).toBe(false)
+  })
+
+  it('holds an exit until the attach is refused, not until some other request is', () => {
+    const { proxy, internals, emitExit } = createProxy()
+    proxy.prepareAttach('session-1')
+    const receive = (message: object) =>
+      internals.handleMessage(JSON.stringify({ sessionId: 'session-1', ...message }))
+
+    receive({ type: 'exit', exitCode: 3, seq: 2 })
+    // What was typed while the connection opened arrived ahead of the attach.
+    receive({ type: 'error', code: 'session.not_attached', message: 'Not attached.' })
+    expect(emitExit).not.toHaveBeenCalled()
+
+    receive({ type: 'error', code: 'session.not_found', message: 'Unknown session.' })
+    expect(emitExit).toHaveBeenCalledExactlyOnceWith('session-1', 3)
+    expect(proxy.isOutputIncomplete('session-1')).toBe(true)
   })
 
   it('starts a restored attach after the durable downstream replay cursor', async () => {

@@ -12,6 +12,7 @@ import { canvasSpawnIdentity } from './sessionSpawnIdentityContext'
 import {
   SessionRegistrationOwner,
   SessionRegistrationRejectedError,
+  sessionCompletedBeforeRegistration,
 } from '../../../shared/runtime/sessionRegistrationOwner'
 
 /** The only credential injection point; wraps the hosting runtime, never a remote proxy. */
@@ -116,6 +117,10 @@ export function createSessionGrantPtyRuntime(options: {
         const application = publicTerminalSpawnApplicationError(error)
         if (application) {
           throw createAppError(application)
+        }
+        // A session id and fixed text: the caller must learn that the command ran and ended.
+        if (sessionCompletedBeforeRegistration(error) !== null) {
+          throw error
         }
         // Never propagate a spawn error that might serialize its environment.
         // eslint-disable-next-line preserve-caught-error -- Private process data must not survive as a cause.

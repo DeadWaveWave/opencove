@@ -11,7 +11,7 @@ import {
   pluginRollbackOperation,
   pluginDiscoverOperation,
 } from '@shared/contracts/controlSurface/operations/domains/plugin'
-import { registerOperation } from '../registerOperation'
+import { registerOperation, type RawBytesNeedTheEncoder } from '../registerOperation'
 import type { ControlSurface } from '../controlSurface'
 import type { PluginDistributionService } from '@contexts/plugins/application/PluginDistributionService'
 import {
@@ -50,11 +50,12 @@ export function registerPluginDistributionHandlers(
     throw createAppError('plugin.operation_failed', { params: { reason }, debugMessage: reason })
   }
 
-  const registerSchema = <Wire extends z.ZodType, T>(
+  const registerSchema = <Wire extends z.ZodType, T, R>(
     operation: SchemaOperation<string, 'query' | 'command', Wire, T>,
-    handle: (value: T, authority: { mayStartCode: boolean }) => Promise<unknown>,
+    handle: ((value: T, authority: { mayStartCode: boolean }) => Promise<R>) &
+      RawBytesNeedTheEncoder<string, R>,
   ) =>
-    registerOperation(surface, operation, {
+    registerOperation<string, 'query' | 'command', Wire, T, unknown>(surface, operation, {
       handle: async (ctx, value) => {
         const authority = pluginCodeAuthority(ctx.requestAuth)
         try {

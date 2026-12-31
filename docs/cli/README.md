@@ -234,7 +234,9 @@ are `--flag` / `--no-flag`. There is never a confirmation prompt. Details:
 
 ### Timeouts
 
-`--request-timeout` limits each request (default 20s; `30s`, `2m`, `1h` or milliseconds).
+`--request-timeout` limits each request (default 20s; `30s`, `2m`, `1h` or milliseconds). Without it,
+a read of file content (`api call filesystem.readFileBytes` and the like) may take longer: its 20s
+count from the last data that arrived.
 Commands that wait (`--wait`, `agent wait`, `terminal wait`, `agent delivery --wait`) have
 their own `--timeout` wait budget and exit 124 when it runs out; the work continues, so
 resume the wait instead of repeating the command. A bare number is milliseconds, and a wait

@@ -15,43 +15,36 @@ import { defineOperation } from '../defineOperation'
 import { normalizeCreateChildPayload } from '../spaceCreateChildNormalize'
 import { normalizeGetSpacePayload, normalizeListSpacesPayload } from '../spaceQueriesNormalize'
 export const spaceCreateChildOperation = defineOperation({
-  input: z.union([
-    z.object({
-      parentSpaceId: z.string().describe('Parent space identifier'),
-      projectId: z
-        .string()
-        .nullish()
-        .describe('Owning project identifier; omit to resolve from parent'),
-      name: z.string().nullish().describe('Child space name'),
-      initialNodeIds: z
-        .array(z.string())
-        .nullish()
-        .describe('Node identifiers to move into the child'),
-      rect: z
-        .object({
-          x: canvasCoordinate().describe('Horizontal canvas position'),
-          y: canvasCoordinate().describe('Vertical canvas position'),
-          width: canvasOffset().describe('Positive boundary width'),
-          height: canvasOffset().describe('Positive boundary height'),
-        })
-        .or(z.array(z.unknown()))
-        .nullish()
-        .describe('Child boundary with positive width and height'),
-      anchor: z
-        .object({
-          x: canvasCoordinate().describe('Horizontal anchor position'),
-          y: canvasCoordinate().describe('Vertical anchor position'),
-        })
-        .or(z.array(z.unknown()))
-        .nullish()
-        .describe('Child anchor position'),
-      dryRun: z.boolean().nullish().describe('Validate and report without saving'),
-    }),
-    z.array(z.unknown()),
-  ]),
+  input: z.object({
+    parentSpaceId: z.string().describe('Parent space identifier'),
+    projectId: z
+      .string()
+      .nullish()
+      .describe('Owning project identifier; omit to resolve from parent'),
+    name: z.string().nullish().describe('Child space name'),
+    initialNodeIds: z
+      .array(z.string())
+      .nullish()
+      .describe('Node identifiers to move into the child'),
+    rect: z
+      .object({
+        x: canvasCoordinate().describe('Horizontal canvas position'),
+        y: canvasCoordinate().describe('Vertical canvas position'),
+        width: canvasOffset().describe('Positive boundary width'),
+        height: canvasOffset().describe('Positive boundary height'),
+      })
+      .nullish()
+      .describe('Child boundary with positive width and height'),
+    anchor: z
+      .object({
+        x: canvasCoordinate().describe('Horizontal anchor position'),
+        y: canvasCoordinate().describe('Vertical anchor position'),
+      })
+      .nullish()
+      .describe('Child anchor position'),
+    dryRun: z.boolean().nullish().describe('Validate and report without saving'),
+  }),
   normalize: normalizeCreateChildPayload,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeCreateChildPayload,
   errors: [
     'space.not_found',
     'common.invalid_input',
@@ -71,12 +64,8 @@ export const spaceGetOperation = defineOperation({
   scope: 'read',
   availability: 'always',
   summary: 'Get a space with its nodes and owning project',
-  // @compat control-surface-legacy-validation
-  // Legacy isRecord accepts arrays; raw normalization retains named array properties.
-  input: z.union([z.looseObject({ spaceId: z.string() }), z.array(z.unknown())]),
+  input: z.looseObject({ spaceId: z.string() }),
   normalize: normalizeGetSpacePayload,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeGetSpacePayload,
   errors: ['space.not_found', 'persistence.unavailable'],
 })
 export const spaceListOperation = defineOperation({
@@ -85,14 +74,14 @@ export const spaceListOperation = defineOperation({
   scope: 'read',
   availability: 'always',
   summary: 'List spaces and their nodes in the selected or active project',
-  // @compat control-surface-legacy-validation
-  // Legacy isRecord accepts arrays; raw normalization retains named array properties.
   input: z
-    .union([z.looseObject({ projectId: z.string().nullish() }), z.array(z.unknown())])
+    .union([
+      z.looseObject({ projectId: z.string().nullish() }),
+      // An array selects the active project.
+      z.array(z.unknown()),
+    ])
     .nullish(),
   normalize: normalizeListSpacesPayload,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: normalizeListSpacesPayload,
   errors: ['persistence.unavailable'],
 })
 

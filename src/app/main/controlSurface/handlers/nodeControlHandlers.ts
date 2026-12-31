@@ -359,6 +359,7 @@ export function registerNodeControlHandlers(
           await moveNodesForNodeControl({
             store: toNodeControlStateStore(await deps.getPersistenceStore()),
             input,
+            listMounts: async projectId => (await deps.topology.listMounts({ projectId })).mounts,
             assertActive: ctx.assertActive,
           }),
       ),

@@ -97,7 +97,6 @@ test('space update --grow grows the free sides and stops short of the neighbour'
           by: { kind: 'space', id: spaceB, name: 'Neighbour', distance: 100 },
         },
       ],
-      movedNodeIds: [],
     })
     expect(result.warnings).toContain('grow_limited')
     const expected = { x: -200, y: -200, width: 876, height: 800 }

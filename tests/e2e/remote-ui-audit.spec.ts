@@ -7,7 +7,6 @@ import {
   closeSettings,
   openSettings,
   pollFor,
-  reserveLoopbackPort,
   startRemoteWorker,
   stopRemoteWorker,
   switchSettingsPage,
@@ -26,7 +25,6 @@ test.describe('Remote UI audit', () => {
     await ensureAuditDir()
 
     const remoteToken = 'ui-audit-token'
-    const remotePort = await reserveLoopbackPort()
     const remoteHost = '127.0.0.1'
 
     const remoteBaseDir = await mkdtemp(path.join(tmpdir(), 'opencove-ui-audit-remote-'))
@@ -40,7 +38,6 @@ test.describe('Remote UI audit', () => {
 
     const remoteWorker = await startRemoteWorker({
       hostname: remoteHost,
-      port: remotePort,
       token: remoteToken,
       userDataDir: remoteWorkerUserDataDir,
       homeDir: remoteBaseDir,
@@ -125,7 +122,7 @@ test.describe('Remote UI audit', () => {
         .fill(remoteHost)
       await window
         .locator('[data-testid="settings-endpoints-register-port"]')
-        .fill(String(remotePort))
+        .fill(String(remoteWorker.port))
       await window.locator('[data-testid="settings-endpoints-register-token"]').fill(remoteToken)
       await window.locator('[data-testid="settings-endpoints-register-submit"]').click()
       await expect(

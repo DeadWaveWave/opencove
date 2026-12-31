@@ -6,6 +6,8 @@ import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { resolveFileReadDependentTests } from './lib/file-read-dependents.mjs'
 import { resolvePnpmCommand } from './lib/pnpm-command.mjs'
+import { isExcludedRepositoryPath } from './lib/repo-files.mjs'
+import { readStagedFiles } from './lib/staged-changes.mjs'
 
 const PNPM_COMMAND = resolvePnpmCommand()
 const WINDOWS_UNSUPPORTED_TEST_GLOBS = [
@@ -29,38 +31,11 @@ const TEST_RELATED_EXTENSIONS = new Set([
   '.cjs',
   '.mts',
   '.cts',
+  '.css',
 ])
 
-function resolveFilesFromStaged() {
-  const result = spawnSync('git', ['diff', '--cached', '--name-only', '--diff-filter=ACMR'], {
-    encoding: 'utf8',
-  })
-
-  if (result.status !== 0) {
-    if (result.stderr) {
-      process.stderr.write(result.stderr)
-    } else {
-      process.stderr.write('Failed to list staged files.\n')
-    }
-
-    process.exit(1)
-  }
-
-  return result.stdout
-    .split(/\r\n|\r|\n/)
-    .map(line => line.trim())
-    .filter(line => line.length > 0)
-}
-
 function shouldCheck(filePath) {
-  if (
-    filePath.includes('node_modules/') ||
-    filePath.includes('dist/') ||
-    filePath.includes('out/') ||
-    filePath.includes('coverage/') ||
-    filePath.includes('playwright-report/') ||
-    filePath.includes('test-results/')
-  ) {
+  if (isExcludedRepositoryPath(filePath)) {
     return false
   }
 
@@ -74,22 +49,49 @@ function shouldCheck(filePath) {
 }
 
 const hasExplicitTargets = process.argv.length > 2
-const targetFiles = hasExplicitTargets ? process.argv.slice(2) : resolveFilesFromStaged()
-const fileReadDependents = resolveFileReadDependentTests(targetFiles)
+// `vitest related` cannot take a deleted path, but a guard that lists the tree notices it is gone.
+const { files: targetFiles, deleted } = hasExplicitTargets
+  ? { files: process.argv.slice(2), deleted: [] }
+  : readStagedFiles()
+const changedFiles = [...targetFiles, ...deleted]
+const fileReadDependents = resolveFileReadDependentTests(changedFiles)
 const files = [...new Set([...targetFiles.filter(shouldCheck), ...fileReadDependents])]
+// The harness has a Vitest project of its own, which the root configuration does not run.
+const harnessChanged = changedFiles.some(
+  file => file.startsWith('harness/architecture/') && !file.endsWith('.md'),
+)
+
+if (changedFiles.length === 0) {
+  process.stderr.write(
+    '[gate:vitest-related] WARNING: no staged files matched — this gate checked NOTHING and is not a pass.\n' +
+      'Stage your changes first (git add -A) and confirm: git diff --cached --name-only\n',
+  )
+  process.exit(process.env.OPENCOVE_REQUIRE_STAGED === '1' ? 1 : 0)
+}
+
+if (harnessChanged) {
+  const harness = spawnSync(PNPM_COMMAND, ['arch:test'], {
+    shell: process.platform === 'win32',
+    stdio: 'inherit',
+  })
+  if (harness.status !== 0) {
+    process.exit(harness.status ?? 1)
+  }
+}
 
 if (files.length === 0) {
-  if (!hasExplicitTargets) {
-    process.stderr.write(
-      '[gate:vitest-related] WARNING: no staged files matched — this gate checked NOTHING and is not a pass.\n' +
-        'Stage your changes first (git add -A) and confirm: git diff --cached --name-only\n',
+  if (!hasExplicitTargets && !harnessChanged) {
+    process.stdout.write(
+      `[gate:vitest-related] SKIPPED: no spec depends on the ${changedFiles.length} staged file(s). No spec ran.\n`,
     )
-    process.exit(process.env.OPENCOVE_REQUIRE_STAGED === '1' ? 1 : 0)
   }
   process.exit(0)
 }
 
-const args = ['exec', 'vitest', 'related', '--run', '--passWithNoTests']
+// The source-tree guards are CPU-bound, and this gate shares the machine with whatever else runs on
+// it: Vitest's 5 s limit would measure that load. CI keeps the 5 s limit on its own runners.
+const VITEST_ARGS = ['related', '--run', '--passWithNoTests', '--testTimeout=30000']
+const args = ['exec', 'vitest', ...VITEST_ARGS]
 
 if (process.platform === 'win32') {
   for (const excludedGlob of WINDOWS_UNSUPPORTED_TEST_GLOBS) {
@@ -156,9 +158,7 @@ function resolveWindowsVitestInvocation() {
     command: process.execPath,
     args: [
       path.join(vitestPackageDir, 'vitest.mjs'),
-      'related',
-      '--run',
-      '--passWithNoTests',
+      ...VITEST_ARGS,
       '--config',
       path.join(driveRoot, 'vitest.config.ts'),
       ...WINDOWS_UNSUPPORTED_TEST_GLOBS.flatMap(excludedGlob => ['--exclude', excludedGlob]),

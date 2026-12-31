@@ -8,7 +8,7 @@ import { InMemoryAgentTurnArchive } from '../../support/agentTurnArchive/InMemor
 
 it('identifies the created session’s retained first end after another session claims its node', async () => {
   const archive = new InMemoryAgentTurnArchive({ now: () => 100 })
-  const f = registryWaitFixture(false, false, archive)
+  const f = registryWaitFixture(false, archive)
   try {
     f.observe('working', 'start')
     f.observe('idle', 'completed')

@@ -13,7 +13,7 @@ type FlowInstance = ReactFlowInstance<Node<TerminalNodeData>>
  * made the camera is shown when the move is made; the check is `useCanvasShown()`, which a round
  * trip A to B to A also turns false for the first A.
  *
- * Camera moves go through this, and `canvasCamera.confinement.spec.ts` fails on a raw one in a file
+ * Camera moves go through this, and `canvasCamera.confinement.guard.spec.ts` fails on a raw one in a file
  * that is not on its short list (gestures, the entry, a click handler of the shown canvas).
  */
 export interface CanvasCamera {

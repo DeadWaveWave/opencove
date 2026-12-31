@@ -5,7 +5,7 @@ import {
   classifyPathWithinRoot,
   isSameScopePath,
   parseScopePath,
-  rebaseOntoRoot,
+  spellWithinMount,
 } from '@shared/utils/mountPathScope'
 import { resolveSpaceBoundaryScope } from './spaceBoundaryPolicy'
 
@@ -45,16 +45,27 @@ function normalizeOptionalString(value: unknown): string | null {
 
 export { isSameScopePath as isSameComparablePath }
 
-/** The directory as the mount root spells it when it is inside only by letter case. */
-function resolveWithinRoot(rootPath: string, targetPath: string): string | null {
-  const within = classifyPathWithinRoot(rootPath, targetPath)
-  return within === 'outside'
-    ? null
-    : within === 'exact'
-      ? targetPath
-      : rebaseOntoRoot(rootPath, targetPath)
+/**
+ * A Space's directory as its mount spells it, `null` when the mount does not hold it. A directory on
+ * another Worker may name the root by its real path (#995). A local one is not rewritten: local
+ * worktrees are created, listed and archived by their real path, and a Space whose directory is one
+ * runs on this computer without a mount, as it does for a worktree beside the root.
+ */
+export function spellSpaceDirectory(
+  mount: Pick<MountDto, 'endpointId' | 'rootPath' | 'canonicalRootPath'>,
+  directory: string,
+): string | null {
+  return spellWithinMount(
+    mount.endpointId === 'local' ? { rootPath: mount.rootPath } : mount,
+    directory,
+  )
 }
 
+/**
+ * The mount a directory belongs to when its Space names none. Only the mounts' own spelling counts:
+ * two computers can have the same real path, and guessing by it would move a local directory to
+ * another Worker.
+ */
 export function resolveBestMount(mounts: MountDto[], directoryPath: string): MountDto | null {
   if (directoryPath.trim().length === 0) {
     return mounts[0] ?? null
@@ -106,11 +117,9 @@ export function resolveSpaceMountContext(options: {
 
   const boundaryScope = resolveSpaceBoundaryScope(options.space?.boundary, fallbackMount.mountId)
   const boundaryScopeRoot =
-    boundaryScope !== null
-      ? resolveWithinRoot(fallbackMount.rootPath, boundaryScope.rootPath)
-      : null
+    boundaryScope !== null ? spellSpaceDirectory(fallbackMount, boundaryScope.rootPath) : null
   const directoryWithinMount =
-    rawDirectoryPath !== null ? resolveWithinRoot(fallbackMount.rootPath, rawDirectoryPath) : null
+    rawDirectoryPath !== null ? spellSpaceDirectory(fallbackMount, rawDirectoryPath) : null
 
   if (
     rawDirectoryPath !== null &&

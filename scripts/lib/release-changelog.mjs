@@ -1,3 +1,5 @@
+import { mergeFragmentsIntoUnreleased } from './changelog-fragments.mjs'
+
 /** Marks text a release must replace before it ships; `stable-release-notes.spec.ts` rejects it. */
 export const CHANGELOG_PLACEHOLDER = 'TBD'
 
@@ -30,12 +32,13 @@ export function readReleaseSection(changelog, version) {
 }
 
 /**
- * Cuts a release the Keep a Changelog way: the entries collected under `## [Unreleased]` become the
- * new version's section, and an empty `## [Unreleased]` stays above it. When nothing is unreleased,
- * the section gets an Added / Changed / Fixed skeleton. Every template line carries
- * CHANGELOG_PLACEHOLDER. A changelog that already has the version is returned unchanged.
+ * Cuts a release the Keep a Changelog way: the entries collected under `## [Unreleased]`, together
+ * with the `changelog.d/` fragments, become the new version's section, and an empty
+ * `## [Unreleased]` stays above it. When nothing is unreleased, the section gets an Added / Changed /
+ * Fixed skeleton. Every template line carries CHANGELOG_PLACEHOLDER. A changelog that already has
+ * the version is returned unchanged.
  */
-export function updateChangelog(changelog, { version, date, includeHighlights }) {
+export function updateChangelog(changelog, { version, date, includeHighlights, fragments = [] }) {
   if (versionHeadingPattern(version).test(changelog)) {
     return changelog
   }
@@ -47,7 +50,10 @@ export function updateChangelog(changelog, { version, date, includeHighlights })
 
   const headingEnd = unreleased.index + unreleased[0].length
   const nextHeading = indexOfNextVersionHeading(changelog, headingEnd)
-  const pendingEntries = changelog.slice(headingEnd, nextHeading).trim()
+  const pendingEntries = mergeFragmentsIntoUnreleased(
+    changelog.slice(headingEnd, nextHeading),
+    fragments,
+  )
   const placeholderItem = `- ${CHANGELOG_PLACEHOLDER}`
 
   const blocks = [

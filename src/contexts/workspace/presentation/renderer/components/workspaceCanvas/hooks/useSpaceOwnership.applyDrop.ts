@@ -7,6 +7,7 @@ import type { ShowWorkspaceCanvasMessage } from '../types'
 import { applyDirectoryExpectationForDrop, computeBoundingRect } from './useSpaceOwnership.helpers'
 import {
   buildDraggedNodesForTarget,
+  collectNodeIdsChangingSpace,
   reassignNodesAcrossSpaces,
   resolveSpaceAtPoint as resolveSpaceAtPointFromHelpers,
 } from './useSpaceOwnership.drop.helpers'
@@ -20,6 +21,7 @@ import {
 } from '../../../utils/canvasInteractionLayout'
 import { buildOwningSpaceIdByNodeId } from './workspaceLayoutPolicy'
 import { useCanvasDocumentCommands, useReadCanvasDocument } from '../../../store/canvasStoreContext'
+import { useReadRootCanvasDirectory } from '../../../store/useProjectMountsStore'
 import { useCanvasNodeWriter } from './useCanvasNodeWriter'
 
 function rectEquals(a: WorkspaceSpaceRect | null, b: WorkspaceSpaceRect | null): boolean {
@@ -81,6 +83,7 @@ export function useWorkspaceCanvasApplyOwnershipForDrop({
   t: TranslateFn
 }): (input: ApplyOwnershipForDropInput, options?: { allowDirectoryMismatch?: boolean }) => void {
   const readDocument = useReadCanvasDocument()
+  const readRootDirectory = useReadRootCanvasDirectory(workspacePath)
   const { updateNodes, updateCanvasDocument } = useCanvasNodeWriter()
   const { requestPersistFlush } = useCanvasDocumentCommands()
   return useCallback(
@@ -156,13 +159,20 @@ export function useWorkspaceCanvasApplyOwnershipForDrop({
         nodeIds,
         targetSpaceId,
       })
+      const nodeIdsChangingSpace = collectNodeIdsChangingSpace({
+        spaces: committedSpaces,
+        nodeIds,
+        targetSpaceId,
+      })
 
-      if (hasOwnershipChange) {
+      const rootDirectory = readRootDirectory()
+
+      if (nodeIdsChangingSpace.length > 0) {
         const validationError = validateSpaceTransfer(
-          nodeIds,
+          nodeIdsChangingSpace,
           reactFlow.getNodes(),
           targetSpace,
-          workspacePath,
+          rootDirectory,
           t,
           { allowDirectoryMismatch: options?.allowDirectoryMismatch === true },
         )
@@ -308,7 +318,12 @@ export function useWorkspaceCanvasApplyOwnershipForDrop({
         }
       })
 
-      applyDirectoryExpectationForDrop({ nodeIds, targetSpace, workspacePath, updateNodes })
+      applyDirectoryExpectationForDrop({
+        nodeIds: nodeIdsChangingSpace,
+        targetSpace,
+        rootDirectory,
+        updateNodes,
+      })
 
       // The drop flushes once, at its end, after the directory write, the last synchronous write
       // of the drop, and whatever that write did: it is not the flush of one write.
@@ -317,13 +332,13 @@ export function useWorkspaceCanvasApplyOwnershipForDrop({
     [
       onShowMessage,
       readDocument,
+      readRootDirectory,
       reactFlow,
       requestPersistFlush,
       resolveSpaceAtPoint,
       t,
       updateCanvasDocument,
       updateNodes,
-      workspacePath,
       workspaceId,
     ],
   )

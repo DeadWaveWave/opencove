@@ -333,7 +333,7 @@ Terminal recovery 的真实 SQLite/Worker contracts 已收口为跨平台脚本�
 pnpm test:terminal-recovery:native
 ```
 
-默认 Node Vitest 会跳过这组 Electron-native tests；不要把 skip 当成验证通过，提交/CI 仍需运行上面的专用门禁。
+默认 Node Vitest 会跳过这组 Electron-native tests；不要把 skip 当成验证通过，提交/CI 仍需运行上面的专用门禁。该门禁按文件名选中全部 `*.native.spec.*`，新增时不需要登记；使用 `describeWithElectronNativeModules` 而文件名不符的 spec 在默认 Vitest 中直接报错。
 
 ## Playwright 交互排查重点
 

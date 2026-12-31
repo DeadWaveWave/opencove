@@ -1,4 +1,5 @@
 import type { Node } from '@xyflow/react'
+import { normalizeStringList } from '@shared/sync/durableFields'
 import type { Size, TerminalNodeData, WorkspaceSpaceState } from '../types'
 import { getCollapsedNodeSize } from '../../../domain/collapsedNodeGeometry'
 export { getCollapsedNodeSize }
@@ -36,28 +37,12 @@ export function serializeCanvasCollapse(state: CanvasCollapseState): {
   }
 }
 
-/** Normalize a persisted list while rejecting empty/duplicate IDs. */
-export function normalizeCollapsedIdList(value: unknown): string[] {
-  if (!Array.isArray(value)) {
-    return []
-  }
-
-  return [
-    ...new Set(
-      value
-        .filter((id): id is string => typeof id === 'string')
-        .map(id => id.trim())
-        .filter(Boolean),
-    ),
-  ]
-}
-
 export function canvasCollapseFromPersistedLists(
   collapsedNodeIds: unknown,
   collapsedSpaceIds: unknown,
 ): CanvasCollapseState | null {
-  const nodeIds = normalizeCollapsedIdList(collapsedNodeIds)
-  const spaceIds = normalizeCollapsedIdList(collapsedSpaceIds)
+  const nodeIds = normalizeStringList(collapsedNodeIds)
+  const spaceIds = normalizeStringList(collapsedSpaceIds)
   if (nodeIds.length === 0 && spaceIds.length === 0) {
     return null
   }

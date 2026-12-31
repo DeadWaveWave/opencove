@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { DEFAULT_AGENT_SETTINGS } from '../../../src/contexts/settings/domain/agentSettings'
 import type { Node } from '@xyflow/react'
 import { describe, expect, it, vi } from 'vitest'

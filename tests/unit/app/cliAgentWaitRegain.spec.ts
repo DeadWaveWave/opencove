@@ -23,7 +23,7 @@ it.each(
         }
         return () => {}
       })
-    const f = ownerFixture(true, false)
+    const f = ownerFixture()
     f.observe('working', 'start')
     f.register('r')
     f.observeSession('r', 'working', 'start')

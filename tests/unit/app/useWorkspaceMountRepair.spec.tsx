@@ -437,7 +437,12 @@ describe('useWorkspaceMountRepair under writes meanwhile', () => {
 // #888: the repair applies the one mount invariant of the domain resolver. A Space whose directory
 // is outside its mount's root has no mount; it is never bound to the first mount instead.
 describe('useWorkspaceMountRepair mount invariant', () => {
-  type MountSpec = { mountId: string; endpointId: string; rootPath: string }
+  type MountSpec = {
+    mountId: string
+    endpointId: string
+    rootPath: string
+    canonicalRootPath?: string
+  }
 
   function seed(
     mounts: MountSpec[],
@@ -565,6 +570,28 @@ describe('useWorkspaceMountRepair mount invariant', () => {
     expect(await run()).toEqual([
       ['inside', 'mount-a', '/tmp/a/sub'],
       ['unbound', 'mount-inner', '/tmp/a/inner/deep'],
+    ])
+  })
+
+  // #995: a worktree Space made before the canvas knew the root's real path. A local one stays: its
+  // worktree is listed and archived by the real path.
+  it('writes a remote directory that names the root by its real path the way the mount is written', async () => {
+    const symlinked = { rootPath: '/tmp/a', canonicalRootPath: '/data/a' }
+    seed(
+      [
+        { mountId: 'mount-remote', endpointId: 'worker-1', ...symlinked },
+        { mountId: 'mount-local', endpointId: 'local', ...symlinked },
+      ],
+      [
+        { id: 'remote', directoryPath: '/data/a/worktrees/x', targetMountId: 'mount-remote' },
+        { id: 'outside', directoryPath: '/data/a2', targetMountId: 'mount-remote' },
+        { id: 'local', directoryPath: '/data/a/worktrees/x', targetMountId: null },
+      ],
+    )
+    expect(await run()).toEqual([
+      ['remote', 'mount-remote', '/tmp/a/worktrees/x'],
+      ['outside', 'mount-remote', '/data/a2'],
+      ['local', null, '/data/a/worktrees/x'],
     ])
   })
 

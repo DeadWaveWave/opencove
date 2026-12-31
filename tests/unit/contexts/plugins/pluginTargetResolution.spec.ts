@@ -6,7 +6,7 @@ import {
   pluginTargetInput,
   resolvePluginTarget,
 } from '../../../../src/app/main/controlSurface/handlers/pluginTargetResolution'
-import { assertFileUriWithinRootUri } from '../../../../src/app/main/controlSurface/topology/fileUriScope'
+import { fenceUriWithinRoot } from '../../../../src/app/main/controlSurface/topology/fileUriScope'
 import type { PersistenceStore } from '../../../../src/platform/persistence/sqlite/PersistenceStore'
 import type { MountDto } from '../../../../src/shared/contracts/dto'
 import { resolve } from 'node:path'
@@ -120,11 +120,9 @@ describe('plugin execution targets', () => {
       },
     )
 
-    const fence = (rootUri: string, uri: string) =>
-      assertFileUriWithinRootUri({ rootUri, uri, debugMessage: 'Outside mount' })
-    expect(() => fence(winMount.rootUri, resolved.rootUri)).not.toThrow()
-    expect(() => fence(winMount.rootUri, resolved.cwdUri)).not.toThrow()
-    expect(() => fence(resolved.rootUri, resolved.cwdUri)).not.toThrow()
+    expect(fenceUriWithinRoot(winMount.rootUri, resolved.rootUri)).toBe(resolved.rootUri)
+    expect(fenceUriWithinRoot(winMount.rootUri, resolved.cwdUri)).toBe(resolved.cwdUri)
+    expect(fenceUriWithinRoot(resolved.rootUri, resolved.cwdUri)).toBe(resolved.cwdUri)
   })
   it('rejects disappeared explicit mounts and wrong Space ownership', async () => {
     await expect(

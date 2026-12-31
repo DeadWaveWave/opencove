@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { posix, resolve } from 'node:path'
 import { build } from 'vite'
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'

@@ -5,14 +5,19 @@ import { DEFAULT_WORKSPACE_MINIMAP_VISIBLE } from '../../types'
 import { PERSISTED_APP_STATE_FORMAT_VERSION } from './constants'
 import {
   normalizeEnvironmentVariables,
-  normalizeOptionalString,
+  normalizeDirectory,
   normalizeOptionalSortOrder,
-  normalizePullRequestBaseBranchOptions,
+  normalizeOptionalString,
+  normalizeRect,
+  normalizeStringList,
   normalizeTerminalGeometry,
-  normalizeWorkspaceSpaceNodeIds,
-  normalizeWorkspaceSpaceRect,
-  normalizeWorkspaceViewport,
-} from './normalize'
+  normalizeViewport,
+} from '@shared/sync/durableFields'
+import {
+  MAX_PULL_REQUEST_BASE_BRANCHES,
+  MAX_SPACE_ARCHIVE_RECORDS,
+  normalizeSpaceSortOrder,
+} from '@shared/sync/durableWorkspace'
 import { normalizeLabelColor, normalizeNodeLabelColorOverride } from '@shared/types/labelColor'
 import { normalizeProjectIconId } from '@shared/types/projectIcon'
 import { normalizeSpaceBoundary } from '@shared/types/spaceBoundary'
@@ -36,11 +41,12 @@ export function toPersistedState(
         iconId: normalizeProjectIconId(workspace.iconId),
         path: workspace.path,
         worktreesRoot: normalizeOptionalString(workspace.worktreesRoot) ?? '',
-        pullRequestBaseBranchOptions: normalizePullRequestBaseBranchOptions(
+        pullRequestBaseBranchOptions: normalizeStringList(
           workspace.pullRequestBaseBranchOptions,
+          MAX_PULL_REQUEST_BASE_BRANCHES,
         ),
         environmentVariables: normalizeEnvironmentVariables(workspace.environmentVariables),
-        viewport: normalizeWorkspaceViewport(workspace.viewport),
+        viewport: normalizeViewport(workspace.viewport),
         isMinimapVisible:
           typeof workspace.isMinimapVisible === 'boolean'
             ? workspace.isMinimapVisible
@@ -48,21 +54,15 @@ export function toPersistedState(
         spaces: workspace.spaces.map((space, index) => ({
           id: space.id,
           name: space.name,
-          directoryPath:
-            normalizeOptionalString(space.directoryPath) ??
-            normalizeOptionalString(workspace.path) ??
-            workspace.path,
+          directoryPath: normalizeDirectory(space.directoryPath) ?? workspace.path,
           targetMountId: normalizeOptionalString(space.targetMountId),
           parentSpaceId: normalizeOptionalString(space.parentSpaceId),
           boundary: normalizeSpaceBoundary(space.boundary),
-          sortOrder:
-            typeof space.sortOrder === 'number' && Number.isFinite(space.sortOrder)
-              ? Math.max(0, Math.floor(space.sortOrder))
-              : index,
+          sortOrder: normalizeSpaceSortOrder(space.sortOrder, index),
           pinned: space.pinned === true,
           labelColor: normalizeLabelColor(space.labelColor),
-          nodeIds: normalizeWorkspaceSpaceNodeIds(space.nodeIds),
-          rect: normalizeWorkspaceSpaceRect(space.rect),
+          nodeIds: normalizeStringList(space.nodeIds),
+          rect: normalizeRect(space.rect),
         })),
         activeSpaceId:
           workspace.activeSpaceId &&
@@ -72,7 +72,7 @@ export function toPersistedState(
             ? workspace.activeSpaceId
             : null,
         spaceArchiveRecords: Array.isArray(workspace.spaceArchiveRecords)
-          ? workspace.spaceArchiveRecords.slice(0, 50)
+          ? workspace.spaceArchiveRecords.slice(0, MAX_SPACE_ARCHIVE_RECORDS)
           : [],
         nodes: workspace.nodes.map(node => {
           const sessionId =
@@ -118,8 +118,8 @@ export function toPersistedState(
             exitCode: node.data.exitCode,
             lastError: node.data.lastError,
             scrollback: null,
-            executionDirectory: normalizeOptionalString(node.data.executionDirectory),
-            expectedDirectory: normalizeOptionalString(node.data.expectedDirectory),
+            executionDirectory: normalizeDirectory(node.data.executionDirectory),
+            expectedDirectory: normalizeDirectory(node.data.expectedDirectory),
             terminalProviderHint: node.data.terminalProviderHint ?? null,
             agent:
               node.data.kind === 'terminal'

@@ -206,28 +206,23 @@ function isAgentPayloadForKind(kind: PersistedWorkspaceNodeKind, value: unknown)
   return value === undefined || value === null
 }
 
-function isNodePayloadForKind(kind: PersistedWorkspaceNodeKind, value: unknown): boolean {
-  switch (kind) {
-    case 'task':
-      return value === undefined || value === null || isTaskNodeData(value)
-    case 'note':
-      return value === undefined || value === null || isNoteNodeData(value)
-    case 'role':
-      return value === undefined || value === null || isRoleNodeData(value)
-    case 'image':
-      return value === undefined || value === null || isImageNodeData(value)
-    case 'document':
-      return value === undefined || value === null || isDocumentNodeData(value)
-    case 'folder':
-      return isFolderNodeData(value)
-    case 'website':
-      return value === undefined || value === null || isWebsiteNodeData(value)
-    case 'plugin':
-      return value === undefined || value === null || isPluginNodeData(value)
-    default:
-      return value === undefined || value === null
-  }
+function isAbsent(value: unknown): value is null | undefined {
+  return value === undefined || value === null
 }
+
+/** Exhaustive for the same reason as the archive validators: a refused node refuses the document. */
+const NODE_PAYLOAD_VALIDATORS = {
+  terminal: isAbsent,
+  agent: isAbsent,
+  task: value => isAbsent(value) || isTaskNodeData(value),
+  note: value => isAbsent(value) || isNoteNodeData(value),
+  role: value => isAbsent(value) || isRoleNodeData(value),
+  image: value => isAbsent(value) || isImageNodeData(value),
+  document: value => isAbsent(value) || isDocumentNodeData(value),
+  folder: isFolderNodeData,
+  website: value => isAbsent(value) || isWebsiteNodeData(value),
+  plugin: value => isAbsent(value) || isPluginNodeData(value),
+} satisfies Record<PersistedWorkspaceNodeKind, (value: unknown) => boolean>
 
 function isNodeWorkerBinding(value: unknown): boolean {
   return (
@@ -283,6 +278,6 @@ export function isPersistedNode(value: unknown): value is PersistedNodeContract 
     isOptionalNullableString(value.executionDirectory) &&
     isOptionalNullableString(value.expectedDirectory) &&
     isAgentPayloadForKind(value.kind, value.agent) &&
-    isNodePayloadForKind(value.kind, value.task)
+    NODE_PAYLOAD_VALIDATORS[value.kind](value.task)
   )
 }

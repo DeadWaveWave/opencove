@@ -22,6 +22,9 @@ vi.mock('../../../src/app/main/controlSurface/ptyStream/remotePtyEndpointProxy',
     getReplayCursor() {
       return 7
     }
+    isOutputIncomplete() {
+      return false
+    }
   },
 }))
 vi.mock('../../../src/app/main/controlSurface/remote/controlSurfaceHttpClient', () => ({

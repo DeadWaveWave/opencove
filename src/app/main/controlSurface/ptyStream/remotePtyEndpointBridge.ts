@@ -4,6 +4,7 @@ import type {
   TerminalSessionMetadataEvent,
   TerminalSessionStateEvent,
 } from '../../../../shared/contracts/dto'
+import type { PtyRuntimeExitEvent } from '../handlers/sessionPtyRuntime'
 import type { WorkerTopologyStore } from '../topology/topologyStore'
 import type { createRemoteRecoveryCheckpointFence } from './remoteRecoveryCheckpointFence'
 import { RemotePtyEndpointProxy } from './remotePtyEndpointProxy'
@@ -21,7 +22,7 @@ export type RetiredRemoteSession = {
 
 export type PtyRuntimeListenerSets = {
   data: Set<(event: { sessionId: string; data: string }) => void>
-  exit: Set<(event: { sessionId: string; exitCode: number }) => void>
+  exit: Set<(event: PtyRuntimeExitEvent) => void>
   foreground: Set<(event: TerminalForegroundEvent) => void>
   state: Set<(event: TerminalSessionStateEvent) => void>
   metadata: Set<(event: TerminalSessionMetadataEvent) => void>
@@ -107,9 +108,16 @@ export function createRemotePtyEndpointBridge(input: {
       state.remoteByHomeSessionId.delete(homeSessionId)
       state.routes.delete(homeSessionId)
       state.shellInputReadiness.forget(homeSessionId)
+      const outputIncomplete = proxy.isOutputIncomplete(remoteSessionId)
       proxy.forget(remoteSessionId)
 
-      listeners.exit.forEach(listener => listener({ sessionId: homeSessionId, exitCode }))
+      listeners.exit.forEach(listener =>
+        listener({
+          sessionId: homeSessionId,
+          exitCode,
+          ...(outputIncomplete ? { outputIncomplete } : {}),
+        }),
+      )
     },
     emitForeground: (remoteSessionId, event) => {
       const homeSessionId = homeSessionIdFor(remoteSessionId)

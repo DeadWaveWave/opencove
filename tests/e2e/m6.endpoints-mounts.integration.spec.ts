@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { mkdir, mkdtemp, realpath, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, realpath, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { expect, test } from '@playwright/test'
@@ -11,6 +11,7 @@ import {
   launchApp,
   readLocatorClientRect,
   removePathWithRetry,
+  testWorkspacePath,
 } from './workspace-canvas.helpers'
 import {
   createMultiMountProjectViaWizard,
@@ -24,7 +25,6 @@ import {
   pathExists,
   pollFor,
   pollForEndpointPing,
-  reserveLoopbackPort,
   startRemoteWorker,
   stopRemoteWorker,
   switchSettingsPage,
@@ -33,7 +33,6 @@ test.describe('M6 - Desktop endpoints/mounts integration', () => {
   test.setTimeout(180_000)
   test('registers endpoint, creates projects, and routes space/terminal/agent via remote mount', async () => {
     const remoteToken = `m6-e2e-${randomUUID()}`
-    const remotePort = await reserveLoopbackPort()
     const remoteHost = '127.0.0.1'
     const remoteBaseDir = await mkdtemp(path.join(tmpdir(), 'opencove-e2e-m6-remote-'))
     const remoteOnlyDir = path.join(remoteBaseDir, 'remote-only')
@@ -52,13 +51,15 @@ test.describe('M6 - Desktop endpoints/mounts integration', () => {
     ])
     const remoteSeedFile = path.join(multiRemoteDir, 'seed.txt')
     await writeFile(remoteSeedFile, 'seed', 'utf8')
+    // About 4 MB.
+    const remotePicture = path.join(multiRemoteDir, 'picture.png')
+    await copyFile(path.join(testWorkspacePath, 'build', 'icon.png'), remotePicture)
     const remoteWorkerUserDataDir = await mkdtemp(
       path.join(tmpdir(), 'opencove-e2e-m6-remote-worker-'),
     )
     const remoteWorkerHomeDir = remoteBaseDir
     const remoteWorker = await startRemoteWorker({
       hostname: remoteHost,
-      port: remotePort,
       token: remoteToken,
       userDataDir: remoteWorkerUserDataDir,
       homeDir: remoteWorkerHomeDir,
@@ -123,7 +124,7 @@ test.describe('M6 - Desktop endpoints/mounts integration', () => {
         .fill(remoteHost)
       await window
         .locator('[data-testid="settings-endpoints-register-port"]')
-        .fill(String(remotePort))
+        .fill(String(remoteWorker.port))
       await window.locator('[data-testid="settings-endpoints-register-token"]').fill(remoteToken)
       await window.locator('[data-testid="settings-endpoints-register-submit"]').click()
 
@@ -327,6 +328,12 @@ test.describe('M6 - Desktop endpoints/mounts integration', () => {
 
       const seedEntry = explorerEntry(window, spaceId, toFileUri(remoteSeedFile))
       await expect(seedEntry).toBeVisible()
+
+      await explorerEntry(window, spaceId, toFileUri(remotePicture)).click()
+      const picture = window.locator('.workspace-space-quick-preview__image')
+      await expect
+        .poll(async () => await picture.evaluate(image => (image as HTMLImageElement).naturalWidth))
+        .toBeGreaterThan(0)
 
       await explorer.getByRole('button', { name: 'New File' }).click()
       const createInput = explorer.locator('.workspace-space-explorer__create-input')

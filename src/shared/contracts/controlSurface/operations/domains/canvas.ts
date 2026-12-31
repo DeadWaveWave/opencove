@@ -1,5 +1,4 @@
 import { nodeSpaceLocator } from './nodeInputs'
-import { withStrictInput } from './nodeInputValidation'
 import { normalizeFocusPayload } from '../nodeQueriesNormalize'
 import * as z from 'zod'
 import { defineOperation } from '../defineOperation'
@@ -19,8 +18,6 @@ export const canvasFocusOperation = defineOperation({
   summary: 'Move the canvas viewport to a node or space',
   input: focusInput,
   normalize: normalizeFocusPayload,
-  compat: 'control-surface-legacy-validation',
-  legacyNormalize: withStrictInput(focusInput, normalizeFocusPayload),
   errors: [
     'node.not_found',
     'space.not_found',

@@ -19,6 +19,7 @@ import type {
 } from '../../../../shared/contracts/dto'
 import type { EndpointRemovalImpact } from '../../../../contexts/topology/domain/endpointRemovalImpact'
 import type { EndpointRuntimeAccess, RemoteEndpointConnection } from './topologyEndpointAccess'
+import type { MountRootRef } from './mountCanonicalRoot'
 import type { TopologyPersistenceIssue } from './topologyWriteQueue'
 
 export interface WorkerTopologyStore {
@@ -42,6 +43,11 @@ export interface WorkerTopologyStore {
   removeMount: (input: RemoveMountInput) => Promise<void>
   promoteMount: (input: PromoteMountInput) => Promise<void>
   resolveMountTarget: (input: ResolveMountTargetInput) => Promise<ResolveMountTargetResult | null>
+  /**
+   * The real path of a mount's root when it is another spelling of `rootPath`, asked from the Worker
+   * that has the files at most once a minute and remembered with the mount. Never throws.
+   */
+  checkMountCanonicalRoot: (root: MountRootRef) => Promise<string | null>
   getPersistenceIssue?: () => Promise<TopologyPersistenceIssue | null>
   retryPersistence?: () => Promise<void>
 }

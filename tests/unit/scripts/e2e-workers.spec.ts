@@ -1,7 +1,11 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { resolveE2EWorkers } from '../../../scripts/lib/e2e-workers.mjs'
+import {
+  countVirtualDisplays,
+  resolveE2EWorkers,
+  resolveWorkerCliContractWorkers,
+} from '../../../scripts/lib/e2e-workers.mjs'
 
 const rootDir = resolve(import.meta.dirname, '../../..')
 
@@ -24,6 +28,47 @@ describe('resolveE2EWorkers', () => {
     const source = await readFile(resolve(rootDir, 'playwright.config.ts'), 'utf8')
     expect(source).toContain('resolveE2EWorkers(process.env.OPENCOVE_E2E_WORKERS)')
     expect(source).toContain('workers: e2eWorkers')
+  })
+})
+
+describe('countVirtualDisplays', () => {
+  const linux = { platform: 'linux', workers: 1, env: {} }
+
+  it('starts one display on a Linux host without any, such as a cloud container', () => {
+    expect(countVirtualDisplays(linux)).toBe(1)
+    expect(countVirtualDisplays({ ...linux, env: { DISPLAY: ' ', WAYLAND_DISPLAY: '' } })).toBe(1)
+  })
+
+  it('uses the display that exists for a single worker', () => {
+    expect(countVirtualDisplays({ ...linux, env: { DISPLAY: ':0' } })).toBe(0)
+    expect(countVirtualDisplays({ ...linux, env: { WAYLAND_DISPLAY: 'wayland-0' } })).toBe(0)
+    expect(countVirtualDisplays({ ...linux, platform: 'darwin' })).toBe(0)
+    expect(countVirtualDisplays({ ...linux, platform: 'win32' })).toBe(0)
+  })
+
+  it('gives every one of several workers its own display, whatever the host has', () => {
+    expect(countVirtualDisplays({ ...linux, workers: 2, env: { DISPLAY: ':0' } })).toBe(2)
+  })
+})
+
+describe('resolveWorkerCliContractWorkers', () => {
+  // The macOS runner has three cores. Windows runs the suite nowhere in CI, so it stays serial.
+  it.each([
+    ['linux', 3],
+    ['darwin', 2],
+    ['win32', 1],
+    ['freebsd', 1],
+  ])('runs the contracts on %s with %i worker(s)', (platform, expected) => {
+    expect(resolveWorkerCliContractWorkers(platform)).toBe(expected)
+  })
+
+  it('is the worker count of the contract config, which never retries', async () => {
+    const source = await readFile(
+      resolve(rootDir, 'tests/contract/worker-cli/playwright.config.ts'),
+      'utf8',
+    )
+    expect(source).toContain('workers: resolveWorkerCliContractWorkers(process.platform)')
+    expect(source).toMatch(/^ {2}retries: 0,$/m)
   })
 })
 

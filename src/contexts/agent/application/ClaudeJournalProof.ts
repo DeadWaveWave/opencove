@@ -20,7 +20,12 @@ export class ClaudeJournalProof {
     for (const fact of facts) {
       if (fact.kind === 'start' || fact.kind === 'end') {
         const index = fact.kind === 'start' ? this.starts : this.endings
-        index.set(fact.id, [...(index.get(fact.id) ?? []), fact])
+        const named = index.get(fact.id)
+        if (named) {
+          named.push(fact)
+        } else {
+          index.set(fact.id, [fact])
+        }
       }
     }
     for (const named of this.starts.values()) {
@@ -169,7 +174,7 @@ export class ClaudeJournalProof {
         f.at >= (this.current?.at ?? Infinity) &&
         !this.completion.some(stop => f.kind !== 'start' && stop.id === f.id && stop.at > f.at),
     )
-    return ordered.some((f, i) => ordered.slice(i + 1).some(other => other.at === f.at))
+    return new Set(ordered.map(f => f.at)).size < ordered.length
   }
   /** Remove obligations before their proof; keep current Start/End and latest completion. */
   evictionIndex(existing: readonly JournalFact[], lifecyclePinned: boolean): number {

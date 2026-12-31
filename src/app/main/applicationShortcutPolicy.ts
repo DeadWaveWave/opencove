@@ -10,7 +10,7 @@ interface ShortcutInput {
   isAutoRepeat: boolean
 }
 
-export type ShortcutAction = 'close-selected-node' | 'quit-armed' | 'quit'
+export type ShortcutAction = 'close-node' | 'quit-armed' | 'quit'
 
 export function createApplicationShortcutPolicy(platform: string, now = () => performance.now()) {
   let armedAt: number | null = null
@@ -41,7 +41,7 @@ export function createApplicationShortcutPolicy(platform: string, now = () => pe
           reset()
           return {
             consumed: true,
-            action: 'close-selected-node',
+            action: 'close-node',
             ...(cancelled ? { cancelled: true } : {}),
           }
         }

@@ -28,6 +28,8 @@ export interface ControlSurfaceContext {
   /** In-process caller lifecycle fence; never accepted from a transport payload. */
   readonly signal?: AbortSignal
   readonly assertActive?: () => void
+  /** Tells a waiting caller that its answer is still arriving; never accepted from a payload. */
+  readonly reportProgress?: () => void
   /** In-process spawn handoff; never accepted from a transport payload. */
   readonly terminalSpawnLifecycle?: {
     assertActive(): void

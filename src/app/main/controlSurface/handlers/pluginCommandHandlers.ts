@@ -6,7 +6,7 @@ import {
   pluginSkillGetOperation,
   pluginCommandRunOperation,
 } from '@shared/contracts/controlSurface/operations/domains/plugin'
-import { registerOperation } from '../registerOperation'
+import { registerOperation, type RawBytesNeedTheEncoder } from '../registerOperation'
 import { registerPluginSidebarHandlers } from './pluginSidebarHandlers'
 import type { ControlSurface } from '../controlSurface'
 import type { ControlSurfaceHandler } from '../types'
@@ -36,13 +36,13 @@ export function registerPluginCommandHandlers(
   let mutations: Promise<unknown> = Promise.resolve()
   const register = <Wire extends z.ZodType, T, R>(
     operation: SchemaOperation<string, 'query' | 'command', Wire, T>,
-    handle: ControlSurfaceHandler<T, R>['handle'],
+    handle: ControlSurfaceHandler<T, R>['handle'] & RawBytesNeedTheEncoder<string, R>,
   ) => {
     const fail = (error: unknown): never => {
       const reason = (error instanceof Error ? error.message : String(error)).slice(0, 2000)
       throw createAppError('plugin.operation_failed', { params: { reason }, debugMessage: reason })
     }
-    registerOperation(control, operation, {
+    registerOperation<string, 'query' | 'command', Wire, T, unknown>(control, operation, {
       handle: async (ctx, input) => {
         try {
           return await handle(ctx, input)

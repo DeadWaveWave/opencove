@@ -42,6 +42,22 @@ export function resolveDocumentNavigationDestination(
   return containingSpace ? null : { spaceId: null }
 }
 
+/**
+ * The file a link names in the Space that holds its source. An agent keeps its mount when its Space
+ * moves to a local worktree outside the mount root as written, which has no mount (#995): there a
+ * printed real path is the file's own URI, without the mount, as that Space's Explorer names it.
+ */
+export function resolveDocumentNavigationRequest<
+  Request extends { uri: string; mountId: string | null; unmountedUri?: string },
+>(spaces: readonly DocumentNavigationSpace[], sourceNodeId: string, request: Request): Request {
+  const containingSpace = spaces.find(space => space.nodeIds.includes(sourceNodeId))
+  return request.unmountedUri !== undefined &&
+    containingSpace &&
+    (containingSpace.targetMountId ?? null) !== request.mountId
+    ? { ...request, uri: request.unmountedUri, mountId: null }
+    : request
+}
+
 interface DocumentNavigationTextModel {
   getLineCount: () => number
   getLineMaxColumn: (lineNumber: number) => number

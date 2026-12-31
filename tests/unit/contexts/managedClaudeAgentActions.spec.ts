@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { createControlSurface } from '../../../src/app/main/controlSurface/controlSurface'
 import { installAgentSpawnOwner } from '../../../src/app/main/controlSurface/agentSpawnContext'
 import { AgentSpawnAdmissionOwner } from '../../../src/contexts/workspace/application/nodeSpawn/AgentSpawnAdmissionOwner'

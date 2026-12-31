@@ -10,16 +10,22 @@ import {
   validatePlan,
 } from '../../../scripts/lib/e2e-shards.mjs'
 import { shardBaselineFixture } from './fixtures/e2e-shard-baseline'
-import { shardInvocation } from '../../../scripts/plan-e2e-shards.mjs'
+import { runPlanner, shardInvocation } from '../../../scripts/plan-e2e-shards.mjs'
 
 const id = (file: string, title = 'case') => `tests/e2e/${file}.spec.ts › ${title}`
 const file = (name: string) => `tests/e2e/${name}.spec.ts`
 const planner = resolve(import.meta.dirname, '../../../scripts/plan-e2e-shards.mjs')
-const runPlanner = (...args: string[]) =>
-  spawnSync(process.execPath, [planner, ...args], { encoding: 'utf8' })
 
-// Each planner run lists the whole Playwright inventory, which takes seconds on a loaded machine.
-describe('E2E shard counts', { timeout: 60_000 }, () => {
+// Every plan below uses the recorded inventory of the E2E budget, so that only the `--check` case
+// lists the Playwright inventory, which takes seconds.
+const { ids: recordedCases } = shardBaselineFixture('ubuntu')
+const planned = (...args: string[]) => {
+  const written: string[] = []
+  runPlanner(args, { cases: () => recordedCases, write: text => written.push(text) })
+  return written.join('')
+}
+
+describe('E2E shard counts', () => {
   it('has one frozen owner: five Ubuntu shards, three macOS shards', () => {
     expect(E2E_SHARD_COUNTS).toEqual({ ubuntu: 5, macos: 3 })
     expect(Object.isFrozen(E2E_SHARD_COUNTS)).toBe(true)
@@ -38,34 +44,29 @@ describe('E2E shard counts', { timeout: 60_000 }, () => {
   it.each(Object.entries(E2E_SHARD_COUNTS))(
     'plans %s with its own count when --shards is absent',
     (os, count) => {
-      const result = runPlanner('--os', os, '--json')
-      expect(result.status).toBe(0)
-      expect(JSON.parse(result.stdout).shards).toHaveLength(count)
+      expect(JSON.parse(planned('--os', os, '--json')).shards).toHaveLength(count)
     },
   )
 
   it('keeps --shards as a local override', () => {
-    const result = runPlanner('--os', 'ubuntu', '--shards', '2', '--json')
-    expect(result.status).toBe(0)
-    expect(JSON.parse(result.stdout).shards).toHaveLength(2)
+    expect(JSON.parse(planned('--os', 'ubuntu', '--shards', '2', '--json')).shards).toHaveLength(2)
   })
 
   it('names the platform and its range when a shard index is out of range', () => {
-    const result = runPlanner('--os', 'macos', '--shard', String(E2E_SHARD_COUNTS.macos + 1))
-    expect(result.status).toBe(1)
-    expect(result.stderr).toContain(
+    expect(() => planned('--os', 'macos', '--shard', String(E2E_SHARD_COUNTS.macos + 1))).toThrow(
       `Invalid E2E shard index ${E2E_SHARD_COUNTS.macos + 1} for macos (1..${E2E_SHARD_COUNTS.macos}).`,
     )
-    expect(runPlanner('--os', 'macos', '--shard', 'x').stderr).toContain(
-      'Invalid E2E shard index x',
-    )
+    expect(() => planned('--os', 'macos', '--shard', 'x')).toThrow('Invalid E2E shard index x')
   })
 
-  it('--check validates what CI runs and refuses --shards', () => {
-    const refused = runPlanner('--check', '--shards', '3')
-    expect(refused.status).not.toBe(0)
+  // The real script, as the static CI job runs it: its exit codes, and the one real listing.
+  it('--check validates what CI runs and refuses --shards', { timeout: 60_000 }, () => {
+    const run = (...args: string[]) =>
+      spawnSync(process.execPath, [planner, ...args], { encoding: 'utf8' })
+    const refused = run('--check', '--shards', '3')
+    expect(refused.status).toBe(1)
     expect(refused.stderr).toMatch(/--check.*--shards/)
-    const checked = runPlanner('--check')
+    const checked = run('--check')
     expect(checked.status).toBe(0)
     const blocks = Object.fromEntries(
       checked.stdout
@@ -79,16 +80,10 @@ describe('E2E shard counts', { timeout: 60_000 }, () => {
   })
 
   it('names the macOS shard with the least planned time for the checks of a push run', () => {
-    const named = runPlanner('--os', 'macos', '--lowest-shard')
-    expect(named.status).toBe(0)
-    const plan = JSON.parse(runPlanner('--os', 'macos', '--json').stdout)
-    const least = Math.min(
-      ...plan.shards.map((shard: { estimatedMs: number }) => shard.estimatedMs),
-    )
-    const expected = plan.shards.find(
-      (shard: { estimatedMs: number }) => shard.estimatedMs === least,
-    )
-    expect(Number(named.stdout)).toBe(expected.shard)
+    const { shards } = JSON.parse(planned('--os', 'macos', '--json'))
+    const least = Math.min(...shards.map((shard: { estimatedMs: number }) => shard.estimatedMs))
+    const expected = shards.find((shard: { estimatedMs: number }) => shard.estimatedMs === least)
+    expect(planned('--os', 'macos', '--lowest-shard')).toBe(`${expected.shard}\n`)
   })
 })
 

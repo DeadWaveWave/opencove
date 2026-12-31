@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { execFile } from 'node:child_process'
-import { mkdir, mkdtemp, realpath, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
@@ -12,7 +12,6 @@ import {
   openSettings,
   pathExists,
   pollFor,
-  reserveLoopbackPort,
   startRemoteWorker,
   stopRemoteWorker,
   switchSettingsPage,
@@ -47,12 +46,19 @@ test.describe('M6 - Remote mount worktree integration', () => {
 
   test('creates and archives worktrees via remote mount', async () => {
     const remoteToken = `m6-e2e-${randomUUID()}`
-    const remotePort = await reserveLoopbackPort()
     const remoteHost = '127.0.0.1'
 
     const remoteBaseDir = await mkdtemp(path.join(tmpdir(), 'opencove-e2e-m6-remote-worktree-'))
-    const remoteRepoSeedDir = path.join(remoteBaseDir, 'repo')
-    const remoteRepoDir = await createRepo(remoteRepoSeedDir)
+    const remoteRepoRealDir = await createRepo(path.join(remoteBaseDir, 'data', 'repo'))
+    // #995: the home folder on the Worker is a symlink, so Git there answers with another spelling
+    // than the one the project was added with. A symlink needs a privilege on Windows.
+    const isSymlinkedRoot = process.platform !== 'win32'
+    if (isSymlinkedRoot) {
+      await symlink(path.join(remoteBaseDir, 'data'), path.join(remoteBaseDir, 'home'))
+    }
+    const remoteRepoDir = isSymlinkedRoot
+      ? path.join(remoteBaseDir, 'home', 'repo')
+      : remoteRepoRealDir
     const remoteRepoDirCanonical = await realpath(remoteRepoDir).catch(() => remoteRepoDir)
     const repoRootCandidates = [
       ...new Set(
@@ -66,10 +72,9 @@ test.describe('M6 - Remote mount worktree integration', () => {
 
     const remoteWorker = await startRemoteWorker({
       hostname: remoteHost,
-      port: remotePort,
       token: remoteToken,
       userDataDir: remoteWorkerUserDataDir,
-      homeDir: remoteBaseDir,
+      homeDir: path.dirname(remoteRepoDir),
       approveRoot: remoteBaseDir,
       agentSessionScenario: 'codex-standby-only',
       env: {
@@ -138,7 +143,7 @@ test.describe('M6 - Remote mount worktree integration', () => {
         .fill(remoteHost)
       await window
         .locator('[data-testid="settings-endpoints-register-port"]')
-        .fill(String(remotePort))
+        .fill(String(remoteWorker.port))
       await window.locator('[data-testid="settings-endpoints-register-token"]').fill(remoteToken)
       await window.locator('[data-testid="settings-endpoints-register-submit"]').click()
 
@@ -346,6 +351,9 @@ test.describe('M6 - Remote mount worktree integration', () => {
           ),
         { label: 'space worktree directory' },
       )
+      if (isSymlinkedRoot) {
+        expect(worktreePath.startsWith(`${remoteRepoDir}/`)).toBe(true)
+      }
 
       await expect
         .poll(async () => await pathExists(worktreePath), { timeout: 15_000 })

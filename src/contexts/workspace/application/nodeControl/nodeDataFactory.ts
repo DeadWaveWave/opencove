@@ -1,6 +1,6 @@
 import { resolveLaunchedAgentResumeBinding } from '../../../agent/domain/agentResumeBinding'
 import { randomUUID } from 'node:crypto'
-import { AGENT_PROVIDER_IDS } from '../../../../shared/contracts/dto'
+import { AGENT_PROVIDER_IDS } from '../../../../shared/contracts/dto/agent'
 import type {
   AgentProviderId,
   CanvasNodeFrameDto,

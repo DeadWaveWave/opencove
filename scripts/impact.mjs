@@ -20,7 +20,7 @@ const USAGE = `Usage: pnpm impact <files...> | --staged | --base <ref>  [--brief
   --base <ref>   the diff from the merge base with <ref>, plus uncommitted changes
   --brief        short summary (used by verify:quick)
   --json         machine-readable report (schemaVersion 1)
-  --pr-section   the pull request section to paste: one line per missing partner
+  --pr-section   the pull request section to paste: one line per strong missing partner
   --live         mine co-change from local history instead of the committed index (full clone)
 `
 

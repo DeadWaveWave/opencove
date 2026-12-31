@@ -55,7 +55,7 @@ const CONCURRENCY = "cancel-in-progress: ${{ github.event_name == 'pull_request'
 const POST_MERGE_ONLY = "if: github.event_name != 'pull_request'"
 const PULL_REQUESTS_ONLY_CONDITION = "github.event_name == 'pull_request'"
 const E2E_COMMAND = 'node scripts/run-macos-platform-e2e.mjs'
-const E2E_STEP = 'macOS-only and core E2E files'
+const E2E_STEP = 'macOS-only, core and changed E2E files'
 
 function triggerProblems(workflow: string): string[] {
   const problems: string[] = []
@@ -532,7 +532,7 @@ describe('ci.yml macOS shards', () => {
 })
 
 describe('ci.yml macOS platform job', () => {
-  it('runs the macOS-only and core E2E files unconditionally', () => {
+  it('runs the macOS-only, core and changed E2E files unconditionally', () => {
     expect(macosPlatformProblems(ciWorkflow)).toEqual([])
   })
 
@@ -574,7 +574,7 @@ describe('ci.yml macOS platform job', () => {
     [
       'retries on the step',
       mutate(ciWorkflow, `${E2E_COMMAND}`, `${E2E_COMMAND}`).replace(
-        /(macOS-only and core E2E files[\s\S]*?OPENCOVE_E2E_RETRIES: )'0'/,
+        /(macOS-only, core and changed E2E files[\s\S]*?OPENCOVE_E2E_RETRIES: )'0'/,
         "$1'1'",
       ),
       "missing OPENCOVE_E2E_RETRIES: '0'",
@@ -599,7 +599,10 @@ describe('ci.yml macOS platform job', () => {
     ],
     [
       'a missing timeout',
-      ciWorkflow.replace(/(macOS-only and core E2E files\n)( {8}timeout-minutes: \d+\n)/, '$1'),
+      ciWorkflow.replace(
+        /(macOS-only, core and changed E2E files\n)( {8}timeout-minutes: \d+\n)/,
+        '$1',
+      ),
       'needs its own timeout-minutes',
     ],
   ])('reports %s', (_name, workflow, expected) => {

@@ -1,8 +1,10 @@
+// @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest'
 import {
   createTerminalClipboardHandler,
   resolveTerminalImagePasteSequence,
 } from '../../../src/contexts/workspace/presentation/renderer/components/terminalNode/terminalClipboard'
+import { createTerminalInputOrder } from '../../../src/contexts/workspace/presentation/renderer/components/terminalNode/terminalInputOrder'
 
 describe('terminal clipboard routing', () => {
   it('reads provider changes without replacing the terminal clipboard handler', () => {
@@ -16,6 +18,7 @@ describe('terminal clipboard routing', () => {
       write,
       readClipboard,
       isDisposed: () => false,
+      inputOrder: createTerminalInputOrder(),
       isBracketedPasteMode: () => false,
     })
     const press = () => handle(new KeyboardEvent('keydown', { key: 'v', altKey: true }))
@@ -44,6 +47,7 @@ describe('terminal clipboard routing', () => {
       write,
       readClipboard: () => read,
       isDisposed: () => disposed,
+      inputOrder: createTerminalInputOrder(),
       isBracketedPasteMode: () => false,
     })
     handle(new KeyboardEvent('keydown', { key: 'v', metaKey: true }))
@@ -66,6 +70,7 @@ describe('terminal clipboard routing', () => {
       write,
       readClipboard: async () => ({ text: '', hasImage: true }),
       isDisposed: () => false,
+      inputOrder: createTerminalInputOrder(),
       isBracketedPasteMode: () => true,
     })
     expect(handle(new KeyboardEvent('keydown', { key: 'v', altKey: true }))).toBe(true)
@@ -93,6 +98,7 @@ describe('terminal clipboard routing', () => {
         write,
         readClipboard: async () => ({ text: 'image label', hasImage: true }),
         isDisposed: () => false,
+        inputOrder: createTerminalInputOrder(),
         isBracketedPasteMode: () => true,
       })
       expect(handle(new KeyboardEvent('keydown', { key: 'v', metaKey: true }))).toBe(true)
@@ -108,6 +114,7 @@ describe('terminal clipboard routing', () => {
       readClipboard,
       write: vi.fn(),
       isDisposed: () => false,
+      inputOrder: createTerminalInputOrder(),
       isBracketedPasteMode: () => false,
     })
     expect(handle(new KeyboardEvent('keydown', { key: 'v', altKey: true }))).toBe(false)
@@ -122,6 +129,7 @@ describe('terminal clipboard routing', () => {
       write,
       readClipboard: async () => ({ text: 'one\ntwo', hasImage: false }),
       isDisposed: () => false,
+      inputOrder: createTerminalInputOrder(),
       isBracketedPasteMode: () => true,
     })
     handle(new KeyboardEvent('keydown', { key: 'v', ctrlKey: true }))

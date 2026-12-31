@@ -9,6 +9,7 @@ import {
   createInMemoryPersistenceStore,
   createMinimalState,
 } from '../../contract/controlSurface/controlSurfaceHttpServer.sessionStreaming.testUtils'
+import { validateOperationInput } from '../../support/validateOperationInput'
 
 /** The probe of the CLI that shipped before agent stop became Close, copied unchanged. */
 function supportsAgentOnly(schema: unknown): boolean {
@@ -53,17 +54,14 @@ describe('session.stopNode is only the node-addressed process control', () => {
 
   it('keeps accepting exactly nodeId and sessionId, as plugins send them', () => {
     const input = { nodeId: 'node', sessionId: 'session' }
-    expect(sessionStopNodeOperation.normalize(sessionStopNodeOperation.input.parse(input))).toEqual(
-      input,
-    )
-    expect(sessionStopNodeOperation.legacyNormalize!(input)).toEqual(input)
+    expect(validateOperationInput(sessionStopNodeOperation, input)).toEqual(input)
   })
 
   it.each([true, false, 'true', null, 1])(
     'refuses a request that still carries agentOnly %j instead of silently dropping the guard',
     agentOnly => {
       const input = { nodeId: 'node', sessionId: 'session', agentOnly }
-      expect(() => sessionStopNodeOperation.legacyNormalize!(input)).toThrow(/agentOnly/)
+      expect(() => validateOperationInput(sessionStopNodeOperation, input)).toThrow(/agentOnly/)
     },
   )
 

@@ -162,7 +162,7 @@ Options:
 
 Changes the frame without moving any member node or child space: it is kept around them (requested x and y may also be adjusted); it grows by itself to fit what moves in, as do its ancestors. Covering a node that is not a member is refused. --grow stops short of a sibling or a node (grow_limited). To move a space together with its contents, use opencove space move.
 
-Result: {id, name, projectId, parentSpaceId, rect, directoryPath, movedNodeIds, labelColor, frameAdjusted, appliedFrame, changed, dryRun, revision, from, to, …}
+Result: {id, name, projectId, parentSpaceId, rect, directoryPath, labelColor, frameAdjusted, appliedFrame, changed, dryRun, revision, from, to, grown, …}
 
 More: opencove help selectors | placement | output | dry-run | errors | options
 "

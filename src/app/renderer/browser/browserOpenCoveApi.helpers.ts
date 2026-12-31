@@ -7,11 +7,7 @@ import type {
   WorkerStatusResult,
 } from '@shared/contracts/dto'
 import type { NormalizedPersistedAppStateContract } from '@shared/contracts/normalizedPersistedAppState'
-import {
-  isNormalizedAgentSettings,
-  normalizeAgentSettings,
-  type AgentSettings,
-} from '@contexts/settings/domain/agentSettings'
+import { normalizeAgentSettings, type AgentSettings } from '@contexts/settings/domain/agentSettings'
 import { mergePersistedAppStates as mergePersistedAppStatesWithSettings } from '@shared/sync/mergePersistedAppStates'
 import { mergeAgentSettings } from '@contexts/settings/domain'
 import { canonicalizePersistedAppState as normalizeSharedPersistedAppStateForMerge } from '@shared/sync/canonicalizePersistedAppState'
@@ -26,20 +22,11 @@ export function mergePersistedAppStates(
   return mergePersistedAppStatesWithSettings(latest, local, ancestor, mergeAgentSettings)
 }
 
+/** Both sides of a merge: settings normalize, only broken structure yields null. */
 export function normalizePersistedAppStateForMerge(
   value: unknown,
 ): BrowserPersistedAppState | null {
-  return normalizeSharedPersistedAppStateForMerge(value, settings =>
-    normalizeAgentSettings(settings),
-  )
-}
-
-export function normalizeCanonicalPersistedAppStateForMerge(
-  value: unknown,
-): BrowserPersistedAppState | null {
-  return normalizeSharedPersistedAppStateForMerge(value, settings =>
-    isNormalizedAgentSettings(settings) ? settings : null,
-  )
+  return normalizeSharedPersistedAppStateForMerge(value, normalizeAgentSettings)
 }
 
 export function resolveBrowserPlatform(): string {

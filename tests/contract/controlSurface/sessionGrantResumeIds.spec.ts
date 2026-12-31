@@ -235,3 +235,17 @@ describe.each(Object.keys(RESULTS) as (keyof typeof RESULTS)[])('%s', id => {
     expect(await call(null)).toEqual(expect.objectContaining({ ok: true, value }))
   })
 })
+
+it('the bytes of a file reach an agent as they are', () => {
+  const value = { bytes: new Uint8Array([137, 80]) }
+  const auth = { kind: 'session-grant' }
+
+  const sent = responseForCaller(auth, 'filesystem.readFileBytes', { ok: true, value })
+  const besideAnId = responseForCaller(auth, 'node.get', {
+    ok: true,
+    value: { ...value, resumeSessionId: 'conversation-1' },
+  })
+
+  expect(sent.value).toBe(value)
+  expect(besideAnId.value).toEqual({ ...value, resumable: true })
+})

@@ -1,73 +1,32 @@
 import React from 'react'
 import type { ReactFlowInstance, Viewport } from '@xyflow/react'
 import {
+  isMacLikePlatform,
+  resolveEffectiveWheelZoomModifierKey,
+  resolveWheelZoomDelta,
+} from '@contexts/workspace/presentation/renderer'
+import {
   clampNumber,
   resolveWheelTarget,
 } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/helpers'
 import {
   MAX_CANVAS_ZOOM,
   MIN_CANVAS_ZOOM,
-  TRACKPAD_PAN_SCROLL_SPEED,
 } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/constants'
-import { resolveCanvasWheelGesture } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/wheelGestures'
+import {
+  resolveCanvasWheelGesture,
+  resolveWheelPanViewport,
+} from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/wheelGestures'
 import type { TrackpadGestureLockState } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/types'
 import {
   createCanvasInputModalityState,
-  isPinchLikeZoomWheelSample,
   type DetectedCanvasInputMode,
-  type WheelInputSample,
 } from '@contexts/workspace/presentation/renderer/utils/inputModality'
 import type {
   CanvasWheelBehavior,
   CanvasWheelZoomModifier,
 } from '@contexts/settings/domain/agentSettings'
 import type { SpaceArchiveReplayNode } from './SpaceArchiveReplayNodes'
-
-function isMacLikePlatform(): boolean {
-  if (typeof navigator === 'undefined') {
-    return false
-  }
-
-  const navigatorWithUserAgentData = navigator as Navigator & {
-    userAgentData?: { platform?: string }
-  }
-  const platform =
-    (typeof navigatorWithUserAgentData.userAgentData?.platform === 'string' &&
-      navigatorWithUserAgentData.userAgentData.platform) ||
-    navigator.platform ||
-    ''
-
-  return platform.toLowerCase().includes('mac')
-}
-
-function resolveWheelZoomDelta(event: WheelEvent): number {
-  const sample: WheelInputSample = {
-    deltaX: event.deltaX,
-    deltaY: event.deltaY,
-    deltaMode: event.deltaMode,
-    altKey: event.altKey,
-    ctrlKey: event.ctrlKey,
-    metaKey: event.metaKey,
-    shiftKey: event.shiftKey,
-    timeStamp: Number.isFinite(event.timeStamp) && event.timeStamp >= 0 ? event.timeStamp : 0,
-  }
-  const factor = isMacLikePlatform() && isPinchLikeZoomWheelSample(sample) ? 10 : 1
-  return -event.deltaY * (event.deltaMode === 1 ? 0.05 : event.deltaMode ? 1 : 0.002) * factor
-}
-
-function resolveEffectiveWheelZoomModifierKey(
-  setting: CanvasWheelZoomModifier,
-  platform: string | undefined,
-): 'ctrl' | 'meta' | 'alt' {
-  switch (setting) {
-    case 'primary':
-      return platform === 'darwin' ? 'meta' : 'ctrl'
-    case 'ctrl':
-      return 'ctrl'
-    case 'alt':
-      return 'alt'
-  }
-}
 
 export function useSpaceArchiveReplayWheelGestures({
   canvasInputModeSetting,
@@ -174,20 +133,9 @@ export function useSpaceArchiveReplayWheelGestures({
       const currentViewport = viewportRef.current
 
       if (decision.canvasAction === 'pan') {
-        const deltaNormalize = event.deltaMode === 1 ? 20 : 1
-        let deltaX = event.deltaX * deltaNormalize
-        let deltaY = event.deltaY * deltaNormalize
-
-        if (!isMacLikePlatform() && event.shiftKey) {
-          deltaX = event.deltaY * deltaNormalize
-          deltaY = 0
-        }
-
-        const nextViewport = {
-          x: currentViewport.x - (deltaX / currentViewport.zoom) * TRACKPAD_PAN_SCROLL_SPEED,
-          y: currentViewport.y - (deltaY / currentViewport.zoom) * TRACKPAD_PAN_SCROLL_SPEED,
-          zoom: currentViewport.zoom,
-        }
+        const nextViewport = resolveWheelPanViewport(currentViewport, event, {
+          isMac: isMacLikePlatform(),
+        })
 
         viewportRef.current = nextViewport
         reactFlow.setViewport(nextViewport, { duration: 0 })

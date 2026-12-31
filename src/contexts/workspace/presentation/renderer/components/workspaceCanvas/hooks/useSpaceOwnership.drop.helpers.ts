@@ -1,5 +1,6 @@
 import type { Node } from '@xyflow/react'
 import { resolveInnermostSpaceAtPoint } from '@contexts/space/application/spaceContainment'
+import { mapNodeIdToOwningSpaceId } from '@contexts/space/application'
 import type { TerminalNodeData, WorkspaceSpaceState } from '../../../types'
 import { sanitizeSpaces } from '../helpers'
 
@@ -98,6 +99,24 @@ export function reassignNodesAcrossSpaces({
     })
 
   return { nextSpaces, hasSpaceChange }
+}
+
+/**
+ * The dragged windows that the drop gives to another Space, or to the root canvas (`null`). The
+ * owner decides a window's directory, so these are the only ones the drop may ask about, refuse
+ * or write an expected directory for (#981); the Worker's `node.move` follows the same rule.
+ */
+export function collectNodeIdsChangingSpace({
+  spaces,
+  nodeIds,
+  targetSpaceId,
+}: {
+  spaces: WorkspaceSpaceState[]
+  nodeIds: string[]
+  targetSpaceId: string | null
+}): string[] {
+  const owningSpaceIdByNodeId = mapNodeIdToOwningSpaceId(spaces)
+  return nodeIds.filter(nodeId => (owningSpaceIdByNodeId.get(nodeId) ?? null) !== targetSpaceId)
 }
 
 export function collectDraggedNodePositions({

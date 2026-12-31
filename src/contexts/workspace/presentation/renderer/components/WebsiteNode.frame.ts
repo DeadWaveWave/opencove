@@ -86,7 +86,8 @@ export function useWebsiteNodeFrameConstraints({
     }
 
     const bounds = resolveWebsiteWorkspaceBounds(viewportRef.current)
-    if (!bounds) {
+    const { domNode, transform } = store.getState()
+    if (!bounds || !domNode) {
       return
     }
 
@@ -94,7 +95,8 @@ export function useWebsiteNodeFrameConstraints({
     onFullscreenChange(
       resolveWebsiteFullscreenFrame({
         viewportBounds: bounds,
-        transform: store.getState().transform,
+        canvasOrigin: domNode.getBoundingClientRect(),
+        transform,
       }),
       currentFrame,
       true,

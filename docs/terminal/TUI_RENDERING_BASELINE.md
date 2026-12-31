@@ -67,8 +67,24 @@ Current tactical baseline:
     FIFO before its final recovery flush, not only the first in-flight geometry promise.
 16. terminal raster scale is renderer-only state. Canvas zoom selects a bounded discrete WebGL backing
     scale, while window DPR remains the sole layout authority for CSS cells, FitAddon and PTY geometry.
+    A new scale draws all text of the terminal again, so it waits until the viewport interaction has
+    settled (`VIEWPORT_INTERACTION_SETTLE_MS`): one gesture costs a terminal at most one,
+    and the terminals take turns, one per frame. A turn is a task between two frames, never an
+    animation frame callback: the new scale empties the canvas, and xterm draws it in the next
+    animation frame, so that a change inside a frame would paint the terminal empty.
 17. WebGL device cells are integer pixels and device canvas dimensions are derived exactly from the
-    terminal grid. Raster scale changes must not remount xterm or change its columns and rows.
+    terminal grid. Raster scale changes must not remount xterm or change its columns and rows. The
+    addon's `handleResize` owns the canvas size at a raster scale other than 1: canvas, GL viewport
+    and cells agree to the pixel. The size its `ResizeObserver` reports only corrects rounding at
+    scale 1; a canvas smaller than its viewport cuts off the top row and the right columns.
+18. the patched addon bounds glyph memory itself. Terminals with the same appearance share one glyph
+    atlas, and each keeps its own GPU copy of the atlas pages. At the start of a frame, and at most
+    once per ten seconds, an atlas over its budget (32 MB of pages on a 2x display) starts again
+    empty; at four times the budget it does not wait.
+19. a glyph coordinate is valid for one page layout. A merge, a clear and an eviction raise
+    `pageLayoutVersion`, and each terminal rebuilds its model exactly once before it draws with the
+    new pages. A texture belongs to the pages of the current atlas: a slot without a page, and every
+    slot when the atlas changes, gives its texture back at once.
 
 ## Constraints To Preserve
 
@@ -110,6 +126,8 @@ These changes tend to reintroduce Codex/OpenCode TUI regressions:
 13. resizing only local xterm, even temporarily, while the PTY still reports another geometry
 14. calling full-terminal `refresh()` after ordinary progress or TUI output instead of letting xterm
     render its parser-owned dirty rows
+15. upgrading `@xterm/addon-webgl` without deriving its patch again. The ESM and CJS builds use
+    different minified names around one shared block, and the TypeScript copy only documents it
 
 ## Fast Recovery Checklist
 
@@ -128,6 +146,14 @@ Validate with targeted checks:
 ```bash
 pnpm exec vitest run tests/unit/platform/terminal/TerminalPresentationSession.spec.ts tests/unit/app/ptyStreamHub.attach.authority.spec.ts tests/unit/app/ptyStreamHub.resize.authority.spec.ts tests/unit/app/ptyStreamHub.resize.spec.ts tests/unit/app/ptyStreamService.recoveryBarrier.spec.ts tests/unit/app/BrowserPtyClient.spec.ts tests/contract/ipc/ptyRuntimeGeometry.spec.ts tests/unit/contexts/terminalNode.output-scheduler.spec.ts tests/unit/terminalNode/terminalGeometrySync.commit.spec.ts tests/unit/terminalNode/terminalGeometrySync.domOverhang.spec.ts tests/unit/terminalNode/useCommittedTerminalGeometry.spec.ts tests/unit/terminalNode/terminalNodeFrame.findOverlay.spec.tsx tests/unit/terminalNode/terminalAppearance.spec.ts
 pnpm test:e2e
+```
+
+A change to `patches/@xterm__addon-webgl@*.patch` or to raster scale also needs the contract of the
+two shipped addon builds. It reads the real canvas, GL viewport and textures in Chromium, which no
+Vitest environment has:
+
+```bash
+pnpm test:e2e:web-canvas tests/e2e-web-canvas/terminalWebglAddon.contract.spec.ts --project=chromium
 ```
 
 ## Minimum E2E Coverage

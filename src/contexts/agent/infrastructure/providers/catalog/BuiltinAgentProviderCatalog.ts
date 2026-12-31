@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { AGENT_PROVIDER_DESCRIPTORS } from '../../../../../shared/contracts/agentProviderDescriptors'
-import { AGENT_PROVIDER_IDS, type AgentProviderId } from '../../../../../shared/contracts/dto'
+import type { AgentProviderId } from '../../../../../shared/contracts/dto'
+import { AGENT_PROVIDER_IDS } from '../../../../../shared/contracts/dto/agent'
 import type { AgentHookChannel } from '../../../../../shared/runtime/agentHook/agentHookChannel'
 import type {
   AgentProviderContribution,

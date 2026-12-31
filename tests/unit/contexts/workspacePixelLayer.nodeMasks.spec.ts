@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPixelNodeMasks } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/pixelLayer/nodeMasks'
 import { createCreatedNodePublisher } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useCreatedNodePublisher'

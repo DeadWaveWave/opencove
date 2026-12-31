@@ -308,3 +308,26 @@ describe('control surface full-state mutation races', () => {
     expect(f.store.writeAppState.mock.calls[0]?.[1]).toEqual({ expectedRevision: 2 })
   })
 })
+
+it('checks the sync revision before delegating opaque state validation to persistence', async () => {
+  const actual = createControlSurface()
+  const writeAppState = vi.fn()
+  const store = {
+    readAppStateRevision: async () => 7,
+    writeAppState,
+  } as unknown as Awaited<ReturnType<Parameters<typeof registerSyncHandlers>[1]>>
+  registerSyncHandlers(actual, async () => store, approveNoRoots)
+  const result = await actual.invoke(ctx, {
+    id: 'sync.writeState',
+    kind: 'command',
+    payload: { state: 42, baseRevision: 1 },
+  })
+  expect(result).toMatchObject({
+    ok: false,
+    error: {
+      code: 'persistence.invalid_state',
+      debugMessage: 'sync.writeState revision conflict (base=1, current=7)',
+    },
+  })
+  expect(writeAppState).not.toHaveBeenCalled()
+})

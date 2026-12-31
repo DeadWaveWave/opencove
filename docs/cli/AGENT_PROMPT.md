@@ -131,7 +131,7 @@ continue waiting when a target reports waiting. See [wait recovery](../agent/WAI
 for every ended outcome; inspect `outcome`. Use one node, without `--until` or `--any`.
 Unknown/evicted turns or restart without retained evidence exit 1; inspect `agent get`
 and its `lastEndedTurn`. Timeout exits 124 with `lastKnown` on stderr. Older Workers
-without `lastEndedTurn` still work via events/history (history requires interact scope). Reading defaults to message text
+without `lastEndedTurn` still work via history (requires interact scope). Reading defaults to message text
 only, even when piped. JSON includes `source: 'hook' | 'transcript'` and `truncated`;
 hook results include `outcome`, which can be failed/aborted/unknown.
 `--turn` uses hook history only. `agent.final_message_unavailable` preserves its

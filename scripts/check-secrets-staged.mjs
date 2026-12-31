@@ -3,6 +3,8 @@
 import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { resolvePnpmCommand } from './lib/pnpm-command.mjs'
+import { isExcludedRepositoryPath } from './lib/repo-files.mjs'
+import { readStagedFiles } from './lib/staged-changes.mjs'
 
 const PNPM_COMMAND = resolvePnpmCommand()
 
@@ -25,11 +27,7 @@ const CHECKED_EXTENSIONS = new Set([
 ])
 
 function shouldCheck(filePath) {
-  if (
-    filePath.includes('node_modules/') ||
-    filePath.includes('dist/') ||
-    filePath.includes('out/')
-  ) {
+  if (isExcludedRepositoryPath(filePath)) {
     return false
   }
 
@@ -46,32 +44,28 @@ function isLikelyBinary(content) {
   return content.includes('\u0000')
 }
 
-function resolveFilesFromStaged() {
-  const result = spawnSync('git', ['diff', '--cached', '--name-only', '--diff-filter=ACMR'], {
+// The commit takes the staged text; the working tree can already hold another one.
+function readStagedFile(filePath) {
+  const result = spawnSync('git', ['show', `:${filePath}`], {
     encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
   })
 
   if (result.status !== 0) {
-    if (result.stderr) {
-      process.stderr.write(result.stderr)
-    } else {
-      process.stderr.write('Failed to list staged files.\n')
-    }
-
+    process.stderr.write(result.stderr || `Failed to read staged file: ${filePath}\n`)
     process.exit(1)
   }
 
   return result.stdout
-    .split(/\r\n|\r|\n/)
-    .map(line => line.trim())
-    .filter(line => line.length > 0)
 }
 
 const hasExplicitTargets = process.argv.length > 2
-const targetFiles = hasExplicitTargets ? process.argv.slice(2) : resolveFilesFromStaged()
+const { files: targetFiles, deleted } = hasExplicitTargets
+  ? { files: process.argv.slice(2), deleted: [] }
+  : readStagedFiles()
 const files = targetFiles.filter(shouldCheck)
 
-if (files.length === 0 && !hasExplicitTargets) {
+if (targetFiles.length + deleted.length === 0) {
   process.stderr.write(
     '[gate:secrets] WARNING: no staged files matched — this gate checked NOTHING and is not a pass.\n' +
       'Stage your changes first (git add -A) and confirm: git diff --cached --name-only\n',
@@ -79,15 +73,16 @@ if (files.length === 0 && !hasExplicitTargets) {
   process.exit(process.env.OPENCOVE_REQUIRE_STAGED === '1' ? 1 : 0)
 }
 
+if (files.length === 0 && !hasExplicitTargets) {
+  process.stdout.write(
+    `[gate:secrets] SKIPPED: this gate reads none of the ${targetFiles.length + deleted.length} staged file(s).\n`,
+  )
+}
+
 let hasErrors = false
 
 for (const file of files) {
-  let content
-  try {
-    content = readFileSync(file, 'utf8')
-  } catch {
-    continue
-  }
+  const content = hasExplicitTargets ? readFileSync(file, 'utf8') : readStagedFile(file)
 
   if (isLikelyBinary(content)) {
     continue
