@@ -10,7 +10,7 @@
 import ts from 'typescript6'
 import { compareRatchet, formatRatchetIssues, serializeRatchet } from './ratchet.mjs'
 
-// Ratchet rule: skipped tests, frozen per file in `scripts/test-gates-ratchet.json`. The two hard
+// Ratchet rule: skipped tests, frozen per file in `scripts/test-gates-ratchet.json`. The hard
 // rules (`platform-gate-suffix`, `focused-test`, `renderer-bound-text`) have no baseline, they are 0.
 export const TEST_GATES_RULES = ['unconditional-skip']
 
