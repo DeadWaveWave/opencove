@@ -337,6 +337,11 @@ describe.skipIf(process.platform === 'win32')('a mount whose root is a symlink (
         error: { code: 'common.approved_path_required' },
       })
     }
+    expect(await canonicalPath(join(fixture.root, 'gone'))).toEqual({
+      __opencoveControlEnvelope: true,
+      ok: false,
+      error: { code: 'filesystem.stat_failed', params: { reason: 'not_found' } },
+    })
   })
 
   it('answers as before when the Worker does not know the operation', async () => {

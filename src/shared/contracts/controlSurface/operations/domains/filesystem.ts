@@ -30,7 +30,7 @@ export const filesystemCanonicalPathOperation = defineOperation({
     path: z.string().trim().min(1).describe('Absolute path of an approved directory'),
   }),
   normalize: (input): { path: string } => input,
-  errors: ['common.approved_path_required'],
+  errors: ['common.approved_path_required', 'filesystem.stat_failed'],
   id: 'filesystem.canonicalPath',
   kind: 'query',
   scope: 'read',
