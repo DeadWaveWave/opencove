@@ -5,7 +5,7 @@ type WorkspaceWindow = Awaited<ReturnType<typeof launchApp>>['window']
 
 async function dispatchCanvasWheel(
   window: WorkspaceWindow,
-  eventInit: Partial<WheelEventInit>,
+  eventInit: Pick<WheelEventInit, 'deltaX' | 'deltaY' | 'deltaMode' | 'ctrlKey'>,
 ): Promise<void> {
   await window.evaluate(event => {
     const paneElement = document.querySelector('.workspace-canvas .react-flow__pane')

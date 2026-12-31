@@ -204,7 +204,7 @@
     "oxlint-tsgolint": "7.0.2009",
     "prettier": "^3.8.5",
     "secretlint": "^14.1.0",
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.2",
     "typescript6": "npm:@typescript/typescript6@6.0.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"
