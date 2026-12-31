@@ -52,6 +52,9 @@ test('a workspace with a window type of a newer version is refused with the reas
     ).toMatchObject({ ok: true })
     const stored = await readStored()
     expect(stored).toContain('"strokes":[1,2,3]')
+    await expect(page.locator('.workspace-sidebar__persist-alert')).toContainText(
+      '你在这里所做的更改不会被保存。',
+    )
 
     await page.reload()
     const startScreen = page.locator('.app-startup-state')

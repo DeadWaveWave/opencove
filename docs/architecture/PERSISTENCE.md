@@ -225,8 +225,8 @@ OpenCove 的 SQLite migration 是前向升级链路，不是双向迁移系统�
 - 文档里有本版本不认识的窗口类型或 Agent 时（画布、任务记录、角色或已归档的 Space），客户端（Desktop main 和 Web
   client）拒绝整个文档，不跳过也不转换那个窗口：下一次保存会把它永久删除。原因是
   `persistence.saved_by_newer_version`，参数为 `part`（`windowType` 或 `agent`）、`name` 和该文档自己的 `language`；
-  启动屏用这个语言说明原因，不提供重试按钮，此时客户端不发布任何内容。规则在
-  `src/shared/sync/newerDocument.ts`。Worker 原样保存未知类型，不做判断，因为较新的 Desktop 可能连接较旧的
+  启动屏用这个语言说明原因，不提供重试按钮，此时客户端不发布任何内容。画布已打开时收到这样的文档，侧边栏说明此后的更改不会被保存；
+  文档重新可读后客户端恢复发布。规则在 `src/shared/sync/newerDocument.ts`。Worker 原样保存未知类型，不做判断，因为较新的 Desktop 可能连接较旧的
   Home Worker；因此 CLI 仍可列出其他窗口。已移除的 Agent（`gemini`）不算更新版本。
 
 版本回退规范：

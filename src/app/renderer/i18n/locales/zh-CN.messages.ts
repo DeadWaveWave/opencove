@@ -71,6 +71,8 @@ export const zhCNMessages = {
     '此工作区由更新版本的 OpenCove 保存（未知的窗口类型：{{name}}）。请更新 OpenCove 后再打开。没有更改任何内容。',
   newerDocumentAgent:
     '此工作区由更新版本的 OpenCove 保存（未知的 Agent：{{name}}）。请更新 OpenCove 后再打开。没有更改任何内容。',
+  newerDocumentOnCanvas:
+    '你在这里所做的更改不会被保存。更新版本的 OpenCove 在此工作区中保存了当前版本不认识的内容（{{name}}）。请更新 OpenCove 后再继续。',
   managedAgentChanged: '此智能体已发生变更，请刷新工作区后重试。',
   managedAgentDirectoryConflict: '此 Agent 属于其他目录。请保留当前目录，或启动新的 Agent。',
   managedAgentLaunchUncertain: '暂时无法确认 Agent 是否已启动。请先检查会话状态，再重试。',

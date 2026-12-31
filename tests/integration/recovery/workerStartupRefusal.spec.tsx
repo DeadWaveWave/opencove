@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { useHydrateAppState } from '../../../src/app/renderer/shell/hooks/useHydrateAppState'
 import { useAppStore } from '../../../src/app/renderer/shell/store/useAppStore'
+import { startWorkerHydration } from '../../../src/app/renderer/shell/hooks/workerSync/startupHydration'
 import { AppShellBootBoundary } from '../../../src/app/renderer/shell/components/AppShellBootBoundary'
 import { unsupportedWorkerError } from '../../../src/shared/compat/peerVersion'
 import { createAppError } from '../../../src/shared/errors/appError'
@@ -84,6 +85,23 @@ it.each(['en', 'zh-CN'] as const)(
     }
   },
 )
+
+it('reads a document of a newer version again only when something changed', async () => {
+  vi.useFakeTimers()
+  const hydrate = vi.fn(async () => {
+    throw newerDocumentError(newerDocument())
+  })
+  const stop = startWorkerHydration(hydrate, () => true)
+  try {
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(hydrate).toHaveBeenCalledOnce()
+    window.dispatchEvent(new Event('focus'))
+    expect(hydrate).toHaveBeenCalledTimes(2)
+  } finally {
+    stop()
+    vi.useRealTimers()
+  }
+})
 
 it('says in the language of the document that a newer version saved it, and promises no retry', async () => {
   let updated = false

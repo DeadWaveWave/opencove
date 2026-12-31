@@ -76,6 +76,8 @@ export const enMessages = {
     'This workspace was saved by a newer OpenCove (unknown window type: {{name}}). Update OpenCove to open it. Nothing was changed.',
   newerDocumentAgent:
     'This workspace was saved by a newer OpenCove (unknown agent: {{name}}). Update OpenCove to open it. Nothing was changed.',
+  newerDocumentOnCanvas:
+    'Changes you make here are not saved. A newer OpenCove saved something in this workspace that this version does not know ({{name}}). Update OpenCove to go on.',
   managedAgentChanged: 'This agent has changed. Refresh the workspace and try again.',
   managedAgentDirectoryConflict:
     'This agent belongs to a different folder. Keep its current folder or start a new agent.',
