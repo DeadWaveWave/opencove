@@ -353,6 +353,14 @@ export async function createNodeForNodeControl(options: {
       })
     } catch (error) {
       await options.runtime.cleanupUncommittedSpawn?.(canvasNodeId)
+      if (replaces !== undefined) {
+        options.replacements?.recordFailure(
+          resolved.workspace.id,
+          replaces,
+          options.input.attemptId,
+          error,
+        )
+      }
       throw uncreatedRuntimeError(error)
     }
     try {

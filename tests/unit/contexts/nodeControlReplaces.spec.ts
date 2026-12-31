@@ -1,10 +1,12 @@
 // @vitest-environment node
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { createNodeForNodeControl } from '../../../src/contexts/workspace/application/nodeControl/nodeControlUseCases'
 import { TerminalReplacements } from '../../../src/contexts/workspace/application/nodeControl/terminalReplacements'
 import { normalizeCreatePayload } from '../../../src/shared/contracts/controlSurface/operations/nodeNormalize'
 import { nodeCreateOperation } from '../../../src/shared/contracts/controlSurface/operations/domains/node'
 import type { CreateNodeInput } from '../../../src/shared/contracts/dto'
+import { createAppError } from '../../../src/shared/errors/appError'
+import { unknownOutcomeDetails } from '../../../src/shared/errors/unknownOutcome'
 import { concurrentNote, fixture } from './nodeControlNear.helpers'
 
 /** A project whose one terminal ("old") a restart replaces; `create` is the Worker's node.create. */
@@ -146,6 +148,34 @@ it('the same attempt asked again starts nothing and answers with the terminal it
   expect(again).not.toHaveProperty('placement')
   expect(f.runtime.spawnTerminal).toHaveBeenCalledTimes(1)
   expect(f.state().workspaces[0].nodes.map(node => node.id)).toEqual(['old', first.node.id])
+})
+
+it('an attempt that another Worker did not answer is not started again: it gets the same error', async () => {
+  const f = restartFixture()
+  const spawned = f.runtime.spawnTerminal
+  const unanswered = createAppError('worker.unavailable', {
+    details: unknownOutcomeDetails('home_to_worker'),
+  })
+  f.runtime.spawnTerminal = vi.fn().mockRejectedValue(unanswered)
+  await expect(f.create({ attemptId: 'attempt-1' })).rejects.toBe(unanswered)
+  await expect(f.create({ attemptId: 'attempt-1' })).rejects.toBe(unanswered)
+  expect(f.runtime.spawnTerminal).toHaveBeenCalledTimes(1)
+  // Someone who read the terminals and restarts anew has decided it.
+  f.runtime.spawnTerminal = spawned
+  await expect(f.create({ attemptId: 'attempt-2' })).resolves.not.toHaveProperty('repeated')
+})
+
+it('an attempt that certainly started nothing can be asked again', async () => {
+  const f = restartFixture()
+  const spawned = f.runtime.spawnTerminal
+  f.runtime.spawnTerminal = vi.fn().mockRejectedValue(createAppError('worker.unavailable'))
+  await expect(f.create({ attemptId: 'attempt-1' })).rejects.toMatchObject({
+    code: 'worker.unavailable',
+  })
+  f.runtime.spawnTerminal = spawned
+  await expect(f.create({ attemptId: 'attempt-1' })).resolves.toMatchObject({
+    node: { kind: 'terminal' },
+  })
 })
 
 it('another attempt, or none, is refused as already replaced', async () => {

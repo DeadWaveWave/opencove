@@ -1,4 +1,5 @@
 import { createAppError, OpenCoveAppError } from '../../../../shared/errors/appError'
+import { readUnknownOutcome, unknownOutcomeDetails } from '../../../../shared/errors/unknownOutcome'
 import type { ControlSurfaceContext } from '../types'
 import type { MultiEndpointPtyRuntime } from '../ptyStream/multiEndpointPtyRuntime'
 import type { PtyStreamHub } from '../ptyStream/ptyStreamHub'
@@ -31,8 +32,19 @@ export function assertNotCallerUnlessIncluded(
   })
 }
 
-/** What a requested stop did: `stop_failed` when a remote Worker did not confirm the kill. */
-export type SessionStopOutcome = 'stopped' | 'stop_failed'
+/**
+ * What a requested stop did. A remote Worker did not confirm the kill: `stop_failed` when it refused it
+ * or was not reached, `stop_unknown` when its answer was lost.
+ */
+export type SessionStopOutcome = 'stopped' | 'stop_failed' | 'stop_unknown'
+
+/** What the caller is told of a stop that was not confirmed. */
+export function unconfirmedStop(outcome: Exclude<SessionStopOutcome, 'stopped'>) {
+  return {
+    session: 'stop_failed' as const,
+    ...(outcome === 'stop_unknown' ? unknownOutcomeDetails('home_to_worker') : {}),
+  }
+}
 
 function isSessionNotFound(error: unknown): boolean {
   return error instanceof OpenCoveAppError && error.code === 'session.not_found'
@@ -70,8 +82,9 @@ export async function killSessionConfirmed(
  * mark is set before the kill, because the exit the kill causes can reach the hub before the kill
  * is answered (a remote exit travels on the stream connection). When the kill did not happen the
  * mark is cleared again: a local kill that throws propagates, and a remote kill the remote Worker
- * did not confirm is `stop_failed`. A session the hub already shows exited is a no-op success, and
- * a remote Worker that no longer knows the session (`session.not_found`) means it is gone: stopped.
+ * did not confirm is `stop_failed` or `stop_unknown`. A session the hub already shows exited is a
+ * no-op success, and a remote Worker that no longer knows the session (`session.not_found`) means it
+ * is gone: stopped.
  */
 export async function stopSessionProcess(
   deps: {
@@ -92,7 +105,7 @@ export async function stopSessionProcess(
   } catch (error) {
     deps.ptyStreamHub.clearStopRequested?.(sessionId)
     if (remote) {
-      return 'stop_failed'
+      return readUnknownOutcome(error) ? 'stop_unknown' : 'stop_failed'
     }
     throw error
   }

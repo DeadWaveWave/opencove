@@ -4,22 +4,17 @@ import {
   invokeControlSurface,
   type ControlSurfaceRemoteEndpoint,
 } from '../remote/controlSurfaceHttpClient'
+import { invokeRemoteWorker } from '../remote/invokeRemoteWorker'
 
 export async function killRemotePtyEndpointSession(options: {
   endpoint: ControlSurfaceRemoteEndpoint
   remoteSessionId: string
 }): Promise<void> {
-  const { result } = await invokeControlSurface(options.endpoint, {
+  await invokeRemoteWorker<void>(options.endpoint, {
     kind: 'command',
     id: 'session.kill',
     payload: { sessionId: options.remoteSessionId },
   })
-  if (!result) {
-    throw createAppError('worker.unavailable')
-  }
-  if (result.ok === false) {
-    throw createAppError(result.error)
-  }
 }
 
 export async function findRemotePtyEndpointSession(options: {

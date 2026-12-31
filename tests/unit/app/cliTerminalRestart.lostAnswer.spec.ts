@@ -141,6 +141,80 @@ describe('terminal restart when the answer to its creation is lost', () => {
     expect(f.steps().slice(-1)).toEqual(['node.create'])
   })
 
+  // Home does not send the attempt on: asked again, the other Worker would run the command twice.
+  it.each([
+    ['Home names the link', { outcome: 'unknown', lostAnswer: 'home_to_worker' }],
+    ['an earlier Home does not', { outcome: 'unknown' }],
+  ])(
+    'lost behind Home (%s): asked once, and nothing says it did not start',
+    async (_n, details) => {
+      const f = fixture({
+        handlers: {
+          'node.create': () =>
+            failure(200, {
+              code: 'worker.unavailable',
+              debugMessage: 'TypeError: fetch failed',
+              details,
+            }),
+        },
+      })
+      expect(await run(['terminal', 'restart', OLD, '-o', 'json'], f.io)).toBe(1)
+      expect(f.requests.filter(r => r.id === 'node.create')).toHaveLength(1)
+      const error = f.error()
+      expect(error).toMatchObject({
+        code: 'worker.unavailable',
+        retryable: false,
+        details: { outcome: 'unknown', lostAnswer: 'home_to_worker', replacedNodeId: OLD },
+        next: [`opencove terminal list --space ${who.spaceId}`],
+      })
+      expect(error.message).toBe(
+        `The other Worker was asked to start the new terminal that takes the place of ${OLD} and gave no answer: it is not known whether it started. The old terminal ${OLD} was stopped.`,
+      )
+      expect(error.hint).toBe(
+        'Read the terminals before running the command again. What started only on the other Worker has no window here: when none is listed, look on that machine whether "npm run dev" runs.',
+      )
+      expect(JSON.stringify(error)).not.toMatch(
+        /no new terminal was started|terminal run|fetch failed/u,
+      )
+      // Nothing after the creation: the old terminal is neither deleted nor replaced.
+      expect(f.steps().slice(-1)).toEqual(['node.create'])
+    },
+  )
+
+  it('a stop the other Worker did not confirm, of a terminal that still runs: nothing starts', async () => {
+    const f = fixture({
+      handlers: {
+        'session.stopNode': () => ({
+          stopped: false,
+          session: 'stop_failed',
+          outcome: 'unknown',
+          lostAnswer: 'home_to_worker',
+        }),
+      },
+    })
+    expect(await run(['terminal', 'restart', OLD, '-o', 'json'], f.io)).toBe(1)
+    expect(f.error()).toMatchObject({
+      code: 'terminal.kill_failed',
+      message: `The other Worker did not confirm that it stopped ${OLD}: the terminal may still run.`,
+      details: { outcome: 'unknown', lostAnswer: 'home_to_worker', nodeId: OLD },
+      next: [`opencove terminal get --node ${OLD}`],
+    })
+    expect(f.steps()).toEqual(['node.delete(dryRun)', 'session.stopNode'])
+  })
+
+  it('a stop the other Worker did not confirm, of a terminal that did end: the restart goes on', async () => {
+    const f = fixture({
+      handlers: {
+        'session.stopNode': () => {
+          f.world.stopped = true
+          return { stopped: false, session: 'stop_failed', outcome: 'unknown' }
+        },
+      },
+    })
+    expect(await run(['terminal', 'restart', OLD, '-o', 'json'], f.io)).toBe(0)
+    expect(JSON.parse(f.out())).toMatchObject({ node: { id: NEW }, replaced: { nodeId: OLD } })
+  })
+
   it('an interrupt while the creation is on its way: not asked again, and nothing says it started nothing', async () => {
     const f = restartWorker()
     const stop = new AbortController()

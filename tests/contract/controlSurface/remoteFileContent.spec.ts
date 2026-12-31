@@ -128,7 +128,7 @@ describe('a file on a remote Worker', () => {
     // Nothing says whether the other Worker made the folder.
     expect(JSON.parse(write.text).error).toEqual({
       code: 'worker.request_timeout',
-      details: { outcome: 'unknown' },
+      details: { outcome: 'unknown', lostAnswer: 'home_to_worker' },
     })
     // Home asks first whether the other Worker knows `overwrite`: the write itself never left.
     expect(JSON.parse(unsent.text).error).toEqual({

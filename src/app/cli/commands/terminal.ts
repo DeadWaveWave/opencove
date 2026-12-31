@@ -46,6 +46,7 @@ import {
   type TerminalNode,
 } from './terminalRun'
 import { terminalRestartCommand } from './terminalRestart'
+import { runStartError } from './terminalUnknownStart'
 
 const STATES: readonly TerminalRunState[] = ['running', 'exited', 'unknown']
 const KEYS: Record<string, string> = {
@@ -235,9 +236,12 @@ const runCommand = defineCommand({
   async execute(ctx) {
     // The run record ships with terminal.send: an older Worker fails here, before any mutation.
     await requireWorkerOperation(ctx.invoke, 'terminal.send')
-    const created = (await ctx.invoke('node.create', ctx.input, {
-      timeoutMs: 20_000,
-    })) as CreateNodeResult
+    const created = (await ctx
+      .invoke('node.create', ctx.input, { timeoutMs: 20_000 })
+      .catch(error => {
+        const { command } = (ctx.input as { data: { command: string } }).data
+        throw runStartError(ctx, command, error)
+      })) as CreateNodeResult
     const node = asTerminalNode(created.node)
     const base = { changed: true, revision: created.revision }
     // What placing the window did to its neighbours, as node create reports it.

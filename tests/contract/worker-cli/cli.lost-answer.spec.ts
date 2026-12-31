@@ -1,79 +1,12 @@
 import { spawn } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
-import { createServer, request as httpRequest, type IncomingMessage } from 'node:http'
-import type { AddressInfo } from 'node:net'
 import { join, resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { listNodes, withAgentRequest, type CliResult } from './agent-requests.helpers'
 import type { WorkerFixture } from './fixture'
+import { startAnswerProxy } from '../../support/answerProxy'
 
 test.setTimeout(120_000)
-
-function body(stream: IncomingMessage): Promise<Buffer> {
-  return new Promise((done, fail) => {
-    const chunks: Buffer[] = []
-    stream.on('data', chunk => chunks.push(chunk))
-    stream.once('end', () => done(Buffer.concat(chunks)))
-    stream.once('error', fail)
-  })
-}
-
-/**
- * An HTTP proxy in front of the Worker that forwards every request and answer, except that the
- * first `node.create` it sees reaches the Worker and its answer is dropped: once the Worker has
- * replied, the caller's connection is closed without a response.
- */
-async function proxyDroppingOneCreate(target: string) {
-  const worker = new URL(target)
-  let creates = 0
-  let dropped = 0
-  const server = createServer(async (incoming, outgoing) => {
-    const sent = await body(incoming)
-    const id = incoming.url?.startsWith('/invoke')
-      ? (() => {
-          try {
-            return JSON.parse(sent.toString('utf8')).id as string
-          } catch {
-            return undefined
-          }
-        })()
-      : undefined
-    const drop = id === 'node.create' && ++creates === 1
-    const forwarded = httpRequest(
-      {
-        hostname: worker.hostname.replace(/^\[|\]$/gu, ''),
-        port: worker.port,
-        method: incoming.method,
-        path: incoming.url,
-        headers: { ...incoming.headers, host: worker.host },
-      },
-      async answer => {
-        if (drop) {
-          await body(answer)
-          dropped += 1
-          incoming.socket.destroy()
-          return
-        }
-        outgoing.writeHead(answer.statusCode ?? 502, answer.headers)
-        answer.pipe(outgoing)
-      },
-    )
-    forwarded.once('error', () => incoming.socket.destroy())
-    forwarded.end(sent)
-  })
-  await new Promise<void>(done => server.listen(0, '127.0.0.1', done))
-  const { port } = server.address() as AddressInfo
-  return {
-    url: `http://127.0.0.1:${port}`,
-    creates: () => creates,
-    dropped: () => dropped,
-    close: () =>
-      new Promise<void>(done => {
-        server.closeAllConnections()
-        server.close(() => done())
-      }),
-  }
-}
 
 /** The built CLI as the node's own process (its genuine grant), talking to `endpoint`. */
 async function cliVia(
@@ -133,7 +66,9 @@ test('a restart whose creation answer is lost starts its command once and succee
     const grant = JSON.parse(
       await readFile(join(worker.root, `${cli.nodeId}.grant.json`), 'utf8'),
     ) as Record<string, string>
-    const proxy = await proxyDroppingOneCreate(grant.OPENCOVE_CONTROL_URL)
+    const proxy = await startAnswerProxy(grant.OPENCOVE_CONTROL_URL, (operation, nth) =>
+      operation === 'node.create' && nth === 1 ? 'break' : 'deliver',
+    )
     try {
       const restarted = await cliVia(worker, cli.nodeId, proxy.url, [
         'terminal',
@@ -146,8 +81,8 @@ test('a restart whose creation answer is lost starts its command once and succee
       expect(restarted.status, restarted.stderr).toBe(0)
       // The first creation reached the Worker and its answer was lost; the same request asked
       // again got that terminal back instead of starting another.
-      expect(proxy.dropped()).toBe(1)
-      expect(proxy.creates()).toBe(2)
+      expect(proxy.lost()).toEqual(['node.create'])
+      expect(proxy.requests('node.create')).toBe(2)
       const created = restarted.json().node.id as string
       expect(created).not.toBe(old)
       expect(restarted.json().replaced).toMatchObject({ nodeId: old })

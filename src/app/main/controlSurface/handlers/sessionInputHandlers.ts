@@ -16,7 +16,7 @@ import {
   type NodeControlTerminalRunObserver,
 } from '../../../../contexts/workspace/application'
 import type { ControlSurface } from '../controlSurface'
-import { assertNotCallerUnlessIncluded, stopSessionProcess } from './sessionStop'
+import { assertNotCallerUnlessIncluded, stopSessionProcess, unconfirmedStop } from './sessionStop'
 import type { MultiEndpointPtyRuntime } from '../ptyStream/multiEndpointPtyRuntime'
 import type { PtyStreamHub } from '../ptyStream/ptyStreamHub'
 
@@ -76,7 +76,7 @@ export function registerSessionInputHandlers(
         sessionId: input.sessionId,
         requested: true,
         stopped: session === 'stopped',
-        ...(session === 'stopped' ? {} : { session }),
+        ...(session === 'stopped' ? {} : unconfirmedStop(session)),
       }
     },
     defaultErrorCode: 'terminal.kill_failed',

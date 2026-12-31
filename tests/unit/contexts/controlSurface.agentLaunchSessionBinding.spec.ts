@@ -124,6 +124,7 @@ describe('managed Claude launch session binding', () => {
             id: 'session.launchAgent',
             payload: expect.objectContaining({ mode: 'new', resumeSessionId: null }),
           }),
+          expect.any(Object),
         )
       } else {
         expect(plan).toHaveBeenCalledWith(expect.objectContaining({ resumeSessionId: null }))

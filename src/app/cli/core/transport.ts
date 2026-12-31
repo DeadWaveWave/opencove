@@ -8,6 +8,7 @@ import {
 } from '../../../shared/contracts/controlSurface/fileContent'
 import { agentSpawnErrorPresentation } from '../../../shared/errors/agentSpawnError'
 import { isConnectionRefused } from '../../../shared/errors/connectionRefused'
+import { readUnknownOutcome, unknownOutcomeDetails } from '../../../shared/errors/unknownOutcome'
 import { isPromptDeliveryResult, normalizePromptDeliveryResult } from './promptTransport'
 import {
   agentPromptErrorPresentation,
@@ -44,8 +45,16 @@ export function outcomeUnknown(error: unknown): boolean {
   if (!(error instanceof CliError)) {
     return false
   }
-  const details = error.details as { outcome?: unknown; deliveryOutcome?: unknown } | undefined
-  return details?.outcome === 'unknown' || details?.deliveryOutcome === 'unknown'
+  const details = error.details as { deliveryOutcome?: unknown } | undefined
+  return readUnknownOutcome(error) !== null || details?.deliveryOutcome === 'unknown'
+}
+
+/**
+ * Whether the answer was lost between Home and the Worker that does the work. Home cannot recognise
+ * such a request when it is asked again, so repeating it, even with the same identity, may do it twice.
+ */
+export function answerLostBehindHome(error: unknown): boolean {
+  return error instanceof CliError && readUnknownOutcome(error)?.lostAnswer === 'home_to_worker'
 }
 
 export async function invoke(
@@ -174,6 +183,8 @@ export async function invoke(
               .filter(([, value]) => value !== undefined),
           )
         : {}
+      // Asked and not answered is no fact about the target: the sentence says what is not known.
+      const unanswered = !prompt && readUnknownOutcome(error) !== null
       const targetAction = String(error.code).endsWith('.not_found')
         ? 'was not found'
         : String(error.code).endsWith('.unavailable')
@@ -223,16 +234,18 @@ export async function invoke(
               (!attemptsKnown
                 ? 'Prompt delivery failed. The outcome is unknown.'
                 : formatAppErrorMessage(error)))
-            : target?.entity && targetAction
-              ? `${target.entity} ${JSON.stringify(Object.values(targetDetails)[0])} ${targetAction}`
-              : error.code === 'common.invalid_input'
-                ? // A refusal with its own reason is already a full sentence for the caller.
-                  typeof error.details?.reason === 'string' && error.debugMessage
-                  ? error.debugMessage
-                  : inputErrorMessage(request.id, error.debugMessage)
-                : // Never print a bare code: every AppErrorCode has a sentence.
-                  (error.debugMessage ??
-                  (error.code ? formatAppErrorMessage(error) : 'Operation failed'))),
+            : unanswered && error.code === 'worker.unavailable'
+              ? 'The other Worker was asked and gave no answer: it is not known whether the change was made.'
+              : target?.entity && targetAction
+                ? `${target.entity} ${JSON.stringify(Object.values(targetDetails)[0])} ${targetAction}`
+                : error.code === 'common.invalid_input'
+                  ? // A refusal with its own reason is already a full sentence for the caller.
+                    typeof error.details?.reason === 'string' && error.debugMessage
+                    ? error.debugMessage
+                    : inputErrorMessage(request.id, error.debugMessage)
+                  : // Never print a bare code: every AppErrorCode has a sentence.
+                    (error.debugMessage ??
+                    (error.code ? formatAppErrorMessage(error) : 'Operation failed'))),
         claim?.hint ??
           spawn?.hint ??
           targetChanged?.hint ??
@@ -240,10 +253,10 @@ export async function invoke(
             ? (promptError?.hint ?? promptUnknownRecovery)
             : error.code === 'common.approved_path_required'
               ? 'Use a path inside an approved root: a project folder or one of its mounts (the next commands list them).'
-              : target
-                ? 'List the available targets with the next command.'
-                : timedOut && error.details?.outcome === 'unknown'
-                  ? COMMAND_OUTCOME_UNKNOWN_HINT
+              : unanswered
+                ? COMMAND_OUTCOME_UNKNOWN_HINT
+                : target
+                  ? 'List the available targets with the next command.'
                   : undefined),
         prompt && !attemptsKnown
           ? { ...error.details, deliveryOutcome: 'unknown' }
@@ -255,7 +268,7 @@ export async function invoke(
           ? targetChanged.next
           : prompt && error.details?.reason === 'not_running' && promptNodeId(request.payload)
             ? [`opencove agent get --node ${shellWord(promptNodeId(request.payload)!)}`]
-            : !prompt && target
+            : !prompt && target && !unanswered
               ? [target.listCommand]
               : error.code === 'common.approved_path_required'
                 ? ['opencove mount list', 'opencove project list']
@@ -289,7 +302,7 @@ export async function invoke(
         130,
         'Interrupted',
         sent ? COMMAND_OUTCOME_UNKNOWN_HINT : undefined,
-        sent ? { outcome: 'unknown' } : undefined,
+        sent ? unknownOutcomeDetails('cli_to_home') : undefined,
       )
     }
     if (error instanceof CliError) {
@@ -300,7 +313,10 @@ export async function invoke(
               error.exitCode,
               error.message,
               error.hint ?? COMMAND_OUTCOME_UNKNOWN_HINT,
-              { ...(error.details as object | undefined), outcome: 'unknown' },
+              {
+                ...(error.details as object | undefined),
+                ...unknownOutcomeDetails('cli_to_home'),
+              },
               error.debugMessage,
               error.next,
             )
@@ -330,7 +346,7 @@ export async function invoke(
           : request.kind === 'query'
             ? { reason: 'read_timeout' }
             : mutation
-              ? { outcome: 'unknown' }
+              ? unknownOutcomeDetails('cli_to_home')
               : undefined,
       )
     }
@@ -354,7 +370,7 @@ export async function invoke(
           : request.kind === 'query' && refused
             ? { reason: 'connection_refused' }
             : mutation && !refused
-              ? { outcome: 'unknown' }
+              ? unknownOutcomeDetails('cli_to_home')
               : {}),
       },
     )

@@ -57,16 +57,26 @@ Never resend a prompt to recover a delivery result or reply.
 
 A write that was sent and got no answer says so: the error carries `details.outcome: "unknown"`
 and the hint `The Worker may have applied this request: read the current state before sending it
-again.` That covers a timeout (`transport.timeout`, exit 124), a connection that broke after the
-request left (`context.unreachable`, exit 3), a Worker behind Home that did not answer a file or Git
-operation in time (`worker.request_timeout`, exit 124), an answer that cannot be read
-(`transport.invalid_response`) and an interrupt after the request was sent (`cli.interrupted`,
-exit 130). A refused connection, an interrupt before the request left and every read carry no
-such marker: nothing was sent, or nothing could change. A terminal or session operation that a Worker
-behind Home did not answer in time carries no marker either, although it may have been applied there.
-`agent prompt` keeps its own
+again.` `details.lostAnswer` names the link on which the answer was lost:
+
+| `lostAnswer` | Between | What the error says |
+| --- | --- | --- |
+| `cli_to_home` | The CLI and Home, the Worker it asks | A timeout (`transport.timeout`, exit 124), a connection that broke after the request left (`context.unreachable`, exit 3), an answer that cannot be read (`transport.invalid_response`), an interrupt after the request was sent (`cli.interrupted`, exit 130). |
+| `home_to_worker` | Home and the other Worker that does the work | Home answered: the other Worker gave no answer in time, its connection broke, or its answer could not be read. The code is `worker.unavailable` (exit 1) for terminals and sessions, and for files and Git when the connection broke; a file or Git operation that ran out of time is `worker.request_timeout` (exit 124). |
+
+Home recognises a creation with an `attemptId` that it is asked for again, so `terminal restart` repeats
+one whose answer was lost on the first link. The other Worker does not recognise it: a change lost on the
+second link is never repeated by the CLI, and doing it again may do it twice. A Home of version 0.7.0 or
+earlier sets no marker for an answer lost behind it, so there `worker.unavailable` proves nothing.
+
+A refused connection, a Worker without an address, an interrupt before the request left and every read
+carry no such marker: nothing was sent, or nothing could change. `agent prompt` keeps its own
 `details.deliveryOutcome: "unknown"`. Treat the marker as "it may have happened", never as
 "nothing happened": read the state, then decide.
+
+A stop that another Worker did not confirm is no success: unless the terminal is seen to have ended,
+`terminal stop` fails with `terminal.kill_failed` and `details.reason: "stop_not_confirmed"`, with the
+marker when no answer came. `next` reads the terminal.
 
 A failed row of a set write (`node delete`, `node update`, `agent stop` with several targets) for
 a node that stopped matching after it was selected carries `error.reason` (`unexpected_kind`,

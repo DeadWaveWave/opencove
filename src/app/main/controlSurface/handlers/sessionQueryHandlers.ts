@@ -16,14 +16,15 @@ import {
   assertNotCallerUnlessIncluded,
   stopSessionProcess,
   type SessionStopOutcome,
+  unconfirmedStop,
 } from './sessionStop'
 
 /** session.kill returns nothing, so a kill the remote Worker did not confirm is its error. */
 function assertStopped(outcome: SessionStopOutcome, sessionId: string): void {
-  if (outcome === 'stop_failed') {
+  if (outcome !== 'stopped') {
     throw createAppError('terminal.kill_failed', {
       debugMessage: `session.kill: the remote Worker did not confirm stopping ${sessionId}; it may still be running.`,
-      details: { session: outcome },
+      details: unconfirmedStop(outcome),
     })
   }
 }

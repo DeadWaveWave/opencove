@@ -100,14 +100,25 @@ blank before its own answer about once a second, for callers that send `fileCont
 ignores the blanks. A read in a mount ends when its caller leaves, and so does its request to the other
 Worker.
 
-**Errors.** A file, Git or GitHub operation in a mount whose Worker did not answer in time fails with
-`worker.request_timeout`: `details.reason: "read_timeout"` for a query, `details.outcome: "unknown"` for a
-command, which may have been applied. `worker.unavailable` stays the code of a Worker that cannot be
-reached, and of terminal, session and endpoint operations for both cases, because their callers decide on
-it. Desktop Main starts its own 15 s before Home starts its, so in the Desktop window Main speaks first: a
-query gets the same new code, and a command stays a `RendererTransportError`, which has no code because
-nothing proves what became of it, and asks to check. `details.outcome: "unknown"` reaches the Web client and
-the CLI.
+**A lost answer.** Every change that Home sends on to another Worker goes through `invokeRemoteWorker`, so
+one place decides what a missing answer means. When time runs out, the connection breaks or the answer
+cannot be read, the change may have been made, and the error carries `details: { outcome: "unknown",
+lostAnswer: "home_to_worker" }` (`shared/errors/unknownOutcome.ts`), for terminals, sessions, files and Git
+alike. It carries no mark only when the change certainly was not sent: the endpoint has no address, or the
+connection was refused. A command that is the same done twice (`workspace.approveRoot`) needs no mark.
+
+- The code is `worker.unavailable`, because the callers of terminals and sessions decide on it. A file,
+  Git or GitHub operation in a mount that ran out of time has its own code, `worker.request_timeout`, with
+  `details.reason: "read_timeout"` for a query.
+- `lostAnswer` tells a caller whether it may ask again. The CLI sets `cli_to_home` for an answer lost
+  between it and Home. Home recognises a restart by its `attemptId`, so that one can be repeated; Home does
+  not send the identity on, so a repeat after `home_to_worker` could start a command twice. Home keeps the
+  error of such an attempt and answers a repeat with it (`TerminalReplacements`).
+- `publicTerminalSpawnError`, which shortens the errors of a terminal start, keeps the mark.
+
+Desktop Main starts its own 15 s before Home starts its, so in the Desktop window Main speaks first: a
+query gets `worker.request_timeout`, and a command stays a `RendererTransportError`, which has no code
+because nothing proves what became of it, and asks to check.
 
 ### Runtime And Listener Lifecycle
 
