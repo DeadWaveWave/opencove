@@ -20,6 +20,7 @@ import { randomUUID } from 'node:crypto'
 import { ManagedSshEndpointOperationOwner } from '../../../contexts/topology/application/ManagedSshEndpointOperationOwner'
 import { createManagedSshOperationDiagnosticSink } from './topology/managedSshOperationDiagnostics'
 import type { ServerResponse } from 'node:http'
+import { createUnexpectedErrorLog } from './unexpectedErrorLog'
 import { createControlSurface } from './controlSurface'
 import { WebSessionManager } from './http/webSessionManager'
 import { createControlToken } from './http/createControlToken'
@@ -316,6 +317,7 @@ export function createControlSurfaceHttpRuntime(
     getPersistenceStore,
   })
   const controlSurface = createControlSurface({
+    onUnexpectedError: createUnexpectedErrorLog(options.userDataPath),
     run: (...args) => spawnRuntime.observeRequests(() => canvasSpawnRunner(...args)),
     enter: id =>
       maintenance &&

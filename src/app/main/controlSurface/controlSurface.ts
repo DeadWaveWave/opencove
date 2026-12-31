@@ -11,8 +11,7 @@ import {
   OpenCoveAppError,
   toAppErrorDescriptor,
 } from '../../../shared/errors/appError'
-import { errorEvidence } from '../../../shared/errors/systemErrorFields'
-import { writeDiagnosticLine } from './diagnosticLine'
+import { createUnexpectedErrorLog, type UnexpectedOperationError } from './unexpectedErrorLog'
 import type {
   ControlSurfaceInvokeRequest,
   ControlSurfaceInvokeResult,
@@ -47,9 +46,12 @@ export function createControlSurface(
       execute: (context?: ControlSurfaceContext) => Promise<unknown>,
       payload: unknown,
     ) => Promise<unknown>
+    /** Where a failure goes that no handler expected; else to stderr alone. */
+    onUnexpectedError?: (failure: UnexpectedOperationError) => void
   } = {},
 ): ControlSurface {
   const handlers = new Map<string, ControlSurfaceHandler<unknown, unknown>>()
+  const onUnexpectedError = options.onUnexpectedError ?? createUnexpectedErrorLog()
 
   const surface: ControlSurface = {
     hasOperation: id => handlers.has(id),
@@ -133,11 +135,7 @@ export function createControlSurface(
           !isAppErrorDescriptor(error) &&
           !endedWithItsCaller(error, ctx.signal)
         ) {
-          writeDiagnosticLine('unexpected operation error', {
-            operation: request.id,
-            code: handler.defaultErrorCode,
-            error: errorEvidence(error),
-          })
+          onUnexpectedError({ operation: request.id, code: handler.defaultErrorCode, error })
         }
         return {
           __opencoveControlEnvelope: true,

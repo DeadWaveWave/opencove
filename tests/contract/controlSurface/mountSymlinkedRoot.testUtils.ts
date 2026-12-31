@@ -17,8 +17,11 @@ import {
 
 type InvokeRequest = { kind: 'query' | 'command'; id: string; payload: unknown }
 
-/** One real Worker with its own token and data folder. */
-export async function startServer(label: string) {
+/** One real Worker with its own token and data folder; `store` replaces parts of its storage. */
+export async function startServer(
+  label: string,
+  store: Partial<ReturnType<typeof createInMemoryPersistenceStore>> = {},
+) {
   const token = `${label}-token`
   const userDataPath = await mkdtemp(join(tmpdir(), `opencove-symlinked-root-${label}-`))
   const connectionFileName = 'control-surface.symlinked-root.test.json'
@@ -31,7 +34,7 @@ export async function startServer(label: string) {
     approvedWorkspaces: createApprovedWorkspaceStoreForPath(
       resolve(userDataPath, 'approved-workspaces.json'),
     ),
-    createPersistenceStore: async () => createInMemoryPersistenceStore(),
+    createPersistenceStore: async () => ({ ...createInMemoryPersistenceStore(), ...store }),
     ptyRuntime: {
       spawnSession: async () => ({ sessionId: randomUUID() }),
       write: () => undefined,

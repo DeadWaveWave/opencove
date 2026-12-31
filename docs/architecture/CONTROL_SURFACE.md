@@ -60,8 +60,13 @@ the handler's default code, and `invoke` writes one `[opencove] unexpected opera
 stderr with the operation id, that code and the error's name, `code`, `errno` and `syscall`. The line
 never holds the message or the payload: either can carry paths, prompts or credentials. The abort of a
 request whose caller left is no failure and writes none. A managed SSH Worker keeps the line in
-`managed-worker.log`; the local Worker's line only reaches the stderr of Desktop, so an issue report
-does not hold it.
+`managed-worker.log`.
+
+The same fields also go to `logs/runtime-diagnostics.log` in the data folder of the Worker
+(`createUnexpectedErrorLog`, event `unexpected-operation-error`), which is limited in size. The same
+operation, code and error is written there at most once in 60 seconds, and the next line says in
+`suppressedCount` how many were left out. An issue report carries the file of the local Worker; the file
+of another Worker stays on its machine.
 
 Desktop main, the Worker and the PTY host outlive the reader of their output, so each calls
 `surviveLostOutputReader()` at its start. Node reports a failed write to stdout or stderr as an
