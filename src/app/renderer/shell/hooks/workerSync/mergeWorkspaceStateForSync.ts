@@ -77,6 +77,7 @@ function mergeRuntimeNode(
         : {}),
       ...mergeRuntimeSessionBinding(persistedNode.data, existingNode.data, {
         preserveUnacknowledgedAgentBinding: baseNode === undefined,
+        hasSessionOfAnotherClient,
       }),
     },
   }

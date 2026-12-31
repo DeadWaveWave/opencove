@@ -88,6 +88,7 @@ session 只在窗口已不存在时结束。
 等待验证解释为解绑。Worker preparation 结果进入 `publishing` 阶段：绑定及其 runtime
 projection 在对应共享快照确认前保持一致，旧快照不能覆盖它。同步刷新串行执行；本地写入
 成功也触发一次确认读取，确认后才允许后续共享 runtime 切换。传输失败仍保留 preparing 绑定。
+只有一个例外：别的客户端已为节点启动会话时，没有会话的窗口改为显示该会话，不把保留的旧绑定写回。
 迟到结果不能覆盖用户已经切换到的新 runtime。
 
 Renderer 不拥有恢复判定。它消费 worker result，展示 placeholder/recovering UI，并在 session attach 后渲染 worker-owned output。

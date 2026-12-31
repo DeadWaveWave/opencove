@@ -33,11 +33,18 @@ export function resolvedRuntimeSessionId(data: TerminalNodeData): string {
   return data.sessionId.trim() || (data.runtimeSessionBinding?.sessionId?.trim() ?? '')
 }
 
-/** A prepare result owns its projection until shared state acknowledges that exact binding. */
+/**
+ * A prepare result owns its projection until shared state acknowledges that exact binding. A window
+ * that holds no session gives way when another client starts one: its own projection would be
+ * written over the session that runs.
+ */
 export function mergeRuntimeSessionBinding(
   persisted: TerminalNodeData,
   existing: TerminalNodeData,
-  options: { preserveUnacknowledgedAgentBinding?: boolean } = {},
+  options: {
+    preserveUnacknowledgedAgentBinding?: boolean
+    hasSessionOfAnotherClient?: boolean
+  } = {},
 ): Partial<TerminalNodeData> {
   const binding = existing.runtimeSessionBinding
   const isPreparing = binding?.phase === 'preparing'
@@ -46,8 +53,9 @@ export function mergeRuntimeSessionBinding(
   const associatedRuntime =
     ownedRuntime ?? (persisted.managedClaudeResumeBindingOwnership ? persisted.sessionId : null)
   const superseded =
-    !!associatedRuntime &&
-    associatedRuntime !== (isPreparing ? binding.sessionId : existing.sessionId)
+    (options.hasSessionOfAnotherClient === true && existing.sessionId.trim() === '') ||
+    (!!associatedRuntime &&
+      associatedRuntime !== (isPreparing ? binding.sessionId : existing.sessionId))
   if (!superseded && (isPreparing || (isPublishing && persisted.sessionId !== binding.sessionId))) {
     return {
       runtimeSessionBinding: binding,

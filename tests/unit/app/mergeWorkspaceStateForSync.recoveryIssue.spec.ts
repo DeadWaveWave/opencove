@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest'
 import { toShellWorkspaceStateForSync } from '../../../src/app/renderer/shell/hooks/workerSync/mergeWorkspaceStateForSync'
+import { toPersistedState } from '../../../src/contexts/workspace/presentation/renderer/utils/persistence/toPersistedState'
 import type {
   PersistedWorkspaceState,
   WorkspaceState,
@@ -156,6 +157,31 @@ describe('worker sync transient recovery state', () => {
         lastError: null,
         recoveryIssue: null,
       })
+    })
+
+    it.each([
+      ['whose restore failed', { phase: 'preparing' as const, sessionId: 'old' }],
+      ['whose restore ended without one', { phase: 'publishing' as const, sessionId: '' }],
+    ])('takes that session, and does not write its own state over it: %s', (_name, binding) => {
+      const local = held()
+      const [node] = local.nodes
+      const existing = {
+        ...local,
+        nodes: [{ ...node!, data: { ...node!.data, runtimeSessionBinding: binding } }],
+      } satisfies WorkspaceState
+
+      const merged = toShellWorkspaceStateForSync(
+        storedWith('started'),
+        existing,
+        storedWith('old'),
+      )
+
+      expect(merged.nodes[0]?.data).toMatchObject({ sessionId: 'started', recoveryIssue: null })
+      expect(toPersistedState([merged], null).workspaces[0]?.nodes[0]?.sessionId).toBe('started')
+      // Nobody else has started one: the restore that goes on, or Retry, decides.
+      expect(toShellWorkspaceStateForSync(storedWith('old'), existing, storedWith('old'))).toEqual(
+        existing,
+      )
     })
 
     it('keeps its issue while the stored session is the one that it could not get back', () => {
