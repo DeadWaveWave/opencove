@@ -18,8 +18,10 @@ export interface ControlSurfaceRemoteEndpoint {
   token: string
 }
 
-export type ControlSurfaceRemoteEndpointResolver =
-  () => Promise<ControlSurfaceRemoteEndpoint | null>
+/** `timeoutMs`: how long the caller waits for the Worker to say which version it runs. */
+export type ControlSurfaceRemoteEndpointResolver = (options?: {
+  timeoutMs?: number
+}) => Promise<ControlSurfaceRemoteEndpoint | null>
 
 /** The endpoint sent nothing for as long as a request waits; what it did with it is not known. */
 export class ControlSurfaceTimeoutError extends Error {

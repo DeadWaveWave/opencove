@@ -46,6 +46,9 @@ import {
   trySendRemotePtyWs,
 } from './remotePtyEndpointProxy.support'
 
+/** Each step of a new stream may take this long: the check of the Worker, the socket, the hello. */
+const CONNECT_TIMEOUT_MS = 3_000
+
 export class RemotePtyEndpointProxy {
   private readonly endpointId: string
   private readonly topology: WorkerTopologyStore
@@ -186,8 +189,8 @@ export class RemotePtyEndpointProxy {
     }
   }
 
-  private async resolveEndpointOrThrow() {
-    return await resolveRemotePtyEndpointConnection(this.topology, this.endpointId)
+  private async resolveEndpointOrThrow(options?: { timeoutMs: number }) {
+    return await resolveRemotePtyEndpointConnection(this.topology, this.endpointId, options)
   }
 
   private handleMessage(raw: string): void {
@@ -228,7 +231,7 @@ export class RemotePtyEndpointProxy {
   }
 
   private async connectSocket(attempt: PtyStreamSocketAttempt): Promise<void> {
-    const endpoint = await this.resolveEndpointOrThrow()
+    const endpoint = await this.resolveEndpointOrThrow({ timeoutMs: CONNECT_TIMEOUT_MS })
     this.socketAttempts.assertCurrent(attempt)
     const url = resolveRemotePtyWsUrl(endpoint)
 
@@ -257,7 +260,7 @@ export class RemotePtyEndpointProxy {
       const timer = setTimeout(() => {
         ws.terminate()
         rejectPromise(new Error('Timed out connecting to PTY stream'))
-      }, 3_000)
+      }, CONNECT_TIMEOUT_MS)
 
       ws.once('open', () => {
         clearTimeout(timer)
@@ -291,7 +294,7 @@ export class RemotePtyEndpointProxy {
       if (this.socket === ws && this.socketHandshakePromise === handshakePromise) {
         this.socketHandshakeReject?.(new Error('Timed out waiting for PTY hello_ack'))
       }
-    }, 3_000)
+    }, CONNECT_TIMEOUT_MS)
 
     try {
       await handshakePromise

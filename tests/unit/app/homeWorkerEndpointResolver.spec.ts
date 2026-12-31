@@ -266,4 +266,23 @@ describe('home worker endpoint resolver', () => {
       await remote.close()
     }
   })
+
+  it('asks a remote Worker within the time of the caller', async () => {
+    const remote = await startWorkerOfVersion('0.7.0')
+    remote.worker.answers = false
+    try {
+      const resolver = createHomeWorkerEndpointResolver({
+        userDataPath: await createTempUserDataDir(),
+        config: { ...LOCAL_CONFIG, mode: 'remote', remote: remote.connection },
+        effectiveMode: 'remote',
+      })
+      const outcome = await Promise.race([
+        resolver({ timeoutMs: 50 }).catch((error: unknown) => error),
+        new Promise(done => setTimeout(() => done('still waiting'), 2_000)),
+      ])
+      expect(outcome).toMatchObject({ code: 'worker.unavailable' })
+    } finally {
+      await remote.close()
+    }
+  })
 })

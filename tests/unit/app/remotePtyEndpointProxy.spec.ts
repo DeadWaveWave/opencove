@@ -4,13 +4,14 @@ import type { WorkerTopologyStore } from '../../../src/app/main/controlSurface/t
 
 describe('RemotePtyEndpointProxy', () => {
   function createProxy() {
+    const resolveRemoteEndpointConnection = vi.fn()
     const emitData = vi.fn()
     const emitExit = vi.fn()
     const emitMetadata = vi.fn()
     const proxy = new RemotePtyEndpointProxy({
       endpointId: 'endpoint-1',
       topology: {
-        resolveRemoteEndpointConnection: vi.fn(),
+        resolveRemoteEndpointConnection,
       } as unknown as WorkerTopologyStore,
       emitData,
       emitExit,
@@ -23,6 +24,7 @@ describe('RemotePtyEndpointProxy', () => {
 
     return {
       proxy,
+      resolveRemoteEndpointConnection,
       emitData,
       emitExit,
       emitMetadata,
@@ -40,6 +42,15 @@ describe('RemotePtyEndpointProxy', () => {
       },
     }
   }
+
+  it('waits for the check of a silent Worker no longer than for its stream', async () => {
+    const { proxy, internals, resolveRemoteEndpointConnection } = createProxy()
+    await expect(internals.ensureSocket()).rejects.toMatchObject({ code: 'worker.unavailable' })
+    expect(resolveRemoteEndpointConnection.mock.calls).toEqual([
+      ['endpoint-1', { timeoutMs: 3_000 }],
+    ])
+    proxy.dispose()
+  })
 
   it('strictly preserves authenticated terminal Agent activity metadata across an endpoint route', () => {
     const { internals, emitMetadata } = createProxy()

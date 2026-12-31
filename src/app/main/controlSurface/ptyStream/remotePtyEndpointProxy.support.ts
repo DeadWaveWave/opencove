@@ -18,8 +18,9 @@ export function resolveRemotePtyWsUrl(endpoint: { hostname: string; port: number
 export async function resolveRemotePtyEndpointConnection(
   topology: WorkerTopologyStore,
   endpointId: string,
+  options?: { timeoutMs: number },
 ): Promise<ControlSurfaceRemoteEndpoint> {
-  const endpoint = await topology.resolveRemoteEndpointConnection(endpointId)
+  const endpoint = await topology.resolveRemoteEndpointConnection(endpointId, options)
   if (!endpoint) {
     throw createAppError('worker.unavailable', {
       debugMessage: `Remote endpoint unavailable: ${endpointId}`,

@@ -195,7 +195,7 @@ export function createRemotePtyRuntime(options: {
   }
 
   const connectSocket = async (attempt: PtyStreamSocketAttempt): Promise<void> => {
-    const endpoint = await options.endpointResolver()
+    const endpoint = await options.endpointResolver({ timeoutMs: connectTimeoutMs })
     socketAttempts.assertCurrent(attempt)
     if (!endpoint) {
       throw createAppError('worker.unavailable')

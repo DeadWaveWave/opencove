@@ -51,9 +51,10 @@ writes its text (`src/shared/errors/workerTooOldError.ts`); a window gets these 
 
 The two rows with `system.capabilities` share `createSupportedWorkerGate`: a good answer holds for a
 minute, a refusal is never remembered, so an updated Worker is usable at once. A Worker that cannot be
-asked is not usable either and gives `worker.unavailable`. The endpoint overview shows the refusal as
-`version_mismatch` with the descriptor in `error`. `opencove worker status` and `worker stop` are not
-checked, so that an old Worker can be stopped.
+asked is not usable either and gives `worker.unavailable`; a new terminal stream gives this question the
+time that its socket has. The endpoint overview shows the refusal as `version_mismatch` with the
+descriptor in `error`. `opencove worker status` and `worker stop` are not checked, so that an old Worker
+can be stopped.
 
 Every client sends its own version, which no Worker acts on yet; a Worker may refuse clients that are too
 old from 0.10.0 on. Requests and event streams carry the header `x-opencove-client-version`, a browser

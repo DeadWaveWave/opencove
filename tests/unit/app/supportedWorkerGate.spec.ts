@@ -80,6 +80,19 @@ describe('the check before Home works with another Worker', () => {
     ).toMatchObject({ code: 'worker.request_timeout', details: { reason: 'read_timeout' } })
   })
 
+  it('does not end a check with the shorter time limit of another caller', async () => {
+    worker = await startWorkerOfVersion('0.7.0')
+    const peer = { name: 'buildbox', connection: worker.connection }
+    const gate = createSupportedWorkerGate()
+    worker.worker.answers = false
+    const ping = refusalOf(gate(peer, { timeoutMs: 400 }))
+    await expect.poll(() => worker!.asked.length, { interval: 5 }).toBe(1)
+    worker.worker.answers = true
+    const launch = gate(peer)
+    expect(await ping).toMatchObject({ code: 'worker.unavailable' })
+    await expect(launch).resolves.toBeUndefined()
+  })
+
   it('says when nothing listens there', async () => {
     worker = await startWorkerOfVersion('0.7.0')
     await worker.close()

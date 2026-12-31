@@ -66,25 +66,33 @@ function unansweredCheck(peer: WorkerPeer, options: WorkerCheckOptions, error: u
  * refusal is not, so an updated Worker is usable at once.
  */
 export function createSupportedWorkerGate(now: () => number = Date.now) {
-  const checks = new Map<string, { check: Promise<void>; at: number }>()
+  const supportedSince = new Map<string, number>()
+  const asking = new Map<string, Promise<void>>()
+
+  const ask = async (peer: WorkerPeer, worker: string, timeoutMs?: number): Promise<void> => {
+    const askedAt = now()
+    assertSupportedWorkerVersion(peer.name, await readReportedVersion(peer, timeoutMs))
+    supportedSince.set(worker, askedAt)
+  }
 
   return async (peer: WorkerPeer, options: WorkerCheckOptions = {}): Promise<void> => {
     const { hostname, port, token } = peer.connection
-    const key = JSON.stringify([hostname, port, token])
-    let entry = checks.get(key)
-    if (!entry || now() - entry.at >= REMEMBER_MS) {
-      const check = readReportedVersion(peer, options.timeoutMs).then(reported =>
-        assertSupportedWorkerVersion(peer.name, reported),
-      )
-      entry = { check, at: now() }
-      checks.set(key, entry)
+    const worker = JSON.stringify([hostname, port, token])
+    const since = supportedSince.get(worker)
+    if (since !== undefined && now() - since < REMEMBER_MS) {
+      return
+    }
+    supportedSince.delete(worker)
+    // Only callers that wait equally long share a question: a short wait must not fail a long one.
+    const question = JSON.stringify([worker, options.timeoutMs])
+    let answer = asking.get(question)
+    if (!answer) {
+      answer = ask(peer, worker, options.timeoutMs).finally(() => asking.delete(question))
+      asking.set(question, answer)
     }
     try {
-      await entry.check
+      await answer
     } catch (error) {
-      if (checks.get(key) === entry) {
-        checks.delete(key)
-      }
       throw error instanceof OpenCoveAppError ? error : unansweredCheck(peer, options, error)
     }
   }

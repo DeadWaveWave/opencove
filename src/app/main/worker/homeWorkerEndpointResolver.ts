@@ -57,10 +57,10 @@ export function createHomeWorkerEndpointResolver(options: {
     const endpoint =
       options.initialEndpoint ?? (options.config.remote ? toEndpoint(options.config.remote) : null)
     const assertSupportedWorker = createSupportedWorkerGate()
-    return async () => {
+    return async check => {
       if (endpoint) {
         const name = `${endpoint.hostname}:${endpoint.port}`
-        await assertSupportedWorker({ name, connection: endpoint })
+        await assertSupportedWorker({ name, connection: endpoint }, check)
       }
       return endpoint
     }
