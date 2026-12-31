@@ -1,4 +1,4 @@
-import { applyUiLanguage, I18nProvider } from '../../../src/app/renderer/i18n'
+import { applyUiLanguage, getActiveUiLanguage, I18nProvider } from '../../../src/app/renderer/i18n'
 import React from 'react'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -25,14 +25,16 @@ function Harness() {
   )
 }
 afterEach(async () => {
+  vi.restoreAllMocks()
   await applyUiLanguage('en')
   useAppStore.setState(original, true)
   window.opencoveApi = originalApi
 })
 it.each(['en', 'zh-CN'] as const)(
-  'shows startup refusal and recovers after upgrade in %s',
+  'shows startup refusal and recovers after upgrade in %s, the language of the system',
   async language => {
-    await applyUiLanguage(language)
+    // The person's own setting is behind this Worker, which gives nothing.
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue(language)
     let upgraded = false
     const canonical = fixture(false)
     const write = vi.fn()
@@ -91,6 +93,34 @@ it.each(['en', 'zh-CN'] as const)(
     }
   },
 )
+
+it('follows the setting again once a store without a document can be read', async () => {
+  vi.spyOn(navigator, 'language', 'get').mockReturnValue('zh-CN')
+  let reachable = false
+  window.opencoveApi = {
+    persistence: {
+      readAppState: async () => {
+        if (!reachable) {
+          throw createAppError('worker.unavailable')
+        }
+        return { state: null, revision: 0, recovery: null }
+      },
+      writeAppState: vi.fn(),
+    },
+  } as unknown as typeof window.opencoveApi
+  const view = render(<Harness />)
+  try {
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Worker 不可用。'))
+    reachable = true
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'))
+    })
+    await waitFor(() => expect(screen.getByText('Ready')).toBeTruthy())
+    expect(getActiveUiLanguage()).toBe(useAppStore.getState().agentSettings.language)
+  } finally {
+    view.unmount()
+  }
+})
 
 it.each([
   ['a document of a newer version', newerDocumentError(newerDocument())],

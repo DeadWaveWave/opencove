@@ -1,6 +1,6 @@
 import { persistenceScope } from '@contexts/workspace/presentation/renderer/utils/persistence/publicationState'
 import { applyUiLanguage } from '@app/renderer/i18n'
-import { isValidUiLanguage } from '@contexts/settings/domain'
+import { isValidUiLanguage, uiLanguageForLocale } from '@contexts/settings/domain'
 import { toAppErrorDescriptor } from '@shared/errors/appError'
 import { newerDocumentErrorPresentation } from '@shared/errors/newerDocumentError'
 import { isWorkerConnectionRefusal } from '@shared/sync/workerConnectionRefusal'
@@ -40,10 +40,13 @@ export function startWorkerHydration(
           return
         }
         const newerDocument = newerDocumentErrorPresentation(toAppErrorDescriptor(error))
-        if (isValidUiLanguage(newerDocument?.language)) {
-          // The settings are applied only after a successful read, and this one never succeeds.
-          void applyUiLanguage(newerDocument.language)
-        }
+        // The person's language is a setting, and the settings were not read: the document may name
+        // it, and the system has one.
+        void applyUiLanguage(
+          isValidUiLanguage(newerDocument?.language)
+            ? newerDocument.language
+            : uiLanguageForLocale(navigator.language),
+        )
         reportWorkerConnectionFailure(error)
         // After a refusal the user has to act first: the window's focus or the button asks again.
         if (!isWorkerConnectionRefusal(error) && ++failures < 4) {

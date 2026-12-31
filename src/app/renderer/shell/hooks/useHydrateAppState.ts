@@ -345,9 +345,7 @@ export function useHydrateAppState({
         return
       }
 
-      if (persisted) {
-        await applyUiLanguage(resolvedSettings.language)
-      }
+      await applyUiLanguage(resolvedSettings.language)
 
       if (!isSnapshotCurrent()) {
         return
