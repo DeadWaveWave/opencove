@@ -109,8 +109,7 @@ export function planCollapsedArrangement(
 
   const nextNodes = nodes.map(node => {
     const position = positions.get(node.id)
-    return position &&
-      !(isSameLength(node.position.x, position.x) && isSameLength(node.position.y, position.y))
+    return position && (node.position.x !== position.x || node.position.y !== position.y)
       ? { ...node, position }
       : node
   })
@@ -122,7 +121,11 @@ export function planCollapsedArrangement(
   )
   const nextState = { collapsedNodeIds, collapsedSpaceIds }
   if (
-    nextNodes.every((node, index) => node === nodes[index]) &&
+    nextNodes.every(
+      ({ position }, index) =>
+        isSameLength(position.x, nodes[index].position.x) &&
+        isSameLength(position.y, nodes[index].position.y),
+    ) &&
     nextSpaces.every((space, index) => space === spaces[index]) &&
     [...ids].every(id => collapse.collapsedNodeIds[id]) &&
     ![...descendants].some(id => collapse.collapsedSpaceIds[id])

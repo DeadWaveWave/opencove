@@ -179,4 +179,25 @@ describe('collapse and arrange, pressed again', () => {
     }
     expect(replannedSeeds).toEqual([])
   })
+
+  // Presses on an outer and an inner Space reach one row by different sums. Every card of a row
+  // has to get the same `y`, or the reading order of the next press swaps two of them.
+  it('changes nothing on a press right after any other, of whichever Space', () => {
+    const replannedSeeds: string[] = []
+    for (let seed = 1; seed <= 3000; seed++) {
+      const rand = seededRandom(seed)
+      let layout = generate(rand)
+      for (let step = 0; step < 6; step++) {
+        const spaceId = `s${Math.floor(rand() * layout.spaces.length)}`
+        const arrange = ({ nodes, spaces, state }: Layout) =>
+          planCollapsedArrangement(spaceId, nodes, spaces, state)
+        layout = withNewStatuses(layout, rand)
+        layout = arrange(layout) ?? layout
+        if (arrange(layout)) {
+          replannedSeeds.push(`${seed}/${step}`)
+        }
+      }
+    }
+    expect(replannedSeeds).toEqual([])
+  })
 })
