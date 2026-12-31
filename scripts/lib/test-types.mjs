@@ -10,9 +10,6 @@ export const RATCHET_FILE = 'scripts/test-types-ratchet.json'
 const ERROR_LINE = /^(\S.*?)\((\d+),(\d+)\): error (TS\d+): (.*)$/
 // A message about the project itself, such as a bad option, has no file in front of it.
 const PROJECT_ERROR_LINE = /^error TS\d+: .*$/
-// "Type instantiation is excessively deep": a limit of the compiler, reached or not depending on how
-// it spreads the files over its parallel checkers. Every other count is the same in every run.
-const DEPTH_LIMIT = 'TS2589'
 
 /**
  * Splits `tsc --pretty false` output into the errors of test files, per file, and what is not a
@@ -28,7 +25,7 @@ export function parseTypeErrors(output, isTestFile) {
       const error = { file, line: Number(match[2]), code: match[4], message: match[5] }
       if (!isTestFile(file)) {
         foreign.push(error)
-      } else if (error.code !== DEPTH_LIMIT) {
+      } else {
         errors.push(error)
       }
     } else if (PROJECT_ERROR_LINE.test(line)) {

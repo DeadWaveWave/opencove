@@ -1,30 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { clearAndSeedWorkspace, launchApp, readCanvasViewport } from './workspace-canvas.helpers'
-
-type WorkspaceWindow = Awaited<ReturnType<typeof launchApp>>['window']
-
-async function dispatchCanvasWheel(
-  window: WorkspaceWindow,
-  eventInit: Pick<WheelEventInit, 'deltaX' | 'deltaY' | 'deltaMode' | 'ctrlKey'>,
-): Promise<void> {
-  await window.evaluate(event => {
-    const paneElement = document.querySelector('.workspace-canvas .react-flow__pane')
-    if (!(paneElement instanceof HTMLElement)) {
-      return
-    }
-
-    paneElement.dispatchEvent(
-      new WheelEvent('wheel', {
-        deltaX: 0,
-        deltaY: 0,
-        deltaMode: 0,
-        bubbles: true,
-        cancelable: true,
-        ...event,
-      }),
-    )
-  }, eventInit)
-}
+import { dispatchCanvasWheel } from './workspace-canvas.trackpad-gestures.helpers'
 
 test.describe('Workspace Canvas - Auto Switch Wheel', () => {
   test('auto mode keeps mouse zoom across repeated ambiguous vertical pixel wheel input', async () => {
