@@ -43,11 +43,9 @@ export class AgentRunStateRuntime {
       hookCoverage?: AgentHookCoverage
       hookInstallState?: AgentHookInstallState
       piConversation?: { pid: number; revision: number }
-      // @compat agent-legacy-run-state-label
-      /** Last raw state per source, for the legacy UI label only (never for decisions). */
+      /** Last raw state per source, for the shown label only (never for decisions). */
       rawStates?: Partial<Record<string, TerminalSessionStateEvent['state']>>
-      // @compat agent-legacy-run-state-label
-      /** The legacy label last projected for this session, to publish only a change. */
+      /** The label last projected for this session, to publish only a change. */
       projectedLabel?: string
     }
   >()
@@ -139,7 +137,6 @@ export class AgentRunStateRuntime {
     }
   }
 
-  // @compat agent-legacy-run-state-label
   private publishChangedLabel(sessionId: string): void {
     const session = this.sessions.get(sessionId)
     const snapshot = this.registry.get({ sessionId })
@@ -156,11 +153,11 @@ export class AgentRunStateRuntime {
 
   project(snapshot: AgentRunSnapshot, record = true): TerminalSessionStateEvent {
     const session = this.sessions.get(snapshot.sessionId)
-    // @compat agent-legacy-run-state-label
-    // `unknown` stays explicit in agentRunState (I3). The legacy UI label keeps showing what
-    // the selected source last reported, as before the Worker owned the decision.
+    // The event carries two answers. `agentRunState` is the decision, and `unknown` stays explicit in
+    // it (I3). `state` is the one label that a window shows: while the decision is unknown it keeps
+    // what the selected source last reported, and nothing decides by it.
     // Only a provider report counts; the launch fallback is not evidence of what the agent does.
-    const legacyState =
+    const reportedState =
       snapshot.state === 'unknown' &&
       snapshot.source &&
       snapshot.source !== 'launch' &&
@@ -169,8 +166,7 @@ export class AgentRunStateRuntime {
         : undefined
     const projection: TerminalSessionStateEvent = {
       ...projectAgentRunState(snapshot),
-      // @compat agent-legacy-run-state-label
-      ...(legacyState ? { state: legacyState, observationUnavailable: false } : {}),
+      ...(reportedState ? { state: reportedState, observationUnavailable: false } : {}),
       hookInstallState: session?.hookInstallState,
     }
     if (record && session) {
@@ -349,9 +345,8 @@ export class AgentRunStateRuntime {
     if (session.remote) {
       return
     }
-    // @compat codex-legacy-notify-bridge
-    // Lifecycle hooks own turn state. Codex's separately spawned legacy notify can arrive
-    // after the next submit; it must not replace hook evidence or the legacy UI label.
+    // Lifecycle hooks own turn state. Codex's separately spawned notify can arrive after the
+    // next submit; it must not replace hook evidence or the shown label.
     if (
       event.source === 'codex_hook' &&
       event.hookEventName === 'notify' &&

@@ -1,13 +1,9 @@
 import { isLiveSessionId } from '@shared/contracts/nodeKindDescriptors'
-import {
-  createLegacyTerminalScrollbackWriter,
-  type LegacyScrollbackWrite,
-} from './legacyTerminalScrollbackWriter'
+import { createTerminalScrollbackUploader, type ScrollbackUpload } from './terminalScrollbackUpload'
 import { scheduleNodeScrollbackWrite } from './scrollbackSchedule'
 import { createWorkerCapabilitiesReader, readWorkerConnectionKey } from '../workerCapabilitiesApi'
 
-// @compat terminal-scrollback-renderer-writer
-type Gate = { connection: unknown; writer: ReturnType<typeof createLegacyTerminalScrollbackWriter> }
+type Gate = { connection: unknown; writer: ReturnType<typeof createTerminalScrollbackUploader> }
 let gate: Gate | null = null
 
 /** One answer per Control Surface connection; a different connection asks again. */
@@ -16,8 +12,7 @@ function currentWriter(): Gate['writer'] {
   if (!gate || gate.connection !== connection) {
     gate = {
       connection,
-      // @compat terminal-scrollback-renderer-writer
-      writer: createLegacyTerminalScrollbackWriter({
+      writer: createTerminalScrollbackUploader({
         readCapabilities: createWorkerCapabilitiesReader(),
       }),
     }
@@ -40,14 +35,12 @@ export function publishTerminalScrollback(input: {
   nodeId: string
   sessionId: string | null | undefined
   scrollback: string | null
-  // @compat terminal-scrollback-renderer-writer
-  options?: LegacyScrollbackWrite['options']
+  options?: ScrollbackUpload['options']
 }): void {
   if (!isLiveSessionId(input.sessionId)) {
     scheduleNodeScrollbackWrite(input.nodeId, input.scrollback, input.options)
     return
   }
-  // @compat terminal-scrollback-renderer-writer
   void currentWriter().publish({
     nodeId: input.nodeId,
     scrollback: input.scrollback,

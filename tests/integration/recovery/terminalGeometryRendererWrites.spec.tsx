@@ -11,10 +11,8 @@ import { pixelNode } from '../../unit/contexts/workspacePixelLayer.fixtures'
 import { CanvasStoreTestProvider } from '../../support/canvasStoreTestHarness'
 
 /**
- * A1 (#913), renderer half. This file imports no module added by #913, so it runs on the base commit
- * and fails there on the count assertion: one committed resize reaches every connected renderer as the same
- * `geometry` event. While the Worker records geometry, none of them may change the document or
- * ask for a save; against an older Worker each keeps today's write.
+ * A1 (#913), renderer half: one committed resize reaches every connected renderer as the same
+ * `geometry` event. The Worker records it, so none of them may change the document or ask for a save.
  */
 
 const SESSION_ID = 'session-1'
@@ -38,10 +36,7 @@ function terminalWorkspace(): WorkspaceState {
 type ClientWrites = { geometryInStore: unknown; storeWrites: number; flushes: number }
 
 /** One renderer: a fresh copy of the same document, its own PTY event source and Worker link. */
-async function runRenderer(
-  features: Record<string, unknown> | undefined,
-  event: TerminalGeometryEvent,
-): Promise<ClientWrites> {
+async function runRenderer(event: TerminalGeometryEvent): Promise<ClientWrites> {
   const listeners = new Set<(event: TerminalGeometryEvent) => void>()
   window.opencoveApi = {
     pty: {
@@ -56,7 +51,7 @@ async function runRenderer(
       onForeground: () => () => undefined,
       onResync: () => () => undefined,
     },
-    controlSurface: { invoke: vi.fn(async () => ({ ok: true, features })) },
+    controlSurface: { invoke: vi.fn(async () => ({ ok: true, features: {} })) },
   } as never
   useAppStore.setState({ workspaces: [terminalWorkspace()], activeWorkspaceId: 'workspace-1' })
   const flush = vi.fn()
@@ -104,28 +99,14 @@ describe('renderers beside a Worker that records geometry (A1, renderer half)', 
   }
 
   it('makes zero document writes in every connected renderer', async () => {
-    const features = { terminalGeometryObservationV1: true }
     const clients = [
-      await runRenderer(features, resized),
-      await runRenderer(features, resized),
-      await runRenderer(features, resized),
+      await runRenderer(resized),
+      await runRenderer(resized),
+      await runRenderer(resized),
     ]
 
     expect(clients.map(client => client.geometryInStore ?? null)).toEqual([null, null, null])
     expect(clients.map(client => client.storeWrites)).toEqual([0, 0, 0])
     expect(clients.map(client => client.flushes)).toEqual([0, 0, 0])
-  })
-
-  it('A3: against a Worker without the capability every renderer writes as before', async () => {
-    const clients = [
-      await runRenderer({ agentExitObservationV1: true }, resized),
-      await runRenderer(undefined, resized),
-    ]
-
-    expect(clients.map(client => client.geometryInStore)).toEqual([
-      { cols: 120, rows: 40 },
-      { cols: 120, rows: 40 },
-    ])
-    expect(clients.map(client => client.flushes)).toEqual([1, 1])
   })
 })

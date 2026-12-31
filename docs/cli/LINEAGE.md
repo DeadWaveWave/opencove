@@ -58,8 +58,8 @@ stops each occupant with its own kind's verb: `opencove agent stop --node <id>` 
 `actions` reuses refusal actions. Idle agents still occupy slots; check before stopping.
 The view is a snapshot, not a slot reservation, and never stops anything automatically.
 
-Older Workers missing census rows exit 5 with an update hint and retain available identity/counts
-in `error.details.identity`; they never report an empty tree. Without a canvas session identity
+When the Worker cannot count the occupants, `--tree` exits 5 with `common.unavailable` and keeps the
+identity in `error.details.identity`; it never reports an empty tree. Without a canvas session identity
 (bearer/cookie or standalone session grant), `--tree` returns ordinary identity without a tree.
 Ordinary `whoami` and `context` output stay byte-identical. Census rows and their `spawnedBy`
 field appear only with `whoami --tree`; refusal rows retain their existing shape.

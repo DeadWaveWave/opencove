@@ -1,11 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
-import { updateWorkspacesWithTerminalGeometry } from '../../../src/app/renderer/shell/hooks/updateWorkspacesWithTerminalGeometry'
 import { recordTerminalGeometries } from '../../../src/contexts/workspace/application/nodeControl/nodeTerminalGeometry'
 import type {
   NodeControlAppState,
   NodeControlAppStateStore,
 } from '../../../src/contexts/workspace/application/nodeControl/nodeControlState'
-import type { WorkspaceState } from '../../../src/contexts/workspace/presentation/renderer/types'
 import { PERSISTED_WORKSPACE_NODE_KINDS } from '../../../src/shared/contracts/persistedAppState'
 import { nodeKindHostsPtySession } from '../../../src/shared/contracts/nodeKindDescriptors'
 
@@ -22,43 +20,6 @@ describe('terminal geometry only reaches nodes that own a PTY session (#913)', (
         nodeKindHostsPtySession,
       ),
     ).toEqual(OWNERS)
-  })
-
-  describe('renderer updater', () => {
-    const workspaces = (sessionId: string | null) =>
-      [
-        {
-          nodes: [...OWNERS, ...OTHERS].map(kind => ({
-            id: kind,
-            data: { kind, sessionId, terminalGeometry: null },
-          })),
-        },
-      ] as unknown as WorkspaceState[]
-    const written = (result: ReturnType<typeof updateWorkspacesWithTerminalGeometry>) =>
-      result.nextWorkspaces[0].nodes.filter(node => node.data.terminalGeometry).map(node => node.id)
-
-    it('never writes a note, website, task or plugin node that carries a session id', () => {
-      const result = updateWorkspacesWithTerminalGeometry({
-        workspaces: workspaces('s-1'),
-        sessionId: 's-1',
-        cols: 100,
-        rows: 30,
-      })
-      expect(written(result)).toEqual(OWNERS)
-    })
-
-    it.each(['', '   '])('writes nothing for the blank session id %j', blank => {
-      for (const held of [blank, null, 's-1']) {
-        const result = updateWorkspacesWithTerminalGeometry({
-          workspaces: workspaces(held),
-          sessionId: blank,
-          cols: 100,
-          rows: 30,
-        })
-        expect(result.didChange).toBe(false)
-        expect(written(result)).toEqual([])
-      }
-    })
   })
 
   describe('Worker recorder', () => {

@@ -9,23 +9,14 @@
     "decidedIn": "#970"
   },
   "entries": {
-    "cli-tree-census-peer": {
-      "kind": "peer-version",
-      "expires": {
-        "until": "0.8.0"
-      },
-      "reason": "Keeps whoami --tree quota counts and reports an upgrade requirement when a Worker predates the optional includeTree census rows; it must not present missing rows as an empty tree. Renewed when 0.7.0 was prepared: the CLI can still reach a Worker from before 0.5.1, which sends no census rows.",
-      "lastProducer": "v0.5.0",
-      "decidedIn": "#969"
-    },
     "mount-canonical-root-peer": {
       "kind": "peer-version",
       "expires": {
-        "until": "0.9.0"
+        "until": "0.10.0"
       },
-      "reason": "A Worker from before filesystem.canonicalPath cannot say the real path of a mount root that is a symlink. The mount then has no second spelling and paths in its real spelling are refused as outside the mount, as they were before the operation existed.",
+      "reason": "A Worker from before filesystem.canonicalPath cannot say the real path of a mount root that is a symlink. The mount then has no second spelling and paths in its real spelling are refused as outside the mount, as they were before the operation existed. Renewed when 0.8.0 was prepared: 0.7.0 peers stay supported until 0.10.0.",
       "lastProducer": "unproven: Workers up to and including v0.7.0, the current release when this was written.",
-      "decidedIn": "#995"
+      "decidedIn": "#970"
     },
     "storage-cove-m0-keys": {
       "kind": "user-data",
@@ -77,9 +68,9 @@
       "expires": {
         "dataBefore": "0.3.1"
       },
-      "reason": "Reads recovery records and checksums written before durable runtime bindings, and mirrors scrollback into node_scrollback rows for readers that predate recovery records.",
-      "lastProducer": "unproven: the current version still writes node_scrollback rows without a recovery record when it imports a whole workspace state.",
-      "decidedIn": "#642"
+      "reason": "Accepts the checksums of recovery records written before archived epochs and the replay cursor. The other marks are normal behaviour that shares the old names: a terminal without a recovery record starts its first one from its node_scrollback row, and every record is copied to that row, which the current version reads when it loads a workspace. When it expires, remove the old checksums only and describe the rest where it lives.",
+      "lastProducer": "unproven: every tag that writes recovery records, from v0.2.0-nightly.20260712.1 on, already writes the current checksum.",
+      "decidedIn": "#970"
     },
     "legacy-managed-agent-hooks": {
       "kind": "machine-residue",
@@ -111,20 +102,29 @@
     "completed-terminal-spawn-answer": {
       "kind": "peer-version",
       "expires": {
-        "until": "0.9.0"
+        "until": "0.10.0"
       },
-      "reason": "A terminal spawn whose process ended before it was registered answers with the ended session only to a caller that declares completedSpawnV1; clients that do not declare it, and Workers from before 0.8.0, keep the terminal.spawn_failed answer. When it expires, give every caller the ended session or renew it.",
+      "reason": "A terminal spawn whose process ended before it was registered answers with the ended session only to a caller that declares completedSpawnV1; clients that do not declare it, and Workers from before 0.8.0, keep the terminal.spawn_failed answer. When it expires, give every caller the ended session or renew it. Renewed when 0.8.0 was prepared: 0.7.0 peers stay supported until 0.10.0.",
       "lastProducer": "unproven: clients and Workers up to and including v0.7.0, the current release when this was written.",
-      "decidedIn": "#947"
+      "decidedIn": "#970"
     },
     "file-content-without-feature": {
       "kind": "peer-version",
       "expires": {
-        "until": "0.9.0"
+        "until": "0.10.0"
       },
-      "reason": "An operation that reads the content of a file answers a caller that does not declare fileContentV1 (a Home, Desktop or CLI from before 0.8.0, or another program) with one JSON key per byte and without blanks while the file arrives; a Worker from before 0.8.0 answers everybody that way. When it expires, give every caller the short form or renew it.",
+      "reason": "An operation that reads the content of a file answers a caller that does not declare fileContentV1 (a Home, Desktop or CLI from before 0.8.0, or another program) with one JSON key per byte and without blanks while the file arrives; a Worker from before 0.8.0 answers everybody that way. When it expires, give every caller the short form or renew it. Renewed when 0.8.0 was prepared: 0.7.0 peers stay supported until 0.10.0.",
       "lastProducer": "unproven: clients and Workers up to and including v0.7.0, the current release when this was written.",
-      "decidedIn": "#999"
+      "decidedIn": "#970"
+    },
+    "observation-marks-for-older-clients": {
+      "kind": "peer-version",
+      "expires": {
+        "until": "0.10.0"
+      },
+      "reason": "The Worker is the only writer of agent exits and terminal geometry, but a window or browser page of 0.6.0 or 0.7.0 still writes them itself unless the Worker declares agentExitObservationV1 and terminalGeometryObservationV1. No current client reads the two marks. When it expires, remove them from the capabilities answer.",
+      "lastProducer": "unproven: clients up to and including v0.7.0, the current release when this was written, read the marks.",
+      "decidedIn": "#970"
     },
     "api-ops-contract": {
       "kind": "wire",
@@ -154,13 +154,13 @@
       "decidedIn": "#969"
     },
     "legacy-worker-process-identity": {
-      "kind": "peer-version",
+      "kind": "machine-residue",
       "expires": {
-        "until": "0.8.0"
+        "dataBefore": "0.5.0"
       },
-      "reason": "Identity checks for Worker processes whose metadata predates the kernel lease, so a new Worker does not take over a live older one. Renewed when 0.7.0 was prepared: a Worker started by an older version can still be running when the new version starts after an upgrade.",
+      "reason": "A Worker from before the kernel lease holds a user data folder with a lock file that names only its process. It can still run when the new version starts after an upgrade, so the start checks who that process is; without the check two Workers would write the same data. It follows the data floor, because an upgrade from any release that stored data can meet such a Worker.",
       "lastProducer": "v0.4.0",
-      "decidedIn": "#969"
+      "decidedIn": "#970"
     },
     "pty-geometry-legacy-revision": {
       "kind": "peer-version",
@@ -169,51 +169,6 @@
       },
       "reason": "Falls back to numeric geometry revisions when the peer cannot acknowledge operation ids: Desktop and browser clients against older Workers, and Workers against older upstream endpoints. Renewed when 0.7.0 was prepared: Desktop, browser clients and Workers of different versions can still be paired.",
       "lastProducer": "v0.2.0-nightly.20260711.1",
-      "decidedIn": "#969"
-    },
-    "codex-legacy-notify-bridge": {
-      "kind": "third-party",
-      "expires": {
-        "until": "0.8.0"
-      },
-      "reason": "Codex builds without lifecycle hooks (verified against Codex 0.166.0, which has them) only report turns through the notify bridge, so run-state arbitration keeps a legacy notify path next to hook evidence. Renewed when 0.7.0 was prepared: Codex builds without lifecycle hooks can still be installed.",
-      "lastProducer": "unproven: Codex 0.166.0 has the hooks, but the last version without them is not known; notify also reports turns whenever the hook trust of any version cannot be resolved.",
-      "decidedIn": "#969"
-    },
-    "agent-legacy-run-state-label": {
-      "kind": "wire",
-      "expires": {
-        "until": "0.8.0"
-      },
-      "reason": "Agent run state keeps the single legacy `state` label next to the structured run state for existing UI and API consumers; it never feeds decisions. Renewed when 0.7.0 was prepared: the UI and API consumers that read the label have not yet moved to the structured run state.",
-      "lastProducer": "unproven: the current version still writes the label.",
-      "decidedIn": "#969"
-    },
-    "agent-exit-renderer-writer": {
-      "kind": "peer-version",
-      "expires": {
-        "until": "0.8.0"
-      },
-      "reason": "Desktop can reuse an older Worker that does not record agent exits; the renderer writes exit fields only when the connected Worker lacks features.agentExitObservationV1. Renewed when 0.7.0 was prepared: Desktop can still reuse a Worker from before 0.5.3.",
-      "lastProducer": "v0.5.2",
-      "decidedIn": "#969"
-    },
-    "terminal-geometry-renderer-writer": {
-      "kind": "peer-version",
-      "expires": {
-        "until": "0.8.0"
-      },
-      "reason": "Desktop can reuse an older Worker that does not record committed terminal geometry; the renderer writes terminalGeometry only when the connected Worker lacks features.terminalGeometryObservationV1. Renewed when 0.7.0 was prepared: Desktop can still reuse a Worker from before 0.6.0.",
-      "lastProducer": "v0.5.3",
-      "decidedIn": "#969"
-    },
-    "terminal-scrollback-renderer-writer": {
-      "kind": "peer-version",
-      "expires": {
-        "until": "0.8.0"
-      },
-      "reason": "Desktop can reuse an older Worker that reserves recovery records only on renderer saves; the renderer uploads terminal scrollback only when the connected Worker lacks features.terminalScrollbackCheckpointV1. Renewed when 0.7.0 was prepared: Desktop can still reuse a Worker from before 0.6.0.",
-      "lastProducer": "v0.5.3",
       "decidedIn": "#969"
     },
     "approved-roots-folded-spelling": {

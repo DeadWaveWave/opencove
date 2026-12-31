@@ -611,7 +611,7 @@
     "tests/unit/contexts/promptAdmission.codex.spec.ts": 1,
     "tests/unit/contexts/promptDelivery.spec.ts": 1,
     "tests/unit/contexts/ptyHostTerminalProcessEngine.spec.ts": 4,
-    "tests/unit/contexts/ptyTaskCompletion.spec.ts": 7,
+    "tests/unit/contexts/ptyTaskCompletion.spec.ts": 5,
     "tests/unit/contexts/publicationRetry.spec.ts": 1,
     "tests/unit/contexts/rendererManagedLaunchRoutes.spec.ts": 4,
     "tests/unit/contexts/runtimeResponseTaskState.spec.tsx": 1,

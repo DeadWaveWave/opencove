@@ -2,14 +2,12 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import {
-  createLegacyTerminalScrollbackWriter,
-  writeLegacyTerminalScrollback,
-  type LegacyScrollbackWritePermit,
-} from '../../../src/contexts/workspace/presentation/renderer/utils/persistence/legacyTerminalScrollbackWriter'
+  createTerminalScrollbackUploader,
+  uploadTerminalScrollback,
+  type ScrollbackUploadPermit,
+} from '../../../src/contexts/workspace/presentation/renderer/utils/persistence/terminalScrollbackUpload'
 
 const SRC = resolve('src')
-const WRITER =
-  'contexts/workspace/presentation/renderer/utils/persistence/legacyTerminalScrollbackWriter.ts'
 const write = { nodeId: 'node-1', scrollback: 'rolling buffer' }
 
 function sourceFiles(dir: string): string[] {
@@ -37,12 +35,12 @@ describe('invariant I1 (#919): the renderer cannot upload a session-bound termin
       .map(file => relative(SRC, file).split(sep).join('/'))
       .toSorted()
     expect(users).toEqual([
-      // The only upload of a session-bound node, behind the capability gate.
-      WRITER,
       // The schedule itself (it also serves the close-time clear).
       'contexts/workspace/presentation/renderer/utils/persistence/scrollbackSchedule.ts',
       // The upload of a node with no live session.
       'contexts/workspace/presentation/renderer/utils/persistence/terminalScrollbackPublication.ts',
+      // The only upload of a session-bound node, behind the capability gate.
+      'contexts/workspace/presentation/renderer/utils/persistence/terminalScrollbackUpload.ts',
     ])
   })
 
@@ -66,37 +64,21 @@ describe('invariant I1 (#919): the renderer cannot upload a session-bound termin
     ])
   })
 
-  it('marks the writer and its callers as the registered compat path', () => {
-    const publication = readFileSync(
-      join(
-        SRC,
-        'contexts/workspace/presentation/renderer/utils/persistence/terminalScrollbackPublication.ts',
-      ),
-      'utf8',
-    )
-    expect(readFileSync(join(SRC, WRITER), 'utf8')).toContain(
-      '@compat-file terminal-scrollback-renderer-writer',
-    )
-    expect(publication).toContain('@compat terminal-scrollback-renderer-writer')
-  })
-
   it('refuses a write that holds a permit the gate did not mint', () => {
     const schedule = vi.fn()
-    expect(() =>
-      writeLegacyTerminalScrollback({} as LegacyScrollbackWritePermit, write, schedule),
-    ).toThrow()
+    expect(() => uploadTerminalScrollback({} as ScrollbackUploadPermit, write, schedule)).toThrow()
     expect(schedule).not.toHaveBeenCalled()
   })
 
   it('does not type-check a write without a permit', () => {
     // @ts-expect-error a bare write request is not a permit; only the capability gate mints one
-    const attempt = () => writeLegacyTerminalScrollback(write, write, vi.fn())
+    const attempt = () => uploadTerminalScrollback(write, write, vi.fn())
     expect(attempt).toThrow()
   })
 
   it('mints no permit for a Worker that advertises the capability', async () => {
     const schedule = vi.fn()
-    const writer = createLegacyTerminalScrollbackWriter({
+    const writer = createTerminalScrollbackUploader({
       readCapabilities: async () => ({ features: { terminalScrollbackCheckpointV1: true } }),
       schedule,
     })
@@ -111,7 +93,7 @@ describe('invariant I1 (#919): the renderer cannot upload a session-bound termin
     ['without any features', {}],
   ])('mints a permit for a Worker %s', async (_name, capabilities) => {
     const schedule = vi.fn()
-    await createLegacyTerminalScrollbackWriter({
+    await createTerminalScrollbackUploader({
       readCapabilities: async () => capabilities,
       schedule,
     }).publish(write)
@@ -120,14 +102,14 @@ describe('invariant I1 (#919): the renderer cannot upload a session-bound termin
 
   it('uploads at once when there is no Control Surface to ask, and fails open without caching', async () => {
     const schedule = vi.fn()
-    createLegacyTerminalScrollbackWriter({ schedule }).publish(write)
+    createTerminalScrollbackUploader({ schedule }).publish(write)
     expect(schedule).toHaveBeenCalledTimes(1)
 
     const readCapabilities = vi
       .fn()
       .mockRejectedValueOnce(new Error('unreachable'))
       .mockResolvedValue({ features: { terminalScrollbackCheckpointV1: true } })
-    const writer = createLegacyTerminalScrollbackWriter({ readCapabilities, schedule })
+    const writer = createTerminalScrollbackUploader({ readCapabilities, schedule })
     await writer.publish(write)
     expect(schedule).toHaveBeenCalledTimes(2)
     await writer.publish(write)
@@ -139,7 +121,7 @@ describe('invariant I1 (#919): the renderer cannot upload a session-bound termin
     const answer = deferred<unknown>()
     const readCapabilities = vi.fn(() => answer.promise)
     const schedule = vi.fn()
-    const writer = createLegacyTerminalScrollbackWriter({ readCapabilities, schedule })
+    const writer = createTerminalScrollbackUploader({ readCapabilities, schedule })
 
     const held = [writer.publish(write), writer.publish(write)]
     expect(schedule).not.toHaveBeenCalled()
@@ -154,7 +136,7 @@ describe('invariant I1 (#919): the renderer cannot upload a session-bound termin
     let features: Record<string, unknown> = { terminalScrollbackCheckpointV1: true }
     const readCapabilities = vi.fn(async () => ({ features }))
     const schedule = vi.fn()
-    const writer = createLegacyTerminalScrollbackWriter({ readCapabilities, schedule })
+    const writer = createTerminalScrollbackUploader({ readCapabilities, schedule })
     await writer.publish(write)
     expect(schedule).not.toHaveBeenCalled()
 
@@ -165,7 +147,7 @@ describe('invariant I1 (#919): the renderer cannot upload a session-bound termin
     expect(schedule).toHaveBeenCalledTimes(1)
 
     const late = deferred<unknown>()
-    const stale = createLegacyTerminalScrollbackWriter({
+    const stale = createTerminalScrollbackUploader({
       readCapabilities: vi
         .fn()
         .mockReturnValueOnce(late.promise)
@@ -185,7 +167,7 @@ describe('invariant I1 (#919): the renderer cannot upload a session-bound termin
     const answer = deferred<unknown>()
     const schedule = vi.fn()
     let clears = 0
-    const writer = createLegacyTerminalScrollbackWriter({
+    const writer = createTerminalScrollbackUploader({
       readCapabilities: () => answer.promise,
       schedule,
       clearEpoch: () => clears,

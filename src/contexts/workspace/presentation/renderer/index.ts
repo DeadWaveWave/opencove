@@ -24,7 +24,6 @@ export {
   resolveWheelZoomDelta,
 } from './components/workspaceCanvas/hooks/useTrackpadGestures.helpers'
 export { useCanvasCommitProbe } from './components/shared/windowCommitProbe'
-export { createWorkerCapabilitiesReader } from './utils/workerCapabilitiesApi'
 export { resetTerminalScrollbackCapability } from './utils/persistence/terminalScrollbackPublication'
 export { approveWorkspaceRoot, killPreparedSession } from './utils/terminalPreparationApi'
 export { applyWebsiteLiveViewIntent } from './websiteWindowApi'

@@ -6,7 +6,6 @@
     "src/app/main/controlSurface/handlers/sessionPrepareOrReviveTerminalSpawn.ts": 3,
     "src/app/renderer/i18n/locales/en.settingsPanel.plugins.ts": 1,
     "src/contexts/agent/application/PromptDeliveryEvidence.ts": 1,
-    "src/contexts/agent/domain/agentRunStateArbiter.ts": 1,
     "src/contexts/agent/infrastructure/cli/PiSessionFiles.ts": 1,
     "src/contexts/agent/infrastructure/watchers/SessionTurnStateDetector.ts": 3,
     "src/contexts/plugins/domain/pluginCompatibility.ts": 1,

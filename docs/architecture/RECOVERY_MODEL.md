@@ -114,12 +114,11 @@ Renderer 不拥有恢复判定。它消费 worker result，展示 placeholder/re
     revocation 都不得运行 Worker terminal shutdown/recovery sequence。
 13. Agent 的退出事实（`status` 为 `exited`/`failed`、`exitCode`、`endedAt`）只由观察到该 PTY 退出的
     Worker 写入，且只写当时仍持有该 session 的节点；节点持有该 session 期间，renderer 的保存不得
-    替换这些字段。旧 Worker 不声明 `features.agentExitObservationV1` 时由 renderer 兼容写入。
+    替换这些字段，也不自己写入。
 14. 存活 session 的 `terminalGeometry` 只由提交该几何的 Worker（`PtyStreamHub`）根据观察写入共享文档：按
     session 取最新值，经 400 ms trailing（首个脏项起最长 1 s）合并为一次 CAS 写；写失败或冲突耗尽的条目
     在同一 timer 上重试（连续最多 5 次，之后等下一次已提交 state 的 `reconcile`）；优雅关闭时在 store
-    关闭前 flush（包括保留和失败的条目）。Renderer 不根据观察写入，也不改 store；旧 Worker 不声明
-    `features.terminalGeometryObservationV1` 时由 renderer 兼容写入。Renderer 只把 `terminalGeometry` 作为它
+    关闭前 flush（包括保留和失败的条目）。Renderer 不根据观察写入，也不改 store。Renderer 只把 `terminalGeometry` 作为它
     自己启动的 session 的启动输入写入，且只在这些路径上：创建、launch、relaunch、resume
     （`useAgentNodeLifecycle`、`useRoleActions.run`、`useTaskActions.agentSession.{run,resume}`），
     prepare/publish 投影（`runtimeSessionBinding.ts`，在共享 state 确认绑定前保留启动方的投影），以及
@@ -139,8 +138,8 @@ Renderer 不拥有恢复判定。它消费 worker result，展示 placeholder/re
     Worker 在 recovery 可用时声明 `features.terminalScrollbackCheckpointV1`；此时 renderer（Desktop 窗口和
     Web tab）对绑定了 session 的 plain terminal 不再调用 `writeNodeScrollback`（挂载、hydration、resize、
     unmount、非活动 workspace 路径均如此），renderer 的滚动 buffer 只是本地占位缓存。无 live session 的
-    节点（冷节点、空白 `sessionId`、旧数据迁移）以及旧 Worker 或 recovery 被禁用/降级的 Worker，仍由
-    renderer 兼容上传（`terminal-scrollback-renderer-writer`，需要只有 capability gate 能签发的 permit；
+    节点（冷节点、空白 `sessionId`、旧数据迁移）以及 terminal recovery 被关闭或启动失败的 Worker，仍由
+    renderer 上传（`terminalScrollbackUpload.ts`，需要只有 capability gate 能签发的 permit；
     Worker 连接丢失或恢复时丢弃缓存的 capability，因为错误的 `true` 会丢数据）。关闭节点时的清空写入保留。
     已接受的窗口：reconcile 是异步的，`node.create` 返回后到记录落盘前的几毫秒内 Worker 崩溃会丢这个刚创建的
     终端；关闭期间 `freeze()` 之后到达的提交不再 reconcile，与上述崩溃窗口同类，同样已接受；`sync.writeState` 仍等待其 reconcile 完成后返回。Agent 节点不在此列：恢复存储不得制造 provider 对话历史。
@@ -175,7 +174,7 @@ Renderer 不拥有恢复判定。它消费 worker result，展示 placeholder/re
 | terminal recovery generation/binding | durable fact | Worker terminal recovery owner | reconcile on every committed state (any writer); restore `align` | `terminal_recovery_records` |
 | terminal presentation checkpoint/raw tail | durable fact | Worker terminal recovery owner | PTY output checkpoint + shutdown flush | `terminal_recovery_records` |
 | legacy terminal scrollback mirror | compatibility projection | Worker terminal recovery repository | atomic checkpoint mirror | `node_scrollback` |
-| renderer terminal scrollback upload (compat; no live session) | durable fact (compat) | renderer | `publishTerminalScrollback`: blank `sessionId`, or a Worker without `terminalScrollbackCheckpointV1` | `node_scrollback` |
+| renderer terminal scrollback upload (no live session, or no terminal recovery) | durable fact | renderer | `publishTerminalScrollback`: blank `sessionId`, or a Worker without `terminalScrollbackCheckpointV1` | `node_scrollback` |
 | terminal presentation snapshot | runtime state | Worker stream hub | PTY output reduction | Worker runtime |
 | PTY alive/exited | runtime observation | Worker runtime | PTY callbacks | none |
 | provider availability | runtime observation | agent executable resolver | host diagnostics query/probe | recompute |
@@ -418,9 +417,8 @@ An agent node's persisted lifecycle has one meaning per value and one writer per
 - **Exit truth (invariant 13).** `status` `exited`/`failed`, `exitCode` and `endedAt` are written only
   by the Worker that observed the PTY exit (the agent-exit recorder on the multi-endpoint PTY
   runtime), only for the node that still holds that session (CAS on `sessionId`), once, with the
-  Worker's clock. A renderer never replaces them while its node holds that session. The renderer
-  writes them only for a Worker that does not advertise `features.agentExitObservationV1`
-  (`@compat agent-exit-renderer-writer`). Exits caused by Worker shutdown are not recorded.
+  Worker's clock. A renderer never writes them, and never replaces them while its node holds that
+  session. Exits caused by Worker shutdown are not recorded.
 - **Close is the only stop.** Recovery resumes an agent iff its node exists, its binding is verified
   and its conversation was not abandoned. An exit, a kill or `session.stopNode` never changes that:
   an exited agent left on the canvas is resumed at the next start. Closing the window ends it, and

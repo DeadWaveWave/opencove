@@ -86,13 +86,14 @@ it('renders a safe indented tree with one stop command per kind', async () => {
   expect(f.out()).not.toContain('\u001b')
   expect(f.out()).toContain('Idle agents still occupy slots; check before stopping.')
 })
-it('retains known counts and refuses an older Worker without census rows', async () => {
+it('never shows an empty tree when the Worker could not count the occupants', async () => {
   const f = fixture()
-  delete (f.values['system.whoami'] as { lineageQuota: { nodes?: unknown } }).lineageQuota.nodes
+  delete (f.values['system.whoami'] as { lineageQuota?: unknown }).lineageQuota
   expect(await run(['whoami', '--tree', '-o', 'json'], f.io)).toBe(5)
   expect(f.error()).toMatchObject({
-    hint: expect.stringContaining('Update OpenCove'),
-    details: { identity: { lineageQuota: { liveInTree: 2 } } },
+    code: 'common.unavailable',
+    message: expect.stringContaining('could not count the occupants'),
+    details: { identity: { nodeId: who.nodeId } },
   })
   expect(f.out()).toBe('')
 })
@@ -150,43 +151,17 @@ it.each([[['whoami']], [['context', '--space', 'space-123456']]])(
   'keeps ordinary %j byte-identical even if a Worker sends extra rows',
   async command => {
     const withRows = fixture(),
-      legacy = fixture()
-    delete (legacy.values['system.whoami'] as { lineageQuota: { nodes?: unknown } }).lineageQuota
-      .nodes
+      withoutRows = fixture()
+    delete (withoutRows.values['system.whoami'] as { lineageQuota: { nodes?: unknown } })
+      .lineageQuota.nodes
     expect(await run(command, withRows.io)).toBe(0)
-    expect(await run(command, legacy.io)).toBe(0)
-    expect(withRows.out()).toBe(legacy.out())
+    expect(await run(command, withoutRows.io)).toBe(0)
+    expect(withRows.out()).toBe(withoutRows.out())
     const result = JSON.parse(withRows.out())
     expect((result.self ?? result).lineageQuota).not.toHaveProperty('nodes')
     expect(withRows.requests.find(r => r.id === 'system.whoami')?.payload).toEqual({})
   },
 )
-it('prints known quota before the older-Worker TTY error and preserves JSON details', async () => {
-  const f = fixture()
-  const identity = f.values['system.whoami'] as {
-    lineageQuota: { nodes?: unknown; liveInTree: number; remainingLiveInTree: number }
-  }
-  delete identity.lineageQuota.nodes
-  identity.lineageQuota.liveInTree = 4
-  identity.lineageQuota.remainingLiveInTree = 2
-  f.io.stdout.isTTY = true
-  f.io.stderr.isTTY = true
-  let stderr = ''
-  f.io.stderr.write = text => {
-    stderr += text
-  }
-  expect(await run(['whoami', '--tree'], f.io)).toBe(5)
-  expect(f.out()).toBe('')
-  expect(stderr).toMatch(
-    /^Agents: 4 of 6 running in your tree; depth 1 of 3\nerror\[cli.unsupported\]/,
-  )
-  stderr = ''
-  expect(await run(['whoami', '--tree', '-o', 'json'], f.io)).toBe(5)
-  expect(JSON.parse(stderr).error.details.identity.lineageQuota).toMatchObject({
-    liveInTree: 4,
-    remainingLiveInTree: 2,
-  })
-})
 it.each(['\u202e', '\u2067'])(
   'escapes bidi %j in tree rows without altering JSON titles or actions',
   async control => {

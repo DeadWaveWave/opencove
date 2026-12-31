@@ -313,10 +313,9 @@ Current geometry transaction:
   row, then it waits for the next committed state), and flushes retained and failed entries before the
   store closes at shutdown. A renderer writes the field only as the launch input of a session it starts
   (create, launch, relaunch, resume, the prepare/publish projection, hydration's prepared value), never
-  from an observation. Renderers neither change
-  the document nor save on a `geometry` event while the Worker advertises
-  `features.terminalGeometryObservationV1`; against an older Worker the compat writer
-  (`legacyTerminalGeometryWriter.ts`) keeps the old write.
+  from an observation: a renderer neither changes the document nor saves on a `geometry` event. The
+  Worker still advertises `features.terminalGeometryObservationV1`, because a window of 0.6.0 or 0.7.0
+  writes the field itself without it.
 - Legacy `revision` input remains compatibility-only. New clients order work through operation id,
   base revision and authority epoch.
 - Any transaction that actually changes Worker presentation marks terminal recovery dirty, including
@@ -370,7 +369,7 @@ Allowed:
 - Skeleton/recovering UI before worker state is available.
 - Selection, local scroll, zoom and viewport preference.
 - Same-renderer handoff cache as UX optimization.
-- Cached serialized screen for plain terminal placeholder while worker truth is pending. The rolling buffer is a local cache only: it is never uploaded for a node bound to a session the connected Worker holds. A node with no live session, or an older Worker without `terminalScrollbackCheckpointV1`, still uploads (compat `terminal-scrollback-renderer-writer`).
+- Cached serialized screen for plain terminal placeholder while worker truth is pending. The rolling buffer is a local cache only: it is never uploaded for a node bound to a session the connected Worker holds. A node with no live session still uploads, and so does a window whose Worker does not advertise `terminalScrollbackCheckpointV1` because its terminal recovery is off or failed to start.
 
 Forbidden:
 

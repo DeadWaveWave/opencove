@@ -269,7 +269,7 @@ The receiver owns credentials and validation; the launch artifact scope owns tem
 - The generated command selects `ELECTRON_RUN_AS_NODE=1` at the relay boundary. Agent and terminal
   environments remain sanitized; forwarding Electron control variables through the provider is not
   a launch contract. A hook must never enter the desktop application's startup path.
-- Codex command hooks, its legacy notify argument vector, and Claude exec hooks share the same relay
+- Codex command hooks, its notify argument vector, and Claude exec hooks share the same relay
   launcher. POSIX uses `env`; Windows uses a private PowerShell launcher with explicit native argument
   quoting and an explicit byte stream for stdin (the Windows Electron executable cannot rely on
   inherited console input). Paths and notify JSON are data, including spaces, Unicode, quotes and

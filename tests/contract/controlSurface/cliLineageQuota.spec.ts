@@ -234,13 +234,14 @@ it('summarizes human identity and context while leaving explicit JSON clean', as
   expect(JSON.parse(remaining.out)).toEqual({ lineageQuota: { remainingLiveInTree: 1 } })
 })
 
-it('refuses tree view against an older Worker without census rows while retaining real counts', async () => {
+it('refuses tree view when the Worker sends no census rows while retaining real counts', async () => {
   const f = await fixture()
   const who = await f.cli(['whoami', '--tree', '-o', 'json'], 'root', 'rows')
   expect(who.code).toBe(5)
   expect(who.out).toBe('')
   expect(who.error()).toMatchObject({
-    hint: expect.stringContaining('Update OpenCove'),
+    code: 'common.unavailable',
+    hint: expect.stringContaining('Try again.'),
     details: { identity: { lineageQuota: { liveInTree: 6, remainingLiveInTree: 0 } } },
   })
 })

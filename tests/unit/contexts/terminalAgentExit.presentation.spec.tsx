@@ -6,7 +6,7 @@ import { WorkspaceCanvasTerminalNodeType } from '../../../src/contexts/workspace
 import type { TerminalNodeData } from '../../../src/contexts/workspace/presentation/renderer/types'
 import { buildSidebarAgentItems } from '../../../src/app/renderer/shell/utils/sidebarAgents'
 import { updateWorkspacesWithTerminalAgentActivityMetadata } from '../../../src/app/renderer/shell/hooks/usePtyWorkspaceRuntimeSync.terminalAgentActivity'
-import { updateWorkspacesWithAgentExit } from '../../../src/app/renderer/shell/hooks/legacyAgentExitWriter'
+import { withRecordedAgentExit } from '../../support/recordedAgentExit'
 import { createTerminalAgentWorkspace, invocationEvent } from './terminalAgentExit.testSupport'
 import { installTerminalThemePtyApiMock } from './terminalNode.theme.testHarness'
 import { renderWithCanvasStore as render } from '../../support/canvasStoreTestHarness'
@@ -160,17 +160,16 @@ describe.each(AGENT_PROVIDER_IDS)('%s dedicated Agent exit presentation', provid
       }
       const view = renderNode(data)
       expect(view.container.querySelector('.terminal-node__status')).toHaveTextContent('Working')
-      const result = updateWorkspacesWithAgentExit({
-        workspaces: [workspace],
+      const exited = withRecordedAgentExit(workspace, {
         sessionId: 'pty-1',
         exitCode,
-        now: '2026-09-05T00:00:00Z',
+        endedAt: '2026-09-05T00:00:00Z',
       })
-      view.update(result.nextWorkspaces[0].nodes[0].data)
+      view.update(exited.nodes[0].data)
       expect(view.container.querySelector('.terminal-node__status')).toHaveTextContent(
         exitCode === 0 ? 'Exited' : 'Failed',
       )
-      expect(buildSidebarAgentItems(result.nextWorkspaces[0])[0]?.status).toBe('standby')
+      expect(buildSidebarAgentItems(exited)[0]?.status).toBe('standby')
       expect(screen.getByTestId('terminal-node-reload-session')).toBeVisible()
     },
   )

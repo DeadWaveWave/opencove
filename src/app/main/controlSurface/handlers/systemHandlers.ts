@@ -116,9 +116,10 @@ export function registerSystemHandlers(
           // CLI's GATED_INPUT_FIELDS); an older Worker refuses or silently drops them.
           controlSurfaceInputsV2: true,
           eventStreamV1: deps.hasEventStream === true,
-          // The Worker records agent exits; a renderer must not write exit fields beside it.
+          // @compat observation-marks-for-older-clients
+          // A window of 0.6.0 or 0.7.0 writes agent exits and terminal geometry beside the Worker
+          // unless it finds these two marks.
           agentExitObservationV1: true,
-          // The Worker records each committed terminal geometry; a renderer must not write it beside it.
           terminalGeometryObservationV1: true,
           // Recovery checkpoints every session-bound plain terminal from its first commit, so a
           // renderer must not upload that scrollback beside it. False when recovery is off.

@@ -30,6 +30,6 @@ export interface LineageQuota {
   maxLiveInTree: number
   /** Absent on older Workers. */
   remainingLiveInTree?: number
-  /** Admission census rows, only when includeTree is requested; absent on older Workers. */
+  /** Admission census rows, only when includeTree is requested. */
   nodes?: LineageQuotaNode[]
 }
