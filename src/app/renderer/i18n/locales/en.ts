@@ -466,6 +466,13 @@ export const en = {
     nodeDescriptionPrefix: 'This will permanently remove this {{kind}}:',
     emptySpaceWarningSingle: 'Deleting this last node will leave the space empty.',
     emptySpaceWarningMultiple: 'Deleting these last nodes will leave the space empty.',
+    closeWindowQuestion: 'Close Window?',
+    closeDescription: {
+      running: '{{title}} is still working. Closing the window stops it.',
+      waiting: '{{title}} is waiting for your answer. Closing the window stops it.',
+    },
+    keepOpen: 'Keep open',
+    closeWindow: 'Close window',
   },
   ...enWorkspaceCanvas,
   spaceExplorer: enSpaceExplorer,

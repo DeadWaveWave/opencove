@@ -452,6 +452,13 @@ export const zhCN = {
     nodeDescriptionPrefix: '这会永久删除这个 {{kind}}：',
     emptySpaceWarningSingle: '删除最后这个节点会使该 Space 变为空。',
     emptySpaceWarningMultiple: '删除最后这几个节点会使该 Space 变为空。',
+    closeWindowQuestion: '关闭窗口？',
+    closeDescription: {
+      running: '“{{title}}”仍在运行。关闭窗口会停止它。',
+      waiting: '“{{title}}”正在等你回复。关闭窗口会停止它。',
+    },
+    keepOpen: '保持打开',
+    closeWindow: '关闭窗口',
   },
   ...zhCNWorkspaceCanvas,
   spaceExplorer: zhCNSpaceExplorer,

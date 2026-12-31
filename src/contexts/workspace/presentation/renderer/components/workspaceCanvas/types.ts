@@ -11,6 +11,7 @@ import type {
   AgentSettings,
   StandardWindowSizeBucket,
 } from '@contexts/settings/domain/agentSettings'
+import type { UnfinishedAgentRun } from '@contexts/workspace/domain/workspaceNodeRuntimeStatus'
 import type { TerminalClientDisplayCalibration } from '@contexts/settings/domain/terminalDisplayCalibration'
 import type { MountDto, TerminalPtyGeometry, TerminalRuntimeKind } from '@shared/contracts/dto'
 import type { LabelColor } from '@shared/types/labelColor'
@@ -231,6 +232,8 @@ export interface NodeDeleteConfirmationState {
     id: string
     name: string
   }>
+  /** The run that closing the window would stop: the close shortcut asks. Null for a deletion. */
+  unfinishedAgentRun: UnfinishedAgentRun | null
 }
 
 export interface SpaceWorktreeMismatchDropWarningState {

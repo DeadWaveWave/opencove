@@ -3,6 +3,10 @@ import type { Node } from '@xyflow/react'
 import type { TerminalNodeData, WorkspaceSpaceState } from '../../../types'
 import type { NodeDeleteConfirmationState } from '../types'
 import {
+  resolveUnfinishedAgentRun,
+  type UnfinishedAgentRun,
+} from '@contexts/workspace/domain/workspaceNodeRuntimeStatus'
+import {
   useCanvasUiCommands,
   useReadCanvasDocument,
   useReadCanvasUi,
@@ -20,10 +24,12 @@ function resolveNodeDeleteConfirmationState({
   nodeIds,
   nodes,
   spaces,
+  unfinishedAgentRun = null,
 }: {
   nodeIds: readonly string[]
   nodes: Node<TerminalNodeData>[]
   spaces: WorkspaceSpaceState[]
+  unfinishedAgentRun?: UnfinishedAgentRun | null
 }): NodeDeleteConfirmationState | null {
   const normalizedNodeIds = uniqNodeIds(nodeIds).filter(nodeId =>
     nodes.some(node => node.id === nodeId),
@@ -58,6 +64,7 @@ function resolveNodeDeleteConfirmationState({
     primaryNodeKind: primaryNode.data.kind,
     primaryNodeTitle: primaryNode.data.title,
     emptyingSpaces,
+    unfinishedAgentRun,
   }
 }
 
@@ -67,6 +74,7 @@ export function useWorkspaceCanvasNodeDeleteConfirmation({
   confirmNodeDelete: () => Promise<void>
   requestNodeClose: (nodeId: string) => Promise<void>
   requestNodeDelete: (nodeIds: readonly string[]) => void
+  requestShortcutClose: (nodeId: string) => Promise<void>
 } {
   const ui = useCanvasUiCommands()
   const readUi = useReadCanvasUi()
@@ -118,9 +126,36 @@ export function useWorkspaceCanvasNodeDeleteConfirmation({
     [closeNode, readDocument],
   )
 
+  // Closing a window ends its Agent's run, which cannot be brought back in the same state. The
+  // shortcut is easily pressed by accident (Ctrl+W deletes a word in a shell), so it asks first; a
+  // click on the header's close button is deliberate and does not (requestNodeClose).
+  const requestShortcutClose = useCallback(
+    async (nodeId: string) => {
+      const { nodes, spaces } = readDocument()
+      const target = nodes.find(node => node.id === nodeId)
+      const unfinishedAgentRun = target ? resolveUnfinishedAgentRun(target.data) : null
+      const question = unfinishedAgentRun
+        ? resolveNodeDeleteConfirmationState({
+            nodeIds: [nodeId],
+            nodes,
+            spaces,
+            unfinishedAgentRun,
+          })
+        : null
+      if (question) {
+        ui.openDialog('nodeDeleteConfirmation', question)
+        return
+      }
+
+      await requestNodeClose(nodeId)
+    },
+    [readDocument, requestNodeClose, ui],
+  )
+
   return {
     confirmNodeDelete,
     requestNodeClose,
     requestNodeDelete,
+    requestShortcutClose,
   }
 }

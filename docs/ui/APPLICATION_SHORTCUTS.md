@@ -29,6 +29,16 @@ and hidden nodes cannot close. Bulk deletion remains a separate command with its
 confirmation semantics. Document nodes use their existing save-before-close and conflict
 handling.
 
+Closing a window ends the Agent in it, and that run cannot be brought back in the same state. The
+shortcut is easily pressed by accident (Ctrl+W deletes a word in a shell), so it asks first when
+the window holds an unfinished run: an Agent window, or a terminal that hosts an Agent, whose Agent
+works or waits for an answer or an approval. The state is the live one the window itself shows
+(`resolveUnfinishedAgentRun` in `workspaceNodeRuntimeStatus.ts`), never the stored one. The question
+is the canvas's confirmation dialog; "Keep open" has the focus, "Close window" closes. While it (or
+the question of the Delete key) is open, a further press closes nothing, whichever window or website
+page it came from. An idle or ended Agent, a plain terminal and every other window close at once, and
+so does the close button in the window's header, which is a deliberate click. There is no setting.
+
 On macOS the first Cmd+Q displays a localized warning. Autorepeat never confirms quitting.
 The second non-repeat keydown within 1.5 seconds confirms quitting. Electron's macOS
 Command input stream can omit keyup, so confirmation cannot depend on release. Timeout,
@@ -45,6 +55,7 @@ XON and other existing consumers.
 | Contents that had the keyboard | Main | `before-input-event` source | None; transient |
 | Selected nodes and focused target | Workspace Renderer | Existing selection and DOM focus | Existing workspace/view state |
 | Close in flight | Workspace Renderer shortcut subscription | Existing node close operation | None; transient |
+| Question before closing | Canvas store `ui.nodeDeleteConfirmation` | `requestShortcutClose`, the dialog's buttons | None; transient |
 | Warning | App shell Renderer | Validated Main event | None; derived UI |
 | Durable flush and Worker shutdown | Existing Main quit coordinator | Confirmed `app.quit()` | Existing persisted state |
 
@@ -53,7 +64,8 @@ XON and other existing consumers.
    enters the existing quit coordinator exactly once.
 3. Every close event names its target: `canvas-focus` for the canvas, or the node whose
    website page received the key. A key pressed in a page can only close that page's own window.
-4. Node closure uses that target and existing node/document owners. No selection snapshot, quit
+4. The close shortcut never ends an unfinished Agent run without an answer to its question.
+5. Node closure uses that target and existing node/document owners. No selection snapshot, quit
    confirmation or additional durable truth is mirrored into Main.
 
 Main consumes `before-input-event` before page events and native menu accelerators,
@@ -77,6 +89,7 @@ Chrome's Windows shortcut differs from macOS; Ctrl+Q is intentionally not genera
 
 Regression coverage: `applicationShortcutPolicy.spec.ts`, `applicationShortcuts.spec.ts`,
 `applicationShortcutEvent.spec.ts`, `closeSelectedNodeShortcut.spec.tsx`,
+`closeShortcut.workingAgent.spec.tsx`,
 `websiteWindowManager.keyboard.spec.ts`, `application-shortcuts.mac/windows.spec.ts`, and the
 close-shortcut journey in `workspace-canvas.website-window.spec.ts` (every platform).
 The platform E2E files run on their corresponding CI runners. Policy tests exercise

@@ -177,7 +177,7 @@ function effects(workspaceId: string, options: EffectsOptions = {}): ReactNode {
           focusRequest={focusRequest}
           expandNode={() => undefined}
           focusSpaceInViewport={() => false}
-          requestNodeClose={async () => undefined}
+          requestShortcutClose={async () => undefined}
           requestNodeDelete={() => undefined}
           listAgentSessions={async () => []}
           abortDragIfGrabbedWindowGone={calls.abort}

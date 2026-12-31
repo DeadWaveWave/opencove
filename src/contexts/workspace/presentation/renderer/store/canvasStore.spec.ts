@@ -56,6 +56,7 @@ const deleteConfirmation: NodeDeleteConfirmationState = {
   primaryNodeKind: 'note',
   primaryNodeTitle: 'Note',
   emptyingSpaces: [],
+  unfinishedAgentRun: null,
 }
 
 describe('canvas store', () => {

@@ -672,6 +672,7 @@ describe('the delete confirmation', () => {
       primaryNodeKind: 'task',
       primaryNodeTitle: 'Task A',
       emptyingSpaces: [{ id: 'space-a', name: 'space-a' }],
+      unfinishedAgentRun: null,
     })
 
     showB()

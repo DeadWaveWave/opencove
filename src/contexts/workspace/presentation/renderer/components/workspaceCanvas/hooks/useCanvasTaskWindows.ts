@@ -40,7 +40,7 @@ export function useWorkspaceCanvasTaskWindows({
   const { openTaskEditor, closeTaskEditor, generateTaskEditorTitle, saveTaskEdits } =
     useWorkspaceCanvasTaskEditor({ suggestTaskTitle, taskTagOptions })
 
-  const { confirmNodeDelete, requestNodeClose, requestNodeDelete } =
+  const { confirmNodeDelete, requestNodeClose, requestNodeDelete, requestShortcutClose } =
     useWorkspaceCanvasNodeDeleteConfirmation({ closeNode })
 
   return {
@@ -53,5 +53,6 @@ export function useWorkspaceCanvasTaskWindows({
     confirmNodeDelete,
     requestNodeClose,
     requestNodeDelete,
+    requestShortcutClose,
   }
 }

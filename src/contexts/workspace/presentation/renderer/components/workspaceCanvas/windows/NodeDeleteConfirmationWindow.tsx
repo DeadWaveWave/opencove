@@ -3,7 +3,7 @@ import { useTranslation, type TranslateFn } from '@app/renderer/i18n'
 import type { NodeDeleteConfirmationState } from '../types'
 import { Dialog } from '@app/renderer/components/ui/Dialog'
 import { WindowHeading } from '@app/renderer/components/WindowHeading'
-import { TrashIcon } from '@app/renderer/components/ui/pixelIcons'
+import { CloseIcon, TrashIcon } from '@app/renderer/components/ui/pixelIcons'
 
 interface NodeDeleteConfirmationWindowProps {
   nodeDeleteConfirmation: NodeDeleteConfirmationState | null
@@ -15,7 +15,11 @@ function renderDescription(
   nodeDeleteConfirmation: NodeDeleteConfirmationState,
   t: TranslateFn,
 ): React.JSX.Element | string {
-  const { nodeIds, primaryNodeKind, primaryNodeTitle } = nodeDeleteConfirmation
+  const { nodeIds, primaryNodeKind, primaryNodeTitle, unfinishedAgentRun } = nodeDeleteConfirmation
+  if (unfinishedAgentRun) {
+    return t(`nodeDeleteDialog.closeDescription.${unfinishedAgentRun}`, { title: primaryNodeTitle })
+  }
+
   if (nodeIds.length > 1) {
     return t('nodeDeleteDialog.multipleDescription', { count: nodeIds.length })
   }
@@ -47,8 +51,10 @@ export function NodeDeleteConfirmationWindow({
     return null
   }
 
-  const heading =
-    nodeDeleteConfirmation.nodeIds.length > 1
+  const isClose = nodeDeleteConfirmation.unfinishedAgentRun !== null
+  const heading = isClose
+    ? t('nodeDeleteDialog.closeWindowQuestion')
+    : nodeDeleteConfirmation.nodeIds.length > 1
       ? t('nodeDeleteDialog.deleteNodes', { count: nodeDeleteConfirmation.nodeIds.length })
       : nodeDeleteConfirmation.primaryNodeKind === 'task'
         ? t('nodeDeleteDialog.deleteTask')
@@ -64,7 +70,7 @@ export function NodeDeleteConfirmationWindow({
           close()
         }}
       >
-        {t('common.cancel')}
+        {isClose ? t('nodeDeleteDialog.keepOpen') : t('common.cancel')}
       </button>
       <button
         type="button"
@@ -74,7 +80,7 @@ export function NodeDeleteConfirmationWindow({
           void confirmNodeDelete()
         }}
       >
-        {t('common.delete')}
+        {isClose ? t('nodeDeleteDialog.closeWindow') : t('common.delete')}
       </button>
     </>
   )
@@ -92,7 +98,10 @@ export function NodeDeleteConfirmationWindow({
         close()
       }}
     >
-      <WindowHeading title={heading} icon={<TrashIcon size={18} />} />
+      <WindowHeading
+        title={heading}
+        icon={isClose ? <CloseIcon size={18} /> : <TrashIcon size={18} />}
+      />
       <p id="workspace-node-delete-description">{renderDescription(nodeDeleteConfirmation, t)}</p>
       <div className="cove-window__actions workspace-task-delete__actions workspace-task-creator__actions">
         {actions}

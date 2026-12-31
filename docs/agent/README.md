@@ -285,7 +285,8 @@ header. Run state never writes durable node status; persistence strips runtime o
 lifecycle of an agent window is recorded by the Worker that sees its process exit: `exited` (code 0) or
 `failed` (non-zero) with `exitCode` and `endedAt`, also while no renderer is connected. `stopped` means
 recovery could not resume the conversation and the window hosts a shell. An agent that exited but was
-not closed is resumed at the next start; closing its window is the only stop.
+not closed is resumed at the next start; closing its window is the only stop. The close shortcut asks
+first while the agent works or waits (`docs/ui/APPLICATION_SHORTCUTS.md`).
 The current run-state protocol has five states: `working`, `waiting`, `idle`, `exited`, `unknown`,
 plus active turn identity and `lastEndedTurn` for the latest observed end.
 

@@ -300,6 +300,7 @@ describe('Space target mount picker through the canvas store', () => {
         primaryNodeKind: 'note',
         primaryNodeTitle: 'Note',
         emptyingSpaces: [],
+        unfinishedAgentRun: null,
       })
       commands.startSpaceRename('space-1', 'Space 1')
     })
