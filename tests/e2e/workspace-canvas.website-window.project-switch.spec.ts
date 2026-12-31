@@ -24,7 +24,8 @@ async function seedWebsiteProjects(window: Page, url: string): Promise<void> {
             id: NODE_ID,
             title: 'Review page',
             position: { x: 40, y: 60 },
-            width: 400,
+            // Narrow enough that the action bar does not cover the close button.
+            width: 340,
             height: 300,
             kind: 'website',
             task: { url, pinned: false, sessionMode: 'shared', profileId: null },
