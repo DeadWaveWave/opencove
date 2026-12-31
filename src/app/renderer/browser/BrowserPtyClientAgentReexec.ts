@@ -1,4 +1,5 @@
 import type { TerminalAgentReexecInput, TerminalAgentReexecResult } from '@shared/contracts/dto'
+import { RendererTransportError } from '@shared/errors/rendererTransportError'
 import { TerminalAgentReexecResultCoordinator } from '@shared/runtime/terminalAgentReexecResultCoordinator'
 import {
   normalizeTerminalAgentReexecResult,
@@ -44,6 +45,7 @@ export class BrowserPtyClientAgentReexec {
       operationId,
       timeoutMs: TERMINAL_AGENT_REEXEC_RESULT_TIMEOUT_MS,
     })
+    let sent = false
     try {
       await options.send({
         type: 'agent_reexec',
@@ -53,6 +55,7 @@ export class BrowserPtyClientAgentReexec {
           ? { authorityEpoch: options.authorityEpoch }
           : {}),
       })
+      sent = true
     } catch (error) {
       this.acknowledgements.reject(
         options.input.sessionId,
@@ -60,7 +63,12 @@ export class BrowserPtyClientAgentReexec {
         error instanceof Error ? error : new Error(String(error)),
       )
     }
-    return await pending
+    try {
+      return await pending
+    } catch (error) {
+      // Once the request is out, a connection that breaks says nothing about the restart.
+      throw sent ? new RendererTransportError() : error
+    }
   }
 
   public rejectSession(sessionId: string, error: Error): void {

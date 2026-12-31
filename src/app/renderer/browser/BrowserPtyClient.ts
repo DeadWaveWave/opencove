@@ -22,6 +22,7 @@ import type {
   TerminalSessionStateEvent,
   WriteTerminalInput,
 } from '@shared/contracts/dto'
+import { createAppError } from '@shared/errors/appError'
 import { normalizeWindowsPty } from '@shared/terminal/windowsPtyMeta'
 import { invokeBrowserControlSurface } from './browserControlSurface'
 import { BrowserPtyGeometryAckCoordinator } from './BrowserPtyGeometryAckCoordinator'
@@ -284,7 +285,7 @@ export class BrowserPtyClient {
       authorityEpoch: attached.result.authority.epoch,
       send: async message => {
         if (!this.socketLifecycle.sendIfCurrent(attached.lease, message)) {
-          throw new Error('PTY stream socket changed before terminal Agent re-exec')
+          throw createAppError('worker.unavailable')
         }
       },
     })
