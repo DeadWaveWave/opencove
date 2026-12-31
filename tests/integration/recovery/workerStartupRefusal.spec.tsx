@@ -108,15 +108,22 @@ it('follows the setting again once a store without a document can be read', asyn
       writeAppState: vi.fn(),
     },
   } as unknown as typeof window.opencoveApi
-  const view = render(<Harness />)
+  const view = render(
+    <I18nProvider>
+      <Harness />
+    </I18nProvider>,
+  )
   try {
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Worker 不可用。'))
+    // A screen reader picks its voice by it.
+    expect(document.documentElement.lang).toBe('zh-CN')
     reachable = true
     await act(async () => {
       window.dispatchEvent(new Event('focus'))
     })
     await waitFor(() => expect(screen.getByText('Ready')).toBeTruthy())
-    expect(getActiveUiLanguage()).toBe(useAppStore.getState().agentSettings.language)
+    const { language } = useAppStore.getState().agentSettings
+    expect([getActiveUiLanguage(), document.documentElement.lang]).toEqual([language, language])
   } finally {
     view.unmount()
   }

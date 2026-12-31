@@ -4,7 +4,6 @@ import { applyUiLanguage } from '@app/renderer/i18n'
 
 export function useApplyUiLanguage(language: UiLanguage): void {
   useEffect(() => {
-    document.documentElement.lang = language
     void applyUiLanguage(language)
   }, [language])
 }
