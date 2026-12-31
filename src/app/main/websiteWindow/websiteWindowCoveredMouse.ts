@@ -13,7 +13,7 @@ const BUTTONS: ReadonlySet<string | undefined> = new Set(['left', 'middle', 'rig
  * clicks on the part of the sidebar or header that it lies under (#985). Linux and Windows cut the
  * view itself.
  *
- * A press belongs to the side where it began until the button is up, so that text can be selected
+ * A press belongs to the side where it began until every button is up, so that text can be selected
  * out of a page and a sidebar row dragged across it. The wheel stays with the page: Electron does
  * not tell how far it turned.
  */
@@ -30,7 +30,8 @@ export function returnCoveredMouseToApp({
     return () => undefined
   }
 
-  let pressBeganIn: Side | null = null
+  const heldButtons = new Set<string | undefined>()
+  let pressBeganIn: Side = 'page'
   let pointerIn: Side = 'page'
   let last: MouseInputEvent | null = null
   let isPointerHeld = false
@@ -62,15 +63,20 @@ export function returnCoveredMouseToApp({
       at.y < visible.y + visible.height
     const place: Side = isVisible || isPointerHeld ? 'page' : 'app'
 
-    if (mouse.type === 'mouseDown') {
-      pressBeganIn ??= place
-    } else if (mouse.type === 'mouseMove' && !BUTTONS.has(mouse.button)) {
-      // The view of a page that was hidden during a press does not hear that the button is up.
-      pressBeganIn = null
+    // Electron also says `none`, `back` and `forward` here, which its types leave out.
+    const button: string | undefined = mouse.button
+    const isDown = mouse.type === 'mouseDown'
+    // The view of a page that was hidden during a press does not hear that the button is up.
+    if (isDown ? heldButtons.has(button) : mouse.type === 'mouseMove' && button === 'none') {
+      heldButtons.clear()
     }
-    const target = pressBeganIn ?? place
+    if (isDown) {
+      pressBeganIn = heldButtons.size > 0 ? pressBeganIn : place
+      heldButtons.add(button)
+    }
+    const target = heldButtons.size > 0 ? pressBeganIn : place
     if (mouse.type === 'mouseUp') {
-      pressBeganIn = null
+      heldButtons.delete(button)
     }
 
     const app = window.webContents
@@ -87,10 +93,10 @@ export function returnCoveredMouseToApp({
     }
 
     event.preventDefault()
-    if (mouse.type !== 'mouseMove' && !BUTTONS.has(mouse.button)) {
+    if (mouse.type !== 'mouseMove' && !BUTTONS.has(button)) {
       return
     }
-    if (mouse.type === 'mouseDown') {
+    if (isDown) {
       app.focus()
     }
     app.sendInputEvent({ ...mouse, ...at })

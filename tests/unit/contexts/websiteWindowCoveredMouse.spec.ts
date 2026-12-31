@@ -125,6 +125,17 @@ describe('mouse over a page that the app covers', () => {
     expect(app.sent.at(-1)).toEqual(['app', 'mouseLeave', 450, 200])
   })
 
+  it('keeps a press on its side until the last button is up', () => {
+    const { sent, mouse } = setup()
+    mouse('mouseDown', SHOWN, { button: 'left' })
+    mouse('mouseDown', SHOWN, { button: 'right' })
+    mouse('mouseUp', SHOWN, { button: 'right' })
+
+    expect(mouse('mouseMove', STRIP, { button: 'left' })).toBe(true)
+    expect(mouse('mouseUp', STRIP, { button: 'left' })).toBe(true)
+    expect(sent).toEqual([])
+  })
+
   // Electron takes every name but left, middle and right for the left button.
   it.each(['back', 'forward'])('keeps the %s button from being a left click in the app', button => {
     const { sent, focused, mouse } = setup()
@@ -142,6 +153,11 @@ describe('mouse over a page that the app covers', () => {
 
     expect(mouse('mouseMove', SHOWN)).toBe(true)
     expect(mouse('mouseDown', SHOWN, { button: 'left' })).toBe(true)
+
+    // Pressed again, it must have been up, also when the pointer did not move in between.
+    const moved = setup()
+    moved.mouse('mouseDown', STRIP, { button: 'left' })
+    expect(moved.mouse('mouseDown', SHOWN, { button: 'left' })).toBe(true)
   })
 
   // Chromium adds the movement to the last screen position then: 250 points to the left is the sidebar.
