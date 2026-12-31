@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { byKeyLength } from '../../../src/app/cli/commands/fileBytesByKey'
 import { run } from '../../../src/app/cli/core/run'
 import {
   COMMAND_OUTCOME_UNKNOWN_HINT,
@@ -94,6 +95,34 @@ describe('the bytes of a file', () => {
     const printedFile = Buffer.from(JSON.parse(stdout).bytes.base64, 'base64')
     expect(printedFile.equals(file)).toBe(true)
   })
+
+  it('are refused at once when no text can hold them with one key per byte', async () => {
+    const raw = answer({ bytes: { base64: Buffer.alloc(48_000_000, bytes).toString('base64') } })
+    const { exit, stdout, stderr } = await printed(raw)
+
+    expect(stdout).toBe('')
+    expect(JSON.parse(stderr).error).toEqual({
+      code: 'cli.usage',
+      retryable: false,
+      message:
+        'The file has 48.0 MB, which is too much to print with one JSON key per byte. Use --bytes base64.',
+      hint: 'It prints the bytes as base64, for every file the Worker reads.',
+      next: [
+        `opencove api call filesystem.readFileBytes --input '${JSON.stringify({ uri })}' --bytes base64`,
+      ],
+    })
+    expect(exit).toBe(2)
+  })
+
+  it.each([0, 1, 9, 10, 11, 99, 100, 101, 1_000, 12_345])(
+    'are measured to the character before they are written: %i bytes',
+    count => {
+      const result = { bytes: Uint8Array.from({ length: count }, (_, index) => (index * 7) % 256) }
+
+      expect(byKeyLength(result, false)).toBe(JSON.stringify(result).length)
+      expect(byKeyLength(result, true)).toBe(JSON.stringify(result, null, 2).length)
+    },
+  )
 })
 
 it.each([

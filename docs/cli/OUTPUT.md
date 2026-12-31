@@ -266,9 +266,10 @@ bytes, so they are printed in one of two forms:
   works for every file the Worker reads, up to 256 MiB. A Worker older than 0.8.0 cannot send a file
   above about 36 MB; smaller ones are printed as base64 from it too.
 - Without the option, each byte is a key: `{"bytes":{"0":137,"1":80,…}}`. That is about 13 times the
-  file, and it fails with `Invalid string length` for a file above about 36 MB. This form will change
-  to base64 in a later version, so each run that uses it writes one line to stderr: `This form will
-  change to base64. Use --bytes base64.`
+  file, more than one text can hold for a file above about 36 MB (about 26 MB with `--pretty`): the
+  CLI refuses such a file as soon as it has it (exit 2) and `next` is the same command with
+  `--bytes base64`. This form will change to base64 in a later version, so each run that uses it
+  writes one line to stderr: `This form will change to base64. Use --bytes base64.`
 
 The option changes only what the CLI prints. Any other operation refuses it (exit 2).
 

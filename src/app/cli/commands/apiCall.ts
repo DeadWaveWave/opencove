@@ -6,6 +6,7 @@ import { getControlSurfaceOperation } from '../../../shared/contracts/controlSur
 import type { ReadFileBytesResult } from '../../../shared/contracts/dto'
 import { defineCommand, type OperationId } from '../core/command'
 import { usage } from '../core/errors'
+import { refuseTooLongByKey } from './fileBytesByKey'
 
 /** Any registered operation by its ID, with the input as it is given. */
 export const apiCallCommand = defineCommand({
@@ -44,7 +45,8 @@ export const apiCallCommand = defineCommand({
     }
   },
   buildInput: ({ options: o }) => o.input ?? null,
-  async execute({ positionals, options, input, invoke, io }) {
+  async execute(ctx) {
+    const { positionals, options, input, invoke, io } = ctx
     const id = positionals[0] as OperationId
     const result = await invoke(id, input)
     if (!isFileBytesOperation(id)) {
@@ -54,6 +56,9 @@ export const apiCallCommand = defineCommand({
       return withBase64Bytes(result as ReadFileBytesResult)
     }
     // @compat api-call-bytes-by-key
+    if ((result as ReadFileBytesResult).bytes instanceof Uint8Array) {
+      refuseTooLongByKey(ctx, result as ReadFileBytesResult)
+    }
     io.stderr.write('This form will change to base64. Use --bytes base64.\n')
     return result
   },
