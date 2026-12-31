@@ -24,6 +24,7 @@ import {
   resolveLaunchedAgentResumeBinding,
 } from '../../../utils/agentResumeBinding'
 import { invalidateCachedTerminalScreenState } from '../../terminalNode/screenStateCache'
+import { killPreparedSession } from '../../../utils/terminalPreparationApi'
 import { toErrorMessage, toFailureMessage } from '@app/renderer/shell/utils/format'
 import { isOutcomeUnknown } from '@shared/errors/unansweredRequestMessage'
 import { toMountBindingFailureMessage } from '../helpers'
@@ -222,6 +223,12 @@ export function useWorkspaceCanvasAgentNodeLifecycle({
           ? { ...env, ...environmentVariables }
           : env
       const launchToken = bumpAgentLaunchToken(nodeId)
+      // The restore, or another client, can give the window a session while this launch runs. The
+      // old one was ended before the launch; nothing else ends or keeps this one.
+      const readSessionTakenMeanwhile = (): string | null => {
+        const current = findAgentNode(nodeId, readDocument().nodes)?.data.sessionId ?? ''
+        return current === node.data.sessionId ? null : normalizeOptionalString(current)
+      }
       const launchFrameSize = resolveAgentRuntimeLaunchFrameSize(node)
       try {
         if (!mountId && launchData.shouldCreateDirectory && launchData.directoryMode === 'custom') {
@@ -343,6 +350,7 @@ export function useWorkspaceCanvasAgentNodeLifecycle({
           return undefined
         }
 
+        const replacedSessionId = readSessionTakenMeanwhile()
         updateNodes(
           prevNodes =>
             prevNodes.map(item => {
@@ -427,6 +435,13 @@ export function useWorkspaceCanvasAgentNodeLifecycle({
             }),
           { syncLayout: false },
         )
+        if (
+          replacedSessionId &&
+          replacedSessionId !== launched.sessionId &&
+          !launched.managedClaudeLifecycle
+        ) {
+          void killPreparedSession(replacedSessionId).catch(() => undefined)
+        }
         return launched.managedClaudeLifecycle
       } catch (error) {
         const isUnknown = isOutcomeUnknown(error)
@@ -442,12 +457,12 @@ export function useWorkspaceCanvasAgentNodeLifecycle({
           setAgentSessionUnconfirmed(
             nodeId,
             toErrorMessage(error),
-            { oldSessionEnded: !binding },
+            { oldSessionEnded: !binding && !readSessionTakenMeanwhile() },
             updateNodes,
           )
           return { unanswered: error }
         }
-        if (isOldSessionKept) {
+        if (isOldSessionKept || readSessionTakenMeanwhile()) {
           setAgentRelaunchRefusal(nodeId, toErrorMessage(error), updateNodes, node.data)
         } else {
           setAgentNodeFailure(
