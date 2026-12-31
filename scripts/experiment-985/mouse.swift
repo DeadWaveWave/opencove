@@ -11,6 +11,20 @@ let x = Double(a[2])!, y = Double(a[3])!
 post(.mouseMoved, x - 1, y); post(.mouseMoved, x, y)
 switch a[1] {
 case "click": post(.leftMouseDown, x, y); post(.leftMouseUp, x, y)
+case "double":
+  for n in 1...2 {
+    for type in [CGEventType.leftMouseDown, .leftMouseUp] {
+      let e = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: CGPoint(x: x, y: y), mouseButton: .left)!
+      e.setIntegerValueField(.mouseEventClickState, value: Int64(n)); e.post(tap: .cghidEventTap); usleep(40_000)
+    }
+  }
+case "right":
+  for type in [CGEventType.rightMouseDown, .rightMouseUp] {
+    CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: CGPoint(x: x, y: y), mouseButton: .right)!.post(tap: .cghidEventTap); usleep(60_000)
+  }
+case "path":
+  let x2 = Double(a[4])!, y2 = Double(a[5])!
+  for i in 1...8 { let t = Double(i) / 8; post(.mouseMoved, x + (x2 - x) * t, y + (y2 - y) * t) }
 case "drag":
   let x2 = Double(a[4])!, y2 = Double(a[5])!
   post(.leftMouseDown, x, y)
