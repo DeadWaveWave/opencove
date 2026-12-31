@@ -31,7 +31,7 @@ CLI 选项、输出字段、退出码或错误码在 `0.N` 被弃用后，最早
 
 ### 0.4 第三方工具：每个工具一个最低版本
 
-文档为每个外部工具（Claude Code、Codex、Pi 等）写出唯一的最低版本。为更旧的工具版本保留的分支用 `third-party` 条目登记；最低版本提高时删除。
+每个外部工具（Claude Code、Codex、Pi、Git 等）最多有一个最低版本，只写在一处：`docs/agent/README.md` 的[外部工具版本表](../agent/README.md#external-tool-versions)，其他文档只链接它。有测试或该工具公开的改动能证明时才写版本，否则写明没有已知的最低版本。OpenCove 不检查这些版本，也不拒绝更旧的工具。为更旧的工具版本保留的分支用 `third-party` 条目登记；表里的最低版本提高时，在同一个改动里删除它。
 
 ## 1. 什么算兼容路径
 
@@ -63,10 +63,11 @@ CLI 选项、输出字段、退出码或错误码在 `0.N` 被弃用后，最早
 
 规则：
 
-- **只用版本，不用日期。** 版本检查只取决于提交里的文件，同一个提交永远得到同一个结果；日期会让 `main` 在某一天无代码改动地变红。发布节奏约每月一个 minor，所以一个 minor 约等于一个月。
+- **只用版本，不用日期。** 版本检查只取决于提交里的文件，同一个提交永远得到同一个结果；日期会让 `main` 在某一天无代码改动地变红。minor 之间的间隔不固定（`0.6.0` 与 `0.7.0` 只差几天），所以版本数不能当作天数：第 0.3 节的 90 天由删除条目的人核对。
 - **没有 `never`。** 每条路径要么绑定一个版本，要么绑定 floor。
 - `until` 最多只能比 `package.json` 当前版本大 3 个 minor（当前 `0.7.x` 时最晚 `0.10.0`），防止用一个遥远的版本让条目永不到期；超出会以 `invalid-expiry` 失败。不接受“下一个主版本 `.0.0`”之类不受距离限制的值：那会让 `1.0.0` 成为所有条目最省事的写法，等于取消这条限制；结束时间确实更远的条目，到期时续期即可，每次续期都是一次有记录的决定。`dataBefore` 只允许 `user-data` 和 `machine-residue` 两种 kind 使用，其他 kind 一律用 `until`，否则同样以 `invalid-expiry` 失败。
-- 运行时与 wire 兼容（混合版本的 Worker / 客户端 / endpoint、旧 Control Surface 输入处理）默认 `until` 是最后一个需要它的版本不再受支持的那个版本：只有 `0.N` 及更早的 peer 需要的路径在 `0.N+3` 到期（`0.7.0` 需要的在 `0.10.0`）。
+- 为旧 peer 保留的路径（`peer-version`；旧 Worker、旧客户端、旧浏览器页面，包括它们发送的旧 Control Surface 输入）默认 `until` 是最后一个需要它的版本不再受支持的那个版本：只有 `0.N` 及更早的 peer 需要的路径在 `0.N+3` 到期（`0.7.0` 需要的在 `0.10.0`）。
+- 为仓库之外的脚本和插件保留的接口（`wire`）按第 0.3 节到期：在 `0.N` 弃用，`until` 最早是 `0.N+2`（`0.8.0` 弃用的在 `0.10.0`），并且弃用已满 90 天。到期时还不满 90 天就续期。
 - 数据迁移（`user-data`、`machine-residue`）用 `dataBefore`，只有 owner 提高 floor 才会到期，**不会**因为随手写的日期到期。floor 按第 0.2 节的规则移动，到 `reviewBy` 的版本时复查。旧版本留在机器上、升级时会影响数据的状态（例如仍在运行的旧 Worker）也随 floor 走，用 `machine-residue`。`dataBefore` 必须晚于 `lastProducer` 的版本（nightly 按它的稳定版计）：floor 等于 `lastProducer` 时，那个版本写下的数据仍受支持；否则以 `invalid-expiry` 失败。
 - **`lastProducer` 必须写成下面三种形式之一**，检查只读提交里的文件，不查 tag 是否存在，所以填写前要自己用 `git grep <旧写法> <tag>` 证明：
   - release tag，例如 `v0.5.3`：最后一个仍产生旧状态的稳定版；没有任何稳定版产生过时，写最后一个产生它的 nightly tag（`v0.2.0-nightly.20260327.1`）。
@@ -111,7 +112,7 @@ CLI 选项、输出字段、退出码或错误码在 `0.N` 被弃用后，最早
 
 ## 5. 发布前
 
-`node scripts/prepare-release.mjs <target>` 在修改版本号之前，用 `--at <target>` 运行本检查。例如 `node scripts/prepare-release.mjs 0.7.0 --dry-run` 会在还有 `until: "0.7.0"` 条目时失败并列出它们，因此发布在准备阶段被拦下，而不是在发布 PR 的 CI 里。
+`node scripts/prepare-release.mjs <target>` 在修改版本号之前，用 `--at <target>` 运行本检查。例如 `node scripts/prepare-release.mjs 0.10.0 --dry-run` 会在还有 `until: "0.10.0"` 条目时失败并列出它们，因此发布在准备阶段被拦下，而不是在发布 PR 的 CI 里。
 
 ## 6. 新增或续期一条路径
 

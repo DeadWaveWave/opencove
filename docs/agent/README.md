@@ -32,7 +32,9 @@ Agent nodes launch external AI CLIs through the Worker/session runtime. The publ
 This table is the one place for the minimum version of each tool that OpenCove starts but does not
 ship. It leaves out shells, programs of the operating system and the applications of **Open in**. A
 minimum is written only when a test or a published change of the tool proves it. OpenCove does not
-check these versions and does not refuse an older tool.
+check these versions and does not refuse an older tool. A branch that is kept for a tool older than
+its minimum is registered and goes when the minimum rises, see
+[the support policy](../development/COMPATIBILITY_EXPIRY.md#04-第三方工具每个工具一个最低版本).
 
 | Tool | Minimum version | Why |
 | --- | --- | --- |
