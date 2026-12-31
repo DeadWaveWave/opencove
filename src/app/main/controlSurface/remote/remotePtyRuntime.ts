@@ -48,6 +48,11 @@ import {
   requireAttachedRemotePtySocket,
   writeRemotePtyThroughAttachedSocket,
 } from './remotePtyRuntime.socketSend'
+
+const RECONNECT_DELAY_MS = 500
+/** Asking for the address of a local Worker that is gone starts one, so this asks less often. */
+const RECONNECT_WITHOUT_ADDRESS_DELAY_MS = 2_000
+
 export function createRemotePtyRuntime(options: {
   endpointResolver: ControlSurfaceRemoteEndpointResolver
   connectTimeoutMs?: number
@@ -183,6 +188,24 @@ export function createRemotePtyRuntime(options: {
     },
   })
 
+  const scheduleReconnect = (delayMs: number): void => {
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer)
+      reconnectTimer = null
+    }
+    if (
+      disposed ||
+      (sessionCoordinator.subscribersBySessionId.size === 0 &&
+        !sessionCoordinator.hasTrackedSessions())
+    ) {
+      return
+    }
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null
+      void ensureSocket().catch(() => undefined)
+    }, delayMs)
+  }
+
   const connectSocket = async (attempt: PtyStreamSocketAttempt): Promise<void> => {
     const endpoint = await options.endpointResolver()
     socketAttempts.assertCurrent(attempt)
@@ -218,23 +241,7 @@ export function createRemotePtyRuntime(options: {
       if (socket === ws) {
         closeSocket()
       }
-      if (reconnectTimer) {
-        clearTimeout(reconnectTimer)
-      }
-
-      if (
-        disposed ||
-        (sessionCoordinator.subscribersBySessionId.size === 0 &&
-          !sessionCoordinator.hasTrackedSessions())
-      ) {
-        reconnectTimer = null
-        return
-      }
-
-      reconnectTimer = setTimeout(() => {
-        reconnectTimer = null
-        void ensureSocket().catch(() => undefined)
-      }, 500)
+      scheduleReconnect(RECONNECT_DELAY_MS)
     })
 
     await new Promise<void>((resolvePromise, rejectPromise) => {
@@ -309,6 +316,11 @@ export function createRemotePtyRuntime(options: {
       return
     }
 
+    if (socket) {
+      // It is closing already. What it attached, the next connection has to attach again.
+      closeSocket()
+    }
+
     const attempt = socketAttempts.begin()
     const readyPromise = connectSocket(attempt)
     socketReadyPromise = readyPromise
@@ -318,6 +330,10 @@ export function createRemotePtyRuntime(options: {
     } catch (error) {
       if (socketReadyPromise === readyPromise && socketAttempts.isCurrent(attempt)) {
         closeSocket()
+      }
+      // The close of a socket plans the next attempt; without an address there was no socket.
+      if (!reconnectTimer) {
+        scheduleReconnect(RECONNECT_WITHOUT_ADDRESS_DELAY_MS)
       }
       throw error
     } finally {
