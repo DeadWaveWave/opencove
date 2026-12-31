@@ -4,6 +4,7 @@ import type {
   ManagedClaudeBindingObservation,
   ManagedClaudeLifecycleReceipt,
 } from '@shared/contracts/managedClaudeLaunch'
+import { resolvedRuntimeSessionId } from './resolvedRuntimeSessionId'
 
 function mayHaveBinding(provider?: string): boolean {
   return provider === 'claude-code' && Boolean(window.opencoveApi?.controlSurface?.invoke)
@@ -72,19 +73,20 @@ export async function isManagedClaudeRuntimeKept(
 
 export async function killUnownedNodeRuntime(node: {
   id: string
-  data: { kind?: string; sessionId: string; agent?: { provider: string } | null }
+  data: Parameters<typeof resolvedRuntimeSessionId>[0] & { agent?: { provider: string } | null }
 }): Promise<void> {
-  if (!node.data.sessionId) {
+  const sessionId = resolvedRuntimeSessionId(node.data)
+  if (!sessionId) {
     return
   }
   if (!mayHaveBinding(node.data.agent?.provider)) {
-    await window.opencoveApi.pty.kill({ sessionId: node.data.sessionId })
+    await window.opencoveApi.pty.kill({ sessionId })
     return
   }
   // A failed ownership read cannot authorize speculative deletion cleanup.
   const binding = await readManagedClaudeBinding(node.id, node.data.agent?.provider)
   if (!binding) {
-    await window.opencoveApi.pty.kill({ sessionId: node.data.sessionId })
+    await window.opencoveApi.pty.kill({ sessionId })
   }
 }
 
