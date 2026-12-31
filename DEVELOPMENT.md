@@ -207,7 +207,7 @@ CI 的 job 组成、分片规划、容量重跑、`ci-red`、nightly 与发布 s
 
 - **PR 检查**：PR 描述必须有 `## 🔗 Co-change partners left untouched` 小节，对本 PR 差异里每个缺席的强伙伴（共同出现 ≥10 次且置信度 ≥70%，阈值只在 `scripts/lib/impact/cochange.mjs` 的 `partnersNeedingReason`）写一行理由；较弱的伙伴只由 `pnpm impact` 作为建议列出（"should be extracted, follow-up #N" 也是有效理由）；伙伴或理由缺失、理由为空或仍是 `<reason>` 都会失败，失败日志会打印应粘贴的完整小节。PR 检查与 `pnpm impact --base` 使用同一个函数 `findMissingPartners` 和同一份索引。
 - **本地门禁**：`verify:quick` 末尾运行 `pnpm impact --staged --brief`，只做提示，不阻塞提交。
-- **不能告诉你什么**：经由字符串、IPC 通道名、依赖注入注册、CSS 类名、i18n key 或动态 import 产生的耦合；没有历史的新文件；以及伙伴是否真的需要修改（它只说"通常一起改"，不说"必须"）。相关测试只覆盖静态 import（含 re-export）与 `FILE_READ_DEPENDENTS`。
+- **不能告诉你什么**：经由字符串、IPC 通道名、依赖注入注册、CSS 类名、i18n key 或动态 import 产生的耦合；没有历史的新文件；以及伙伴是否真的需要修改（它只说"通常一起改"，不说"必须"）。相关测试只覆盖静态 import（含 re-export）、测试里写出的路径、`*.guard.spec.ts` 与 `FILE_READ_DEPENDENTS`。
 
 ## 全局硬规则（摘要）
 
@@ -264,7 +264,12 @@ CI 的 job 组成、分片规划、容量重跑、`ci-red`、nightly 与发布 s
 -   **测试也要类型正确**：Vitest 不读类型，过期的夹具和形状不对的 mock 在运行时可能仍是绿的。`pnpm test-types:check`（属于 `pnpm verify:repo`）用 `tests/tsconfig.json` 检查全部测试；已有错误按文件记在 `scripts/test-types-ratchet.json`，只减不增，不在其中的文件必须为 0。改好后运行 `pnpm test-types:ratchet` 锁定。首次约 40 秒，之后增量约 6 秒。
 -   **运行单元测试**：`pnpm test --run`
     - 测试环境：`.ts` spec 在 Node 里跑，`.tsx` spec 在 happy-dom 里跑（`vitest.config.ts` 的两个 project）。需要 DOM 的 `.ts` spec 首行写 `// @vitest-environment happy-dom`；没有声明环境、被测代码却读了 DOM 全局量时，spec 会失败，若要测的正是没有 DOM 的分支，首行写 `// @vitest-environment node`。
-    - **从磁盘读文件的 spec**：`vitest related` 只看 import，看不到这种依赖。扫描整个 `src/` 的 spec 命名为 `*.guard.spec.ts`，`src/` 下任何改动（含删除与移动）都会运行它；只读某个目录或某类文档的 spec 在 `scripts/lib/file-read-dependents.mjs` 登记。漏了会让 `tests/unit/scripts/file-read-dependents.spec.ts` 失败。
+    - **从磁盘读文件的 spec**：`vitest related` 只看 import，看不到这种依赖。以下 spec 由脚本补上（`scripts/lib/file-read-dependents.mjs`）：
+        - 字符串里写出了改动文件或其上级目录路径（至少一个 `/`，或仓库内唯一的文件名）的 spec 与测试夹具，包括 workflow、`package.json`、配置和快照；脚本的改动会沿 import 与调用传到启动它的 spec。不用登记，但路径要写成一个字符串：`join(root, 'docs/cli')`，不要写成 `join(root, 'docs', 'cli')`。
+        - 扫描整个 `src/` 的 spec 命名为 `*.guard.spec.ts`，`src/` 下任何改动（含删除与移动）都会运行它。
+        - 列出其他顶层目录（`docs`、`scripts`、`tests`……）的 spec 在 `FILE_READ_DEPENDENTS` 登记；漏了会让 `tests/unit/scripts/file-read-dependents.spec.ts` 失败。
+        - 看不到的：构建整个应用的 spec，以及由单词拼出的路径。它们只在 CI 中保证运行。
+    - `harness/architecture/` 有改动时，同一个脚本先运行 `pnpm arch:test`。
     - 本地 staged 相关测试（`scripts/run-vitest-related-staged.mjs`）的用例默认超时是 30 秒，因为它和机器上的其他工作共用 CPU。
     - 覆盖率运行（`pnpm test:coverage`，只在 `main` 的 push run 中执行）同样把用例默认超时设为 30 秒，其余运行保持 Vitest 默认的 5 秒（插桩使 CPU 密集用例慢约 4 倍）。因此只在覆盖率下超时的用例不要单独加超时参数；本身就需要更久的用例显式写出超时并注明实测值。该参数由 `tests/unit/scripts/coverage-timeout.spec.ts` 校验（实测数据见[CI 与 E2E 说明](docs/development/CI_AND_E2E_NOTES.md#覆盖率超时的实测数据)）。
 -   **真实 Worker / CLI 契约**：先 `pnpm build`，再 `pnpm test:contract:worker-cli`；重复验证可加 `--repeat-each=5`。默认并行（Linux 3 个 worker、macOS 2 个，见 `scripts/lib/e2e-workers.mjs`），不重试；用例不能监听固定端口或写固定路径。

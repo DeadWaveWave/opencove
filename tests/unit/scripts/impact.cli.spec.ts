@@ -16,6 +16,8 @@ const PARTNER = 'src/app/main/partner.ts'
 const SPEC = 'tests/unit/core.spec.ts'
 const COLOCATED_SPEC = 'src/shared/lib/core.spec.ts'
 const INDEX = 'scripts/impact-cochange-index.json'
+const TEXT = 'src/shared/lib/text.ts'
+const TEXT_SPEC = 'tests/unit/text.spec.ts'
 
 let repository = ''
 let shallow = ''
@@ -45,6 +47,9 @@ beforeAll(() => {
   writeRepositoryFile(repository, PARTNER, "import { core } from '@shared/lib'\nexport { core }\n")
   writeRepositoryFile(repository, SPEC, "import { core } from '../../src/shared/lib/core'\n")
   writeRepositoryFile(repository, COLOCATED_SPEC, "import { core } from './core'\n")
+  writeRepositoryFile(repository, TEXT, 'export const text = 0\n')
+  writeRepositoryFile(repository, 'tests/support/readText.ts', `readFileSync('${TEXT}')\n`)
+  writeRepositoryFile(repository, TEXT_SPEC, "import { text } from '../support/readText'\n")
   writeRepositoryFile(repository, NOTES, 'notes 0\n')
   commit(repository, 'feat: initial')
   for (let round = 1; round <= 9; round += 1) {
@@ -112,6 +117,10 @@ describe('pnpm impact', () => {
       { file: PARTNER, kind: 'runtime', via: 'src/shared/lib/index.ts' },
     ])
     expect(byArea.shared).toEqual([{ file: 'src/shared/lib/index.ts', kind: 'runtime' }])
+  })
+
+  it('counts the specs whose helper reads the file from disk', () => {
+    expect(impactJson([TEXT]).tests).toEqual([TEXT_SPEC])
   })
 
   it('prints the human report with the partner', () => {

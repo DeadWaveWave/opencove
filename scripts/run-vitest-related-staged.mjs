@@ -78,6 +78,10 @@ const deletedFiles = hasExplicitTargets ? [] : resolveFilesFromStaged('D')
 const changedFiles = [...targetFiles, ...deletedFiles]
 const fileReadDependents = resolveFileReadDependentTests(changedFiles)
 const files = [...new Set([...targetFiles.filter(shouldCheck), ...fileReadDependents])]
+// The harness has a Vitest project of its own, which the root configuration does not run.
+const harnessChanged = changedFiles.some(
+  file => file.startsWith('harness/architecture/') && !file.endsWith('.md'),
+)
 
 if (changedFiles.length === 0) {
   process.stderr.write(
@@ -87,8 +91,18 @@ if (changedFiles.length === 0) {
   process.exit(process.env.OPENCOVE_REQUIRE_STAGED === '1' ? 1 : 0)
 }
 
+if (harnessChanged) {
+  const harness = spawnSync(PNPM_COMMAND, ['arch:test'], {
+    shell: process.platform === 'win32',
+    stdio: 'inherit',
+  })
+  if (harness.status !== 0) {
+    process.exit(harness.status ?? 1)
+  }
+}
+
 if (files.length === 0) {
-  if (!hasExplicitTargets) {
+  if (!hasExplicitTargets && !harnessChanged) {
     process.stdout.write(
       `[gate:vitest-related] SKIPPED: no spec depends on the ${changedFiles.length} staged file(s). No spec ran.\n`,
     )

@@ -18,7 +18,7 @@ export const REPORT_SCHEMA_VERSION = 1
 
 export const LIMITS = [
   'Not covered: string, IPC and DI coupling, CSS and locale files, dynamic imports, files with no history. See DEVELOPMENT.md.',
-  'Related tests follow static imports (re-exports included), FILE_READ_DEPENDENTS and the guard specs, not runtime behaviour.',
+  'Related tests follow static imports (re-exports included), paths that a test writes down, FILE_READ_DEPENDENTS and the guard specs, not runtime behaviour.',
   'Co-change partners say what usually changes together, not what must.',
 ]
 
@@ -53,7 +53,16 @@ export async function buildReport({ root, input, index, source, now = new Date()
   }
 
   const importers = {}
-  const testSet = new Set(resolveFileReadDependentTests(files, root))
+  const readers = resolveFileReadDependentTests(files, root)
+  const testSet = new Set(readers.filter(isRelatedTestPath))
+  // A helper that reads a changed file stands for the specs that import it.
+  for (const helper of readers.filter(file => !isRelatedTestPath(file))) {
+    for (const importer of findImporters(graph, helper)) {
+      if (isRelatedTestPath(importer.file)) {
+        testSet.add(importer.file)
+      }
+    }
+  }
   for (const file of files) {
     if (isRelatedTestPath(file)) {
       testSet.add(file)

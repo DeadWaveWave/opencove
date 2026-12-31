@@ -1,28 +1,37 @@
 // @vitest-environment node
-import { existsSync, readFileSync, statSync } from 'node:fs'
-import { join, posix, resolve } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
 import {
+  createFileReadDependentResolver,
   FILE_READ_DEPENDENTS,
   isRelatedTestPath,
   resolveFileReadDependentTests,
 } from '../../../scripts/lib/file-read-dependents.mjs'
 import { listRepositoryFiles } from '../../../scripts/lib/repo-files.mjs'
+import {
+  createGitRepository,
+  removeTemporaryRepositories,
+  runGit,
+  writeRepositoryFile,
+} from './repoFixture'
 
 const root = resolve(__dirname, '../../..')
 const repositoryFiles: string[] = listRepositoryFiles(root)
 const vitestSpecs = repositoryFiles.filter(file => isRelatedTestPath(file))
-const select = (...files: string[]): string[] => resolveFileReadDependentTests(files, root)
+const guards = vitestSpecs.filter(file => file.endsWith('.guard.spec.ts'))
+const resolveDependents = createFileReadDependentResolver(root)
+const select = (...files: string[]): string[] => resolveDependents(files)
 
 describe('specs that read source files instead of importing them', () => {
-  it('selects every whole-tree guard for any file under src/, and for nothing else', () => {
-    const guards = vitestSpecs.filter(file => file.endsWith('.guard.spec.ts'))
+  it('selects every whole-tree guard for any file under src/, and for no other tree', () => {
     expect(guards).toContain('tests/unit/contexts/canvasUi.leafSubscribers.guard.spec.ts')
     expect(guards).toContain('tests/unit/app/cliErrorNextGrammar.guard.spec.ts')
 
-    expect(select('src/shared/contracts/dto/system.ts')).toEqual(guards)
-    expect(select('src/not/created/yet.ts')).toEqual(guards)
-    expect(select('scripts/impact.mjs', 'docs/README.md', 'tests/unit/a.spec.ts')).toEqual([])
+    expect(select('src/shared/contracts/dto/system.ts')).toEqual(expect.arrayContaining(guards))
+    expect(select('src/not/created/yet.ts')).toEqual(expect.arrayContaining(guards))
+    const elsewhere = select('scripts/impact.mjs', 'README.md', 'tests/unit/a.spec.ts')
+    expect(elsewhere.filter(file => guards.includes(file))).toEqual([])
   })
 
   it('knows the specs that sit next to the source, and no fixture', () => {
@@ -36,32 +45,47 @@ describe('specs that read source files instead of importing them', () => {
     expect(select('src/app/cli/command.ts').filter(file => file.includes('worker-cli'))).toEqual([])
   })
 
-  it('selects the stylesheet specs for a stylesheet and the guide specs for a guide', () => {
-    expect(select('src/app/renderer/styles/window-header.css')).toEqual(
-      expect.arrayContaining([
-        'tests/unit/app/glassMaterialStylesheet.spec.ts',
-        'tests/unit/shared/design/themeTokens.spec.ts',
-        'tests/unit/terminalNode/terminalNodeStyles.spec.ts',
-      ]),
-    )
-    expect(select('src/app/cli/skill/topics/read.md')).toEqual(
-      expect.arrayContaining([
-        'tests/unit/app/cliAgentHelpConcise.spec.ts',
-        'tests/unit/app/cliSkill.spec.ts',
-      ]),
-    )
-    expect(select('src/app/cli/command.ts')).not.toContain('tests/unit/app/cliSkill.spec.ts')
-  })
-
-  it('selects the specs of a document and of a changelog fragment', () => {
-    expect(select('docs/cli/README.md')).toContain('tests/unit/app/cliDocExamples.spec.ts')
-    expect(select('docs/plugins/API.md')).toEqual([
-      'tests/unit/app/cliPluginCommands.spec.ts',
-      'tests/unit/app/pluginGuide.packaged.spec.ts',
-    ])
-    expect(select('changelog.d/canvas-pan.md')).toContain(
-      'tests/unit/app/cliDocCommandNames.spec.ts',
-    )
+  // Each row is an edit that its spec fails on, and that the local gate once let pass in silence.
+  it.each([
+    ['package.json', 'tests/unit/scripts/ci-repo-checks.guard.spec.ts'],
+    ['.github/workflows/ci.yml', 'tests/unit/scripts/ci-repo-checks.guard.spec.ts'],
+    ['.github/workflows/ci.yml', 'tests/unit/scripts/ci-main-flow.spec.ts'],
+    ['.github/workflows/ci.yml', 'tests/unit/scripts/ci-unit-shards.spec.ts'],
+    ['.github/pull_request_template.md', 'tests/unit/scripts/pr-template-check.spec.ts'],
+    ['.github/pull_request_template.md', 'tests/unit/scripts/pr-template-ratchet-cli.spec.ts'],
+    ['DEVELOPMENT.md', 'tests/unit/scripts/pnpm-toolchain.spec.ts'],
+    ['DEVELOPMENT.md', 'tests/unit/scripts/impact.readFirst.spec.ts'],
+    ['electron.vite.config.ts', 'tests/unit/scripts/build-config-imports.guard.spec.ts'],
+    ['playwright.config.ts', 'tests/unit/scripts/e2e-workers.spec.ts'],
+    ['scripts/lib/build-entries.mjs', 'tests/unit/scripts/build-config-imports.guard.spec.ts'],
+    ['scripts/run-vitest-related-staged.mjs', 'tests/unit/scripts/staged-gate-empty-input.spec.ts'],
+    ['scripts/lib/compatRegistry.mjs', 'tests/unit/scripts/compat-expiry-check.spec.ts'],
+    [
+      'tests/contract/controlSurface/__snapshots__/operationInputs/note.txt',
+      'tests/contract/controlSurface/operationInputContract.spec.ts',
+    ],
+    ['tests/unit/app/__snapshots__/cliCore.spec.ts.snap', 'tests/unit/app/cliCore.spec.ts'],
+    ['harness/architecture/tests/new.spec.ts', 'tests/unit/scripts/ci-web-suites.spec.ts'],
+    ['tests/e2e/smoke.windows.spec.ts', 'tests/unit/scripts/windowsSpecCleanup.spec.ts'],
+    [
+      'src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useCanvasLaunchFeatures.ts',
+      'tests/unit/contexts/canvasDocument.innerWiring.spec.ts',
+    ],
+    // The helper of the three specs that bundle the plugin host.
+    [
+      'src/contexts/plugins/infrastructure/pluginHostEntry.ts',
+      'tests/unit/contexts/plugins/pluginHostTestFixture.ts',
+    ],
+    ['src/app/renderer/main.tsx', 'tests/unit/scripts/packagedAppFileSet.spec.ts'],
+    ['src/app/renderer/styles/window-signals.css', 'tests/unit/contexts/windowFrameStyles.spec.ts'],
+    ['src/app/renderer/styles/toast.css', 'tests/unit/terminalNode/terminalNodeStyles.spec.ts'],
+    ['src/app/cli/skill/topics/read.md', 'tests/unit/app/cliGuides.spec.ts'],
+    ['src/app/cli/commands/note.ts', 'tests/unit/app/cliDryRunOutput.spec.ts'],
+    ['docs/cli/README.md', 'tests/unit/app/cliDocExamples.spec.ts'],
+    ['docs/plugins/API.md', 'tests/unit/app/pluginGuide.packaged.spec.ts'],
+    ['changelog.d/canvas-pan.md', 'tests/unit/app/cliDocCommandNames.spec.ts'],
+  ])('selects for %s the spec %s', (changed, spec) => {
+    expect(select(changed)).toContain(spec)
   })
 
   it('registers only specs that exist', () => {
@@ -72,64 +96,115 @@ describe('specs that read source files instead of importing them', () => {
   })
 })
 
-// The registry and the guard name are only as good as their completeness: a spec that reads a file
-// nobody selects it for fails in CI, after the local gate said nothing.
-//
-// Not covered, on purpose: a spec that reads one named TypeScript file. It reads that file next to
-// its imports, and telling it from a path used as sample data needs the types of the call.
+describe('paths that a test writes down', () => {
+  afterEach(removeTemporaryRepositories)
 
-// These name source paths without reading them: sample input for a script, or a path rule.
-const NAME_PATHS_ONLY = [
-  'src/contexts/settings/presentation/renderer/settingsPanel/PluginRepositoryDetail.spec.tsx',
-  'tests/unit/app/cliFilesystemPathFlavour.spec.ts',
-  'tests/unit/app/cliNodeCreateFilesystem.spec.ts',
-  'tests/unit/scripts/check-max-lines.spec.ts',
-  'tests/unit/scripts/ci-web-suites.spec.ts',
-  'tests/unit/scripts/documentation-gates.spec.ts',
-  'tests/unit/scripts/file-read-dependents.spec.ts',
-  'tests/unit/scripts/impact.cochange.spec.ts',
-  'tests/unit/scripts/impact.graph.spec.ts',
-  'tests/unit/scripts/impact.readFirst.spec.ts',
-  'tests/unit/scripts/packagedAppFileSet.spec.ts',
-  'tests/unit/scripts/precommit-e2e-selection.spec.ts',
-  'tests/unit/scripts/ui-style-check.spec.ts',
+  function selectIn(files: Record<string, string>, ...changed: string[]): string[] {
+    const repository = createGitRepository()
+    for (const [path, content] of Object.entries(files)) {
+      writeRepositoryFile(repository, path, content)
+    }
+    runGit(['add', '-A'], repository)
+    return resolveFileReadDependentTests(changed, repository).sort()
+  }
+
+  it('finds a whole path, a path from any folder on, and a file name that exists once', () => {
+    const specs = {
+      'tests/unit/whole.spec.ts': "read(join(root, 'data/guide/start.txt'))",
+      'tests/unit/relative.spec.ts': "new URL('../../data/guide/start.txt', import.meta.url)",
+      'tests/unit/folder.spec.ts': 'read(`${docs}guide/start.txt`)',
+      'tests/unit/name.spec.ts': "guide('start.txt')",
+      'tests/unit/other.spec.ts': "read('data/guide/started.txt')",
+      'tests/unit/comment.spec.ts': "// See 'data/guide/start.txt'.\n",
+    }
+    const changed = 'data/guide/start.txt'
+    const found = ['folder', 'name', 'relative', 'whole'].map(name => `tests/unit/${name}.spec.ts`)
+    expect(selectIn({ ...specs, [changed]: '' }, changed)).toEqual(found)
+    // A second `start.txt` makes the bare name ambiguous.
+    expect(selectIn({ ...specs, [changed]: '', 'data/start.txt': '' }, changed)).toEqual(
+      found.filter(file => !file.includes('name')),
+    )
+  })
+
+  it('finds a directory above the file, and the directory of a name that is put together', () => {
+    const files = {
+      'tests/unit/lists.spec.ts': "readdirSync('data/guide')",
+      'tests/unit/template.spec.ts': 'read(`data/guide/start-${language}.txt`)',
+      'tests/unit/imports.spec.ts': "import { a } from '../../data/guide'",
+      'tests/unit/word.spec.ts': "expect(kind).toBe('data')",
+    }
+    expect(selectIn(files, 'data/guide/start-en.txt')).toEqual([
+      'tests/unit/lists.spec.ts',
+      'tests/unit/template.spec.ts',
+    ])
+  })
+
+  it('follows the imports and calls of a script to the spec that starts it', () => {
+    const files = {
+      'tests/unit/tool.spec.ts': "runScript('tool.mjs')",
+      'tests/unit/config.spec.ts': "read('tool.config.ts')",
+      'scripts/tool.mjs': "import { part } from './lib/part.mjs'\nspawn('scripts/child.mjs')",
+      'scripts/child.mjs': "import '../src/shared/runtime.mjs'",
+      'scripts/lib/part.mjs': 'export const part = 1',
+      'src/shared/runtime.mjs': '',
+      'tool.config.ts': "import { plugin } from './scripts/lib/plugin'",
+      'scripts/lib/plugin.ts': 'export const plugin = 1',
+    }
+    expect(selectIn(files, 'scripts/lib/part.mjs')).toContain('tests/unit/tool.spec.ts')
+    expect(selectIn(files, 'src/shared/runtime.mjs')).toEqual(['tests/unit/tool.spec.ts'])
+    expect(selectIn(files, 'scripts/lib/plugin.ts')).toContain('tests/unit/config.spec.ts')
+  })
+
+  it('keeps a deleted file selectable', () => {
+    const files = { 'tests/unit/reads.spec.ts': "read('data/guide/gone.txt')" }
+    expect(selectIn(files, 'data/guide/gone.txt')).toEqual(['tests/unit/reads.spec.ts'])
+  })
+})
+
+// A path with a slash selects its test by itself. One word does not, because `docs` or `src` is too
+// often no path: a spec that lists such a directory needs the guard name or a registration.
+//
+// Not covered, on purpose: a spec whose text shows no path (it builds the application, or lists the
+// whole repository through a script), and a path put together from single words.
+
+// The word is something else in these: a directory of their own fixture, or a CI job.
+const NOT_THE_DIRECTORY = [
+  'tests/integration/process/agentProcessReaping.spec.ts build',
+  'tests/unit/contexts/plugins/pluginDistribution.spec.ts build',
+  'tests/unit/scripts/pnpm-toolchain.spec.ts build',
 ]
 
-/** The existing directories, stylesheets and documents a spec names outside an import. */
-function namedSourcePaths(source: string): string[] {
-  const lists = /ls-files|\breaddir(?:Sync)?\(|listRepositoryFiles\(|scanStylesheets\(/.test(source)
-  const literals = source.matchAll(
-    /(?<!from |[mM]ock\(|import\(|importActual\()(['"`])(?:\.\.?\/)*((?:src|docs|changelog\.d)(?:\/[^'"`$\n]*)?)/g,
-  )
-  return [
-    ...new Set([...literals].map(match => posix.normalize(match[2]).replace(/\/$/, ''))),
-  ].filter(path => {
-    const absolute = join(root, path)
-    if (!/^(?:src|docs|changelog\.d)(?:\/|$)/.test(path) || !existsSync(absolute)) {
-      return false
-    }
-    return statSync(absolute).isDirectory() ? lists : /\.(?:css|md|html)$/.test(path)
-  })
-}
-
 describe('completeness', () => {
-  it('selects every spec that lists a source directory or reads a stylesheet or document', () => {
-    const selectedBy = new Map<string, string[]>()
-    const selects = (path: string, spec: string): boolean => {
-      if (!selectedBy.has(path)) {
-        const files = repositoryFiles.filter(file => file === path || file.startsWith(`${path}/`))
-        selectedBy.set(path, select(...files))
-      }
-      return selectedBy.get(path)!.includes(spec)
+  it('selects every spec that lists a top-level directory', () => {
+    const directories = new Map<string, string[]>()
+    for (const file of repositoryFiles.filter(path => path.includes('/'))) {
+      const [directory] = file.split('/') as [string]
+      directories.set(directory, [...(directories.get(directory) ?? []), file])
     }
-    const unselected = vitestSpecs
-      .filter(spec => !NAME_PATHS_ONLY.includes(spec))
-      .flatMap(spec =>
-        namedSourcePaths(readFileSync(join(root, spec), 'utf8'))
-          .filter(path => !selects(path, spec))
-          .map(path => `${spec} ${path}`),
+    const selectedBy = new Map(
+      [...directories].map(([directory, files]) => [directory, new Set(select(...files))]),
+    )
+    const listing = vitestSpecs.flatMap(spec => {
+      const source = readFileSync(join(root, spec), 'utf8')
+      if (!/ls-files|\breaddir(?:Sync)?\(|listRepositoryFiles\(|scanStylesheets\(/.test(source)) {
+        return []
+      }
+      const words = [...source.matchAll(/['"`](?:\.\.?\/)*([\w.-]+)\/?['"`]/g)].map(
+        match => match[1]!,
       )
+      return [...new Set(words)]
+        .filter(word => directories.has(word))
+        .map(directory => ({ spec, directory }))
+    })
+    expect(listing).toContainEqual({
+      spec: 'tests/unit/scripts/windowsSpecCleanup.spec.ts',
+      directory: 'tests',
+    })
+
+    const unselected = listing
+      .filter(({ spec, directory }) => !selectedBy.get(directory)!.has(spec))
+      .map(({ spec, directory }) => `${spec} ${directory}`)
     // Name the spec `*.guard.spec.ts`, or register it in scripts/lib/file-read-dependents.mjs.
-    expect(unselected).toEqual([])
+    expect(unselected.sort()).toEqual(NOT_THE_DIRECTORY)
   })
 })

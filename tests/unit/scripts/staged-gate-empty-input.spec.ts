@@ -252,9 +252,11 @@ describe('vitest-related staged gate selection', () => {
   })
 
   it('takes a stylesheet, with the specs that read stylesheets', () => {
-    const files = relatedFilesAfter(path => writeFileSync(join(path, 'src/shared/a.css'), 'a {}\n'))
-    expect(files.slice(0, 2)).toEqual(['src/shared/a.css', guard])
-    expect(files).toContain('tests/unit/terminalNode/terminalNodeStyles.spec.ts')
+    expect(relatedFilesAfter(write('src/shared/a.css', 'a {}\n'))).toEqual([
+      'src/shared/a.css',
+      guard,
+      stylesheetSpec,
+    ])
   })
 
   it('takes a source folder whose name ends in `out`, which is no build output', () => {
@@ -268,5 +270,13 @@ describe('vitest-related staged gate selection', () => {
     expect(runAfter(write('notes/guide.txt', 'Neutral text\n'), strict)).toBe(
       '[gate:vitest-related] SKIPPED: no spec depends on the 1 staged file(s). No spec ran.\n',
     )
+  })
+
+  it('runs the Vitest project of the architecture harness for a change to the harness', () => {
+    const ARCH_TEST = '[fake-pnpm] arch:test\n'
+    expect(runAfter(write('harness/architecture/rules.json', '{}\n'))).toBe(ARCH_TEST)
+    const rule = 'harness/architecture/lib/rule.mjs'
+    expect(runAfter(write(rule, 'export {}\n'))).toBe(`${ARCH_TEST}${VITEST_RELATED}${rule}\n`)
+    expect(runAfter(write('harness/architecture/README.md', 'Neutral\n'))).toContain('SKIPPED')
   })
 })
