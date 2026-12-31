@@ -286,6 +286,7 @@ function toNodeData(node: NodeControlNode): CanvasNodeDetailDataDto {
         : null,
     executionDirectory: normalizeOptionalString(node.executionDirectory),
     expectedDirectory: normalizeOptionalString(node.expectedDirectory),
+    endpointId: node.workerBinding?.endpointId ?? null,
   }
 }
 

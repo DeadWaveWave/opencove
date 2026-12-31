@@ -11,7 +11,10 @@ import type {
   UpdateNodeResult,
 } from '../../../shared/contracts/dto/nodeControl'
 import type { GetSpaceResult } from '../../../shared/contracts/dto/controlSurface'
-import type { ListMountsResult } from '../../../shared/contracts/dto/topology'
+import type {
+  ListMountsResult,
+  ListWorkerEndpointsResult,
+} from '../../../shared/contracts/dto/topology'
 import { isSameScopePath } from '../../../shared/utils/mountPathScope'
 import { defineCommand, type CommandContext } from '../core/command'
 import { CliError, usage, withMessage } from '../core/errors'
@@ -35,6 +38,7 @@ import {
   readTerminalNode,
   reportCommandExit,
   terminalCwd,
+  terminalEndpoint,
   terminalResult,
   terminalWaitCommand,
   terminalWaitExitCode,
@@ -68,34 +72,95 @@ function boundaryScopeRoot(space: GetSpaceResult['space']): string | null {
   return typeof root === 'string' && root.trim() ? root : null
 }
 
+interface NewTerminalPlace {
+  cwd: string | null
+  endpointId: string | null
+}
+
 /**
- * The directory a terminal created next to `old` starts in, read from what the Worker resolves it
+ * The directory and the Worker a terminal created next to `old` starts in, read from what the Worker resolves them
  * from when it creates one (nodeCreationTarget, resolveSpaceMountContext): in a Space, the folder
  * scope of its mount or else its directory; on the root canvas, the project's first mount. A
  * terminal records the directory of the Space it started in, not of the Space it was moved to, so
  * the old terminal's own `cwd` cannot tell. Null when the reads do not say (an older Worker, a
  * Space without a directory): the preview then claims none.
  */
-async function newTerminalCwd(ctx: CommandContext, old: TerminalNode): Promise<string | null> {
-  try {
-    if (old.spaceId) {
-      const { space } = (await ctx.invoke('space.get', { spaceId: old.spaceId })) as GetSpaceResult
-      const directory = typeof space?.directoryPath === 'string' ? space.directoryPath.trim() : ''
-      return (space && boundaryScopeRoot(space)) ?? (directory ? space.directoryPath : null)
+async function newTerminalPlace(ctx: CommandContext, old: TerminalNode): Promise<NewTerminalPlace> {
+  const [space, mounts] = await Promise.all([
+    old.spaceId
+      ? ctx.invoke('space.get', { spaceId: old.spaceId }).then(
+          result => (result as Partial<GetSpaceResult>).space ?? null,
+          () => null,
+        )
+      : null,
+    ctx.invoke('mount.list', { projectId: old.projectId }).then(
+      result => (result as Partial<ListMountsResult>).mounts ?? null,
+      () => null,
+    ),
+  ])
+  if (!old.spaceId) {
+    const first = mounts?.[0]
+    return {
+      cwd: first?.rootPath?.trim() ? first.rootPath : null,
+      endpointId: first?.endpointId ?? null,
     }
-    const { mounts } = (await ctx.invoke('mount.list', {
-      projectId: old.projectId,
-    })) as Partial<ListMountsResult>
-    const root = Array.isArray(mounts) ? mounts[0]?.rootPath : undefined
-    return typeof root === 'string' && root.trim() ? root : null
-  } catch {
-    return null
+  }
+  return {
+    cwd: space && (boundaryScopeRoot(space) ?? (space.directoryPath?.trim() || null)),
+    endpointId: space && mounts && spaceEndpoint(space, mounts),
   }
 }
 
-/** Whether the new terminal's directory is known to differ from the one the old terminal ran in. */
-function cwdDiffers(cwd: string | null, replacedCwd: string | null): boolean {
-  return cwd !== null && replacedCwd !== null && !isSameScopePath(cwd, replacedCwd)
+/** The Worker of the Space's location. A Space without one is inferred only while all are on one. */
+function spaceEndpoint(
+  space: GetSpaceResult['space'],
+  mounts: ListMountsResult['mounts'],
+): string | null {
+  const target = mounts.find(mount => mount.mountId === space.targetMountId)
+  const endpoints = new Set((target ? [target] : mounts).map(mount => mount.endpointId))
+  return endpoints.size === 0 ? 'local' : endpoints.size === 1 ? [...endpoints][0]! : null
+}
+
+/** Whether the new terminal is known to start in another directory than the old one ran in. */
+function cwdDiffers(place: NewTerminalPlace, replaced: NewTerminalPlace): boolean {
+  return place.cwd !== null && replaced.cwd !== null && !isSameScopePath(place.cwd, replaced.cwd)
+}
+
+const placeOf = (node: TerminalNode): NewTerminalPlace => ({
+  cwd: terminalCwd(node),
+  endpointId: terminalEndpoint(node),
+})
+
+interface RestartWorker {
+  endpointId: string
+  displayName: string
+}
+
+/**
+ * The Workers of both terminals when they are known to differ: a folder can have the same path on two
+ * computers. A name that cannot be read is the id.
+ */
+async function changedWorkers(
+  ctx: CommandContext,
+  place: NewTerminalPlace,
+  replaced: NewTerminalPlace,
+): Promise<{ worker: RestartWorker; replaced: RestartWorker } | null> {
+  if (
+    place.endpointId === null ||
+    replaced.endpointId === null ||
+    place.endpointId === replaced.endpointId
+  ) {
+    return null
+  }
+  const endpoints = await ctx.invoke('endpoint.list', {}).then(
+    result => (result as Partial<ListWorkerEndpointsResult>).endpoints ?? [],
+    () => [],
+  )
+  const named = (endpointId: string): RestartWorker => ({
+    endpointId,
+    displayName: endpoints.find(item => item.endpointId === endpointId)?.displayName ?? endpointId,
+  })
+  return { worker: named(place.endpointId), replaced: named(replaced.endpointId) }
 }
 
 function noCommand(node: TerminalNode): CliError {
@@ -186,6 +251,7 @@ export const restartCarriesForTests = {
   'data.runtimeKind': 'not carried: follows the profile and Space',
   'data.executionDirectory': 'not carried: follows the Space (same Space)',
   'data.expectedDirectory': 'not carried: follows the Space (same Space)',
+  'data.endpointId': 'not carried: follows the Space (same Space)',
   'terminal.command': 'carried: node.create data.command',
   'terminal.shell': 'carried: node.create data.shell',
   'terminal.state': 'not carried: reported in replaced',
@@ -497,16 +563,21 @@ async function restart(ctx: CommandContext) {
   if (o['dry-run'] === true) {
     // The new terminal does not exist yet: node is the old one, whose place it would take; cwd is
     // where the new one would start, which is the old one's only while it stayed in its Space.
-    const cwd = await newTerminalCwd(ctx, old)
+    const place = await newTerminalPlace(ctx, old)
+    const workers = await changedWorkers(ctx, place, placeOf(old))
     const replaced = replacedFacts(old, await outputTail(ctx, old))
     return {
       changed: true,
       dryRun: true,
       ...terminalResult(old),
       ...recordedRun(old),
-      cwd,
-      replaced,
-      warnings: cwdDiffers(cwd, replaced.cwd) ? ['cwd_changes'] : [],
+      cwd: place.cwd,
+      ...(workers ? { worker: workers.worker } : {}),
+      replaced: { ...replaced, ...(workers ? { worker: workers.replaced } : {}) },
+      warnings: [
+        ...(cwdDiffers(place, placeOf(old)) ? ['cwd_changes'] : []),
+        ...(workers ? ['worker_changes'] : []),
+      ],
     }
   }
   const wasRunning = old.terminal.state === 'running' && !!old.terminal.sessionId
@@ -565,7 +636,14 @@ async function restart(ctx: CommandContext) {
   const placed = await takePlace(ctx, created, old)
   warnings.push(...placed.warnings)
   const cwd = terminalCwd(created)
-  if (cwdDiffers(cwd, replaced.cwd)) {
+  const workers = await changedWorkers(ctx, placeOf(created), placeOf(old))
+  if (workers) {
+    warnings.push('worker_changed')
+    ctx.io.stderr.write(
+      `Notice: ${created.id} runs on Worker ${JSON.stringify(workers.worker.displayName)}; the old terminal ran on ${JSON.stringify(workers.replaced.displayName)}.\n`,
+    )
+  }
+  if (cwdDiffers(placeOf(created), placeOf(ended))) {
     warnings.push('cwd_changed')
     ctx.io.stderr.write(
       `Notice: ${created.id} runs in ${JSON.stringify(cwd)}; the old terminal ran in ${JSON.stringify(replaced.cwd)}.\n`,
@@ -589,7 +667,8 @@ async function restart(ctx: CommandContext) {
     command,
     ...recordedRun(old),
     cwd,
-    replaced,
+    ...(workers ? { worker: workers.worker } : {}),
+    replaced: { ...replaced, ...(workers ? { worker: workers.replaced } : {}) },
     pushed,
   }
   const untilText = o.until as string | undefined
@@ -623,7 +702,8 @@ function restartClause(value: unknown): string | undefined {
     command?: string | null
     shell?: string
     cwd?: string | null
-    replaced?: { cwd?: string | null }
+    worker?: RestartWorker
+    replaced?: { cwd?: string | null; worker?: RestartWorker }
     warnings?: string[]
   }
   if (!result.node?.title || !result.command) {
@@ -633,10 +713,15 @@ function restartClause(value: unknown): string | undefined {
   // A recorded shell is not the default: named, since the caller did not type it.
   const shell = result.shell ? ` in shell ${JSON.stringify(result.shell)}` : ''
   const again = `run ${JSON.stringify(result.command)}${shell} again in a new terminal that takes`
-  // The terminal was moved to a Space of another directory: the command would run there.
-  const moved = result.warnings?.includes('cwd_changes')
-    ? `, in ${JSON.stringify(result.cwd)} (it ran in ${JSON.stringify(result.replaced?.cwd)})`
-    : ''
+  // The terminal was moved to a Space of another directory or computer: the command would run there.
+  const moved = [
+    result.warnings?.includes('cwd_changes')
+      ? `, in ${JSON.stringify(result.cwd)} (it ran in ${JSON.stringify(result.replaced?.cwd)})`
+      : '',
+    result.worker
+      ? `, on Worker ${JSON.stringify(result.worker.displayName)} (it ran on ${JSON.stringify(result.replaced?.worker?.displayName)})`
+      : '',
+  ].join('')
   return result.state === 'running'
     ? `would stop ${terminal} and ${again} its place${moved}`
     : `would ${again} the place of ${terminal}${moved}`
@@ -681,12 +766,14 @@ export const terminalRestartCommand = defineCommand({
       'endedAt',
       'command',
       'cwd',
+      'worker',
       'replaced.nodeId',
       'replaced.state',
       'replaced.stopped',
       'replaced.exitCode',
       'replaced.outputTail',
       'replaced.cwd',
+      'replaced.worker',
       'revision',
       'outputTail',
       'matched',

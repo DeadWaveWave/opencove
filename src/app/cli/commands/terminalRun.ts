@@ -38,6 +38,11 @@ export function terminalCwd(node: TerminalNode): string | null {
   return data?.executionDirectory ?? null
 }
 
+/** The Worker the terminal runs on; null when not recorded, or on an older Worker. */
+export function terminalEndpoint(node: TerminalNode): string | null {
+  return (node.data as { endpointId?: string | null } | undefined)?.endpointId ?? null
+}
+
 export function workerLacksTerminalRuns(): CliError {
   return new CliError(
     'cli.unsupported',

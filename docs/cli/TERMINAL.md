@@ -49,7 +49,12 @@ the old terminal's last 20 lines. `cwd` is where the new terminal runs: the dire
 is in now (or of the project's first mount on the root canvas), so a terminal moved into a Space of
 another directory runs there; `replaced.cwd` is where the old one ran (null when not recorded), and
 when the two differ `warnings` holds `cwd_changed` and stderr says `Notice: <new id> runs in
-"<cwd>"; the old terminal ran in "<old cwd>".`. `shell` and `profile` appear when the old terminal recorded them:
+"<cwd>"; the old terminal ran in "<old cwd>".`. A folder can have the same path on two computers: when
+the new terminal runs on another Worker than the old one, `warnings` holds `worker_changed`, `worker`
+and `replaced.worker` name both (`{endpointId, displayName}`), and stderr says `Notice: <new id> runs
+on Worker "<name>"; the old terminal ran on "<old name>".`. Both come from `data.endpointId` in `node
+get` (`local`: the Worker that answers); an older Worker does not report it, and then nothing is said.
+`shell` and `profile` appear when the old terminal recorded them:
 the new terminal runs with them although the caller did not type them, so the dry run shows them
 too. `--wait` and `--until` wait on the new terminal exactly as `terminal run` does (same fields,
 same exit codes, 124 with a `terminal wait` `next`). `-q` prints the new node ID; otherwise stderr
@@ -60,7 +65,8 @@ would stop terminal "<title>" and run "<command>" again in a new terminal that t
 Nothing was changed.` (with ` in shell "<shell>"` after the command when a shell is recorded). Its
 `cwd` is where the new terminal would start, read from its Space (`space get`) or the project's
 mounts (`mount list`), or null when the Worker does not say; when it differs from `replaced.cwd`,
-`warnings` holds `cwd_changes` and the sentence ends `…, in "<cwd>" (it ran in "<old cwd>")`.
+`warnings` holds `cwd_changes` and the sentence ends `…, in "<cwd>" (it ran in "<old cwd>")`. For
+another Worker it is `worker_changes` and `…, on Worker "<name>" (it ran on "<old name>")`.
 
 A step that fails is told, never rolled back by guessing: a failed stop tries nothing else; a create
 the Worker refused says the old terminal is still there (stopped) and `next` is the `terminal run … --near`

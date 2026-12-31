@@ -137,7 +137,7 @@ Options:
 
 To run a command and wait for its exit or output, use opencove terminal run.
 
-Result: {changed, revision, projectId, spaceId, pushed, node{id, kind, title, spawnedBy, lineageDepth, lineageStatus, projectId, …, data{kind, profileId, runtimeKind, executionDirectory, expectedDirectory}}}
+Result: {changed, revision, projectId, spaceId, pushed, node{id, kind, title, spawnedBy, lineageDepth, lineageStatus, …, data{kind, profileId, runtimeKind, executionDirectory, expectedDirectory, endpointId}}}
 
 More: opencove help selectors | placement | output | errors | options
 "

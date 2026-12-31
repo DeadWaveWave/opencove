@@ -170,6 +170,8 @@ export type CanvasNodeDetailDataDto =
       runtimeKind: TerminalRuntimeKind | null
       executionDirectory: string | null
       expectedDirectory: string | null
+      /** The Worker it runs on (`local`: this one); null when not recorded, absent on older Workers. */
+      endpointId?: string | null
     }
 
 export interface TaskAgentSessionDto {

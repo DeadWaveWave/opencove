@@ -62,6 +62,7 @@ const dataFields = [
   'expectedDirectory',
   'taskId',
   'runtimeKind',
+  'endpointId',
   'path',
   'uri',
   'rootPath',
@@ -156,7 +157,7 @@ const kindDataFields: Record<string, string[]> = {
     'expectedDirectory',
     'taskId',
   ],
-  terminal: ['profileId', 'runtimeKind', 'executionDirectory', 'expectedDirectory'],
+  terminal: ['profileId', 'runtimeKind', 'executionDirectory', 'expectedDirectory', 'endpointId'],
   document: ['path', 'uri'],
   folder: ['path', 'uri', 'rootPath'],
 }
