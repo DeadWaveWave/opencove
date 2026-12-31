@@ -21,29 +21,34 @@ const NOTHING: PermissionView = {
   labels: [],
 }
 
-/** Runs `code` in the page of a node, or in its first frame, as if a person had clicked there. */
+/** The frames of every page: one of another site, and one of this site that is sandboxed. */
+const OTHER_SITE = 0
+const SANDBOXED = 1
+
+/** Runs `code` in the page of a node, or in one of its frames, as if a person had clicked there. */
 async function runInPage<T>(
   electronApp: ElectronApplication,
   nodeId: string,
   code: string,
-  inFrame = false,
+  frame?: number,
 ): Promise<T> {
   return (await electronApp.evaluate(
     async ({ BrowserWindow }, input) => {
       const manager = BrowserWindow.getAllWindows()[0].__opencoveWebsiteWindowManager
       const main = manager.runtimeByNodeId.get(input.nodeId)!.view!.webContents.mainFrame
-      return await (input.inFrame ? main.frames[0] : main).executeJavaScript(input.code, true)
+      const target = input.frame === undefined ? main : main.frames[input.frame]
+      return await target.executeJavaScript(input.code, true)
     },
-    { nodeId, code, inFrame },
+    { nodeId, code, frame },
   )) as T
 }
 
-const look = (electronApp: ElectronApplication, nodeId: string, inFrame = false) =>
-  runInPage<PermissionView>(electronApp, nodeId, 'look()', inFrame)
+const look = (electronApp: ElectronApplication, nodeId: string, frame?: number) =>
+  runInPage<PermissionView>(electronApp, nodeId, 'look()', frame)
 
 /** Starts a request and does not wait for its answer. */
-const ask = (electronApp: ElectronApplication, nodeId: string, request: string) =>
-  runInPage(electronApp, nodeId, `void (async () => { window.result = await ${request} })()`)
+const ask = (electronApp: ElectronApplication, nodeId: string, request: string, frame?: number) =>
+  runInPage(electronApp, nodeId, `void (async () => { window.result = await ${request} })()`, frame)
 
 /** Resolves when the page and its frame are there again: code sent to a page that goes away hangs. */
 async function reload(electronApp: ElectronApplication, nodeId: string): Promise<void> {
@@ -64,9 +69,12 @@ test.describe('Website permission state', () => {
     // Two host names of one server are two sites.
     const server = createServer((request, response) => {
       const port = (request.socket.address() as { port: number }).port
-      const frame =
+      // Without `allow` Chromium itself says no to a frame, and the app is never asked.
+      const allow = 'allow="camera; microphone; geolocation; notifications"'
+      const frames =
         request.url === '/'
-          ? `<iframe allow="*" src="http://localhost:${port}/frame"></iframe>`
+          ? `<iframe ${allow} src="http://localhost:${port}/frame"></iframe>
+             <iframe ${allow} sandbox="allow-scripts" src="/frame"></iframe>`
           : ''
       response.writeHead(200, { 'Content-Type': 'text/html' })
       response.end(`<!doctype html><title>Permissions</title><script>
@@ -80,7 +88,7 @@ test.describe('Website permission state', () => {
           const kinds = devices.filter(device => device.label).map(device => device.kind)
           return { ...view, labels: [...new Set(kinds)].filter(kind => kind !== 'audiooutput') }
         }
-      </script>${frame}`)
+      </script>${frames}`)
     })
     server.listen(0, '127.0.0.1')
     await once(server, 'listening')
@@ -137,7 +145,8 @@ test.describe('Website permission state', () => {
       await expect
         .poll(() => look(electronApp, 'site'))
         .toEqual({ ...NOTHING, microphone: 'granted', labels: ['audioinput'] })
-      expect(await look(electronApp, 'site', true)).toEqual(NOTHING)
+      expect(await look(electronApp, 'site', OTHER_SITE)).toEqual(NOTHING)
+      expect(await look(electronApp, 'site', SANDBOXED)).toEqual(NOTHING)
       await reload(electronApp, 'site')
       expect(await look(electronApp, 'site')).toEqual(NOTHING)
 
@@ -152,8 +161,27 @@ test.describe('Website permission state', () => {
       await reload(electronApp, 'site')
       expect(await runInPage(electronApp, 'site', 'window.atLoad')).toBe('granted')
       // Not for the frame of another site, and not in a private window.
-      expect(await look(electronApp, 'site', true)).toEqual(NOTHING)
+      expect(await look(electronApp, 'site', OTHER_SITE)).toEqual(NOTHING)
       expect(await look(electronApp, 'private')).toEqual(NOTHING)
+
+      // Electron tells the address of a frame, not its origin. A sandboxed page has the address of
+      // the allowed site, and an empty frame of another site has none: neither is that site.
+      await ask(electronApp, 'site', 'Notification.requestPermission()', SANDBOXED)
+      await expect(site).toContainText(`http://127.0.0.1:${port} · Notifications`)
+      await expect(site.getByRole('checkbox')).toHaveCount(0)
+      await answer('site', 'Allow')
+      await expect(site).toHaveCount(0)
+      expect((await look(electronApp, 'site', SANDBOXED)).notifications).toBe('denied')
+      await ask(
+        electronApp,
+        'site',
+        `document.body.appendChild(document.createElement('iframe'))
+          .contentWindow.Notification.requestPermission()`,
+        OTHER_SITE,
+      )
+      await expect(site).toContainText(`http://localhost:${port} · Notifications`)
+      await answer('site', 'Deny')
+      await expect(site).toHaveCount(0)
 
       await ask(
         electronApp,

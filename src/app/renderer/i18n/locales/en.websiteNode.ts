@@ -22,6 +22,7 @@ export const enWebsiteNode = {
   rememberPermission: 'Remember',
   denyPermission: 'Deny',
   allowPermission: 'Allow',
+  contentWithoutAddress: 'Embedded content without an address',
   otherPermission: 'Other access ({{name}})',
   permissions: {
     camera: 'Camera',

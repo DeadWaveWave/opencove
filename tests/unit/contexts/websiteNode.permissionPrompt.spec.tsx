@@ -131,6 +131,15 @@ describe('website permission prompt', () => {
     expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(true)
   })
 
+  it('says that content without an address asks', () => {
+    render(<Tools />)
+    report([{ ...prompt('p1', ['camera'], false), origin: null }])
+    expect(question()).toContain('Embedded content without an address · Camera')
+    void applyUiLanguage('zh-CN')
+    report([{ ...prompt('p2', ['camera'], false), origin: null }])
+    expect(question()).toContain('没有网址的嵌入内容 · 摄像头')
+  })
+
   it('names the permission in the words of the language, camera and microphone apart', () => {
     render(<Tools />)
     report([prompt('p1', ['microphone'])])

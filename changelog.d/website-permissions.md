@@ -7,3 +7,7 @@
 ### Fixed
 
 - Website windows: a site that looks at its permission sees what you allowed. Before, it always read "denied", so an allowed site could not show notifications or the names of your cameras and microphones.
+
+### Security
+
+- Website windows: a remembered permission counts only for the site itself. Before, a sandboxed page with an address of that site, or an empty frame that another site put into its page, got the permission without a question.

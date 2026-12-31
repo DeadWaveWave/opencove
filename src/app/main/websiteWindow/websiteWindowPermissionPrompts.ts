@@ -28,11 +28,14 @@ interface PermissionSite {
   scope: BrowserProfileScopeInput
   /** Private and shared windows have the same profile key, not the same session. */
   partition: string
+  /** Empty for a frame without an origin of its own. That is nobody in particular. */
   origin: string
 }
 
 /** What a decision is about. Two prompts with the same subject are one question. */
 interface PermissionSubject extends PermissionSite {
+  /** The site a person is told about: also for a frame without an origin, when its address has one. */
+  shownOrigin: string | null
   permissions: string[]
 }
 
@@ -55,9 +58,9 @@ function isSameSite(a: PermissionSite, b: PermissionSite): boolean {
   return a.partition === b.partition && a.origin === b.origin
 }
 
-/** Whether an answer may be kept. An opaque origin is not one site: every `data:` page has it. */
+/** Whether an answer may be kept. Without an origin there is no site to keep it for. */
 function canRemember({ scope, origin }: PermissionSite): boolean {
-  return shouldPersistPassiveBrowserData(scope) && origin !== 'null' && origin !== ''
+  return shouldPersistPassiveBrowserData(scope) && origin !== ''
 }
 
 /**
@@ -90,7 +93,7 @@ export class WebsiteWindowPermissionPrompts {
       .filter(prompt => prompt.nodeId === nodeId && !prompt.answered)
       .map(prompt => ({
         promptId: prompt.promptId,
-        origin: prompt.origin,
+        origin: prompt.shownOrigin,
         permissions: prompt.permissions,
         canRemember: canRemember(prompt),
       }))
@@ -114,7 +117,7 @@ export class WebsiteWindowPermissionPrompts {
     requestingOrigin,
   }: WebsitePermissionCheck): boolean {
     const name = resolveCheckedPermission(permission, mediaType)
-    const origin = normalizePermissionOrigin(requestingOrigin)
+    const origin = toOrigin(requestingOrigin)
     if (name === null || origin === '') {
       return false
     }
@@ -131,17 +134,18 @@ export class WebsiteWindowPermissionPrompts {
     scope,
     permission,
     mediaTypes,
+    requestingOrigin,
     requestingUrl,
     callback,
   }: WebsitePermissionRequest): Promise<void> {
     const runtime = findWebsiteWindowRuntimeByContents(this.options.getRuntimes(), contents)
-    const origin = normalizePermissionOrigin(requestingUrl || runtime?.url || '')
-    if (!runtime || !origin || !this.options.getBrowserProfileStore) {
+    if (!runtime || !this.options.getBrowserProfileStore) {
       callback(false)
       return
     }
 
     const { nodeId } = runtime
+    const origin = toOrigin(requestingOrigin)
     const site = { scope, partition: resolveWebsiteSessionPartition(scope), origin }
     const names = resolveRequestedPermissions(permission, mediaTypes)
     const documentNumber = this.documentCount.get(contents)
@@ -172,11 +176,16 @@ export class WebsiteWindowPermissionPrompts {
       return
     }
 
-    const subject = { ...site, permissions: names.filter((_name, index) => !decisions[index]) }
+    const subject = {
+      ...site,
+      shownOrigin: origin || toOrigin(requestingUrl) || null,
+      permissions: names.filter((_name, index) => !decisions[index]),
+    }
     const existing = [...this.promptById.values()].find(
       prompt =>
         prompt.contents === contents &&
         isSameSite(prompt, subject) &&
+        prompt.shownOrigin === subject.shownOrigin &&
         prompt.permissions.join() === subject.permissions.join(),
     )
     const prompt: PermissionPrompt = existing ?? {
@@ -294,8 +303,8 @@ export class WebsiteWindowPermissionPrompts {
 
   private cancel(prompt: PermissionPrompt): void {
     if (!prompt.answered) {
-      const { promptId, scope, partition, origin, permissions } = prompt
-      this.unansweredById.set(promptId, { scope, partition, origin, permissions })
+      const { promptId, scope, partition, origin, shownOrigin, permissions } = prompt
+      this.unansweredById.set(promptId, { scope, partition, origin, shownOrigin, permissions })
       const [oldest] = this.unansweredById.keys()
       if (oldest !== undefined && this.unansweredById.size > MAX_UNANSWERED_PROMPTS) {
         this.unansweredById.delete(oldest)
@@ -311,7 +320,7 @@ export class WebsiteWindowPermissionPrompts {
     this.allowedInDocument.set(prompt.contents, allowed)
     for (const permission of prompt.permissions) {
       const key = `${prompt.origin} ${permission}`
-      if (granted) {
+      if (granted && prompt.origin !== '') {
         allowed.add(key)
       } else {
         allowed.delete(key)
@@ -328,10 +337,12 @@ export class WebsiteWindowPermissionPrompts {
   }
 }
 
-function normalizePermissionOrigin(value: string): string {
+/** The origin of an address, empty when it has none, such as `about:blank` or an opaque origin. */
+function toOrigin(address: string): string {
   try {
-    return new URL(value).origin
+    const { origin } = new URL(address)
+    return origin === 'null' ? '' : origin
   } catch {
-    return value.trim()
+    return ''
   }
 }

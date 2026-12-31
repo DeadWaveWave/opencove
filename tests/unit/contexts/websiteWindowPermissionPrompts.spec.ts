@@ -18,7 +18,7 @@ type PermissionHandler = (
   contents: unknown,
   permission: string,
   callback: (granted: boolean) => void,
-  details: { requestingUrl: string; mediaTypes?: string[] },
+  details: { requestingUrl: string; isMainFrame: boolean; mediaTypes?: string[] },
 ) => void
 type PermissionCheckHandler = (
   contents: unknown,
@@ -79,6 +79,7 @@ function createPage(partition: string) {
     canGoBack: () => false,
     canGoForward: () => false,
     getURL: () => `${SITE}/`,
+    mainFrame: { framesInSubtree: [] as { url: string; origin: string; parent: unknown }[] },
     getTitle: () => 'Page',
     loadURL: async () => undefined,
     setWindowOpenHandler: () => undefined,
@@ -162,12 +163,21 @@ function open(nodeId: string, sessionMode: WebsiteWindowSessionMode = 'shared'):
   return pages.at(-1) as Page
 }
 
-function ask(page: Page, permission = PERSIST, origin = SITE, mediaTypes?: string[]) {
+/** A frame of the page asks. A sandboxed one has the origin "null", whatever its address is. */
+function ask(
+  page: Page,
+  permission = PERSIST,
+  origin = SITE,
+  mediaTypes?: string[],
+  requestingUrl = `${origin}/some/page`,
+) {
   const callback = vi.fn<(granted: boolean) => void>()
   callbacks.push(callback)
   const handler = electron.handlerByPartition.get(page.partition) as PermissionHandler
+  page.mainFrame.framesInSubtree = [{ url: requestingUrl, origin, parent: page.mainFrame }]
   handler(page as unknown as WebContents, permission, callback, {
-    requestingUrl: origin === 'null' ? 'about:srcdoc' : `${origin}/some/page`,
+    requestingUrl,
+    isMainFrame: false,
     mediaTypes,
   })
   return callback
@@ -298,14 +308,44 @@ describe('website permission prompts', () => {
     expect(shown('a')).toHaveLength(1)
   })
 
-  it('does not remember an answer for a page without an origin, which every site can make', async () => {
+  it('asks for a sandboxed page as for a stranger, though it has the address of an allowed site', async () => {
+    decisions.set(`shared ${SITE} notifications`, 'allow')
     const page = open('a')
-    ask(page, PERSIST, 'null')
+    const sandboxed = ask(page, 'notifications', 'null', undefined, `${SITE}/upload.html`)
     await settle()
-    expect(shown('a')).toMatchObject([{ canRemember: false }])
+    expect(sandboxed).not.toHaveBeenCalled()
+    expect(shown('a')).toMatchObject([{ origin: SITE, canRemember: false }])
+
+    answer(shown('a')[0].promptId, 'deny', true)
+    await settle()
+    expect([...decisions.values()]).toEqual(['allow'])
+    // The site itself keeps what it was allowed.
+    const site = ask(page, 'notifications')
+    await settle()
+    expect(site).toHaveBeenCalledExactlyOnceWith(true)
+  })
+
+  it('keeps a yes to content without an origin to that one question', async () => {
+    const page = open('a')
+    const [first, second] = [
+      ask(page, 'notifications', 'null', undefined, 'about:srcdoc'),
+      ask(page, 'notifications', 'null', undefined, 'https://other.test/ad'),
+    ]
+    await settle()
+    // Content without an address has no name that a person could know.
+    expect(shown('a')).toMatchObject([
+      { origin: null, canRemember: false },
+      { origin: 'https://other.test', canRemember: false },
+    ])
+
     answer(shown('a')[0].promptId, 'allow', true)
     await settle()
+    expect(first).toHaveBeenCalledExactlyOnceWith(true)
+    expect(second).not.toHaveBeenCalled()
     expect(decisions.size).toBe(0)
+    ask(page, 'notifications', 'null', undefined, 'about:srcdoc')
+    await settle()
+    expect(shown('a')).toHaveLength(2)
   })
 
   it('asks for camera and microphone by name, and an answer about one leaves the other open', async () => {
@@ -546,6 +586,28 @@ describe('website permission prompts', () => {
     expect(look(page, 'geolocation')).toBe(false)
   })
 
+  it('tells a page what was remembered before the app started, before the page asks', async () => {
+    decisions.set(`shared ${SITE} ${PERSIST}`, 'allow')
+    const page = open('a')
+    // The first script of a page cannot run before this: the page has to load first.
+    await settle()
+    expect(look(page)).toBe(true)
+  })
+
+  it('takes a yes for one page back when the site is refused for good in another window', async () => {
+    const [page, otherPage] = [open('a'), open('b')]
+    ask(page)
+    await settle()
+    answer(shown('a')[0].promptId, 'allow', false)
+    expect(look(page)).toBe(true)
+
+    ask(otherPage)
+    await settle()
+    answer(shown('b')[0].promptId, 'deny', true)
+    await settle()
+    expect(look(page)).toBe(false)
+  })
+
   it('keeps an answer in a private window to the page that got it', async () => {
     const [page, otherPage] = [open('a', 'incognito'), open('b', 'incognito')]
     ask(page)
@@ -564,8 +626,28 @@ describe('website permission prompts', () => {
     answer(shown('a')[0].promptId, 'allow', false)
     expect(look(page, 'media', { mediaType: 'audio' })).toBe(true)
     expect(look(page, 'media', { mediaType: 'video' })).toBe(false)
-    // Turning and zooming the camera: no question names it.
+    // Turning and zooming the camera: no question names it, not even the one about the camera.
+    ask(page, 'media', SITE, ['video'])
+    await settle()
+    answer(shown('a')[0].promptId, 'allow', false)
+    expect(look(page, 'media', { mediaType: 'video' })).toBe(true)
     expect(look(page, 'media')).toBe(false)
+  })
+
+  it('names both devices when a request does not say which one it wants', async () => {
+    ask(open('a'), 'media')
+    await settle()
+    expect(shown('a')).toMatchObject([{ permissions: ['camera', 'microphone'] }])
+  })
+
+  it('knows the one answer about MIDI by both names that a page can look for', async () => {
+    const page = open('a')
+    ask(page, 'midiSysex')
+    await settle()
+    expect(look(page, 'midi')).toBe(false)
+    answer(shown('a')[0].promptId, 'allow', false)
+    expect(look(page, 'midi')).toBe(true)
+    expect(look(page, 'midiSysex')).toBe(true)
   })
 
   it('never says yes for a file: that answer alone would let the page overwrite it', async () => {

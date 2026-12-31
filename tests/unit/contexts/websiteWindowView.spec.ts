@@ -23,7 +23,8 @@ describe('websiteWindowView', () => {
     const setPermissionRequestHandler = vi.fn()
     const on = vi.fn()
     const session = { setPermissionCheckHandler, setPermissionRequestHandler, on }
-    const contents = { getURL: () => 'https://example.test/page' }
+    const page = { url: 'https://example.test/page', origin: 'https://example.test', parent: null }
+    const contents = { mainFrame: { ...page, framesInSubtree: [page] } }
     const onPermissionCheck = vi.fn(() => true)
     const onPermissionRequest = vi.fn()
     const onDownload = vi.fn()
@@ -62,6 +63,8 @@ describe('websiteWindowView', () => {
 
     const permissionCallback = vi.fn()
     setPermissionRequestHandler.mock.calls[0][0](contents, 'media', permissionCallback, {
+      requestingUrl: page.url,
+      isMainFrame: true,
       mediaTypes: ['audio'],
     })
     expect(onPermissionRequest).toHaveBeenCalledWith({
@@ -69,6 +72,7 @@ describe('websiteWindowView', () => {
       scope,
       permission: 'media',
       mediaTypes: ['audio'],
+      requestingOrigin: 'https://example.test',
       requestingUrl: 'https://example.test/page',
       callback: permissionCallback,
     })
@@ -77,4 +81,51 @@ describe('websiteWindowView', () => {
     on.mock.calls[0][1](null, item, contents)
     expect(onDownload).toHaveBeenCalledWith(contents, item)
   })
+
+  it.each<[string, { url: string; permission?: string; inMainFrame?: boolean }, string]>([
+    ['the page itself', { url: 'https://a.test/', inMainFrame: true }, 'https://a.test'],
+    ['a sandboxed frame with the address of the page', { url: 'https://a.test/' }, 'null'],
+    ['a frame that has no address yet', { url: '' }, 'https://ad.test'],
+    ['one of two frames that share an address', { url: 'about:blank' }, ''],
+    ['a frame that is gone', { url: 'https://gone.test/' }, ''],
+    // The one request that Electron also makes for a frame that is gone. It names the origin then.
+    [
+      'a frame that is gone, for another app',
+      { url: 'https://gone.test/', permission: 'openExternal' },
+      'https://gone.test/',
+    ],
+    ['a sandboxed frame that is gone', { url: '', permission: 'openExternal' }, ''],
+  ])(
+    'takes the origin of %s from the frame, not from an address',
+    (_name, { url, permission = 'notifications', inMainFrame = false }, origin) => {
+      const setPermissionRequestHandler = vi.fn()
+      const onPermissionRequest = vi.fn()
+      const mainFrame = { url: 'https://a.test/', origin: 'https://a.test', parent: null }
+      const frames = [
+        { url: 'https://a.test/', origin: 'null' },
+        { url: '', origin: 'https://ad.test' },
+        { url: 'about:blank', origin: 'https://a.test' },
+        { url: 'about:blank', origin: 'https://ad.test' },
+      ].map(frame => ({ ...frame, parent: mainFrame }))
+      configureWebsiteSessionPermissions({
+        configuredSessions: new WeakSet(),
+        session: {
+          setPermissionCheckHandler: vi.fn(),
+          setPermissionRequestHandler,
+          on: vi.fn(),
+        } as unknown as Parameters<typeof configureWebsiteSessionPermissions>[0]['session'],
+        scope: { sessionMode: 'shared', profileId: null },
+        onPermissionRequest,
+      })
+      setPermissionRequestHandler.mock.calls[0][0](
+        { mainFrame: { ...mainFrame, framesInSubtree: [mainFrame, ...frames] } },
+        permission,
+        vi.fn(),
+        { requestingUrl: url, isMainFrame: inMainFrame },
+      )
+      expect(onPermissionRequest).toHaveBeenCalledWith(
+        expect.objectContaining({ requestingOrigin: origin, requestingUrl: url }),
+      )
+    },
+  )
 })

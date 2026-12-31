@@ -22,6 +22,7 @@ export const zhCNWebsiteNode = {
   rememberPermission: '记住',
   denyPermission: '拒绝',
   allowPermission: '允许',
+  contentWithoutAddress: '没有网址的嵌入内容',
   otherPermission: '其他权限（{{name}}）',
   permissions: {
     camera: '摄像头',

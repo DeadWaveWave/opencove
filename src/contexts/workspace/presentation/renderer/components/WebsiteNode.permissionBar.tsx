@@ -42,7 +42,8 @@ export function WebsiteNodePermissionBar({
     >
       <div className="website-node__permission-title">{t('websiteNode.permissionRequest')}</div>
       <div className="website-node__permission-detail">
-        {origin} · {permissions.map(name => describePermission(name, t)).join(' + ')}
+        {origin ?? t('websiteNode.contentWithoutAddress')} ·{' '}
+        {permissions.map(name => describePermission(name, t)).join(' + ')}
       </div>
       {canRemember ? (
         <Checkbox
