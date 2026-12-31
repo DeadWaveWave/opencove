@@ -377,8 +377,8 @@ and the effective control level (`collaborator` or `operator`; plugins and setti
 only at `operator`). Titles, names and other user- or agent-controlled text are never included;
 an ID that is not a short host-style identifier renders as `unknown`. A unit test holds the text
 to at most 1,100 characters with 64-character IDs, far below provider caps (Claude Code: 10,000).
-The control level is read through `resolveResidentControlLevel`; an absent or unknown
-`agentControlLevel` is `collaborator`.
+The control level is the saved setting, read through `normalizeAgentControlLevel`: an absent
+`agentControlLevel` is `operator`, an unknown value `collaborator`.
 
 In **Settings → Agent → Tell agents about OpenCove**, choose **Suggest** (default) or **Off**.
 The executing Worker's setting is read when the primer is produced; Off cannot remove text

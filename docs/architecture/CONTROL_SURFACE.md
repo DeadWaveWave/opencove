@@ -202,9 +202,9 @@ Web enable、port、LAN 和 password 变化不构成 Worker restart boundary。�
 本地 Worker 连接文件是 private listener 的运行时发现文件，不是 durable truth。连接文件必须写入
 `appVersion`、`startedBy`（`cli`、`desktop` 或 `managed`）、pid、host、port 和 token。Desktop 只允许复用
 `startedBy: "desktop"` 且 `appVersion` 等于当前 Desktop 的 Worker；缺失或不一致表示
-升级后旧 Worker 仍存活，必须重启并重写连接文件。CLI-started/remote Worker 仍以
-`system.capabilities.protocolVersion` 和功能探测作为兼容边界，避免 Desktop 自动接管用户
-显式管理的 Worker。`managed` 是托管部署（managed runtime）启动的 Worker：Desktop 不复用它，
+升级后旧 Worker 仍存活，必须重启并重写连接文件。CLI-started/remote Worker 的版本
+不必相同：太旧的按“Versions of the two sides”拒绝，其余再看 `system.capabilities.protocolVersion`
+和能力标记，Desktop 不自动接管用户显式管理的 Worker。`managed` 是托管部署（managed runtime）启动的 Worker：Desktop 不复用它，
 `opencove worker stop` 不带 `--force` 时拒绝停止它。
 
 ## Authentication

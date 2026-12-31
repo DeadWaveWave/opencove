@@ -373,8 +373,8 @@ nodes without a binding. If the persisted remote endpoint or mount is unavailabl
 `fallback_terminal` with `remote_worker_unavailable`, retains the binding, and creates no Home PTY. The
 same holds for a Worker that is too old, whose window shows the refusal instead. A start that got no
 answer from that Worker returns `session_unconfirmed`: every window shows that state, and none starts a
-second session for the node by itself. A window drops its recovery issue when another client gives the
-node a session, and shows that session.
+second session for the node by itself until Home restarts, because Home keeps this in memory. A window
+drops its recovery issue when another client gives the node a session, and shows that session.
 
 ## Renderer Cache And Placeholder
 

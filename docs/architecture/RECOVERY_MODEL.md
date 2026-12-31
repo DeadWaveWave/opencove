@@ -208,7 +208,8 @@ Prepare/revive:
   `remote_worker_unavailable`; recovery does not create a local PTY. A Worker that is refused because it
   is too old gives its `refusal` instead of that issue.
 - A start that another Worker did not answer reports `session_unconfirmed` with the unknown outcome in
-  `refusal`. No fallback terminal starts, and only a person starts the node again.
+  `refusal`. No fallback terminal starts, and only a person starts the node again, until Home
+  restarts: Home keeps this in memory (invariant 11).
 - Attempts worker-owned runtime restore.
 - Reports structured failure without mutating durable truth unless the owning usecase explicitly records status.
 
