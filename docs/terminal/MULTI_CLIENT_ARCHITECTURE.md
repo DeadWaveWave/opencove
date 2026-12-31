@@ -294,6 +294,10 @@ Current geometry transaction:
 - Stable geometry measurement is derived from the terminal container and xterm cell metrics. Current
   text, progress frames, `.xterm-rows` bounds, glyph overhang and scroll width are renderer output,
   not geometry observations.
+- A measurement depends on the frame and the font alone, never on the size the terminal has: measuring
+  an unchanged frame again must give the same rows and columns. FitAddon divides by the CSS cell, which
+  the DOM renderer derives from a canvas rounded for the current size; `terminalFitProposal.ts` gives it
+  the exact layout cell instead (with 780 px and the default 13 px font: 100 columns, not 99 and then 100).
 - On initial attach and live reattach, the client records the snapshot `geometryRevision` as its accepted baseline.
   Ordinary terminal controllers measure the mounted frame even when launch or persisted rows/columns
   exist: those dimensions seed hydration and cannot prove that the current font and frame fit.

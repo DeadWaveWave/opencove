@@ -24,6 +24,7 @@ import {
 import { registerTerminalDiagnostics } from './registerDiagnostics'
 import { installTerminalEffectiveDevicePixelRatioController } from './effectiveDevicePixelRatio'
 import { installFitAddonDetachedRendererGuard } from './renderServiceSafety'
+import { installFrameOnlyFitProposal } from './terminalFitProposal'
 import type { TerminalThemeMode } from './theme'
 import {
   getOrCreateTerminalAppearanceOwner,
@@ -140,6 +141,7 @@ export function createMountedXtermSession({
     initiallyApplied: true,
   })
   const fitAddon = new FitAddon()
+  installFrameOnlyFitProposal(terminal, fitAddon)
   installFitAddonDetachedRendererGuard(fitAddon)
   const serializeAddon = new SerializeAddon()
   terminal.loadAddon(fitAddon)
