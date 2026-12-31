@@ -47,7 +47,33 @@ after a move to another Space in the same project. It preserves history and
 receives exit 4 with `reason: not_current_holder` and current holder details; an Operator-level
 grant may release any holder's task.
 
-`task done`, `task update --status …` and `node update --status …` change the status and leave the link: status is shared content anyone who can edit the canvas may change, the link is who holds the task. When the new status is not `doing` and an agent still holds the task, stderr says so and names the command that ends the link (`opencove task release --task <id> --status <status>`); `-q` and previews print nothing extra.
+### The status of a held task
+
+`task done`, `task update --status …` and `node update --status …` write the status. While an
+agent holds a task that is in `doing`, only the holder, an agent that started the holder
+(directly or through others) or a person takes it out of `doing`. For any other agent the call,
+or its preview, changes nothing and names the holder:
+
+- At the Collaborator level it is a permission the caller does not have: exit 4 with
+  `reason: not_current_holder`, as for `task release`.
+- At the Operator level it is a stop: `task.already_claimed` (exit 1), and `next` is
+  `opencove task release --task <id> --status <status>`. Run it only when you mean to end the
+  work in the holder's place.
+
+Everything else about a task (its other fields, and the status of a task that is not in `doing`)
+stays shared content that anyone who can edit the canvas may change. So a task its holder set to
+`ai_done` may be marked done by any agent or person, the holder included: OpenCove does not ask
+for a second one.
+
+`done` also releases the agent, in the same write; the agent keeps running, and the result's
+`previous.data.linkedAgentNodeId` is the agent that held the task. Every other status keeps the
+link, `ai_done` too, because a review may come back to the agent. Then stderr says that the agent
+still holds the task and names the command that ends the link (`task release`); `-q` and previews
+print nothing extra.
+
+A person's status steps in the app always keep the link, `done` included: Run uses it to find the
+agent's window again. The Worker decides on the state it writes to, so of a claim and a status
+that arrive together, the second one sees the first.
 
 `opencove agent stop <agent>` is closing the agent's window: its process ends, and a linked task
 in `doing` goes back to `todo` (any other status stays). The result's `task` is
@@ -67,8 +93,8 @@ caller's own `--prompt`, if given), or releasing the task, running it again or r
 the window; the CLI cannot. `task run` has no `--dry-run`. `--wait`, `--read`, `--timeout` and `-q`
 behave as in `node create agent`.
 
-`task get|update|done` are the node verbs with the kind fixed; `task done <task>` sets the status
-to done and nothing else. `node convert <note>` turns a note into a task, keeping its title unless
+`task get|update|done` are the node verbs with the kind fixed; `task done <task>` is
+`task update --status done` ([what it does to a held task](#the-status-of-a-held-task)). `node convert <note>` turns a note into a task, keeping its title unless
 `--title` is given.
 
 `node create agent --task` accepts a task selector (name, ID prefix or ID). `--requirement-file`

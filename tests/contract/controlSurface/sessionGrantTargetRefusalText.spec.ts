@@ -25,6 +25,8 @@ const RAISED_BY: Record<GrantTargetRefusalKind, string[]> = {
   release_other_holder: ['task.release'],
   claim_for_other_agent_not_started: ['task.claim'],
   release_other_holder_not_started: ['task.release'],
+  finish_other_holder: ['node.update'],
+  finish_other_holder_not_started: ['node.update'],
 }
 
 const cases = (Object.keys(GRANT_TARGET_REFUSALS) as GrantTargetRefusalKind[]).flatMap(kind =>
@@ -88,6 +90,7 @@ const HANDLER_FILES = [
   'src/app/main/controlSurface/handlers/agentReloadHandlers.ts',
   'src/app/main/controlSurface/http/sessionGrantTaskPolicy.ts',
   'src/contexts/workspace/application/nodeControl/nodeTaskMutations.ts',
+  'src/contexts/workspace/application/nodeControl/nodeTaskHolder.ts',
   'src/contexts/workspace/application/nodeControl/nodeMutationCommit.ts',
   'src/contexts/workspace/application/nodeControl/nodeControlDelete.ts',
   'src/contexts/workspace/application/nodeControl/spaceArchive.ts',

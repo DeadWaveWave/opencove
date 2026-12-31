@@ -93,8 +93,9 @@ opencove node delete --kind terminal --state exited --project @self --all --dry-
 Read notes and tasks before changing them, and keep others' findings. `note append` adds text;
 `note update` replaces it; `note update` and `task update` take `--color`. `node convert` turns a note into a task in place. Claim a task with
 `task claim` (an atomic hold, not a tag) in the task's Space; only the holder, an agent that
-started it, an Operator-level agent or the user releases it. Mark your own finished work `ai_done`, for the user
-to confirm; when the user asks you to mark a task done, set `done` (`task done <task>`).
+started it, an Operator-level agent or the user releases it, and nobody else changes its status while it is in
+`doing`: a refusal names the holder. Mark your own finished work `ai_done`, for the user to confirm; when the
+user asks you to mark a task done, set `done` (`task done <task>`), which also releases the task.
 
 ```sh
 opencove note update Progress --text-file ./progress.md

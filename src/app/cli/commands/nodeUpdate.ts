@@ -106,9 +106,16 @@ const previousFields = [
   'previous.frame',
   'previous.labelColor',
   'previous.data',
-  ...['text', 'requirement', 'status', 'priority', 'tags', 'url', 'pinned'].map(
-    field => `previous.data.${field}`,
-  ),
+  ...[
+    'text',
+    'requirement',
+    'status',
+    'priority',
+    'tags',
+    'linkedAgentNodeId',
+    'url',
+    'pinned',
+  ].map(field => `previous.data.${field}`),
 ]
 const nodeUpdateOutput: RenderSpec = {
   ...nodeGetOutput,
@@ -217,9 +224,10 @@ export const nodeUpdateCommand = defineCommand({
 })
 
 /**
- * A status written to a task leaves its agent link as it is, as the app's status steps do. When
- * the task is no longer "doing" and an agent still holds it, the two no longer say the same thing:
- * the caller is told, and told what ends the link (who may is task release's own answer).
+ * "done" releases the task's agent in the same write; every other status leaves the link. When the
+ * task is no longer "doing" and an agent still holds it (a review may come back to it), the caller
+ * is told, and told what ends the link (who may is task release's own answer). An older Worker
+ * leaves the link on "done" too, and is reported the same way.
  */
 function noteTaskStillHeld(ctx: CommandContext, result: unknown): void {
   const { dryRun, node } = result as {

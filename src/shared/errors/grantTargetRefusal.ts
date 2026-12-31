@@ -89,6 +89,16 @@ export const GRANT_TARGET_REFUSALS = {
     message: (operationId: string) =>
       `${operationId} would release a task held by an agent this terminal did not start; a terminal releases only tasks of agents it started. The holder can also release it itself, and a person can release it in OpenCove. Nothing was changed.`,
   },
+  finish_other_holder: {
+    reason: 'not_current_holder',
+    message: (operationId: string) =>
+      `${operationId} would take a task out of "doing" while it is held by an agent that is neither you nor an agent you started; at the Collaborator level an agent does that only for those. Releasing the task in their place needs the Operator agent control level, which a person can turn on in ${AGENT_CONTROL_LEVEL_PLACE}; the holder can also change the status itself, and a person can change it in OpenCove. Nothing was changed.`,
+  },
+  finish_other_holder_not_started: {
+    reason: 'not_current_holder',
+    message: (operationId: string) =>
+      `${operationId} would take a task out of "doing" while it is held by an agent this terminal did not start; a terminal does that only for agents it started. The holder can also change the status itself, and a person can change it in OpenCove. Nothing was changed.`,
+  },
 } as const satisfies Record<
   string,
   { reason: GrantTargetRefusalReason; message: (operationId: string) => string; hint?: string }
@@ -106,15 +116,22 @@ export function otherProjectRefusalKind(
   return hostsAgent === true ? 'other_project' : 'other_project_not_agent'
 }
 
+const TASK_HOLDER_REFUSALS = {
+  claim: 'claim_for_other_agent',
+  release: 'release_other_holder',
+  finish: 'finish_other_holder',
+} as const
+
 /**
- * A task claimed or released for an agent outside the caller's tree, worded for its caller as
- * `otherProjectRefusalKind` does: only a caller known to host an agent hears about Operator.
+ * A task claimed, released or taken out of "doing" for an agent outside the caller's tree, worded
+ * for its caller as `otherProjectRefusalKind` does: only a caller known to host an agent hears about
+ * Operator.
  */
 export function taskHolderRefusalKind(
-  operation: 'claim' | 'release',
+  operation: keyof typeof TASK_HOLDER_REFUSALS,
   hostsAgent: boolean | undefined,
 ): GrantTargetRefusalKind {
-  const kind = operation === 'claim' ? 'claim_for_other_agent' : 'release_other_holder'
+  const kind = TASK_HOLDER_REFUSALS[operation]
   return hostsAgent === true ? kind : `${kind}_not_started`
 }
 

@@ -80,7 +80,7 @@ OpenCove. It never suggests another credential. `details.reason` says why:
 | `not_created_by_caller` | The session, agent or terminal is outside the caller's creation tree |
 | `project_mismatch` | The target is in another project (Collaborator) |
 | `agent_identity_mismatch` | A task claimed or released for an agent outside the caller's tree |
-| `not_current_holder` | A task held by another agent |
+| `not_current_holder` | A task held by another agent: released, or taken out of `doing` |
 | `canvas_unreachable` | The terminal runs on another Worker than its canvas |
 
 A stop that a remote Worker did not confirm is reported, never assumed: `session kill` fails
@@ -121,6 +121,10 @@ Within an allowed class some operations carry extra limits, for example:
   act only for the caller's own agents or agents it started. At the Operator level an agent
   claims and releases tasks for any agent, as a person can; one task per agent and the same
   Space still apply.
+- The status of a task that an agent holds in `doing` is that agent's: another agent does not
+  change it with `task done` or `--status`. A Collaborator is refused (`not_current_holder`); an
+  Operator is stopped with exit 1 (`task.already_claimed`) and the `task release` that does it on
+  purpose ([Tasks](TASK_WORKFLOWS.md#the-status-of-a-held-task)).
 - An agent cannot launch another agent with a different environment, executable or
   resumed conversation; the configured ones always apply (they are settings, which an
   Operator-level agent can change). `--full-access` may be chosen for one launched agent and

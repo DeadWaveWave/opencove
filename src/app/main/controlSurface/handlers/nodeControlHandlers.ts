@@ -346,6 +346,7 @@ export function registerNodeControlHandlers(
           await updateNodeForNodeControl({
             store: await readStore(),
             input,
+            authority: mutationAuthority(ctx),
             assertActive: ctx.assertActive,
           }),
       ),

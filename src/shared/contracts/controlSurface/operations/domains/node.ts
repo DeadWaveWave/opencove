@@ -124,6 +124,7 @@ export const nodeUpdateOperation = defineOperation({
   input: nodeUpdateInput,
   normalize: normalizeUpdatePayload,
   errors: [
+    'task.already_claimed',
     'node.not_found',
     'node.unsupported_operation',
     'layout.would_overlap',
