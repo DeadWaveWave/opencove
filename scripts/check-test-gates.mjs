@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-// Guard for tests that run less than they look like they run (issue #683). Three hard-zero rules and
+// Guard for tests that run less than they look like they run (issue #683). Four hard-zero rules and
 // one ratchet, all over tracked `tests/**/*.ts(x)` and `src/**/*.spec.ts(x)`:
 //
 //   platform-gate-suffix  a test gated to one non-Linux platform lives in a file named for it
@@ -11,11 +11,15 @@
 //   focused-test          no `test.only`, `it.only`, `describe.only` or `test.describe.only`
 //   renderer-bound-text   no `.xterm-rows` in an Electron test that does not name the renderer:
 //                         only the DOM renderer of a Linux runner has it
+//   mock-target           no `vi.mock` (or doMock, unmock, doUnmock) of a source file that does not
+//                         exist, or whose path is computed: such a mock replaces nothing and
+//                         Vitest does not say so
 //   unconditional-skip    ratchet: skipped tests (`test.skip('title', fn)`, `test.describe.skip`,
 //                         `test.skip()`) are counted per file against
 //                         `scripts/test-gates-ratchet.json`, and the count may only fall
 //
-// The rules and the scanner are in `scripts/lib/test-gates.mjs`; the policy is in DEVELOPMENT.md.
+// The rules and the scanner are in `scripts/lib/test-gates.mjs` and `scripts/lib/test-mock-targets.mjs`;
+// the policy is in DEVELOPMENT.md.
 //
 //   pnpm test-gates:check    fails when a hard rule is violated or a count differs from the baseline
 //   pnpm test-gates:ratchet  rewrites the baseline, refusing when the total would rise against the
@@ -30,7 +34,7 @@
 //
 // The baseline path and the scanned roots are fixed here. Neither can be changed from the command
 // line, so a rise cannot be waved through by pointing the check at another file.
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { listRepositoryFiles } from './lib/repo-files.mjs'
@@ -53,9 +57,9 @@ const VERBOSE_FLAG = '--verbose'
 const LABEL = '[test-gates]'
 
 // Tracked files that are gone from the disk (deleted, not yet committed) are not tests any more.
-function readTestGateFiles(repoRoot) {
+function readTestGateFiles(repoRoot, paths) {
   const files = []
-  for (const path of listRepositoryFiles(repoRoot)) {
+  for (const path of paths) {
     if (!isTestGateSourcePath(path)) {
       continue
     }
@@ -98,12 +102,15 @@ export function runTestGatesCheck({
   acceptRises = [],
   verbose = false,
 } = {}) {
-  const files = readTestGateFiles(repoRoot)
+  const paths = new Set(listRepositoryFiles(repoRoot))
+  const files = readTestGateFiles(repoRoot, paths)
   if (files.length === 0) {
     stderr.write(`${LABEL} examined 0 test files: this is not a pass.\n`)
     return 1
   }
-  const { findings, ignored, totals, counts, skipLines } = evaluateTestGates(files)
+  // The listed name decides, so that a wrong case fails on every file system.
+  const fileExists = path => paths.has(path) && existsSync(resolve(repoRoot, path))
+  const { findings, ignored, totals, counts, skipLines } = evaluateTestGates(files, fileExists)
   if (verbose) {
     for (const item of ignored) {
       stdout?.write(`${LABEL} ignored (cannot evaluate): ${item.file}:${item.line} ${item.text}\n`)
