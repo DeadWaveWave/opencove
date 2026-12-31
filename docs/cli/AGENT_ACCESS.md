@@ -21,6 +21,19 @@ You choose it in **Settings → Agent → Permissions → Agent control**.
     [`human`](#what-only-the-operator-level-adds) operations (adding projects, remote
     connections, mounts, typing into another session).
 
+The desktop app says so once. When the first agent runs at the Operator level, on a new
+installation and on one that was updated, a bar under the canvas reads "Agents on your canvas can
+change anything in OpenCove, in every project (Operator)." with **Keep Operator**, **Use
+Collaborator** and **Open settings**:
+
+- It stays, also after a restart, until you answer it with one of the first two or by choosing a
+  level in the app's Settings. It blocks nothing, and the level stays Operator meanwhile.
+- An agent cannot answer it. The answer is kept by the app's own window and is no setting: no
+  operation and no `opencove` command reads or writes it. An agent that writes
+  `agentControlLevel` answers nothing: at Collaborator the bar is hidden because it would be
+  untrue, and at Operator it is back.
+- The Web UI neither shows nor answers it.
+
 How the Collaborator rules apply:
 
 - **Own project, however a Space is named.** A Space named without a project (`--space Review`,

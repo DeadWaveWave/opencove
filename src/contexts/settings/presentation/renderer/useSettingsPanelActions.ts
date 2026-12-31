@@ -5,6 +5,7 @@ import {
   type AgentProvider,
   type AgentSettings,
 } from '@contexts/settings/domain/agentSettings'
+import { answerAgentAccessNotice } from './agentAccessNoticeStore'
 import { createInitialInputState } from './SettingsPanel.shared'
 import { createSettingsPanelUpdaters } from './useSettingsPanelUpdaters'
 
@@ -18,6 +19,11 @@ export function useSettingsPanelActions({
 }) {
   const updaters = createSettingsPanelUpdaters({ settings, onChange })
   const { updateTaskTagOptions } = updaters
+  /** The person chose: there is nothing left to ask. */
+  const updateAgentControlLevel = (level: AgentSettings['agentControlLevel']): void => {
+    answerAgentAccessNotice()
+    updaters.updateAgentControlLevel(level)
+  }
   const [addModelInputByProvider, setAddModelInputByProvider] = useState<
     Record<AgentProvider, string>
   >(() => createInitialInputState(AGENT_PROVIDERS))
@@ -112,6 +118,7 @@ export function useSettingsPanelActions({
 
   return {
     ...updaters,
+    updateAgentControlLevel,
     addModelInputByProvider,
     addTaskTagInput,
     setAddTaskTagInput,

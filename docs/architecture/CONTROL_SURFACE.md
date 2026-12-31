@@ -446,7 +446,9 @@ The person chooses the **agent control level** in Settings → Agent → Permiss
 
 The operations whose decision depends on the level are the `configure` and `human` operations and
 the constrained ones below; an Operator-level grant may also write every setting, including
-`agentControlLevel`.
+`agentControlLevel`. What an agent must not decide for the person is therefore no setting: whether the
+person answered the one-time notice about the level is kept in the storage of the desktop window
+(`agentAccessNoticeStore.ts`), which no operation reaches.
 
 **Plugin code starts only by a person or an Operator-level grant.** A plugin backend runs
 unsandboxed and starts with the Worker, so making new plugin code run needs `mayStartCode`. Whether

@@ -126,6 +126,10 @@ export const SETTINGS_PAGE_REGISTRY: Readonly<
   worker: { canonicalPageId: 'worker' },
   endpoints: { canonicalPageId: 'worker', scrollTargetId: 'settings-section-endpoints' },
   agent: { canonicalPageId: 'agent' },
+  'agent-permissions': {
+    canonicalPageId: 'agent',
+    scrollTargetId: 'settings-section-agent-permissions',
+  },
   plugins: { canonicalPageId: 'plugins' },
   'tasks-shortcuts': { canonicalPageId: 'tasks-shortcuts' },
   'quick-menu': {

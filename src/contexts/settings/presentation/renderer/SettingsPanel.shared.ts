@@ -40,6 +40,7 @@ type CorePageId =
   | 'worker'
   | 'endpoints'
   | 'agent'
+  | 'agent-permissions'
   | 'plugins'
   | 'tasks-shortcuts'
   | 'quick-menu'

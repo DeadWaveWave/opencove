@@ -4,6 +4,7 @@ import { useTranslation } from '@app/renderer/i18n'
 import { toPersistedState } from '@contexts/workspace/presentation/renderer/utils/persistence'
 import { useCanvasCommitProbe } from '@contexts/workspace/presentation/renderer'
 import { EndpointOverviewProvider } from './components/EndpointOverviewProvider'
+import { AgentAccessNotice } from './components/AgentAccessNotice'
 import { ConnectedAppHeader } from './components/ConnectedAppHeader'
 import { AppShellBootBoundary } from './components/AppShellBootBoundary'
 import { AppShellFrame } from './components/AppShellFrame'
@@ -368,6 +369,8 @@ export default function App(): React.JSX.Element {
               }))
             }}
           />
+
+          <AgentAccessNotice onOpenSettings={handleOpenSettings} />
         </AppShellFrame>
 
         <AppShellOverlays

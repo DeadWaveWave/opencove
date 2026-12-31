@@ -2,6 +2,7 @@
   "version": 1,
   "entries": {
     "tests/e2e/add-project-wizard.inline-endpoint.spec.ts › Add project wizard inline endpoint registration › preserves the parent wizard across Escape, cancel, and successful registration": "Desktop: pre-restructure inventory; existing assertions retained",
+    "tests/e2e/agent-access-notice.spec.ts › asks once what agents may change, and only the person answers": "Desktop: whether an agent's CLI can answer the notice about its own level, and whether the answer survives a restart, needs the app's window, a Worker grant and two starts.",
     "tests/e2e/agent-process-reaping.real-codex.spec.ts › managed Agent tool process reaping with real Codex › delete reaps a running tool across process groups": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/agent.initial-prompt-argv.spec.ts › role prompts use the same refusal and accepted argv policy": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/agent.initial-prompt-argv.spec.ts › task refusal preserves editable text, todo status and a reused live session": "Desktop: pre-restructure inventory; existing assertions retained",

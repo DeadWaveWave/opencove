@@ -157,6 +157,8 @@ export interface OpenCoveApi {
     isTest: boolean
     isPackaged: boolean
     allowWhatsNewInTests: boolean
+    /** Test-only: ask about the agents' level, which E2E windows otherwise never do. */
+    allowAgentAccessNoticeInTests?: boolean
     enableTerminalDiagnostics?: boolean
     enableTerminalInputDiagnostics?: boolean
     enableTerminalTestApi?: boolean

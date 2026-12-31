@@ -55,6 +55,15 @@ export function resolveLiveRuntimeStatus<S extends string>(
   return data.agentRuntimeObservation?.status ?? data.agentOverlay?.status ?? data.status ?? null
 }
 
+/** Whether an Agent runs in the window now, at work or not: its session is there and has not ended. */
+export function hostsRunningAgent(data: RuntimeStatusNodeData & { sessionId: string }): boolean {
+  return (
+    data.sessionId !== '' &&
+    canObserveAgentRunState(data) &&
+    resolveLiveRuntimeStatus(data) !== 'exited'
+  )
+}
+
 /** A run that is still under way: the Agent works, or waits for an answer or an approval. */
 export type UnfinishedAgentRun = 'running' | 'waiting'
 
