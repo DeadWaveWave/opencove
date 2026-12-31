@@ -5,6 +5,7 @@ import type { WorkerTopologyStore } from '../../../src/app/main/controlSurface/t
 describe('RemotePtyEndpointProxy', () => {
   function createProxy() {
     const emitData = vi.fn()
+    const emitExit = vi.fn()
     const emitMetadata = vi.fn()
     const proxy = new RemotePtyEndpointProxy({
       endpointId: 'endpoint-1',
@@ -12,7 +13,7 @@ describe('RemotePtyEndpointProxy', () => {
         resolveRemoteEndpointConnection: vi.fn(),
       } as unknown as WorkerTopologyStore,
       emitData,
-      emitExit: vi.fn(),
+      emitExit,
       emitForeground: vi.fn(),
       emitState: vi.fn(),
       emitMetadata,
@@ -23,6 +24,7 @@ describe('RemotePtyEndpointProxy', () => {
     return {
       proxy,
       emitData,
+      emitExit,
       emitMetadata,
       internals: proxy as unknown as {
         handleMessage: (raw: string) => void
@@ -154,6 +156,22 @@ describe('RemotePtyEndpointProxy', () => {
 
     expect(send).not.toHaveBeenCalled()
     expect(internals.attachedSessions.has('session-1')).toBe(false)
+  })
+
+  it('holds an exit until the attach is refused, not until some other request is', () => {
+    const { proxy, internals, emitExit } = createProxy()
+    proxy.prepareAttach('session-1')
+    const receive = (message: object) =>
+      internals.handleMessage(JSON.stringify({ sessionId: 'session-1', ...message }))
+
+    receive({ type: 'exit', exitCode: 3, seq: 2 })
+    // What was typed while the connection opened arrived ahead of the attach.
+    receive({ type: 'error', code: 'session.not_attached', message: 'Not attached.' })
+    expect(emitExit).not.toHaveBeenCalled()
+
+    receive({ type: 'error', code: 'session.not_found', message: 'Unknown session.' })
+    expect(emitExit).toHaveBeenCalledExactlyOnceWith('session-1', 3)
+    expect(proxy.isOutputIncomplete('session-1')).toBe(true)
   })
 
   it('starts a restored attach after the durable downstream replay cursor', async () => {
