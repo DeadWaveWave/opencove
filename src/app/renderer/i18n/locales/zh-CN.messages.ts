@@ -26,6 +26,7 @@ export const zhCNMessages = {
   workerRequestTimedOut: 'Worker 未在规定时间内响应。请重试，或检查与它的连接。',
   workerRequestOutcomeUnknown:
     'Worker 未在规定时间内响应。更改可能已经生效：请先确认，再决定是否重复操作。',
+  changeOutcomeUnknown: '未收到明确答复。更改可能已经生效：请先确认，再决定是否重复操作。',
   fileTooLargeToRead: '此文件过大，无法在此打开。',
   spaceOutsideWorkerMount:
     '此 Space 的文件夹不在 Worker 的挂载目录内，无法在其中启动终端或 Agent。请在 Worker 上为它添加挂载，或把 Space 移到已挂载的文件夹内。',

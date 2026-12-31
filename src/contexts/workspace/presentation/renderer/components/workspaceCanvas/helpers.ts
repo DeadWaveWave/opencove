@@ -8,7 +8,7 @@ import {
   isAppErrorDescriptor,
   OpenCoveAppError,
 } from '@shared/errors/appError'
-import { fileRequestMessageKey } from '@shared/errors/fileRequestError'
+import { unansweredRequestMessageKey } from '@shared/errors/unansweredRequestMessage'
 import {
   isSpaceOutsideWorkerMountError,
   spaceOutsideWorkerMountMessageKey,
@@ -383,14 +383,14 @@ export function toMountBindingFailureMessage(
 }
 
 export function toErrorMessage(error: unknown): string {
+  const unansweredKey = unansweredRequestMessageKey(error)
+  if (unansweredKey) {
+    return translate(unansweredKey)
+  }
   if (error instanceof OpenCoveAppError || isAppErrorDescriptor(error)) {
     const outsideWorkerMountKey = spaceOutsideWorkerMountMessageKey(error)
     if (outsideWorkerMountKey) {
       return translate(outsideWorkerMountKey)
-    }
-    const fileRequestKey = fileRequestMessageKey(error)
-    if (fileRequestKey) {
-      return translate(fileRequestKey)
     }
     if (error.code === 'agent.managed_launch_commit_failed') {
       return translate('messages.managedAgentLaunchUncertain')

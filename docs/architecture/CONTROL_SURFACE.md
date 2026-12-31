@@ -114,11 +114,14 @@ connection was refused. A command that is the same done twice (`workspace.approv
   between it and Home. Home recognises a restart by its `attemptId`, so that one can be repeated; Home does
   not send the identity on, so a repeat after `home_to_worker` could start a command twice. Home keeps the
   error of such an attempt and answers a repeat with it (`TerminalReplacements`).
-- `publicTerminalSpawnError`, which shortens the errors of a terminal start, keeps the mark.
+- A function that shortens an error keeps the mark (`publicTerminalSpawnError`,
+  `toRendererAppErrorDescriptor`, which passes `outcome` alone).
 
 Desktop Main starts its own 15 s before Home starts its, so in the Desktop window Main speaks first: a
 query gets `worker.request_timeout`, and a command stays a `RendererTransportError`, which has no code
-because nothing proves what became of it, and asks to check.
+because nothing proves what became of it. Its text is English, for logs: a window shows the translated
+sentence for a change without a clear answer (`unansweredRequestMessageKey`), as it does for
+`worker.unavailable` with the mark.
 
 ### Runtime And Listener Lifecycle
 

@@ -3,6 +3,8 @@ import { DEFAULT_UI_LANGUAGE } from '@contexts/settings/domain/agentSettings'
 import { applyUiLanguage } from '@app/renderer/i18n'
 import { toErrorMessage as toCanvasErrorMessage } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/helpers'
 import { createAppError } from '@shared/errors/appError'
+import { RendererTransportError } from '@shared/errors/rendererTransportError'
+import { unknownOutcomeDetails } from '@shared/errors/unknownOutcome'
 import { toAgentNodeTitle, toErrorMessage, toRelativeTime } from './format'
 
 // #999: a Worker that ran out of time was reported as unavailable, in English only.
@@ -21,6 +23,16 @@ const workerErrors = [
     { code: 'filesystem.read_file_bytes_failed', params: { reason: 'too_large' } },
     'This file is too large to open here.',
     '此文件过大，无法在此打开。',
+  ],
+] as const
+
+// A change whose request broke off, or whose answer cannot be read: Desktop said it in English only.
+const unansweredChanges = [
+  ['the request of a window', () => new RendererTransportError()],
+  [
+    'the request of Home to another Worker',
+    () =>
+      createAppError('worker.unavailable', { details: unknownOutcomeDetails('home_to_worker') }),
   ],
 ] as const
 
@@ -62,6 +74,28 @@ describe('format', () => {
     expect([toErrorMessage(createAppError(descriptor)), toCanvasErrorMessage(descriptor)]).toEqual([
       zh,
       zh,
+    ])
+  })
+
+  it.each(unansweredChanges)(
+    'says that a change without a clear answer may have been made: %s',
+    async (_name, create) => {
+      await applyUiLanguage('en')
+      const en =
+        'OpenCove got no clear answer. The change may have been made: check before you repeat it.'
+      expect([toErrorMessage(create()), toCanvasErrorMessage(create())]).toEqual([en, en])
+      await applyUiLanguage('zh-CN')
+      const zh = '未收到明确答复。更改可能已经生效：请先确认，再决定是否重复操作。'
+      expect([toErrorMessage(create()), toCanvasErrorMessage(create())]).toEqual([zh, zh])
+    },
+  )
+
+  it('calls a Worker that was not reached unavailable', async () => {
+    await applyUiLanguage('en')
+    const error = createAppError('worker.unavailable')
+    expect([toErrorMessage(error), toCanvasErrorMessage(error)]).toEqual([
+      'Worker is unavailable.',
+      'Worker is unavailable.',
     ])
   })
 })

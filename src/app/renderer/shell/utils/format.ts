@@ -5,7 +5,7 @@ import { agentSpawnErrorPresentation } from '@shared/errors/agentSpawnError'
 import { nodeParentErrorPresentation } from '@shared/errors/nodeParentError'
 import { initialPromptErrorPresentation } from '@shared/errors/initialPromptFeedback'
 import { getActiveUiLanguage, translate } from '@app/renderer/i18n'
-import { fileRequestMessageKey } from '@shared/errors/fileRequestError'
+import { unansweredRequestMessageKey } from '@shared/errors/unansweredRequestMessage'
 import { spaceOutsideWorkerMountMessageKey } from '@shared/errors/terminalSpawnError'
 import {
   formatAppErrorMessage,
@@ -45,6 +45,10 @@ function getDateTimeFormatter(language: string): Intl.DateTimeFormat {
 }
 
 export function toErrorMessage(error: unknown): string {
+  const unansweredKey = unansweredRequestMessageKey(error)
+  if (unansweredKey) {
+    return translate(unansweredKey)
+  }
   if (error instanceof OpenCoveAppError || isAppErrorDescriptor(error)) {
     const initialPrompt = initialPromptErrorPresentation(error)
     if (initialPrompt) {
@@ -54,10 +58,6 @@ export function toErrorMessage(error: unknown): string {
     const outsideWorkerMountKey = spaceOutsideWorkerMountMessageKey(error)
     if (outsideWorkerMountKey) {
       return translate(outsideWorkerMountKey)
-    }
-    const fileRequestKey = fileRequestMessageKey(error)
-    if (fileRequestKey) {
-      return translate(fileRequestKey)
     }
     if (error.code === 'common.invalid_input') {
       const reason = (error.details as { reason?: string } | undefined)?.reason

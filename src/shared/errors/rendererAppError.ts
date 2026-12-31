@@ -120,7 +120,7 @@ export function toRendererAppErrorDescriptor(
       idField(details, input, 'activationId')
       enumField(details, input, 'outcome', ['unknown', 'notCommitted'])
     }
-    if (code === 'worker.request_timeout') {
+    if (code === 'worker.request_timeout' || code === 'worker.unavailable') {
       enumField(details, input, 'outcome', ['unknown'])
     }
     if (code === 'task.already_claimed') {
