@@ -214,6 +214,14 @@ describe('the recovery of a window on another Worker', () => {
     return { sent, node, prepared: nodes[0]! }
   }
 
+  const prepare = async (input: Partial<PrepareOrReviveSessionInput> = {}) =>
+    (
+      await workers.call<PrepareOrReviveSessionResult>('session.prepareOrRevive', {
+        workspaceId: 'project',
+        ...input,
+      })
+    ).nodes[0]!
+
   it.each(Object.keys(windows) as Array<keyof typeof windows>)(
     'starts nothing else while it is not known whether it started: %s',
     async kind => {
@@ -238,19 +246,22 @@ describe('the recovery of a window on another Worker', () => {
 
       // Another window that opens the project asks for no second start; a person does.
       fateOf = () => 'deliver'
-      const prepare = async (input: Partial<PrepareOrReviveSessionInput> = {}) =>
-        (
-          await workers.call<PrepareOrReviveSessionResult>('session.prepareOrRevive', {
-            workspaceId: 'project',
-            ...input,
-          })
-        ).nodes[0]
       expect(await prepare()).toEqual(prepared)
       expect(engine.spawn).toHaveBeenCalledTimes(1)
       expect(await prepare({ nodeIds: ['window-1'], startAgain: true })).toMatchObject({
         sessionId: expect.stringMatching(/./u),
       })
       expect(engine.spawn).toHaveBeenCalledTimes(2)
+    },
+  )
+
+  it.each(Object.keys(windows) as Array<keyof typeof windows>)(
+    'tells a window that opens later about the node as it is then: %s',
+    async kind => {
+      const { node, prepared } = await recover(kind)
+      await workers.call('node.update', { kind: node.kind, nodeId: node.id, title: 'renamed' })
+      expect(await prepare()).toEqual({ ...prepared, title: 'renamed' })
+      expect(engine.spawn).toHaveBeenCalledTimes(1)
     },
   )
 })

@@ -118,7 +118,8 @@ Renderer 不拥有恢复判定。它消费 worker result，展示 placeholder/re
     该 Worker 收到启动请求却没有回答时（错误带 `details.outcome: "unknown"`），会话可能已经在运行：报告
     `session_unconfirmed`，不启动 fallback terminal，也不自动再次启动。Home Worker 在内存里记住这个
     节点：其他窗口或重载的窗口再次调用 `session.prepareOrRevive` 时得到同一结果，直到用户按 Retry
-    （`startAgain`，或窗口为 Agent 执行重载）或节点已有别的会话。Home Worker 重启后不再记得，会重新启动该节点。
+    （有对话或 prompt 的 Agent 由窗口执行重载，其余以 `startAgain` 重新准备）或节点已有别的会话。Home Worker 重启后不再记得，会重新启动该节点；窗口
+    自己发出的启动（重载会话）没有回答时，Home 也不记得，窗口重载后会再次启动该节点。
 12. Web listener/auth generation 不是 terminal restart source；Web access apply、rollback、drain 或
     revocation 都不得运行 Worker terminal shutdown/recovery sequence。
 13. Agent 的退出事实（`status` 为 `exited`/`failed`、`exitCode`、`endedAt`）只由观察到该 PTY 退出的

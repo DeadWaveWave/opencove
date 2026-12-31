@@ -20,6 +20,7 @@ import {
   resolveNodeRuntimeKind,
   resolveOwningSpace,
   toPreparedNodeResult,
+  type NormalizedPersistedNode,
 } from './sessionPrepareOrReviveShared'
 import { resolveNodeInitialPtyGeometry } from './sessionPrepareOrReviveGeometry'
 import { prepareAgentNode, prepareTerminalNode } from './sessionPrepareOrRevivePreparation'
@@ -77,19 +78,21 @@ export function registerSessionPrepareOrReviveHandler(
     { result: PreparedRuntimeNodeResult; sessionId: string | null }
   >()
   const startUnlessUnconfirmed = async (
-    nodeId: string,
+    node: NormalizedPersistedNode,
     sessionId: string | null,
     startAgain: boolean,
     start: () => Promise<PreparedRuntimeNodeResult | null>,
   ): Promise<PreparedRuntimeNodeResult | null> => {
-    const unconfirmed = unconfirmedStarts.get(nodeId)
+    const unconfirmed = unconfirmedStarts.get(node.id)
     if (unconfirmed && !startAgain && (!sessionId || sessionId === unconfirmed.sessionId)) {
-      return unconfirmed.result
+      // The start is as it was; the window may have been renamed or resized since.
+      const { title, terminalGeometry } = node
+      return { ...unconfirmed.result, title, terminalGeometry }
     }
-    unconfirmedStarts.delete(nodeId)
+    unconfirmedStarts.delete(node.id)
     const result = await start()
     if (result?.recoveryIssue === 'session_unconfirmed') {
-      unconfirmedStarts.set(nodeId, { result, sessionId })
+      unconfirmedStarts.set(node.id, { result, sessionId })
     }
     return result
   }
@@ -189,7 +192,7 @@ export function registerSessionPrepareOrReviveHandler(
                   }
 
                   return await startUnlessUnconfirmed(
-                    node.id,
+                    node,
                     existingSessionId,
                     payload.startAgain === true,
                     async () => {

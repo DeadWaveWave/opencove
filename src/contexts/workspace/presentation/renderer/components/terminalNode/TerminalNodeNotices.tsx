@@ -17,7 +17,7 @@ interface TerminalNodeNoticesProps {
   onReloadSession?: () => Promise<void>
   /** Approves the folder the window starts in (the human-only approval); offered with `approved_path_required`. */
   onApproveFolder?: () => Promise<void>
-  /** Prepares the window again; offered with `approved_path_required`. */
+  /** Prepares the window again; offered when it has no session and a reload cannot start one. */
   onRetryPreparation?: () => Promise<void>
   /** The last notice of the stack (the geometry notice). */
   children?: React.ReactNode
@@ -80,6 +80,13 @@ export function TerminalNodeNotices({
       : isAgentRunning && recoveryIssue === null
         ? 'not_reloaded'
         : 'not_started'
+  const prepareAgain =
+    onRetryPreparation &&
+    (() =>
+      onRetryPreparation().then(
+        () => setActionError(''),
+        (error: unknown) => setActionError(toErrorMessage(error)),
+      ))
 
   return (
     <>
@@ -88,9 +95,11 @@ export function TerminalNodeNotices({
           message={lastError}
           outcome={outcome}
           onRetry={
-            outcome === 'unconfirmed' || (outcome === 'not_started' && recoveryIssue === null)
-              ? onReloadSession
-              : undefined
+            outcome === 'unconfirmed'
+              ? (prepareAgain ?? onReloadSession)
+              : outcome === 'not_started' && recoveryIssue === null
+                ? onReloadSession
+                : undefined
           }
         />
       ) : null}

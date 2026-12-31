@@ -53,9 +53,16 @@ function WorkspaceCanvasTerminalNodeTypeComponent({
   // approval issue) and whether it can be retried. A running window offers neither.
   const hasNoSession = data.sessionId.trim().length === 0
   const approvalFolder = data.executionDirectory?.trim() || null
+  // A relaunch needs a conversation or a prompt, so an agent without them is prepared again.
+  const isBlankAgentUnconfirmed =
+    data.recoveryIssue === 'session_unconfirmed' &&
+    data.agent?.prompt.trim() === '' &&
+    !isResumeSessionBindingVerified(data.agent)
   const canRetryPreparation =
     hasNoSession &&
-    (data.recoveryIssue === 'approved_path_required' || (!data.agent && Boolean(data.lastError)))
+    (data.recoveryIssue === 'approved_path_required' ||
+      isBlankAgentUnconfirmed ||
+      (!data.agent && Boolean(data.lastError)))
   const getNodePosition = useCallback(() => {
     return readNodePositionFromStoreState(storeApi.getState(), id)
   }, [id, storeApi])
