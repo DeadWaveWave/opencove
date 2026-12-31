@@ -226,6 +226,7 @@ export const en = {
   appStartupState: {
     title: 'Opening your workspace',
     newerDocumentTitle: 'This workspace needs a newer OpenCove',
+    refusedWorkerTitle: 'OpenCove cannot use this Worker',
     description: 'Restoring projects, spaces, and terminals…',
   },
   appMessage: {

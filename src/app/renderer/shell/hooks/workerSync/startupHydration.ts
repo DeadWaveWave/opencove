@@ -3,6 +3,7 @@ import { applyUiLanguage } from '@app/renderer/i18n'
 import { isValidUiLanguage } from '@contexts/settings/domain'
 import { toAppErrorDescriptor } from '@shared/errors/appError'
 import { newerDocumentErrorPresentation } from '@shared/errors/newerDocumentError'
+import { isWorkerConnectionRefusal } from '@shared/sync/workerConnectionRefusal'
 import {
   reportWorkerConnectionFailure,
   WORKER_CONNECTION_RETRY_EVENT,
@@ -44,7 +45,8 @@ export function startWorkerHydration(
           void applyUiLanguage(newerDocument.language)
         }
         reportWorkerConnectionFailure(error)
-        if (!newerDocument && ++failures < 4) {
+        // After a refusal the user has to act first: the window's focus or the button asks again.
+        if (!isWorkerConnectionRefusal(error) && ++failures < 4) {
           timer = setTimeout(run, 500 * 2 ** failures)
         }
       })

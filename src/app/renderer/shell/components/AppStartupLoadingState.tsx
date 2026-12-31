@@ -2,6 +2,7 @@ import { Button } from '@app/renderer/components/ui/Button'
 import { useAppStore } from '../store/useAppStore'
 import { toErrorMessage } from '../utils/format'
 import { newerDocumentErrorPresentation } from '@shared/errors/newerDocumentError'
+import { isWorkerConnectionRefusal } from '@shared/sync/workerConnectionRefusal'
 import { WORKER_CONNECTION_RETRY_EVENT } from '../hooks/workerSync/workerConnectionState'
 import React from 'react'
 import { useTranslation } from '@app/renderer/i18n'
@@ -11,6 +12,14 @@ export function AppStartupLoadingState(): React.JSX.Element {
   const connectionError = useAppStore(state => state.workerConnectionError)
   // Reading this document again cannot help: only another version of OpenCove opens it.
   const needsNewerVersion = !!connectionError && !!newerDocumentErrorPresentation(connectionError)
+  // Nothing goes on after a refusal. A Worker that is too old keeps the button: once it is updated,
+  // or stopped when it runs on this computer, asking again is enough and the app needs no restart.
+  const isRefused = !!connectionError && isWorkerConnectionRefusal(connectionError)
+  const title = needsNewerVersion
+    ? 'appStartupState.newerDocumentTitle'
+    : isRefused
+      ? 'appStartupState.refusedWorkerTitle'
+      : 'appStartupState.title'
 
   return (
     <div className="app-startup-state">
@@ -57,9 +66,7 @@ export function AppStartupLoadingState(): React.JSX.Element {
             <span className="app-startup-state__badge-dot" aria-hidden="true" />
             <span>OpenCove</span>
           </div>
-          <h1>
-            {t(needsNewerVersion ? 'appStartupState.newerDocumentTitle' : 'appStartupState.title')}
-          </h1>
+          <h1>{t(title)}</h1>
           {connectionError ? (
             <>
               <p role="alert">{toErrorMessage(connectionError)}</p>
@@ -74,7 +81,7 @@ export function AppStartupLoadingState(): React.JSX.Element {
           ) : (
             <p>{t('appStartupState.description')}</p>
           )}
-          {needsNewerVersion ? null : (
+          {isRefused ? null : (
             <div className="app-startup-state__progress" aria-hidden="true">
               <div className="app-startup-state__progress-indicator" />
             </div>
