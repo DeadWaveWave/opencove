@@ -157,6 +157,17 @@ describe('terminal node styles', () => {
       expect(item).toMatch(/\bflex:\s*none\b/)
     })
 
+    it.each(['.terminal-node__recovery-issue-action', '.terminal-node__recovery-issue-actions'])(
+      'S1: %s stays in sight while the text beside it scrolls',
+      selector => {
+        const rule = readRuleBodies(allStyles(), selector).join('\n')
+
+        expect(rule).toMatch(/\bposition:\s*sticky\b/)
+        expect(rule).toMatch(/\btop:/)
+        expect(rule).toMatch(/\bbottom:/)
+      },
+    )
+
     it.each(['.terminal-node__recovery-issue', '.terminal-node__error'])(
       'S2: %s floats over text on an opaque backing of the terminal background',
       selector => {

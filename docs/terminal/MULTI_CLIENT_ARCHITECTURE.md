@@ -338,6 +338,7 @@ Constraints:
   issue, action error, geometry notice), must not change the terminal body's measured height or emit
   a PTY resize. Find and the notices share one absolute overlay stack inside
   `.terminal-node__body`; the notices are capped at 40% of the body and scroll inside the cap.
+  The buttons of a notice stay in sight while its text scrolls.
 - PTY output, DOM text overhang and glyph proximity to the scrollbar must not resize local xterm or
   the PTY. Visual overflow is owned by stable CSS/renderer policy and cannot make geometry depend on
   which characters are currently visible.
