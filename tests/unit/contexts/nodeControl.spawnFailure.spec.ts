@@ -4,6 +4,7 @@ import {
   type NodeControlRuntimeDeps,
 } from '../../../src/contexts/workspace/application/nodeControl/nodeControlUseCases'
 import { createAppError, OpenCoveAppError } from '../../../src/shared/errors/appError'
+import { unknownOutcomeDetails } from '../../../src/shared/errors/unknownOutcome'
 import { createMinimalState } from '../../contract/controlSurface/controlSurfaceHttpServer.sessionStreaming.testUtils'
 import type { NodeControlAppStateStore } from '../../../src/contexts/workspace/application/nodeControl/nodeControlState'
 import type { SpaceLocatorResolverDeps } from '../../../src/contexts/workspace/application/nodeControl/spaceLocator'
@@ -102,4 +103,17 @@ describe('node create is all-or-nothing when the runtime does not start', () => 
     expect(await failure(f.create('terminal'))).toBe(refusal)
     expect(f.store.writeAppState).not.toHaveBeenCalled()
   })
+
+  it.each(['terminal.spawn_failed', 'worker.unavailable'] as const)(
+    'a start whose outcome is not known is not called "nothing was created": %s',
+    async code => {
+      const f = fixture()
+      const unanswered = createAppError(code, { details: unknownOutcomeDetails('home_to_worker') })
+      f.runtime.spawnTerminal = vi.fn(async () => {
+        throw unanswered
+      })
+      expect(await failure(f.create('terminal'))).toBe(unanswered)
+      expect(f.store.writeAppState).not.toHaveBeenCalled()
+    },
+  )
 })
