@@ -120,7 +120,9 @@ export function registerTopologyHandlers(
         }
       }
 
-      const endpoint = await deps.topology.resolveRemoteEndpointConnection(payload.endpointId)
+      const endpoint = await deps.topology.resolveRemoteEndpointConnection(payload.endpointId, {
+        timeoutMs: payload.timeoutMs ?? undefined,
+      })
       if (!endpoint) {
         const { endpoints } = await deps.topology.listEndpoints()
         const known = endpoints.some(candidate => candidate.endpointId === payload.endpointId)

@@ -1,4 +1,5 @@
 import type { RuntimeBuildIdentity } from '../runtimeBuild'
+import type { AppErrorDescriptor } from './error'
 
 export type WorkerEndpointKindDto = 'local' | 'remote_worker'
 export type WorkerEndpointAccessKindDto = 'manual' | 'managed_ssh'
@@ -182,6 +183,8 @@ export interface WorkerEndpointOverviewDto {
   status: WorkerEndpointHealthStatusDto
   summary: string
   details: string[]
+  /** Why Home does not work with this endpoint, for a client that writes its own text. */
+  error?: AppErrorDescriptor
   checkedAt: string
   recommendedAction: WorkerEndpointHealthActionDto
   isManaged: boolean

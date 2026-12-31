@@ -1,8 +1,12 @@
 {
   "upgradeSupport": {
     "floor": "0.1.0",
-    "reviewBy": "0.8.0",
-    "decidedIn": "#969"
+    "reviewBy": "0.10.0",
+    "decidedIn": "#970"
+  },
+  "peerSupport": {
+    "oldest": "0.6.0",
+    "decidedIn": "#970"
   },
   "entries": {
     "cli-tree-census-peer": {

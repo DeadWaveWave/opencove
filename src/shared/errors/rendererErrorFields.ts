@@ -1,5 +1,6 @@
 import { normalizeHomeWorkerConfigurationSnapshot } from '../runtime/homeWorkerConfigurationValidation'
 import { createAppError } from './appError'
+import { readWorkerTooOld, WORKER_TOO_OLD_REASON } from './workerTooOldError'
 
 /** Ignore inherited properties and accessors, including hostile DTO getters. */
 export function ownValue(value: unknown, key: string): unknown {
@@ -12,6 +13,25 @@ export function ownValue(value: unknown, key: string): unknown {
   } catch {
     return undefined
   }
+}
+
+/** What the text of this refusal needs: the name of the Worker and the versions. */
+export function projectWorkerTooOld(details: unknown) {
+  const field = (key: string) => {
+    const value = ownValue(details, key)
+    return typeof value === 'string' ? value.slice(0, 200) : value
+  }
+  const refusal = readWorkerTooOld({
+    code: 'common.protocol_incompatible',
+    details: {
+      reason: field('reason'),
+      worker: field('worker'),
+      workerVersion: field('workerVersion'),
+      ownVersion: field('ownVersion'),
+      oldestVersion: field('oldestVersion'),
+    },
+  })
+  return refusal ? { reason: WORKER_TOO_OLD_REASON, ...refusal } : undefined
 }
 
 export function projectConfigurationSnapshot(value: unknown) {

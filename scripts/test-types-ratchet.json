@@ -432,7 +432,6 @@
     "tests/unit/app/controlSurfaceHttpRuntime.persistence.spec.ts": 1,
     "tests/unit/app/headlessPtyRuntime.spec.ts": 4,
     "tests/unit/app/homeWorkerConfig.spec.ts": 1,
-    "tests/unit/app/homeWorkerEndpointResolver.spec.ts": 6,
     "tests/unit/app/managedClaudeContinuityDiagnostics.spec.ts": 3,
     "tests/unit/app/managedClaudeContinuityView.spec.tsx": 2,
     "tests/unit/app/mergeWorkspaceStateForSync.recoveryIssue.spec.ts": 1,

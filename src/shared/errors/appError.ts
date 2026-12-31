@@ -6,6 +6,7 @@ import { nodeParentErrorPresentation } from './nodeParentError'
 import { fileSystemErrorReasonMessage } from './filesystemError'
 import { publicTerminalSpawnApplicationError } from './terminalSpawnErrorReasons'
 import { initialPromptErrorPresentation } from './initialPromptFeedback'
+import { workerTooOldMessage } from './workerTooOldError'
 import type { AppErrorCode, AppErrorDescriptor, AppErrorParams } from '../contracts/dto'
 import type { IpcInvokeResult } from '../contracts/ipc'
 
@@ -262,6 +263,10 @@ export function formatAppErrorMessage(error: AppErrorDescriptor | OpenCoveAppErr
   const parent = nodeParentErrorPresentation(descriptor)
   if (parent) {
     return parent.message
+  }
+  const workerTooOld = workerTooOldMessage(descriptor)
+  if (workerTooOld) {
+    return workerTooOld
   }
   const message = APP_ERROR_MESSAGES[descriptor.code] ?? APP_ERROR_MESSAGES['common.unexpected']
   if (descriptor.code.startsWith('filesystem.')) {

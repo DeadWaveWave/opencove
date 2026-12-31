@@ -3,7 +3,17 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createHomeWorkerEndpointResolver } from '../../../src/app/main/worker/homeWorkerEndpointResolver'
+import { startWorkerOfVersion } from '../../support/workerOfVersion'
 import { WORKER_CONTROL_SURFACE_CONNECTION_FILE } from '../../../src/shared/constants/controlSurface'
+import type { HomeWorkerConfigDto } from '../../../src/shared/contracts/dto'
+
+const LOCAL_CONFIG: HomeWorkerConfigDto = {
+  version: 1,
+  mode: 'local',
+  remote: null,
+  webUi: { enabled: false, port: null, exposeOnLan: false, passwordSet: false },
+  updatedAt: null,
+}
 
 describe('home worker endpoint resolver', () => {
   let userDataDir: string | null = null
@@ -36,6 +46,7 @@ describe('home worker endpoint resolver', () => {
         port: 4310,
         token: 'token-1',
         createdAt: new Date().toISOString(),
+        appVersion: '0.7.0',
         ...overrides,
       })}\n`,
       'utf8',
@@ -48,12 +59,7 @@ describe('home worker endpoint resolver', () => {
     const recoverLocalEndpoint = vi.fn(async () => null)
     const resolver = createHomeWorkerEndpointResolver({
       userDataPath: dir,
-      config: {
-        version: 1,
-        mode: 'local',
-        remote: null,
-        updatedAt: null,
-      },
+      config: LOCAL_CONFIG,
       effectiveMode: 'local',
       isLocalEndpointAlive,
       recoverLocalEndpoint,
@@ -85,12 +91,7 @@ describe('home worker endpoint resolver', () => {
     const isLocalEndpointAlive = vi.fn(async () => true)
     const resolver = createHomeWorkerEndpointResolver({
       userDataPath: dir,
-      config: {
-        version: 1,
-        mode: 'local',
-        remote: null,
-        updatedAt: null,
-      },
+      config: LOCAL_CONFIG,
       effectiveMode: 'local',
       initialEndpoint: {
         hostname: '127.0.0.1',
@@ -127,12 +128,7 @@ describe('home worker endpoint resolver', () => {
     const recoverLocalEndpoint = vi.fn(async () => null)
     const resolver = createHomeWorkerEndpointResolver({
       userDataPath: dir,
-      config: {
-        version: 1,
-        mode: 'local',
-        remote: null,
-        updatedAt: null,
-      },
+      config: LOCAL_CONFIG,
       effectiveMode: 'local',
       isLocalEndpointAlive,
       recoverLocalEndpoint,
@@ -171,12 +167,7 @@ describe('home worker endpoint resolver', () => {
     }))
     const resolver = createHomeWorkerEndpointResolver({
       userDataPath: dir,
-      config: {
-        version: 1,
-        mode: 'local',
-        remote: null,
-        updatedAt: null,
-      },
+      config: LOCAL_CONFIG,
       effectiveMode: 'local',
       initialEndpoint: {
         hostname: '127.0.0.1',
@@ -206,12 +197,7 @@ describe('home worker endpoint resolver', () => {
     const isLocalEndpointAlive = vi.fn(async () => false)
     const resolver = createHomeWorkerEndpointResolver({
       userDataPath: dir,
-      config: {
-        version: 1,
-        mode: 'local',
-        remote: null,
-        updatedAt: null,
-      },
+      config: LOCAL_CONFIG,
       effectiveMode: 'local',
       isLocalEndpointAlive,
       recoverLocalEndpoint,
@@ -230,23 +216,54 @@ describe('home worker endpoint resolver', () => {
     expect(recoverLocalEndpoint).toHaveBeenCalledTimes(1)
   })
 
-  it('returns the saved remote endpoint for remote mode', async () => {
-    const dir = await createTempUserDataDir()
-    const resolver = createHomeWorkerEndpointResolver({
-      userDataPath: dir,
-      config: {
-        version: 1,
-        mode: 'remote',
-        remote: { hostname: 'remote.example', port: 7443, token: 'remote-token' },
-        updatedAt: null,
-      },
-      effectiveMode: 'remote',
-    })
+  it.each([['0.5.3'], [undefined]])(
+    'refuses a running Worker that is too old and never replaces it (it reports %s)',
+    async appVersion => {
+      const dir = await createTempUserDataDir()
+      await writeWorkerConnection(dir, { appVersion, startedBy: 'cli' })
+      const recoverLocalEndpoint = vi.fn(async () => null)
+      let alive = true
+      const resolver = createHomeWorkerEndpointResolver({
+        userDataPath: dir,
+        config: LOCAL_CONFIG,
+        effectiveMode: 'local',
+        isLocalEndpointAlive: async () => alive,
+        recoverLocalEndpoint,
+      })
 
-    await expect(resolver()).resolves.toEqual({
-      hostname: 'remote.example',
-      port: 7443,
-      token: 'remote-token',
-    })
+      // The second call must not find it healthy in the cache.
+      for (let call = 0; call < 2; call += 1) {
+        // eslint-disable-next-line no-await-in-loop -- one call after the other
+        await expect(resolver()).rejects.toMatchObject({
+          code: 'common.protocol_incompatible',
+          details: { reason: 'worker_too_old', worker: null, workerVersion: appVersion ?? null },
+        })
+      }
+      expect(recoverLocalEndpoint).not.toHaveBeenCalled()
+
+      // A file left over from an old Worker that is gone refuses nothing.
+      alive = false
+      await resolver()
+      expect(recoverLocalEndpoint).toHaveBeenCalledTimes(1)
+    },
+  )
+
+  it('returns the saved endpoint for remote mode once its Worker is known to be supported', async () => {
+    const dir = await createTempUserDataDir()
+    const remote = await startWorkerOfVersion('0.5.3')
+    try {
+      const resolver = createHomeWorkerEndpointResolver({
+        userDataPath: dir,
+        config: { ...LOCAL_CONFIG, mode: 'remote', remote: remote.connection },
+        effectiveMode: 'remote',
+      })
+      await expect(resolver()).rejects.toMatchObject({
+        details: { reason: 'worker_too_old', workerVersion: '0.5.3' },
+      })
+      remote.worker.appVersion = '0.7.0'
+      await expect(resolver()).resolves.toEqual(remote.connection)
+    } finally {
+      await remote.close()
+    }
   })
 })

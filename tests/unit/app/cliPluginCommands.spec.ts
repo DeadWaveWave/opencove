@@ -10,6 +10,10 @@ import { resolvePluginCommandTimeout } from '../../../src/app/cli/commands/plugi
 
 let root: string
 const cli = resolve('out/cli/opencove.mjs')
+const CAPABILITIES = {
+  protocolVersion: CONTROL_SURFACE_PROTOCOL_VERSION,
+  appVersion: '0.7.0',
+}
 
 beforeEach(async () => {
   root = await realpath(await mkdtemp(join(tmpdir(), 'opencove-plugin-command-')))
@@ -92,7 +96,7 @@ describe('offline plugin commands', () => {
             ok: true,
             value:
               body.id === 'system.capabilities'
-                ? { protocolVersion: CONTROL_SURFACE_PROTOCOL_VERSION }
+                ? CAPABILITIES
                 : {
                     status,
                     candidateId: 'candidate',
@@ -145,7 +149,7 @@ describe('offline plugin commands', () => {
           ok: true,
           value:
             body.id === 'system.capabilities'
-              ? { protocolVersion: CONTROL_SURFACE_PROTOCOL_VERSION }
+              ? CAPABILITIES
               : { plugins: [{ id: 'sample-plugin', displayName: 'Sample', version: '1.0.0' }] },
         }),
       )
@@ -167,7 +171,7 @@ describe('offline plugin commands', () => {
       expect(JSON.parse(result.stdout)).toEqual({
         plugins: [{ id: 'sample-plugin', name: 'Sample', version: '1.0.0', commands: 0 }],
       })
-      expect(requests).toEqual(['plugin.list'])
+      expect(requests).toEqual(['system.capabilities', 'plugin.list'])
     } finally {
       server.closeAllConnections()
       await new Promise<void>((resolvePromise, reject) =>
@@ -191,15 +195,14 @@ describe('offline plugin commands', () => {
         chunks.push(chunk)
       }
       const body = JSON.parse(Buffer.concat(chunks).toString())
-      requests.push(body)
+      if (body.id !== 'system.capabilities') {
+        requests.push(body)
+      }
       response.setHeader('content-type', 'application/json')
       response.end(
         JSON.stringify({
           ok: true,
-          value:
-            body.id === 'system.capabilities'
-              ? { protocolVersion: CONTROL_SURFACE_PROTOCOL_VERSION }
-              : { plugin: { id: 'my-plugin' } },
+          value: body.id === 'system.capabilities' ? CAPABILITIES : { plugin: { id: 'my-plugin' } },
         }),
       )
     })

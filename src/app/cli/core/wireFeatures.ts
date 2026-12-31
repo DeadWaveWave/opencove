@@ -91,7 +91,7 @@ export const GATED_INPUT_VALUES: Partial<
 }
 
 /** What a Worker from before the capabilities read answers it with. */
-const NO_CAPABILITIES_READ = 'Unknown control surface query: system.capabilities'
+export const NO_CAPABILITIES_READ = 'Unknown control surface query: system.capabilities'
 
 /**
  * Whether this Worker advertises the fields added after the last release. For a field that only

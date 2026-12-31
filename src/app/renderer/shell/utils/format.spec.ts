@@ -2,7 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_UI_LANGUAGE } from '@contexts/settings/domain/agentSettings'
 import { applyUiLanguage } from '@app/renderer/i18n'
 import { toErrorMessage as toCanvasErrorMessage } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/helpers'
+import { toErrorMessage as toSettingsErrorMessage } from '@contexts/settings/presentation/renderer/settingsPanel/workerSectionUtils'
+import { unsupportedWorkerError } from '@shared/compat/peerVersion'
+import { OWN_VERSION } from '@shared/contracts/controlSurface/clientVersion'
 import { createAppError } from '@shared/errors/appError'
+import { toRendererAppErrorDescriptor } from '@shared/errors/rendererAppError'
 import { RendererTransportError } from '@shared/errors/rendererTransportError'
 import { unknownOutcomeDetails } from '@shared/errors/unknownOutcome'
 import { toAgentNodeTitle, toErrorMessage, toRelativeTime } from './format'
@@ -89,6 +93,31 @@ describe('format', () => {
       expect([toErrorMessage(create()), toCanvasErrorMessage(create())]).toEqual([zh, zh])
     },
   )
+
+  it.each([
+    ['another', 'buildbox', 'Worker buildbox 运行的是'],
+    ['the Home', null, '这台电脑上的 Worker 运行的是'],
+  ])('names both versions of %s Worker that is too old', async (_name, worker, zh) => {
+    const refusal = unsupportedWorkerError(worker, '0.5.3')!
+    // As a window gets it from the main process.
+    const error = toRendererAppErrorDescriptor(refusal.toDescriptor())
+    await applyUiLanguage('en')
+    // The app shows the sentences that the CLI prints.
+    expect(toErrorMessage(error)).toBe(refusal.message)
+    expect(toErrorMessage(error)).toContain(`OpenCove ${OWN_VERSION}`)
+    expect(toCanvasErrorMessage(error)).toBe(toErrorMessage(error))
+    await applyUiLanguage('zh-CN')
+    for (const text of [
+      toErrorMessage(error),
+      toCanvasErrorMessage(error),
+      toSettingsErrorMessage(error),
+    ]) {
+      expect(text).toContain(`${zh} OpenCove 0.5.3。`)
+      expect(text).toContain(`当前 OpenCove 是 ${OWN_VERSION}`)
+      expect(text).not.toContain('{{')
+    }
+    expect(toErrorMessage(unsupportedWorkerError(worker, null))).toContain('（未知版本）')
+  })
 
   it('calls a Worker that was not reached unavailable', async () => {
     await applyUiLanguage('en')

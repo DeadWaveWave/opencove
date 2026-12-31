@@ -78,6 +78,31 @@ describe('public renderer errors', () => {
   ])('keeps what stopped a request to another Worker or a file read: %j', descriptor => {
     expect(toRendererAppErrorDescriptor(descriptor)).toEqual(descriptor)
   })
+  // Without the versions the window can only say that two protocol versions do not match.
+  it.each([
+    { worker: null, workerVersion: '0.5.3', ownVersion: '0.8.0', oldestVersion: '0.6.0' },
+    { worker: 'Studio', workerVersion: null, ownVersion: '0.8.0', oldestVersion: '0.6.0' },
+  ])('keeps the versions of a Worker that is too old: %j', versions => {
+    const descriptor = {
+      code: 'common.protocol_incompatible',
+      details: { reason: 'worker_too_old', ...versions },
+    }
+    expect(
+      toRendererAppErrorDescriptor({
+        ...descriptor,
+        details: { ...descriptor.details, token: 'SECRET' },
+      }),
+    ).toEqual(descriptor)
+    expect(reviveRendererAppError(descriptor).message).toContain('0.6.0 and later')
+  })
+  it('passes no details of another protocol mismatch', () => {
+    expect(
+      toRendererAppErrorDescriptor({
+        code: 'common.protocol_incompatible',
+        details: { reason: 'other', ownVersion: '0.8.0' },
+      }),
+    ).toEqual({ code: 'common.protocol_incompatible' })
+  })
   it('recognizes only the exact legacy revision diagnostic', () => {
     expect(
       toRendererAppErrorDescriptor({

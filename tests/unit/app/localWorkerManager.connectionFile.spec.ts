@@ -20,7 +20,7 @@ const { isReusableLocalWorkerConnectionMock } = vi.hoisted(() => ({
   isReusableLocalWorkerConnectionMock: vi.fn(),
 }))
 const { readRuntimeAppVersionMock } = vi.hoisted(() => ({
-  readRuntimeAppVersionMock: vi.fn(() => 'test-version'),
+  readRuntimeAppVersionMock: vi.fn(() => '0.7.0'),
 }))
 
 vi.mock('node:child_process', async importOriginal => {
@@ -83,6 +83,7 @@ vi.mock('../../../src/app/main/controlSurface/runtimeAppVersion', () => ({
 
 import {
   getLocalWorkerStatus,
+  getLocalWorkerWebUiUrl,
   startLocalWorker,
   stopOwnedLocalWorker,
 } from '../../../src/app/main/worker/localWorkerManager'
@@ -93,7 +94,7 @@ describe('local worker manager connection file', () => {
     removeConnectionFileMock.mockReset()
     vi.unstubAllGlobals()
     readRuntimeAppVersionMock.mockReset()
-    readRuntimeAppVersionMock.mockReturnValue('test-version')
+    readRuntimeAppVersionMock.mockReturnValue('0.7.0')
     await stopOwnedLocalWorker().catch(() => undefined)
 
     if (userDataDir) {
@@ -121,7 +122,7 @@ describe('local worker manager connection file', () => {
       port: 4321,
       token: 'token123',
       createdAt: new Date().toISOString(),
-      appVersion: 'test-version',
+      appVersion: '0.7.0',
       startedBy: 'cli',
       ...overrides,
     }
@@ -185,7 +186,7 @@ describe('local worker manager connection file', () => {
       if (requestId === 'system.capabilities') {
         return response(true, {
           protocolVersion: CONTROL_SURFACE_PROTOCOL_VERSION,
-          appVersion: options?.appVersion ?? 'test-version',
+          appVersion: options?.appVersion ?? '0.7.0',
         })
       }
       if (requestId === 'endpoint.list' && options?.endpointList === 'missing') {
@@ -261,7 +262,7 @@ describe('local worker manager connection file', () => {
 
   it('treats Desktop-started workers reporting another app version as stale', async () => {
     const dir = await createTempUserDataDir()
-    const info = createConnectionInfo({ startedBy: 'desktop', appVersion: 'test-version' })
+    const info = createConnectionInfo({ startedBy: 'desktop', appVersion: '0.7.0' })
     await writeFile(
       resolve(dir, WORKER_CONTROL_SURFACE_CONNECTION_FILE),
       `${JSON.stringify(info)}\n`,
@@ -318,6 +319,34 @@ describe('local worker manager connection file', () => {
     })
     expect(fetchMock).not.toHaveBeenCalled()
   })
+
+  it.each([['0.5.3'], [undefined]])(
+    'refuses a live CLI-started Worker that is too old and leaves it running (it reports %s)',
+    async appVersion => {
+      const dir = await createTempUserDataDir()
+      const file = resolve(dir, WORKER_CONTROL_SURFACE_CONNECTION_FILE)
+      await writeFile(file, `${JSON.stringify(createConnectionInfo({ appVersion }))}\n`, 'utf8')
+      const fetchMock = stubWorkerHealthFetch({ appVersion })
+
+      const refusal = {
+        code: 'common.protocol_incompatible',
+        details: { reason: 'worker_too_old', worker: null, workerVersion: appVersion ?? null },
+      }
+      await expect(startLocalWorker()).rejects.toMatchObject(refusal)
+      await expect(getLocalWorkerWebUiUrl()).rejects.toMatchObject(refusal)
+      expect(spawnMock).not.toHaveBeenCalled()
+      expect(removeConnectionFileMock).not.toHaveBeenCalled()
+      const asked = fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).id)
+      expect(new Set(asked)).toEqual(
+        new Set(['system.ping', 'system.capabilities', 'endpoint.list']),
+      )
+      // Settings still says that it runs, and which version it is.
+      await expect(getLocalWorkerStatus()).resolves.toMatchObject({
+        status: 'running',
+        versionSkew: { workerAppVersion: appVersion ?? null, desktopAppVersion: '0.7.0' },
+      })
+    },
+  )
 
   it('treats workers missing endpoint list as stopped', async () => {
     const dir = await createTempUserDataDir()

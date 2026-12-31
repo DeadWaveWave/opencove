@@ -20,6 +20,7 @@ import {
 } from '../../../platform/process/workerSingleInstanceLockFile'
 import { withProfileOwnerLock } from './profileOwnerGate'
 import { createAppError } from '../../../shared/errors/appError'
+import { assertSupportedWorkerVersion } from '../../../shared/compat/peerVersion'
 import {
   isReusableLocalWorkerConnection,
   resolveLocalWorkerReusePolicy,
@@ -95,6 +96,12 @@ let localWorkerShutdownRequested = false
 
 function stoppedWorkerStatus(): WorkerStatusResult {
   return { status: 'stopped', connection: null }
+}
+
+/** A live Worker that is too old is refused, never replaced: its sessions go on. */
+function otherRunningWorker(connection: WorkerConnectionInfoDto): WorkerStatusResult {
+  assertSupportedWorkerVersion(null, connection.appVersion)
+  return { status: 'running', connection }
 }
 
 export function beginLocalWorkerShutdown(): void {
@@ -513,7 +520,7 @@ async function startLocalWorkerInternal(): Promise<WorkerStatusResult> {
       return { status: 'running', connection: existing }
     }
     if (await isReusableLocalWorkerConnection(existing)) {
-      return { status: 'running', connection: existing }
+      return otherRunningWorker(existing)
     }
 
     await requireSafeWorkerRepair(userDataPath, existing.pid)
@@ -564,8 +571,9 @@ async function startLocalWorkerInternal(): Promise<WorkerStatusResult> {
       return stoppedWorkerStatus()
     }
     if (recoveredConnection) {
+      const recovered = otherRunningWorker(recoveredConnection)
       writeStartAttemptLine({ kind: 'raced', pid: recoveredConnection.pid })
-      return { status: 'running', connection: recoveredConnection }
+      return recovered
     }
 
     writeStartAttemptLine({ kind: 'retrying' })
@@ -618,5 +626,11 @@ export async function stopLocalWorker(): Promise<WorkerStatusResult> {
 }
 
 export async function getLocalWorkerWebUiUrl(): Promise<string | null> {
-  return await resolveLocalWorkerWebUiUrl(async () => await resolveConnectionFromUserData())
+  return await resolveLocalWorkerWebUiUrl(async () => {
+    const connection = await resolveConnectionFromUserData()
+    if (connection) {
+      assertSupportedWorkerVersion(null, connection.appVersion)
+    }
+    return connection
+  })
 }

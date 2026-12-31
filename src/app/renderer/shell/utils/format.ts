@@ -7,6 +7,7 @@ import { initialPromptErrorPresentation } from '@shared/errors/initialPromptFeed
 import { getActiveUiLanguage, translate } from '@app/renderer/i18n'
 import { unansweredRequestMessageKey } from '@shared/errors/unansweredRequestMessage'
 import { outsideMountMessageKey } from '@shared/errors/terminalSpawnError'
+import { readWorkerTooOld, translateWorkerTooOld } from '@shared/errors/workerTooOldError'
 import {
   formatAppErrorMessage,
   isAppErrorDescriptor,
@@ -48,6 +49,10 @@ export function toErrorMessage(error: unknown): string {
   const unansweredKey = unansweredRequestMessageKey(error)
   if (unansweredKey) {
     return translate(unansweredKey)
+  }
+  const workerTooOld = readWorkerTooOld(error)
+  if (workerTooOld) {
+    return translateWorkerTooOld(workerTooOld, translate)
   }
   if (error instanceof OpenCoveAppError || isAppErrorDescriptor(error)) {
     const initialPrompt = initialPromptErrorPresentation(error)

@@ -216,6 +216,41 @@ describe('endpointHealthService', () => {
     expect(overview?.canBrowse).toBe(false)
   })
 
+  it.each([
+    [
+      '0.5.3',
+      {
+        ok: true,
+        value: { protocolVersion: CONTROL_SURFACE_PROTOCOL_VERSION, appVersion: '0.5.3' },
+      },
+    ],
+    [
+      null,
+      {
+        ok: false,
+        error: {
+          code: 'common.invalid_input',
+          debugMessage: 'Error: Unknown control surface query: system.capabilities',
+        },
+      },
+    ],
+  ])('shows a Worker that is too old as one to update: %s', async (workerVersion, result) => {
+    invokeControlSurfaceMock.mockResolvedValue({ httpStatus: 200, result })
+    const service = createSubject({ access: createManualAccess() })
+    const overview = (await service.listOverviews()).endpoints[0]
+    expect(overview).toMatchObject({
+      status: 'version_mismatch',
+      canBrowse: false,
+      recommendedAction: 'show_details',
+      runtime: { appVersion: workerVersion },
+      error: {
+        code: 'common.protocol_incompatible',
+        details: { reason: 'worker_too_old', worker: 'Manual Box', workerVersion },
+      },
+    })
+    expect(overview?.details[0]).toContain('The Worker Manual Box')
+  })
+
   it('offers credential repair for managed auth failures', async () => {
     invokeControlSurfaceMock.mockResolvedValue({
       httpStatus: 401,
@@ -351,7 +386,7 @@ describe('endpointHealthService', () => {
           ok: true,
           value: {
             protocolVersion: CONTROL_SURFACE_PROTOCOL_VERSION,
-            appVersion: '0.3.0',
+            appVersion: '0.7.0',
             pid: 42,
           },
         },

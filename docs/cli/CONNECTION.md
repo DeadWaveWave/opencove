@@ -24,6 +24,22 @@ Who may call what: [Agent access](AGENT_ACCESS.md).
 - Ordinary commands read `control-surface.json` and `worker-control-surface.json`,
   ignore invalid or exited PIDs, and fail as ambiguous when several valid records exist.
 
+## Versions that work together
+
+A release works with Workers, apps, browser pages and CLIs of its own minor version and the
+two before it: `0.8.0` works with `0.6.0` and later. A nightly counts as its stable version.
+
+A CLI that finds an older Worker refuses before it does anything: exit 5 with
+`common.protocol_incompatible`, `details.reason: worker_too_old` and both versions
+(`workerVersion`, `ownVersion`, `oldestVersion`). The sessions on that Worker go on; reach
+them with the older CLI, or update the Worker, which restarts it and ends what runs in it.
+The CLI reads the version from the profile's connection file, else it asks once with
+`system.capabilities`. `worker status` and `worker stop` work with a Worker of any version, so
+an old one can always be stopped. How to update: [CLI installation](INSTALLATION.md#12-哪些版本能一起工作).
+
+Every request of the CLI carries its own version, so that a Worker can refuse a client that is
+too old from `0.10.0` on; none does now.
+
 ## Local Worker lifecycle
 
 `worker start` runs in the foreground with the resolved profile and prints a status

@@ -1,3 +1,4 @@
+import { unsupportedWorkerError } from '../../../src/shared/compat/peerVersion'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createRemotePersistenceStore } from '../../../src/app/main/controlSurface/remote/remotePersistenceStore'
 
@@ -17,6 +18,16 @@ function envelope(value: unknown) {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('remote save diagnostic stages', () => {
+  it('passes the refusal of a Worker on, so the window can say why it does not open', async () => {
+    const refusal = unsupportedWorkerError(null, '0.5.3')
+    const store = createRemotePersistenceStore(async () => Promise.reject(refusal))
+    await expect(store.readAppStateSnapshot?.()).rejects.toBe(refusal)
+    const gone = createRemotePersistenceStore(async () => Promise.reject(new Error('gone')))
+    await expect(gone.readAppStateSnapshot?.()).rejects.toMatchObject({
+      code: 'persistence.unavailable',
+    })
+  })
+
   it('tags a returned Worker store failure without changing its classification', async () => {
     vi.stubGlobal(
       'fetch',

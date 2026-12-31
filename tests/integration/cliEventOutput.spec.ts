@@ -20,7 +20,7 @@ process.channel.unref();
 const types=['agent.state_changed','agent.turn_completed'];
 const cursor=(seq,selection)=>Buffer.from(JSON.stringify({version:1,epoch:'e',seq,selection})).toString('base64url');
 globalThis.fetch=async url=>{
- if(String(url).endsWith('/invoke'))return new Response(JSON.stringify({ok:true,value:{features:{eventStreamV1:true}}}));
+ if(String(url).endsWith('/invoke'))return new Response(JSON.stringify({ok:true,value:{appVersion:'0.7.0',features:{eventStreamV1:true}}}));
  const selection=JSON.parse(new URL(url).searchParams.get('selection'));
  const ready={version:1,type:'stream.ready',cursor:cursor(0,selection),selection,mode:'live'};
  const snapshot={sessionId:'s',nodeId:'x'.repeat(${recordSize}),provider:'codex',state:'idle',blockedReason:null,blockedSummary:null,turn:null,lastTransitionAt:1,source:'launch',quality:'inferred',turnOutcome:null,lastEndedTurn:null};

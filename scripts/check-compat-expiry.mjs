@@ -11,6 +11,7 @@ import { hasFileMarker, scanCompatSource, SIGNAL_RULES } from './lib/compatMarke
 import {
   compareVersions,
   findExpired,
+  findPeerSupportIssues,
   nextMinorVersion,
   parseVersion,
   unprovenReason,
@@ -69,7 +70,7 @@ function describeIssue(issue) {
   return `- ${location} [${issue.rule}]${issue.id ? ` (${issue.id})` : ''}\n  ${issue.message}\n`
 }
 
-function printReport({ current, support, entries, fileMarkers }) {
+function printReport({ current, support, peerSupport, entries, fileMarkers }) {
   const next = nextMinorVersion(current)
   const lines = [`[${LABEL}] report at ${current}; next minor release is ${next}`]
   const expiring = Object.entries(entries).filter(
@@ -92,6 +93,7 @@ function printReport({ current, support, entries, fileMarkers }) {
   if (support) {
     lines.push(`Upgrade floor ${support.floor}, reviewed by ${support.reviewBy}`)
   }
+  lines.push(`Oldest supported peer ${peerSupport?.oldest}`)
   lines.push(`File-level markers (${fileMarkers.length}):`)
   for (const marker of fileMarkers) {
     lines.push(`- ${marker.file} (${marker.id})`)
@@ -113,6 +115,8 @@ function run() {
   const issues = []
   const { support, entries } = validateRegistry(registry, issues, packageVersion)
   issues.push(...findExpired({ support, entries, current }))
+  const { peerSupport } = registry
+  issues.push(...findPeerSupportIssues({ peerSupport, packageVersion, release: options.at }))
 
   const knownIds = new Set(Object.keys(registry.entries ?? {}))
   const usedIds = new Set()
@@ -184,7 +188,7 @@ function run() {
   }
 
   if (options.report) {
-    printReport({ current, support, entries, fileMarkers })
+    printReport({ current, support, peerSupport, entries, fileMarkers })
     return 0
   }
   if (scannedFiles === 0) {

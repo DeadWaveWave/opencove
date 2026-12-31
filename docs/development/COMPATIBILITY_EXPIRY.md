@@ -1,8 +1,36 @@
 # 兼容路径与到期门禁（Compatibility Expiry）
 
+本文有两部分：第 0 节是支持政策，说明哪些版本能一起工作、旧数据和脚本接口保留多久；其余各节是执行它的注册表和 CI 检查。
+
 兼容代码仍会被调用，静态“死代码”工具（knip）看不到它。它只会在它所服务的条件消失后才变成死代码，所以必须把这个条件记下来，并让 CI 在条件消失时失败。本文定义规则；检查脚本是 `scripts/check-compat-expiry.mjs`（`pnpm compat:check`）。
 
 `pnpm compat:check` 属于 `pnpm verify:repo`：本地的 `pnpm verify:quick` / `pnpm pre-commit` 和 CI 的 `Repository checks` 步骤都会运行它。它只读文件、只影响 CI 的结论，**不改变任何运行时行为**。
+
+## 0. 支持政策
+
+给用户看的短版在 [CLI 安装与运行](../cli/INSTALLATION.md#12-哪些版本能一起工作)；改这里的规则时两处一起改。
+
+### 0.1 Peer：自己的 minor 和之前两个
+
+一个版本能与自己的 minor 以及之前两个 minor 的 Worker、Desktop、浏览器页面和 CLI 一起工作：`0.8.0` 支持 `0.6.0` 及以后。Nightly 按它的稳定版计。
+
+- **唯一的数字**是 `compatRegistry.json` 的 `peerSupport.oldest`，运行时由 `src/shared/compat/peerVersion.ts` 读取。它不由 `package.json` 计算，因为旧路径可以先于版本号的提升而删除；检查 (g) 保证它与版本号相符。
+- **旧 Worker 会在任何工作之前被拒绝。** Desktop、Home 和 CLI 看 Worker 在 `system.capabilities` 或本机连接文件里报告的版本，太旧就以 `common.protocol_incompatible`（`details.reason: worker_too_old`）拒绝。消息写出两个版本，说明那里的会话会继续运行、但只有更新那个 Worker 或用旧的 app 才能再连上，并说明怎样更新。中英文文案由 `src/shared/errors/workerTooOldError.ts` 从同一份 details 得出。新增一个首次接触 Worker 的入口时，必须先经过这个检查；各入口见 [Control Surface](../architecture/CONTROL_SURFACE.md) 的“Versions of the two sides”。
+- **不报版本就是旧的。** `0.3.2` 起的每个构建（包括开发构建）都报告版本，所以没有版本、或版本读不懂的 Worker 一律按太旧处理。
+- **客户端也报自己的版本。** 从 `0.8.0` 起每个客户端的每个请求和流都带上它，好让 Worker 从 `0.10.0` 起能拒绝太旧的客户端。在那之前 Worker 不拒绝；缺少所需能力的旧客户端得到已有的“请更新这个 app”拒绝，绝不半工作。
+- 新版本删除一条旧 peer 路径后，若仍受支持的旧 peer 还会读某个能力标记，新版本继续发送它，并把它登记为一条 `peer-version` 条目，直到那些 peer 不再受支持。
+
+### 0.2 已保存的数据：从 floor 起都能读
+
+`upgradeSupport.floor` 之后任何版本写下的数据都必须能读。floor 只能移到一个**被替换已超过 12 个月**的版本。它现在是 `0.1.0`，下一次复查在 `0.10.0`。
+
+### 0.3 脚本：至少两个 minor，并且至少 90 天
+
+CLI 选项、输出字段、退出码或错误码在 `0.N` 被弃用后，最早在 `0.N+2` 删除，**并且**不早于弃用后 90 天；在那之前每次使用都会打印一行提示。为了不再给出错误答案、或不再允许未授权操作的改动不受此限，但必须写进 changelog。此规则从 `0.8.0` 之后开始。90 天是这里写下的承诺，自动检查仍然只看版本（见第 2 节“只用版本，不用日期”）；所以这类 `wire` 条目的 `reason` 要写明不早于哪个版本之后 90 天，到期时由删除它的人核对日期。
+
+### 0.4 第三方工具：每个工具一个最低版本
+
+文档为每个外部工具（Claude Code、Codex、Pi 等）写出唯一的最低版本。为更旧的工具版本保留的分支用 `third-party` 条目登记；最低版本提高时删除。
 
 ## 1. 什么算兼容路径
 
@@ -10,10 +38,11 @@
 
 ## 2. 注册表
 
-`src/shared/compat/compatRegistry.json` 是**唯一**记录原因和到期条件的地方，由仓库 owner 维护（包括 `upgradeSupport` 和每一次续期）。
+`src/shared/compat/compatRegistry.json` 是**唯一**记录原因和到期条件的地方，由仓库 owner 维护（包括 `upgradeSupport`、`peerSupport` 和每一次续期）。
 
 ```json
-{ "upgradeSupport": { "floor": "0.1.0", "reviewBy": "0.7.0", "decidedIn": "#642" },
+{ "upgradeSupport": { "floor": "0.1.0", "reviewBy": "0.10.0", "decidedIn": "#970" },
+  "peerSupport": { "oldest": "0.6.0", "decidedIn": "#970" },
   "entries": {
     "storage-cove-m0-keys": { "kind": "user-data", "expires": { "dataBefore": "0.3.0" },
       "reason": "…", "lastProducer": "v0.2.0-nightly.20260327.1", "decidedIn": "#642" } } }
@@ -29,14 +58,15 @@
 | `decidedIn` | 做出（或续期）该决定的 issue / PR；创建和每次续期都必须更新 |
 | `upgradeSupport.floor` | 仍必须能升级的最老 OpenCove 版本；今天是 `0.1.0`，与 `SUPPORTED_INSTALLED_UPGRADE_SOURCE_VERSIONS` 覆盖的 schema 1..14 一致 |
 | `upgradeSupport.reviewBy` | floor 这个决定本身的到期版本 |
+| `peerSupport.oldest` | 仍能一起工作的最老 peer 版本（第 0.1 节）；必须是稳定版 |
 
 规则：
 
 - **只用版本，不用日期。** 版本检查只取决于提交里的文件，同一个提交永远得到同一个结果；日期会让 `main` 在某一天无代码改动地变红。发布节奏约每月一个 minor，所以一个 minor 约等于一个月。
 - **没有 `never`。** 每条路径要么绑定一个版本，要么绑定 floor。
-- `until` 最多只能比 `package.json` 当前版本大 3 个 minor（当前 `0.5.x` 时最晚 `0.8.0`），防止用一个遥远的版本让条目永不到期；超出会以 `invalid-expiry` 失败。不接受“下一个主版本 `.0.0`”之类不受距离限制的值：那会让 `1.0.0` 成为所有条目最省事的写法，等于取消这条限制；结束时间确实更远的条目，到期时续期即可，每次续期都是一次有记录的决定。`dataBefore` 只允许 `user-data` 和 `machine-residue` 两种 kind 使用，其他 kind 一律用 `until`，否则同样以 `invalid-expiry` 失败。
-- 运行时与 wire 兼容（混合版本的 Worker / 客户端 / endpoint、旧 Control Surface 输入处理、旧 PTY 几何 revision）默认 `until` 为两个 minor 之后；当前默认是 `0.7.0`。
-- 数据迁移（`user-data`、`machine-residue`）用 `dataBefore`，只有 owner 提高 floor 才会到期，**不会**因为随手写的日期到期。floor 每个发布周期复查一次（`reviewBy`）。`dataBefore` 必须晚于 `lastProducer` 的版本（nightly 按它的稳定版计）：floor 等于 `lastProducer` 时，那个版本写下的数据仍受支持；否则以 `invalid-expiry` 失败。
+- `until` 最多只能比 `package.json` 当前版本大 3 个 minor（当前 `0.7.x` 时最晚 `0.10.0`），防止用一个遥远的版本让条目永不到期；超出会以 `invalid-expiry` 失败。不接受“下一个主版本 `.0.0`”之类不受距离限制的值：那会让 `1.0.0` 成为所有条目最省事的写法，等于取消这条限制；结束时间确实更远的条目，到期时续期即可，每次续期都是一次有记录的决定。`dataBefore` 只允许 `user-data` 和 `machine-residue` 两种 kind 使用，其他 kind 一律用 `until`，否则同样以 `invalid-expiry` 失败。
+- 运行时与 wire 兼容（混合版本的 Worker / 客户端 / endpoint、旧 Control Surface 输入处理、旧 PTY 几何 revision）默认 `until` 是最后一个需要它的版本不再受支持的那个版本：只有 `0.N` 及更早的 peer 需要的路径在 `0.N+3` 到期（`0.7.0` 需要的在 `0.10.0`）。
+- 数据迁移（`user-data`、`machine-residue`）用 `dataBefore`，只有 owner 提高 floor 才会到期，**不会**因为随手写的日期到期。floor 按第 0.2 节的规则移动，到 `reviewBy` 的版本时复查。旧版本留在机器上、升级时会影响数据的状态（例如仍在运行的旧 Worker）也随 floor 走，用 `machine-residue`。`dataBefore` 必须晚于 `lastProducer` 的版本（nightly 按它的稳定版计）：floor 等于 `lastProducer` 时，那个版本写下的数据仍受支持；否则以 `invalid-expiry` 失败。
 - **`lastProducer` 必须写成下面三种形式之一**，检查只读提交里的文件，不查 tag 是否存在，所以填写前要自己用 `git grep <旧写法> <tag>` 证明：
   - release tag，例如 `v0.5.3`：最后一个仍产生旧状态的稳定版；没有任何稳定版产生过时，写最后一个产生它的 nightly tag（`v0.2.0-nightly.20260327.1`）。
   - 外部工具和版本，例如 `Pi 0.80.3`：只用于 `third-party`，并且 `third-party` 不能写 OpenCove 的 tag。
@@ -64,6 +94,9 @@
 | d | `missing-field` / `invalid-version` / `invalid-kind` / `invalid-expiry` / `invalid-id` / `invalid-last-producer` | `reason`、`lastProducer`、`decidedIn` 缺失或为空，版本不合法，`kind` 或到期形式不合法，`lastProducer` 不是规定的形式或写了当前版本 |
 | e | `feature-flag-unmarked` | `src/shared/featureFlags/` 下的文件没有 `@compat-file` |
 | f | ratchet | 未被标记覆盖的兼容信号超过 `scripts/compat-ratchet.json` 基线（也包括低于基线但没有更新基线） |
+| g | `peer-support` | `peerSupport.oldest` 比政策允许的更老（版本号已提升而它没有跟上），或者比下一个 minor 的政策更新（会拒绝仍受支持的 peer），或者缺失、不是稳定版 |
+
+(g) 允许 `oldest` 提前一个 minor：旧路径在版本号提升之前就删掉了，从删除起就必须拒绝那些 peer。用 `--at` 检查一个发布时，它必须正好等于政策给出的版本。规则按 minor 计数，所以 `1.0.0` 这类前面没有两个 minor 的版本也会失败：那时要先决定它与哪些 peer 一起工作，再扩展规则。
 
 信号是匹配 `legacy`、`deprecated`、`backwards compat…`、`compat` / `compatibility`（作为词）的标识符或注释，`cove:m0:` 字符串，`clientFeatures.` 读取。import 语句不计。基线只会下降：某个文件的计数下降时，用 `node scripts/check-compat-expiry.mjs --update-ratchet` 在同一个改动里更新基线。`--update-ratchet` 按规则总数与合并基线（`git merge-base HEAD origin/main`）上的基线比较：任一规则总数上升或规则消失就拒绝写入，除非用 `--accept-rise <规则>` 点名并在 PR 描述的 `## 📈 Ratchet rises` 段落里给出理由（见 `DEVELOPMENT.md` 的“棘轮基线守卫”）；文件间移动或重命名但总数不变则允许。比较对象始终是合并基线上的文件，不是磁盘上的文件，所以删除或手改基线文件不会改变拒绝与否：基线文件在合并基线上不存在时，每条总数大于 0 的规则都是一次上升；合并基线上有文件时，删除后重新生成只要总数不超过合并基线就允许。扫描到 0 个文件时不会写入基线。信号列表是安全网而不是围墙：真正的保证来自目录规则（`featureFlags/`）和 review。设计上“加一行标记”比“改标识符绕开关键词”更便宜。
 

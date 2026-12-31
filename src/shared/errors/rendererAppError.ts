@@ -2,7 +2,7 @@ import { APP_ERROR_CODES, type AppErrorDescriptor } from '../contracts/dto/error
 import { OPEN_TARGET_FAILURE_REASONS } from '../contracts/dto/workspace'
 import { createAppError } from './appError'
 import { RendererTransportError } from './rendererTransportError'
-import { projectConfigurationSnapshot, ownValue } from './rendererErrorFields'
+import { projectConfigurationSnapshot, projectWorkerTooOld, ownValue } from './rendererErrorFields'
 
 /** Only plugin.operation_failed may carry bounded author diagnostics. */
 export type RendererAppErrorDescriptor = AppErrorDescriptor
@@ -126,6 +126,9 @@ export function toRendererAppErrorDescriptor(
     }
     if (code === 'worker.request_timeout' || code === 'worker.unavailable') {
       enumField(details, input, 'outcome', ['unknown'])
+    }
+    if (code === 'common.protocol_incompatible') {
+      Object.assign(details, projectWorkerTooOld(input))
     }
     if (code === 'task.already_claimed') {
       idField(details, input, 'taskNodeId')

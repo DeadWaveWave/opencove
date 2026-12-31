@@ -33,7 +33,7 @@ export function agentWaitHttpFixture(snapshot: AgentRunSnapshot) {
       body.id === 'system.whoami'
         ? { kind: 'bearer', scopeTier: 'admin' }
         : body.id === 'system.capabilities'
-          ? { protocolVersion: CONTROL_SURFACE_PROTOCOL_VERSION }
+          ? { protocolVersion: CONTROL_SURFACE_PROTOCOL_VERSION, appVersion: '0.7.0' }
           : body.id === 'node.get'
             ? { node }
             : body.id === 'node.list'

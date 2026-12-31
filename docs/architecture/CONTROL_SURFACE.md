@@ -32,6 +32,29 @@ access. Missing headers retain existing behavior. Desktop IPC is unaffected.
 
 #### Versions of the two sides
 
+A release works with peers of its own minor version and the two before it; the policy, its one
+number and its check are in [Compatibility expiry](../development/COMPATIBILITY_EXPIRY.md#0-支持政策).
+
+A Worker that is too old is refused before any work, by the version that it reports. The refusal is
+`common.protocol_incompatible` with `details` `{ reason: "worker_too_old", worker, workerVersion,
+ownVersion, oldestVersion }`; `worker` is null for the Worker on this computer, and `workerVersion` is
+null when it names no version. One function makes it (`src/shared/compat/peerVersion.ts`), and one
+writes its text (`src/shared/errors/workerTooOldError.ts`); a window gets these details through
+`toRendererAppErrorDescriptor` and shows the translated text. It is asked where a Worker is first met:
+
+| Who | Where | Source of the version |
+| --- | --- | --- |
+| Desktop, local Worker | `localWorkerManager.ts` when it reuses a running Worker or loses a start race, and `homeWorkerEndpointResolver.ts` | the connection file of a Worker that is alive |
+| Desktop, remote Home | `homeWorkerEndpointResolver.ts` | `system.capabilities` |
+| Home, remote endpoint | `resolveRemoteEndpointConnection` in `controlSurfaceHttpRuntime.ts`, the only way from Home to another Worker | `system.capabilities` |
+| CLI | `requireSupportedWorker` in `src/app/cli/core/supportedWorker.ts`, before the command starts | the connection file, else `system.capabilities` |
+
+The two rows with `system.capabilities` share `createSupportedWorkerGate`: a good answer holds for a
+minute, a refusal is never remembered, so an updated Worker is usable at once. A Worker that cannot be
+asked is not usable either and gives `worker.unavailable`. The endpoint overview shows the refusal as
+`version_mismatch` with the descriptor in `error`. `opencove worker status` and `worker stop` are not
+checked, so that an old Worker can be stopped.
+
 Every client sends its own version, which no Worker acts on yet; a Worker may refuse clients that are too
 old from 0.10.0 on. Requests and event streams carry the header `x-opencove-client-version`, a browser
 `EventSource` the query field `clientVersion`, and a PTY stream `hello.client.version`. Older Workers

@@ -7,6 +7,7 @@ import {
   submitPersistenceWrite,
   classifyWriteResult,
 } from '../../../../shared/sync/persistenceWriteOutcome'
+import { isWorkerConnectionRefusal } from '../../../../shared/sync/managedClaudeWorkerCompatibility'
 import { Buffer } from 'node:buffer'
 import type {
   AppErrorDescriptor,
@@ -156,7 +157,10 @@ async function invokeRequiredValue<TResult>(
   try {
     endpoint = await endpointResolver()
   } catch (error) {
-    throw createRemoteReadUnavailableError(error, 'Remote worker endpoint unavailable.')
+    // The Worker is there and is refused: the reader shows why instead of "unavailable".
+    throw isWorkerConnectionRefusal(error)
+      ? error
+      : createRemoteReadUnavailableError(error, 'Remote worker endpoint unavailable.')
   }
 
   if (!endpoint) {

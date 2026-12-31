@@ -371,7 +371,10 @@ parts or `$variables` is treated as a synopsis and skipped.
 
 ## Compatibility
 
-- The CLI and the Worker may be different versions. When the Worker is older than the
+- The CLI works with Workers of its own minor version and the two before it, and refuses
+  an older one before it does anything
+  ([Versions that work together](CONNECTION.md#versions-that-work-together)).
+- Within that range the versions may differ. When the Worker is older than the
   CLI and does not know an option's input field, the CLI refuses before sending anything:
   exit 5, for example "This Worker is older than this CLI and does not support --dry-run on
   space create. Nothing was changed." The list of such options is `GATED_INPUT_FIELDS` in

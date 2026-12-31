@@ -124,7 +124,9 @@ async function resolveRemoteOrThrow(
   topology: WorkerTopologyStore,
   endpointId: string,
 ): Promise<RemoteEndpointConnection> {
-  const endpoint = await topology.resolveRemoteEndpointConnection(endpointId)
+  const endpoint = await topology.resolveRemoteEndpointConnection(endpointId, {
+    timeoutCode: 'worker.request_timeout',
+  })
   if (!endpoint) {
     throw createAppError('worker.unavailable', {
       debugMessage: `Remote endpoint unavailable: ${endpointId}`,

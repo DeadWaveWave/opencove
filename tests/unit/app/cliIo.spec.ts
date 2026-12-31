@@ -102,7 +102,11 @@ it.each([false, true])(
       markDispatched = done
     })
     nodeIo.fetch = vi.fn(async (_url, init) => {
-      expect(JSON.parse(String(init?.body)).id).toBe('agent.prompt')
+      const { id } = JSON.parse(String(init?.body))
+      if (id === 'system.capabilities') {
+        return new Response(JSON.stringify({ ok: true, value: { appVersion: '0.7.0' } }))
+      }
+      expect(id).toBe('agent.prompt')
       return await new Promise<Response>((_resolve, reject) => {
         init!.signal!.addEventListener('abort', () => reject(new Error('Interrupted fetch')), {
           once: true,

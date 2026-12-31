@@ -19,6 +19,7 @@ import type {
 } from '../../../../shared/contracts/dto'
 import type { EndpointRemovalImpact } from '../../../../contexts/topology/domain/endpointRemovalImpact'
 import type { EndpointRuntimeAccess, RemoteEndpointConnection } from './topologyEndpointAccess'
+import type { WorkerCheckOptions } from '../remote/supportedWorkerGate'
 import type { MountRootRef } from './mountCanonicalRoot'
 import type { TopologyPersistenceIssue } from './topologyWriteQueue'
 
@@ -37,7 +38,11 @@ export interface WorkerTopologyStore {
     endpointIds: readonly string[],
   ) => Promise<ReadonlyMap<string, EndpointRemovalImpact>>
   resolveEndpointRuntimeAccess: (endpointId: string) => Promise<EndpointRuntimeAccess | null>
-  resolveRemoteEndpointConnection: (endpointId: string) => Promise<RemoteEndpointConnection | null>
+  /** How Home reaches another Worker. Throws when that Worker is too old or cannot be asked. */
+  resolveRemoteEndpointConnection: (
+    endpointId: string,
+    options?: WorkerCheckOptions,
+  ) => Promise<RemoteEndpointConnection | null>
   listMounts: (input: ListMountsInput) => Promise<ListMountsResult>
   createMount: (input: CreateMountInput) => Promise<CreateMountResult>
   removeMount: (input: RemoveMountInput) => Promise<void>

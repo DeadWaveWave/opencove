@@ -6,6 +6,7 @@ import { EndpointOverviewProvider } from '../../../src/app/renderer/shell/compon
 import { RemoteDirectoryPickerWindow } from '../../../src/app/renderer/shell/components/RemoteDirectoryPickerWindow'
 import { RemoteEndpointStatusPanel } from '../../../src/app/renderer/shell/components/RemoteEndpointStatusPanel'
 import { createOverview } from '../contexts/endpointsSection.testUtils'
+import { unsupportedWorkerError } from '../../../src/shared/compat/peerVersion'
 import type { WorkerEndpointOverviewDto } from '../../../src/shared/contracts/dto'
 
 function activeOverview(): WorkerEndpointOverviewDto {
@@ -53,6 +54,30 @@ describe('Remote endpoint operation UI', () => {
       expect(screen.getByRole('button')).toBeDisabled()
     },
   )
+
+  it('says once, in the language of the app, that a Worker is too old', async () => {
+    await applyUiLanguage('zh-CN')
+    const refusal = unsupportedWorkerError('Studio', '0.5.3')!.toDescriptor()
+    const overview: WorkerEndpointOverviewDto = {
+      ...activeOverview(),
+      operation: null,
+      status: 'version_mismatch',
+      summary: 'English summary',
+      details: [refusal.debugMessage!, 'reported version: 0.5.3'],
+      error: refusal,
+    }
+    const view = render(
+      <RemoteEndpointStatusPanel
+        t={translate}
+        overview={overview}
+        isBusy={false}
+        onReconnect={() => undefined}
+      />,
+    )
+    expect(view.container).toHaveTextContent('Worker Studio 运行的是 OpenCove 0.5.3。')
+    expect(view.container).not.toHaveTextContent('The Worker Studio')
+    expect(view.container).not.toHaveTextContent('reported version')
+  })
 
   it('fences stale home lookups and waits for a fresh overview after reopening', async () => {
     const connected = {

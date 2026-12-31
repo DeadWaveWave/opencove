@@ -13,6 +13,7 @@ import {
   outsideMountMessageKey,
   type OutsideMountMessageKey,
 } from '@shared/errors/terminalSpawnError'
+import { readWorkerTooOld, translateWorkerTooOld } from '@shared/errors/workerTooOldError'
 import type { CanvasDirectories } from '../../store/useProjectMountsStore'
 import type { Point, Size, TerminalNodeData, WorkspaceSpaceState } from '../../types'
 import { providerTitlePrefix } from '../../utils/agentTitle'
@@ -376,6 +377,10 @@ export function toErrorMessage(error: unknown): string {
   const unansweredKey = unansweredRequestMessageKey(error)
   if (unansweredKey) {
     return translate(unansweredKey)
+  }
+  const workerTooOld = readWorkerTooOld(error)
+  if (workerTooOld) {
+    return translateWorkerTooOld(workerTooOld, translate)
   }
   if (error instanceof OpenCoveAppError || isAppErrorDescriptor(error)) {
     const outsideMountKey = outsideMountMessageKey(error)

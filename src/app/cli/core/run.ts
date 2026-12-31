@@ -417,6 +417,12 @@ async function runGuarded(argv: string[], io: CliIo, check?: LineCheck): Promise
             ? abortable(resolveConnection(args.options, io), io.signal)
             : resolveConnection(args.options, io))
         : undefined
+      if (connection) {
+        // The --timeout of a command that waits is its own budget, not one of a request.
+        const ownTimeout = command.options?.timeout ? undefined : args.options.timeout
+        const timeoutMs = Number(args.options['request-timeout'] ?? ownTimeout ?? 20000)
+        await io.requireSupportedWorker?.(connection, io, timeoutMs)
+      }
       // Selector reads and the final query share a per-run snapshot. A write ends
       // that snapshot so a later read cannot reuse data from before its effects.
       const reads = new Map<string, Promise<unknown>>()

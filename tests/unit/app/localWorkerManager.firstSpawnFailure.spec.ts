@@ -24,7 +24,7 @@ vi.mock('../../../src/app/main/worker/localWorkerCompatibility', () => ({
   resolveLocalWorkerReusePolicy: () => ({ canReuse: true }),
 }))
 vi.mock('../../../src/app/main/controlSurface/runtimeAppVersion', () => ({
-  readRuntimeAppVersion: () => 'test-version',
+  readRuntimeAppVersion: () => '0.7.0',
 }))
 vi.mock('../../../src/platform/process/workerOwnerLock', () => ({
   acquireWorkerOwnerLock: () => ({ status: 'acquired', release: () => {} }),
@@ -70,7 +70,7 @@ function readyConnection(child: MockChild) {
     port: 4321,
     token: 'fixture-token',
     createdAt: '2026-11-29T00:00:00.000Z',
-    appVersion: 'test-version',
+    appVersion: '0.7.0',
     startedBy: 'desktop',
   }
 }
@@ -329,6 +329,20 @@ describe('local worker manager start attempt diagnostics (#722)', () => {
       `[opencove] local worker start: using the Worker that appeared during recovery (pid ${raced.pid})\n`,
     )
     expect(lines.join('')).not.toContain('retrying')
+  }, 10_000)
+
+  it('refuses a Worker that appeared during recovery when it is too old', async () => {
+    mocks.spawn.mockImplementationOnce(exitsWith(createMockChild(), 1))
+    const raced = { ...readyConnection(createMockChild()), appVersion: '0.5.3' }
+    mocks.resolveInfo.mockImplementation(async () =>
+      mocks.spawn.mock.calls.length > 0 ? raced : null,
+    )
+
+    await expect(manager.startLocalWorker()).rejects.toMatchObject({
+      details: { reason: 'worker_too_old', workerVersion: '0.5.3' },
+    })
+    expect(mocks.spawn).toHaveBeenCalledTimes(1)
+    expect(startLines().join('')).not.toContain('using the Worker')
   }, 10_000)
 
   it('reports an unreachable endpoint with the health check time', async () => {
