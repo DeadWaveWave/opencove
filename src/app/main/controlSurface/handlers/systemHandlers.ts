@@ -116,7 +116,7 @@ export function registerSystemHandlers(
           // CLI's GATED_INPUT_FIELDS); an older Worker refuses or silently drops them.
           controlSurfaceInputsV2: true,
           eventStreamV1: deps.hasEventStream === true,
-          // @compat observation-marks-for-older-clients
+          // @compat feature-marks-for-older-clients
           // A window of 0.6.0 or 0.7.0 writes agent exits and terminal geometry beside the Worker
           // unless it finds these two marks.
           agentExitObservationV1: true,

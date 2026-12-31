@@ -184,17 +184,15 @@ export function createRemotePtyStreamMessageHandler(options: {
   onSessionExit: (sessionId: string) => void
   onSessionAttached: (sessionId: string, authority: TerminalGeometryAuthority) => void
   handshake: {
-    onHelloAck: (capabilities: { agentReexec: boolean; geometryCommitAck: boolean }) => void
+    onHelloAck: (capabilities: { agentReexec: boolean }) => void
     onHandshakeError: (error: Error) => void
   }
   onResizeResult: (result: TerminalGeometryCommitResult) => void
   onAgentReexecResult: (result: TerminalAgentReexecResult) => void
-  onGeometry: (event: TerminalGeometryEvent) => void
   onAuthorityChanged: (
     sessionId: string,
     authority: { role: 'viewer' | 'controller'; epoch: number },
   ) => void
-  onSessionError: (sessionId: string, code: string | null, message: string) => void
 }): (raw: string) => void {
   return (raw: string) => {
     let parsed: unknown
@@ -216,7 +214,6 @@ export function createRemotePtyStreamMessageHandler(options: {
         : null
       options.handshake.onHelloAck({
         agentReexec: capabilities?.agentReexec === 1,
-        geometryCommitAck: capabilities?.geometryCommitAck === 1,
       })
       return
     }
@@ -226,10 +223,8 @@ export function createRemotePtyStreamMessageHandler(options: {
         normalizeOptionalString(message.message) ??
         normalizeOptionalString(message.code) ??
         'PTY error'
-      const errorSessionId = normalizeOptionalString(message.sessionId)
-      if (errorSessionId) {
-        options.onSessionError(errorSessionId, normalizeOptionalString(message.code), errorMessage)
-      } else {
+      // An error that names a session answers one message, never the handshake.
+      if (!normalizeOptionalString(message.sessionId)) {
         options.handshake.onHandshakeError(new Error(errorMessage))
       }
       return
@@ -354,7 +349,6 @@ export function createRemotePtyStreamMessageHandler(options: {
         ...(revision !== null && revision > 0 ? { revision } : {}),
       }
       options.sendToAllWindows(IPC_CHANNELS.ptyGeometry, eventPayload)
-      options.onGeometry(eventPayload)
       return
     }
 

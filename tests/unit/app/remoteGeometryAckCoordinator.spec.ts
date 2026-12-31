@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createRemoteGeometryAckCoordinator } from '../../../src/app/main/controlSurface/remote/remoteGeometryAckCoordinator'
 
 describe('remote geometry ACK coordinator', () => {
-  it('correlates modern results by operation and session', async () => {
+  it('correlates results by operation and session', async () => {
     const coordinator = createRemoteGeometryAckCoordinator()
     const pending = coordinator.waitForResult({
       sessionId: 'session-1',
@@ -97,42 +97,19 @@ describe('remote geometry ACK coordinator', () => {
     }
   })
 
-  it('resolves legacy geometry revisions and rejects pending session work', async () => {
+  it('rejects every waiting operation when the connection ends', async () => {
     const coordinator = createRemoteGeometryAckCoordinator()
-    const legacyPending = coordinator.waitForResult({
-      sessionId: 'legacy-session',
-      operationId: 'legacy-operation',
-      legacyRevision: 7,
-      timeoutMs: 1_000,
-      timeoutMessage: 'timeout',
-    })
-
-    expect(
-      coordinator.resolveLegacyGeometry(
-        {
-          sessionId: 'legacy-session',
-          cols: 120,
-          rows: 40,
-          reason: 'frame_commit',
-          revision: 7,
-        },
-        { role: 'controller', epoch: 3 },
-      ),
-    ).toBe(true)
-    await expect(legacyPending).resolves.toMatchObject({
-      operationId: 'legacy-operation',
-      status: 'accepted',
-      geometry: { cols: 120, rows: 40, revision: 7 },
-    })
-
-    const rejected = coordinator.waitForResult({
-      sessionId: 'session-error',
-      operationId: 'operation-error',
-      timeoutMs: 1_000,
-      timeoutMessage: 'timeout',
-    })
-    expect(coordinator.rejectSession('session-error', new Error('not controller'))).toBe(true)
-    await expect(rejected).rejects.toThrow('not controller')
+    const waiting = ['session-1', 'session-2'].map(sessionId =>
+      coordinator.waitForResult({
+        sessionId,
+        operationId: 'operation',
+        timeoutMs: 1_000,
+        timeoutMessage: 'timeout',
+      }),
+    )
+    coordinator.rejectAll(new Error('closed'))
+    await expect(waiting[0]).rejects.toThrow('closed')
+    await expect(waiting[1]).rejects.toThrow('closed')
   })
 
   it('cleans up timed out operations', async () => {

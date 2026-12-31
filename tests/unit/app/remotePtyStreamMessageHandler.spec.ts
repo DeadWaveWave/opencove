@@ -36,9 +36,7 @@ describe('createRemotePtyStreamMessageHandler', () => {
       onSessionExit,
       onSessionAttached,
       onResizeResult,
-      onGeometry: vi.fn(),
       onAuthorityChanged,
-      onSessionError: vi.fn(),
       handshake: {
         onHelloAck: vi.fn(),
         onHandshakeError: vi.fn(),

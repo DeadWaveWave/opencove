@@ -41,9 +41,9 @@ export interface ControlSurfaceCapabilitiesResult {
   protocolVersion: number
   appVersion: string | null
   features: {
-    // @compat observation-marks-for-older-clients
+    // @compat feature-marks-for-older-clients
     agentExitObservationV1?: boolean
-    // @compat observation-marks-for-older-clients
+    // @compat feature-marks-for-older-clients
     terminalGeometryObservationV1?: boolean
     terminalScrollbackCheckpointV1?: boolean
     agentHistoryAfterCloseV1?: boolean

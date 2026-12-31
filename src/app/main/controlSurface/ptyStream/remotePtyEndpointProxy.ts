@@ -83,7 +83,6 @@ export class RemotePtyEndpointProxy {
   private presentationRecoveryStopping = false
   private presentationRecoveryDrainPromise: Promise<void> | null = null
   private agentReexecSupported: boolean | null = null
-  private geometryCommitAckSupported: boolean | null = null
   private serverInstanceId: string | null = null
   private hostWindowsPty: TerminalWindowsPty | null | undefined = undefined
 
@@ -115,26 +114,20 @@ export class RemotePtyEndpointProxy {
     })
     this.messageHandler = createRemotePtyEndpointProxyMessageHandler({
       attachedSessions: this.attachedSessions,
-      onHelloAck: ({
-        agentReexecSupported,
-        geometryCommitAckSupported,
-        serverInstanceId,
-        serverWindowsPty,
-      }) => {
+      onHelloAck: ({ agentReexecSupported, serverInstanceId, serverWindowsPty }) => {
         this.hostWindowsPty = serverWindowsPty
         this.agentReexecSupported = agentReexecSupported
-        this.geometryCommitAckSupported = geometryCommitAckSupported
         this.serverInstanceId = serverInstanceId
         this.socketHandshakeResolve?.()
         this.socketHandshakeResolve = null
         this.socketHandshakeReject = null
       },
       onError: ({ sessionId, code, message }) => {
-        if (sessionId && code === 'session.not_found') {
-          this.overflowRecovery.handleSessionNotFound(sessionId)
-        }
-        if (sessionId && this.geometryCommitAckSupported !== true) {
-          this.geometryAcks.rejectSession(sessionId, new Error(message))
+        // An error that names a session answers one message, never the handshake.
+        if (sessionId) {
+          if (code === 'session.not_found') {
+            this.overflowRecovery.handleSessionNotFound(sessionId)
+          }
           return
         }
         this.socketHandshakeReject?.(new Error(message))

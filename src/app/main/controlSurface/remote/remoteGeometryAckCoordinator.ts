@@ -1,13 +1,7 @@
-import type {
-  TerminalGeometryAuthority,
-  TerminalGeometryCommitResult,
-  TerminalGeometryEvent,
-} from '../../../../shared/contracts/dto'
+import type { TerminalGeometryCommitResult } from '../../../../shared/contracts/dto'
 
 type PendingGeometryAck = {
   sessionId: string
-  // @compat pty-geometry-legacy-revision
-  legacyRevision: number | null
   resolve: (result: TerminalGeometryCommitResult) => void
   reject: (error: Error) => void
   timer: ReturnType<typeof setTimeout>
@@ -17,19 +11,11 @@ export type RemoteGeometryAckCoordinator = {
   waitForResult: (input: {
     sessionId: string
     operationId: string
-    // @compat pty-geometry-legacy-revision
-    legacyRevision?: number | null
     timeoutMs: number
     timeoutMessage: string
   }) => Promise<TerminalGeometryCommitResult>
   resolveResult: (result: TerminalGeometryCommitResult) => boolean
-  // @compat pty-geometry-legacy-revision
-  resolveLegacyGeometry: (
-    event: TerminalGeometryEvent,
-    authority: TerminalGeometryAuthority | null,
-  ) => boolean
   rejectOperation: (sessionId: string, operationId: string, error: Error) => boolean
-  rejectSession: (sessionId: string, error: Error) => boolean
   rejectAll: (error: Error) => void
 }
 
@@ -79,8 +65,6 @@ export function createRemoteGeometryAckCoordinator(): RemoteGeometryAckCoordinat
         }, input.timeoutMs)
         pendingByOperationId.set(input.operationId, {
           sessionId: input.sessionId,
-          // @compat pty-geometry-legacy-revision
-          legacyRevision: input.legacyRevision ?? null,
           resolve,
           reject,
           timer,
@@ -95,41 +79,7 @@ export function createRemoteGeometryAckCoordinator(): RemoteGeometryAckCoordinat
       pending.resolve(result)
       return true
     },
-    // @compat pty-geometry-legacy-revision
-    resolveLegacyGeometry: (event, authority) => {
-      if (typeof event.revision !== 'number') {
-        return false
-      }
-      const pendingByOperationId = pendingBySessionId.get(event.sessionId)
-      const match = [...(pendingByOperationId?.entries() ?? [])].find(
-        ([, pending]) => pending.legacyRevision === event.revision,
-      )
-      if (!match) {
-        return false
-      }
-      const [operationId] = match
-      take(event.sessionId, operationId)?.resolve({
-        sessionId: event.sessionId,
-        operationId,
-        status: 'accepted',
-        changed: true,
-        geometry: {
-          cols: event.cols,
-          rows: event.rows,
-          revision: event.revision,
-        },
-        authority,
-      })
-      return true
-    },
     rejectOperation,
-    rejectSession: (sessionId, error) => {
-      const operationIds = [...(pendingBySessionId.get(sessionId)?.keys() ?? [])]
-      operationIds.forEach(operationId => {
-        rejectOperation(sessionId, operationId, error)
-      })
-      return operationIds.length > 0
-    },
     rejectAll: error => {
       for (const [sessionId, pendingByOperationId] of [...pendingBySessionId.entries()]) {
         for (const operationId of [...pendingByOperationId.keys()]) {

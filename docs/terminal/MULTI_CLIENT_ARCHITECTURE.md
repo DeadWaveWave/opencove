@@ -262,8 +262,11 @@ Current geometry transaction:
   per-session FIFO. Attach acknowledgement is emitted only after its queued role/epoch transition;
   controller departure may promote only a still-live client that previously expressed controller
   intent, never an explicit read-only viewer.
-- A modern resize request carries `operationId`, `baseGeometryRevision` and `authorityEpoch`.
-- `operationId` correlates exactly one requester response; `baseGeometryRevision` is optimistic
+- A resize request carries `operationId`, `baseGeometryRevision` and `authorityEpoch`. The Web shell
+  sends none of them and does not read the result; the Worker then makes the operation id itself.
+- `operationId` correlates exactly one requester response, and only the `resize_result` with that id
+  settles the request: a `geometry` broadcast may come from another viewer and is never the answer,
+  and an `error` that names the session belongs to another message. `baseGeometryRevision` is optimistic
   concurrency control; `authorityEpoch` fences a client that lost control while awaiting async work.
 - Resize reason is `frame_commit` or `appearance_commit`.
 - The Worker validates authority and base revision, awaits the local/remote PTY runtime ACK, and only
@@ -316,8 +319,8 @@ Current geometry transaction:
   from an observation: a renderer neither changes the document nor saves on a `geometry` event. The
   Worker still advertises `features.terminalGeometryObservationV1`, because a window of 0.6.0 or 0.7.0
   writes the field itself without it.
-- Legacy `revision` input remains compatibility-only. New clients order work through operation id,
-  base revision and authority epoch.
+- `hello_ack` still carries `geometryCommitAck: 1`, because without it a client of 0.6.0 or 0.7.0 takes a
+  `geometry` broadcast with the revision it expects for its answer. Current clients do not read it.
 - Any transaction that actually changes Worker presentation marks terminal recovery dirty, including
   a correction result whose public status is not `accepted`. Shutdown freezes ingress, drains the
   complete per-session FIFO (including queued attach/detach/control/write/resize work), then takes the

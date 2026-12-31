@@ -235,7 +235,6 @@ describe('RemotePtyEndpointProxy', () => {
       operationId: 'operation-proxy-1',
       baseGeometryRevision: 4,
       authorityEpoch: 9,
-      revision: 5,
     })
     await Promise.resolve()
 
@@ -268,6 +267,45 @@ describe('RemotePtyEndpointProxy', () => {
       changed: true,
       geometry: { cols: 100, rows: 32, revision: 5 },
       authority: { role: 'controller', epoch: 3 },
+    })
+  })
+
+  it('keeps a resize waiting for its own result when the session reports another error', async () => {
+    const { proxy, internals } = createProxy()
+    internals.socket = { readyState: 1, send: () => undefined }
+    vi.spyOn(internals, 'ensureSocket').mockResolvedValue(undefined)
+    const resizing = proxy.resize({
+      sessionId: 'session-shared',
+      cols: 100,
+      rows: 32,
+      reason: 'frame_commit',
+      operationId: 'operation-own',
+    })
+    const settled = vi.fn()
+    void resizing.then(settled, settled)
+    await Promise.resolve()
+
+    const receive = (message: object) =>
+      internals.handleMessage(JSON.stringify({ sessionId: 'session-shared', ...message }))
+    receive({
+      type: 'error',
+      code: 'session.not_controller',
+      message: 'Only controller can write.',
+    })
+    await new Promise(resolve => setImmediate(resolve))
+    expect(settled).not.toHaveBeenCalled()
+
+    receive({
+      type: 'resize_result',
+      operationId: 'operation-own',
+      status: 'rejected_not_controller',
+      changed: false,
+      geometry: { cols: 80, rows: 24, revision: 2 },
+      authority: { role: 'viewer', epoch: 3 },
+    })
+    await expect(resizing).resolves.toMatchObject({
+      status: 'rejected_not_controller',
+      geometry: { cols: 80, rows: 24 },
     })
   })
 

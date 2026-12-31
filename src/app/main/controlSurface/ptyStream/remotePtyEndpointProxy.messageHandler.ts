@@ -54,7 +54,6 @@ export function createRemotePtyEndpointProxyMessageHandler(options: {
   attachedSessions: Map<string, RemotePtyEndpointAttachedSessionState>
   onHelloAck: (result: {
     agentReexecSupported: boolean
-    geometryCommitAckSupported: boolean
     serverInstanceId: string | null
     /** `undefined`: the Worker did not say (an older one). */
     serverWindowsPty: TerminalWindowsPty | null | undefined
@@ -87,7 +86,6 @@ export function createRemotePtyEndpointProxyMessageHandler(options: {
         : null
       options.onHelloAck({
         agentReexecSupported: capabilities?.agentReexec === 1,
-        geometryCommitAckSupported: capabilities?.geometryCommitAck === 1,
         serverInstanceId: isRecord(parsed.server)
           ? normalizeOptionalRawString(parsed.server.instanceId)
           : null,

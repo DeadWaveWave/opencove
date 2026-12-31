@@ -28,7 +28,6 @@ export async function readRemotePtySnapshot(options: {
 export async function readRemotePtyPresentationSnapshot(options: {
   endpointResolver: ControlSurfaceRemoteEndpointResolver
   sessionId: string
-  noteGeometryRevision: (revision: number | null | undefined) => void
 }): Promise<PresentationSnapshotTerminalResult> {
   const value = await invokeRemoteControlSurfaceValue<unknown>({
     endpointResolver: options.endpointResolver,
@@ -37,7 +36,5 @@ export async function readRemotePtyPresentationSnapshot(options: {
     payload: { sessionId: options.sessionId },
     errorMessage: 'Failed to fetch remote session presentation snapshot',
   })
-  const snapshot = parsePresentationSnapshot(options.sessionId, value)
-  options.noteGeometryRevision(snapshot.geometryRevision)
-  return snapshot
+  return parsePresentationSnapshot(options.sessionId, value)
 }

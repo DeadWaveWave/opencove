@@ -30,13 +30,6 @@ export type PtyStreamHubResizeOptions = {
   operationId?: string | null
   baseGeometryRevision?: number | null
   authorityEpoch?: number | null
-  revision?: number | null
-}
-
-function resolveOperationId(value: string | null | undefined): string {
-  const normalized = value?.trim()
-  // @compat pty-geometry-legacy-revision
-  return normalized ? normalized : `legacy-${randomUUID()}`
 }
 
 function resolveAuthority(session: SessionState, client: ClientState): TerminalGeometryAuthority {
@@ -222,7 +215,8 @@ export async function resizePtyStreamSession(options: {
   resize: PtyStreamHubResizeOptions
   broadcastGeometry: BroadcastGeometry
 }): Promise<TerminalGeometryCommitResult> {
-  const operationId = resolveOperationId(options.resize.operationId)
+  // The Web shell sends none, because it does not read the result.
+  const operationId = options.resize.operationId?.trim() || randomUUID()
   const session = options.sessions.get(options.resize.sessionId) ?? null
   const client = options.clients.get(options.resize.clientId) ?? null
 
@@ -326,7 +320,6 @@ export async function resizePtyStreamSession(options: {
         ...(options.resize.authorityEpoch !== undefined
           ? { authorityEpoch: options.resize.authorityEpoch }
           : {}),
-        ...(options.resize.revision !== undefined ? { revision: options.resize.revision } : {}),
       }
 
       try {

@@ -306,6 +306,7 @@ export function createPtyStreamService(options: {
               capabilities: {
                 roles: ['viewer', 'controller'],
                 replayWindow: { maxBytes: options.replayWindowMaxBytes },
+                // @compat feature-marks-for-older-clients
                 geometryCommitAck: 1,
                 agentReexec: 1,
                 agentRunEvents: 1,
@@ -421,7 +422,6 @@ export function createPtyStreamService(options: {
         const cols = normalizePositiveInt(message.cols)
         const rows = normalizePositiveInt(message.rows)
         const reason = normalizeGeometryReason(message.reason)
-        const revision = normalizeOptionalPositiveInt(message.revision)
         const operationId = normalizeOptionalString(message.operationId)
         const baseGeometryRevision =
           message.baseGeometryRevision === null
@@ -453,7 +453,6 @@ export function createPtyStreamService(options: {
             ? { baseGeometryRevision }
             : {}),
           ...(message.authorityEpoch === null || authorityEpoch !== null ? { authorityEpoch } : {}),
-          ...(revision !== null ? { revision } : {}),
         })
         return
       }
