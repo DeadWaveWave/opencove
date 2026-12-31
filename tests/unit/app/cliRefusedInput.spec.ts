@@ -72,6 +72,16 @@ it.each([
     'worker.unavailable',
     'Invalid Worker configuration revision.',
   ],
+  // An answer for the active project would be an answer for another project than the caller meant.
+  ...['space.list', 'worktree.list'].flatMap((id): [string, unknown, string, string][] => [
+    [id, ['project-x'], 'common.invalid_input', `Invalid input for ${id}: input: expected object`],
+    [
+      id,
+      { projectId: 5 },
+      'common.invalid_input',
+      `Invalid input for ${id}: projectId: expected string`,
+    ],
+  ]),
   ...['filesystem.readDirectory', 'filesystem.readFileText'].flatMap(id => {
     const [limit, max] = id.endsWith('Text') ? ['maxBytes', 1048576] : ['maxEntries', 1000]
     return ['', 'InMount'].flatMap((where): [string, unknown, string, string][] => [
@@ -97,6 +107,16 @@ it.each([
   expect(error).toMatchObject({ code, message })
   expect(error.details.issues).toHaveLength(1)
 })
+
+it.each(['space.list', 'worktree.list'])(
+  'starts %s for the active project without a project ID',
+  async id => {
+    for (const input of [null, {}, { projectId: null }]) {
+      // eslint-disable-next-line no-await-in-loop -- One CLI run per input.
+      expect((await call(id, input)).started).toBe(true)
+    }
+  },
+)
 
 it('exits 1 for what the operation itself refuses', async () => {
   const { exit, started, error } = await call('session.stopNode', { nodeId: 'n', sessionId: 's' })

@@ -72,14 +72,7 @@ export const worktreeListOperation = defineOperation({
   availability: 'always',
   summary: 'List Git worktrees for the selected or active project',
   input: z
-    .union([
-      z.looseObject({
-        // Anything but a string selects the active project.
-        projectId: z.unknown().optional(),
-      }),
-      // So does an array.
-      z.array(z.unknown()),
-    ])
+    .looseObject({ projectId: z.string().nullish().describe('Omit for the active project') })
     .nullish(),
   normalize: normalizeListWorktreesPayload,
   errors: [

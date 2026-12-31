@@ -75,11 +75,7 @@ export const spaceListOperation = defineOperation({
   availability: 'always',
   summary: 'List spaces and their nodes in the selected or active project',
   input: z
-    .union([
-      z.looseObject({ projectId: z.string().nullish() }),
-      // An array selects the active project.
-      z.array(z.unknown()),
-    ])
+    .looseObject({ projectId: z.string().nullish().describe('Omit for the active project') })
     .nullish(),
   normalize: normalizeListSpacesPayload,
   errors: ['persistence.unavailable'],
