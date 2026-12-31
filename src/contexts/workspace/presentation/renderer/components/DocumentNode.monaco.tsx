@@ -254,12 +254,20 @@ export function DocumentNodeMonacoEditor({
   const hostRef = useRef<HTMLDivElement | null>(null)
   const editorRef = useRef<MonacoEditorInstance | null>(null)
   const modelRef = useRef<MonacoTextModel | null>(null)
-  useDocumentNodeNavigation({
-    ready: status === 'ready' && attachedUri === uri,
-    editorRef,
-    navigation,
-    onNavigationApplied,
-  })
+  const ready = status === 'ready' && attachedUri === uri
+  useDocumentNodeNavigation({ ready, editorRef, navigation, onNavigationApplied })
+  // The mark makes the editor a focus target of the canvas, so it comes after the requested line:
+  // text typed before the jump would land at the start of the file.
+  useEffect(() => {
+    if (!ready) {
+      return
+    }
+    // Monaco reads keys from an EditContext element where the browser has one, else from a
+    // textarea. Its other textarea is a helper whose text never reaches the document.
+    const input = hostRef.current?.querySelector('.native-edit-context, textarea.inputarea')
+    input?.setAttribute('data-testid', 'document-node-editor-input')
+    input?.setAttribute('spellcheck', 'false')
+  }, [ready])
   const suppressChangeRef = useRef(false)
   const onContentChangeRef = useRef(onContentChange)
   const onSaveShortcutRef = useRef(onSaveShortcut)
@@ -310,14 +318,6 @@ export function DocumentNodeMonacoEditor({
         }
 
         syncWordWrapMode()
-
-        // Monaco reads keys from an EditContext element where the browser has one, else from a
-        // textarea. Its other textarea is a helper whose text never reaches the document.
-        const input = hostRef.current.querySelector('.native-edit-context, textarea.inputarea')
-        if (input) {
-          input.setAttribute('data-testid', 'document-node-editor-input')
-          input.setAttribute('spellcheck', 'false')
-        }
 
         editor.onDidChangeModelContent(() => {
           if (suppressChangeRef.current) {

@@ -132,6 +132,35 @@ describe('DocumentNode Monaco input synchronization', () => {
     expect(monaco.createModel).toHaveBeenCalledTimes(1)
   })
 
+  it('is a focus target of the canvas only once the requested line has its caret', async () => {
+    const target = createEditorDouble(initial)
+    const order: string[] = []
+    target.editor.setSelection.mockImplementation(() => void order.push('caret'))
+    monaco.create.mockImplementation((host: HTMLElement) => {
+      const input = document.createElement('div')
+      input.className = 'native-edit-context'
+      const setAttribute = input.setAttribute.bind(input)
+      vi.spyOn(input, 'setAttribute').mockImplementation((name, value) => {
+        order.push(name === 'data-testid' ? value : name)
+        setAttribute(name, value)
+      })
+      host.append(input)
+      return target.editor
+    })
+
+    const view = render(
+      <DocumentNodeMonacoEditor
+        uri={navigation.uri}
+        content={initial}
+        onContentChange={() => undefined}
+        onSaveShortcut={() => undefined}
+        navigation={navigation}
+      />,
+    )
+    await view.findByTestId('document-node-editor-input')
+    expect(order.slice(0, 2)).toEqual(['caret', 'document-node-editor-input'])
+  })
+
   it('still applies an explicit external content replacement without recreating the model', async () => {
     const target = createEditorDouble(initial)
     const onContentChange = vi.fn()

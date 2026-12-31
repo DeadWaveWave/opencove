@@ -53,6 +53,20 @@ describe('requestViewportNodeInputFocus', () => {
     expect(frames.size).toBe(0)
   })
 
+  it('waits for the document editor instead of its helper field, whose text is lost', () => {
+    const node = document.querySelector('.react-flow__node')!
+    node.innerHTML =
+      '<div class="native-edit-context" tabindex="0"></div><textarea class="ime-text-area" aria-hidden="true"></textarea>'
+    dispose = requestViewportNodeInputFocus('agent-1')
+    flushFrame()
+    expect(document.activeElement).toBe(document.body)
+
+    const editor = node.querySelector('.native-edit-context')!
+    editor.setAttribute('data-testid', 'document-node-editor-input')
+    flushFrame()
+    expect(document.activeElement).toBe(editor)
+  })
+
   it('stops a delayed focus when the user interacts elsewhere', () => {
     dispose = requestViewportNodeInputFocus('agent-1')
     flushFrame()
