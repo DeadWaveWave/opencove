@@ -16,6 +16,8 @@ describe('an absolute document or folder path keeps its own flavour on any Worke
   it.each([
     ['/home/u/repo/README.md', '/home/u/repo/README.md', 'file:///home/u/repo/README.md'],
     ['/home/u/repo/docs/../README.md', '/home/u/repo/README.md', 'file:///home/u/repo/README.md'],
+    // A trailing space is part of the name: this is another file than README.md.
+    ['/home/u/repo/README.md ', '/home/u/repo/README.md ', 'file:///home/u/repo/README.md%20'],
     [
       'C:\\Users\\u\\repo\\README.md',
       'C:\\Users\\u\\repo\\README.md',
