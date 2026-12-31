@@ -62,6 +62,23 @@ function locateIn(
 }
 
 /**
+ * Whether a window that ran on `recordedEndpointId` would change its computer in this location. A
+ * Worker that no location names any more may be this one, connected again as a new one.
+ */
+function isOnAnotherComputer(
+  mount: MountDto,
+  recordedEndpointId: string,
+  mounts: MountDto[],
+): boolean {
+  return (
+    mount.endpointId !== recordedEndpointId &&
+    (mount.endpointId === 'local' ||
+      recordedEndpointId === 'local' ||
+      mounts.some(({ endpointId }) => endpointId === recordedEndpointId))
+  )
+}
+
+/**
  * Where a session starts: the one rule for a new window, a reload, a resume and a restore, in the
  * app and on the Worker. It only decides; the caller asks for the locations before, and ends a
  * running session after.
@@ -69,8 +86,9 @@ function locateIn(
  * - A new window starts in the folder of its Space, or in the default location on the root canvas.
  *   A project without a known location has only its own folder.
  * - A window that ran before keeps its folder and its computer: another default location, or one
- *   with the same path on another computer, does not move it. A folder that the location does not
- *   hold is refused, and what ran on a Worker never starts on this computer.
+ *   with the same path on another computer, does not move it. In a Space whose location does not
+ *   hold its folder, or is on another computer, it is refused. What ran on a Worker never starts on
+ *   this computer.
  */
 export function resolveLaunchLocation(request: LaunchRequest): LaunchLocation {
   const { projectId, workspacePath, mounts, space, previousRun } = request
@@ -112,7 +130,10 @@ export function resolveLaunchLocation(request: LaunchRequest): LaunchLocation {
       return locate(context.mount, context.workingDirectory, context.repair)
     }
     if (context.mount) {
-      const spelled = spellWithinMount(context.mount, directory)
+      const spelled =
+        recorded && isOnAnotherComputer(context.mount, recorded.endpointId, mounts)
+          ? null
+          : spellWithinMount(context.mount, directory)
       return spelled !== null
         ? locate(context.mount, spelled, context.repair)
         : refuse(
@@ -133,16 +154,16 @@ export function resolveLaunchLocation(request: LaunchRequest): LaunchLocation {
       : locate(mounts[0] ?? null, rootDirectory)
   }
   if (recorded) {
-    // Recorded on this computer and in no location, it goes on like that: its route is what a
-    // managed conversation is bound to.
-    const located =
-      isRemote || recorded.mountId
-        ? locateIn(
-            mounts.filter(mount => mount.endpointId === recorded.endpointId),
-            directory,
-            recorded.mountId,
-          )
-        : null
+    // On this computer it goes on in the recorded location or in none, as a restore does: a managed
+    // conversation is bound to that route, and another location would refuse it.
+    const located = locateIn(
+      mounts.filter(
+        ({ endpointId, mountId }) =>
+          endpointId === recorded.endpointId && (isRemote || mountId === recorded.mountId),
+      ),
+      directory,
+      recorded.mountId,
+    )
     return (
       located ?? (isRemote ? refuse('directory_outside_worker_mount') : locate(null, directory))
     )

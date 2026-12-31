@@ -62,10 +62,12 @@ Node operations:
 - 窗口的目录由所属 Space 给出。拖放只对**所属 Space 改变**的窗口询问目录不一致、校验并改写预期目录；留在原 Space 或根画布内的移动不询问、不拒绝、不改写目录，与 Worker 的 `node.move` 一致（#981）。
 - 启动位置只有一条规则：`src/contexts/space/application/resolveLaunchLocation.ts` 的 `resolveLaunchLocation`。新窗口、Reload session、从 Task 记录恢复、CLI 的 `agent restart` 和 `node create` 都用它；它只做决定，调用方先列出位置，**得到结果后才结束正在运行的会话**：
   - 新窗口在 Space 的目录启动；在根画布上从默认位置（第一个 mount）启动，有本地文件夹的项目也一样。只有项目没有任何已知位置时才用项目自己的文件夹。默认位置连不上时按它的原因失败，不退回本机。
-  - 运行过的窗口保留自己的目录和所在机器：更换默认位置、另一台机器上有相同路径，都不会移动它。根画布上由它记录的 `workerBinding` 决定机器，没有记录时取包含其目录的位置；在 Worker 上运行过的窗口不会在本机启动。
+  - 运行过的窗口保留自己的目录和所在机器：更换默认位置、另一台机器上有相同路径，都不会移动它。根画布上由它记录的 `workerBinding` 决定机器，没有记录时取包含其目录的位置；在 Worker 上运行过的窗口不会在本机启动。在本机运行过的窗口只回到它记录的那个位置，那个位置已删除或重建时不属于任何位置，与重启后的恢复一致。
+  - 在 Space 中，位置由 Space 决定。该位置不在窗口记录的机器上时拒绝启动，路径相同也一样。只有两边都是 Worker、而记录的 Worker 已不在项目的任何位置中时，才当作同一台 Worker 重新连接，照常启动。
+  - 重新运行 Task 会复用它的 Agent 窗口：Task 在 Space 中，或目录变了，就在 Task 所在的位置启动；否则留在原来的机器上。
   - 目录不在将要启动的位置之内时拒绝，并用专门的句子说明（Worker 与本机各一句，中英文，`outsideMountMessageKey`）；正在运行的会话继续运行。
   - 例外：没有本地文件夹的项目里，“本机、不属于任何位置”的记录来自旧版本的 Reload，按没有记录处理，下一次 Reload 回到它的 Worker。
-- 根画布的目录就是新窗口在那里启动的目录：默认位置的根；没有已知位置时是项目自己的文件夹，没有本地文件夹的项目（其 path 是分配的元数据目录）则未知。目录未知时不询问、不拒绝、不写入，Task 窗口的恢复对话框也不显示当前目录。`rootCanvasDirectory.ts` 是唯一来源，返回带类型标记的 `RootCanvasDirectory`，比较或记录窗口目录的函数只接受它，所以“其他目录”徽标和拖放询问与启动规则一致。没有记录目录的旧终端是在项目自己的文件夹里启动的，用 `resolveUnrecordedWindowDirectory`。桌面端的位置由 `useWorkspaceMountRepair` 列出并发布到 `useProjectMountsStore`；它同时把以前写成元数据目录的 `expectedDirectory` 改为默认位置。Worker 在写入前从 topology 读取同一份 mount 列表。
+- 根画布的目录就是新窗口在那里启动的目录：默认位置的根；没有已知位置时是项目自己的文件夹，没有本地文件夹的项目（其 path 是分配的元数据目录）则未知。目录未知时不询问、不拒绝、不写入，Task 窗口的恢复对话框也不显示当前目录。`rootCanvasDirectory.ts` 是唯一来源，返回带类型标记的 `RootCanvasDirectory`，比较或记录窗口目录的函数只接受它，所以“目录不匹配”徽标和拖放询问与启动规则一致。没有记录目录的旧终端是在项目自己的文件夹里启动的，用 `resolveUnrecordedWindowDirectory`。桌面端的位置由 `useWorkspaceMountRepair` 列出并发布到 `useProjectMountsStore`；它同时把以前写成元数据目录的 `expectedDirectory` 改为默认位置。Worker 在写入前从 topology 读取同一份 mount 列表。
 - 用选中窗口创建 Space 时，按**将要创建的 Space 的目录**校验选中的窗口；在根画布目录或项目自己的文件夹运行的窗口也可以放进所选的另一个位置，由窗口徽标说明它在哪里运行，都不是才拒绝。目录用 `isSameScopePath` 比较，拼写差异（结尾分隔符、Windows 大小写）不算不同目录。
 - 在某个 Space 内创建或拖入节点时，节点归属到命中的最内层 Space。
 - 创建所有窗口节点时，以折叠图标的可见尺寸计算碰撞，不为其隐藏的展开尺寸预留空间。优先寻找目标 Space 内的位置；空间不足时允许向外放置，再扩展该 Space 和祖先边框，不能因为子 Space 当前矩形已满而拒绝创建。
@@ -160,7 +162,7 @@ Settings defaults may preselect deletion checkboxes, but they do not replace exp
 7. Node directory create applies to folder nodes that no Space owns yet, and writes a Space only when the folder directory resolves inside an existing project mount; otherwise it aborts with a warning and never falls back to a local location. A project switch or unmount while `mount.list` resolves writes nothing. The folder / owner / directory decision is a single pure function (`resolveTopLevelSpaceDirectoryFromNode`) shared by the menu, the pre-query warning and a post-query re-check on the current document, so a second click, a move into a Space, or a folder navigation during the wait writes nothing. The context menu closes on click, before the query.
 8. A drop that leaves a window in the Space (or on the root canvas) it was in never asks about a directory mismatch, never refuses the move and never writes the window's directories.
 9. No window is compared with, or recorded as expected in, the allocated metadata directory of a project without a local folder. An unknown root canvas directory asks, refuses and writes nothing.
-10. Where a session starts is decided once, by `resolveLaunchLocation`, before a running session is ended. A window that ran on a Worker never starts on this computer, and an unreachable location never falls back to another.
+10. Where a session starts is decided once, by `resolveLaunchLocation`, before a running session is ended. A reload never moves a window to another computer, also not to the same path, and an unreachable location never falls back to another.
 
 ## Verification Anchors
 

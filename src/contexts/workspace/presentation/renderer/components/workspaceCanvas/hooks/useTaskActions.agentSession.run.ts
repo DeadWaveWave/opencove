@@ -35,6 +35,7 @@ function reuseLinkedAgentForTask({
   taskTitle,
   requirement,
   taskDirectory,
+  isTaskInSpace,
   context,
   managed,
   managedDirectory,
@@ -44,6 +45,7 @@ function reuseLinkedAgentForTask({
   taskTitle: string
   requirement: string
   taskDirectory: string
+  isTaskInSpace: boolean
   context: TaskActionContext
   managed: boolean
   managedDirectory?: string | null
@@ -66,7 +68,7 @@ function reuseLinkedAgentForTask({
     : linkedAgentNode.data.agent.directoryMode === 'workspace'
       ? taskDirectory
       : previousDirectory
-  const changesDirectory = !managed && !isSameScopePath(agentDirectory, previousDirectory)
+  const changesDirectory = !isSameScopePath(agentDirectory, previousDirectory)
 
   // The flush rides on this write: the task and its agent are published together.
   context.updateNodes(
@@ -129,8 +131,9 @@ function reuseLinkedAgentForTask({
     prompt: requirement,
     executionDirectory: agentDirectory,
     expectedDirectory: agentDirectory,
-    // In another folder it starts where the task is, not where this window ran before.
-    ...(changesDirectory ? { workerBinding: null } : {}),
+    // In another folder, or in a Space, it starts where the task is, not where this window ran
+    // before: the same path can be on two computers.
+    ...(!managed && (changesDirectory || isTaskInSpace) ? { workerBinding: null } : {}),
   }
 }
 
@@ -238,6 +241,7 @@ export async function runTaskAgentAction(
       taskTitle: taskNode.data.title,
       requirement,
       taskDirectory,
+      isTaskInSpace: taskSpace !== null,
       context,
     })
 

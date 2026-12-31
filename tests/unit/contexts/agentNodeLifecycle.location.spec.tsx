@@ -23,6 +23,15 @@ const NODE_ID = 'agent-1'
 const PROJECT_ID = 'project-remote'
 const PLACEHOLDER = `/data/opencove/projects/${PROJECT_ID}`
 const REMOTE_BINDING = { endpointId: 'worker-1', mountId: 'worker' }
+const OWNED_CONVERSATION = {
+  nodeId: NODE_ID,
+  activationId: 'owned',
+  runtimeSessionId: 'session-old',
+  tuple: { resumeSessionId: 'conversation-1', resumeSessionIdVerified: true },
+  nodeSeen: true,
+  bindingRevision: 1,
+  observedRevision: 1,
+}
 const readAgentSettings = createAgentSettingsReader({
   agentFullAccess: true,
   codexReuseRunningAppServer: false,
@@ -33,6 +42,7 @@ const readAgentSettings = createAgentSettingsReader({
 
 function agentNode(options: {
   directory: string
+  provider?: 'codex' | 'claude-code'
   workerBinding: NodeWorkerBinding | null
   resumeSessionId?: string
 }): Node<TerminalNodeData> {
@@ -53,7 +63,7 @@ function agentNode(options: {
       scrollback: null,
       workerBinding: options.workerBinding,
       agent: {
-        provider: 'codex',
+        provider: options.provider ?? 'codex',
         prompt: 'fixture',
         model: null,
         effectiveModel: null,
@@ -93,6 +103,18 @@ function mount(mountId: string, rootPath: string, endpointId: string) {
 
 const worker = mount('worker', '/srv/project', 'worker-1')
 
+function spaceOf(directoryPath: string, targetMountId: string): WorkspaceSpaceState {
+  return {
+    id: 'space-1',
+    name: 'space-1',
+    directoryPath,
+    targetMountId,
+    labelColor: null,
+    nodeIds: [NODE_ID],
+    rect: null,
+  }
+}
+
 describe('where a relaunched agent starts', () => {
   const calls: string[] = []
   let mounts: unknown[] | Error
@@ -109,6 +131,16 @@ describe('where a relaunched agent starts', () => {
               throw mounts
             }
             return { mounts }
+          }
+          if (request.id === 'system.capabilities') {
+            return { features: { managedClaudeResumeBindingDeliveryV1: true } }
+          }
+          if (request.id === 'node.managedClaudeBinding') {
+            return {
+              managedClaudeBinding: OWNED_CONVERSATION,
+              retired: false,
+              executionDirectory: '/home/tester/code',
+            }
           }
           calls.push(`${request.id} ${request.payload.mountId} ${request.payload.cwdUri}`)
           const bound = (mounts as Array<typeof worker>).find(
@@ -206,6 +238,20 @@ describe('where a relaunched agent starts', () => {
     expect(node.data.workerBinding).toEqual({ endpointId: 'local', mountId: 'here' })
   })
 
+  // Its Worker ends the old session, and only for the route it owns the conversation in.
+  it('leaves a conversation that the Worker owns where it is, also in another Space', async () => {
+    mounts = [mount('docs', '/home/tester/docs', 'local'), mount('here', '/home/tester', 'local')]
+    await reload(
+      agentNode({
+        provider: 'claude-code',
+        directory: '/home/tester/code',
+        workerBinding: { endpointId: 'local', mountId: 'here' },
+      }),
+      { workspacePath: '/home/tester', spaces: [spaceOf('/home/tester/docs', 'docs')] },
+    )
+    expect(calls).toEqual(['session.launchAgentInMount here file:///home/tester/code'])
+  })
+
   describe('refused before the running session is ended', () => {
     function expectStillRunning(node: Node<TerminalNodeData>, message: string) {
       expect(calls).toEqual(['mount.list'])
@@ -238,17 +284,7 @@ describe('where a relaunched agent starts', () => {
           }),
           {
             workspacePath: '/home/tester/code',
-            spaces: [
-              {
-                id: 'space-1',
-                name: 'space-1',
-                directoryPath: '/home/tester/code',
-                targetMountId: 'here',
-                labelColor: null,
-                nodeIds: [NODE_ID],
-                rect: null,
-              },
-            ],
+            spaces: [spaceOf('/home/tester/code', 'here')],
           },
         )
         expectStillRunning(node, translate('messages.directoryOutsideLocalMount'))
@@ -256,6 +292,15 @@ describe('where a relaunched agent starts', () => {
       } finally {
         await applyUiLanguage('en')
       }
+    })
+
+    it('does not move an agent of a Worker to a Space on this computer at the same path', async () => {
+      mounts = [mount('here', '/srv/project', 'local'), worker]
+      const node = await reload(
+        agentNode({ directory: '/srv/project', workerBinding: REMOTE_BINDING }),
+        { workspacePath: '/srv/project', spaces: [spaceOf('/srv/project', 'here')] },
+      )
+      expectStillRunning(node, translate('messages.directoryOutsideLocalMount'))
     })
 
     it('says why the locations are not known', async () => {

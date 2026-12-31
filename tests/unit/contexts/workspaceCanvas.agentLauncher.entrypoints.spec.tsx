@@ -249,6 +249,26 @@ describe('shared Agent launcher entrypoints', () => {
     )
   })
 
+  it('starts a session beside a window in its folder and on its computer', async () => {
+    const params = fixture()
+    const { result } = renderHookWithCanvasStore(() => useWorkspaceCanvasAgentLauncher(params))
+    const workerBinding = { endpointId: 'worker-1', mountId: 'worker' }
+    await act(() =>
+      result.current.launchAgentAtFlowPosition({ x: 400, y: 300 }, 'codex', {
+        model: null,
+        executionDirectory: '/srv/project/api',
+        workerBinding,
+        spaceId: null,
+      }),
+    )
+    expect(resolveWorkspaceAgentLaunchBinding).toHaveBeenCalledWith(
+      expect.objectContaining({
+        targetSpace: null,
+        previousRun: { directory: '/srv/project/api', workerBinding },
+      }),
+    )
+  })
+
   it('gives the retry binding the same writer and none of the old channels', async () => {
     const params = fixture()
     vi.mocked(launchWorkspaceAgentSession).mockImplementationOnce(async options => {

@@ -112,7 +112,7 @@ describe('a window on the root canvas that ran before', () => {
     expect(
       locate({
         mounts: [twin, here],
-        previousRun: at(LOCAL, { endpointId: 'local', mountId: 'gone' }),
+        previousRun: at(LOCAL, { endpointId: 'local', mountId: 'here' }),
       }),
     ).toEqual(['here', LOCAL])
     expect(
@@ -123,6 +123,16 @@ describe('a window on the root canvas that ran before', () => {
     ).toEqual(['twin', LOCAL])
     // The local location was removed: the project's own folder is still on this computer.
     expect(locate({ mounts: [twin], previousRun: at(LOCAL, LOCAL_WITHOUT_MOUNT) })).toEqual([
+      null,
+      LOCAL,
+    ])
+  })
+
+  // A restore starts it in no location too, and a managed conversation is refused in another one.
+  it('goes on in no location when its location on this computer was removed or made again', () => {
+    const previousRun = at(LOCAL, { endpointId: 'local', mountId: 'gone' })
+    expect(locate({ mounts: [here], previousRun })).toEqual([null, LOCAL])
+    expect(locate({ mounts: [mount('twin', LOCAL, 'worker-1')], previousRun })).toEqual([
       null,
       LOCAL,
     ])
@@ -267,6 +277,63 @@ describe('a window in a Space', () => {
         space: space('/external/worktree', null),
       }),
     ).toBe('space_outside_worker_mount')
+  })
+
+  // Two computers can have the same path, so the folder alone does not say where the window ran.
+  describe('whose location is on another computer, at the same path', () => {
+    const twin = mount('twin', LOCAL, 'worker-1')
+    const ranOn = (endpointId: string, mountId: string | null) => ({
+      directory: `${LOCAL}/api`,
+      workerBinding: { endpointId, mountId },
+    })
+
+    it('is refused and not moved there', () => {
+      const mounts = [here, twin]
+      expect(
+        locate({ mounts, space: space(LOCAL, 'here'), previousRun: ranOn('worker-1', 'twin') }),
+      ).toBe('directory_outside_local_mount')
+      expect(
+        locate({ mounts, space: space(LOCAL, 'twin'), previousRun: ranOn('local', 'here') }),
+      ).toBe('directory_outside_worker_mount')
+      expect(
+        locate({
+          mounts: [...mounts, mount('other', LOCAL, 'worker-2')],
+          space: space(LOCAL, 'twin'),
+          previousRun: ranOn('worker-2', 'other'),
+        }),
+      ).toBe('directory_outside_worker_mount')
+      // Its Worker was removed from the project: that does not make this computer its own.
+      expect(
+        locate({
+          mounts: [here],
+          space: space(LOCAL, 'here'),
+          previousRun: ranOn('worker-1', 'twin'),
+        }),
+      ).toBe('directory_outside_local_mount')
+    })
+
+    it('starts in the Space when it ran there, or does not record where', () => {
+      const mounts = [here, twin]
+      const inWorkerSpace = { mounts, space: space(LOCAL, 'twin') }
+      expect(locate({ ...inWorkerSpace, previousRun: ranOn('worker-1', 'twin') })).toEqual([
+        'twin',
+        `${LOCAL}/api`,
+      ])
+      expect(locate({ ...inWorkerSpace, previousRun: { directory: `${LOCAL}/api` } })).toEqual([
+        'twin',
+        `${LOCAL}/api`,
+      ])
+    })
+
+    it('starts on the Worker of the Space when its own was connected again as a new one', () => {
+      expect(
+        locate({
+          mounts: [here, twin],
+          space: space(LOCAL, 'twin'),
+          previousRun: ranOn('worker-before', 'gone'),
+        }),
+      ).toEqual(['twin', `${LOCAL}/api`])
+    })
   })
 
   it('without a folder of its own starts where the root canvas does', () => {
