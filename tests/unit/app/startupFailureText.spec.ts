@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest'
+import { startupFailureText } from '../../../src/app/main/startup/startupFailureText'
+import { LocalWorkerStartError } from '../../../src/app/main/worker/localWorkerStartAttempt'
+import { createAppError } from '../../../src/shared/errors/appError'
+
+const LOG = '/profile/logs/runtime-diagnostics.log'
+
+describe('startupFailureText', () => {
+  it.each([
+    ['en', 'timeout', 'did not answer in time'],
+    ['en', 'exited', 'exit code 1'],
+    ['en', 'unreachable', 'could not connect to it'],
+    ['zh-CN', 'timeout', '没有及时响应'],
+    ['zh-CN', 'exited', '退出码 1'],
+    ['zh-CN', 'unreachable', '无法连接到它'],
+  ] as const)('says in %s why a Worker did not start (%s)', (language, kind, reason) => {
+    const { detail } = startupFailureText(
+      language,
+      new LocalWorkerStartError(kind, 'internal', { exitCode: 1 }),
+      LOG,
+    )
+    expect(detail).toContain(reason)
+    expect(detail).toContain(LOG)
+    expect(detail).not.toContain('internal')
+  })
+
+  it('repeats what the Worker said', () => {
+    const { detail } = startupFailureText(
+      'en',
+      new LocalWorkerStartError('exited', 'internal', {
+        exitCode: 1,
+        readWorkerOutput: () => '[opencove-worker] Error: file is not a database\n',
+      }),
+      LOG,
+    )
+    expect(detail).toContain('The Worker said: Error: file is not a database')
+  })
+
+  it('names the other owner instead of an error code', () => {
+    const error = createAppError('worker.external_owner_unreachable')
+    expect(startupFailureText('en', error, LOG).detail).toContain('Another Worker')
+    expect(startupFailureText('zh-CN', error, LOG).detail).toContain('另一个 Worker')
+  })
+
+  it('keeps an unexpected reason short enough for a dialog that does not scroll', () => {
+    const { detail } = startupFailureText('en', new Error('x'.repeat(5_000)), LOG)
+    expect(detail.length).toBeLessThan(800)
+    expect(detail).toContain(LOG)
+  })
+})

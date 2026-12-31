@@ -8,6 +8,7 @@ import {
   ensureHomeWorkerConfig,
   readHomeWorkerConfig,
 } from '../../../contexts/settings/infrastructure/homeWorker/homeWorkerConfig'
+import { toAppErrorDescriptor } from '../../../shared/errors/appError'
 import { startLocalWorker } from './localWorkerManager'
 import { ensureConfigUnderOwnerLock } from './ensureConfigUnderOwnerLock'
 
@@ -47,21 +48,55 @@ async function resolveLocalDiscoveryEndpoint(): Promise<ControlSurfaceRemoteEndp
   return workerConnection ? toEndpoint(workerConnection) : null
 }
 
-async function tryStartLocalWorkerEndpoint(
+/** Longer than a Worker with a few terminals needs to leave; the user sees no window meanwhile. */
+const OWNER_WITHOUT_CONNECTION_WAIT_MS = 10_000
+const OWNER_WITHOUT_CONNECTION_POLL_MS = 250
+
+/**
+ * Another Worker owns the profile. While it has published no connection it is leaving (its Desktop
+ * crashed or was ended by force) or still starting, so waiting helps. An owner with a connection that
+ * this Desktop cannot use stays as it is.
+ */
+async function startLocalWorkerAfterPreviousOwner(
+  deadlineMs = Date.now() + OWNER_WITHOUT_CONNECTION_WAIT_MS,
+): ReturnType<typeof startLocalWorker> {
+  try {
+    return await startLocalWorker()
+  } catch (error) {
+    if (
+      toAppErrorDescriptor(error).code !== 'worker.external_owner_unreachable' ||
+      Date.now() >= deadlineMs ||
+      (await resolveLocalDiscoveryEndpoint())
+    ) {
+      throw error
+    }
+  }
+  await new Promise(resolve => setTimeout(resolve, OWNER_WITHOUT_CONNECTION_POLL_MS))
+  return await startLocalWorkerAfterPreviousOwner(deadlineMs)
+}
+
+/** Rejects with the reason, unless the caller can go on without a Worker (standalone mode). */
+async function startLocalWorkerEndpoint(
   diagnostics: string[],
+  options: { allowStandaloneMode?: boolean },
 ): Promise<ControlSurfaceRemoteEndpoint | null> {
   try {
-    const status = await startLocalWorker()
+    const status = await startLocalWorkerAfterPreviousOwner()
     if (status.status === 'running' && status.connection) {
       return toEndpoint(status.connection)
     }
+    throw new Error('The local Worker was not started because OpenCove is quitting.')
   } catch (error) {
+    if (!options.allowStandaloneMode) {
+      throw error
+    }
     const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error)
-    diagnostics.push(`Failed to start local worker: ${detail}`)
+    diagnostics.push(
+      `Failed to start local worker: ${detail}`,
+      'Home worker mode is local but worker did not start.',
+    )
+    return null
   }
-
-  diagnostics.push('Home worker mode is local but worker did not start.')
-  return null
 }
 
 export async function resolveHomeWorkerEndpoint(options: {
@@ -82,7 +117,7 @@ export async function resolveHomeWorkerEndpoint(options: {
       return { config, effectiveMode: config.mode, endpoint: null, diagnostics }
     }
 
-    const endpoint = await tryStartLocalWorkerEndpoint(diagnostics)
+    const endpoint = await startLocalWorkerEndpoint(diagnostics, options)
     return {
       config,
       effectiveMode: endpoint ? 'local' : fallbackMode,
@@ -108,7 +143,7 @@ export async function resolveHomeWorkerEndpoint(options: {
     diagnostics.push(
       'OPENCOVE_WORKER_CLIENT=1 but no worker control surface connection file was found.',
     )
-    const startedEndpoint = await tryStartLocalWorkerEndpoint(diagnostics)
+    const startedEndpoint = await startLocalWorkerEndpoint(diagnostics, options)
     return {
       config: await readHomeWorkerConfig(app.getPath('userData'), {
         allowStandaloneMode: options.allowStandaloneMode,
@@ -148,7 +183,7 @@ export async function resolveHomeWorkerEndpoint(options: {
   }
 
   if (config.mode === 'local') {
-    const endpoint = await tryStartLocalWorkerEndpoint(diagnostics)
+    const endpoint = await startLocalWorkerEndpoint(diagnostics, options)
     if (endpoint) {
       return {
         config,

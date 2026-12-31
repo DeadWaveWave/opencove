@@ -14,6 +14,7 @@
     "tests/e2e/app-header.primary-sidebar-hover-animation.spec.ts › Primary Sidebar Project Preview › previews another project without switching or resizing its canvas in dark": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/app-header.primary-sidebar-hover-animation.spec.ts › Primary Sidebar Project Preview › previews another project without switching or resizing its canvas in light": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/app-header.viewport-space.spec.ts › the command entry names the Space the canvas is showing": "Desktop: pre-restructure inventory; existing assertions retained",
+    "tests/e2e/app.single-instance.spec.ts › Desktop single instance › a Desktop whose Worker does not start says so, ends, and leaves the profile free": "Desktop: the real app with a Worker that cannot start ends with exit code 1, one stderr line and a free profile lock",
     "tests/e2e/application-shortcuts.windows.spec.ts › Windows application shortcuts › close shortcut closes a note while typing without canvas selection": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/cli.agent-identity.spec.ts › a canvas terminal discovers its identity, neighbors and scope through the CLI": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/cli.agent-names-stop.spec.ts › CLI names survive session titles, rename by name and close it with agent stop": "Desktop: agent stop closes the window (renamed cases)",

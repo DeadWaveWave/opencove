@@ -216,6 +216,42 @@ describe('local worker manager start attempt diagnostics (#722)', () => {
     expect(lines[2]).toMatch(/attempt 2 failed after \d+ ms: exited before ready \(code=2\)\n$/)
   }, 10_000)
 
+  it('keeps the last words of the Worker that was tried last', async () => {
+    const first = createMockChild()
+    const second = createMockChild()
+    mocks.spawn
+      .mockImplementationOnce(
+        exitsWith(first, 1, () => first.stderr.write('[opencove-worker] Error: first\n')),
+      )
+      // The pipe of an ended process can deliver its last output after the exit.
+      .mockImplementationOnce(() => {
+        exitsWith(second, 1)()
+        setTimeout(() => second.stderr.write('[opencove-worker] Error: disk is full\n'), 5)
+        return second
+      })
+
+    const error = await manager.startLocalWorker().catch((caught: unknown) => caught)
+    await vi.waitFor(() => {
+      expect((error as { workerMessage(): string | null }).workerMessage()).toBe(
+        'Error: disk is full',
+      )
+    })
+  }, 10_000)
+
+  it('fails at once when the system refuses to start the process', async () => {
+    const refused = (): MockChild => {
+      const child = createMockChild()
+      setTimeout(() => {
+        child.exitCode = -13
+        child.emit('error', new Error('spawn EACCES'))
+      }, 0)
+      return child
+    }
+    mocks.spawn.mockImplementationOnce(refused).mockImplementationOnce(refused)
+
+    await expect(manager.startLocalWorker()).rejects.toThrow('spawn EACCES')
+  }, 10_000)
+
   it('classifies a missing ready line as a timeout, after exactly the ready limit', async () => {
     useFakeClock()
     mocks.spawn

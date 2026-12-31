@@ -16,6 +16,12 @@
 4. 只重跑目标失败项，确认是否稳定复现。
 5. 若是 E2E，优先看 `screenshot`、`trace`、`console` 与持久化状态。
 
+### 应用没有启动
+
+启动失败（例如本机 Worker 没有启动）时，应用在 `logs/runtime-diagnostics.log` 写一行 `startup-failed`，然后显示
+“OpenCove could not start”对话框。`NODE_ENV=test` 时没有对话框和窗口：进程以 1 退出，stderr 有
+`[opencove] OpenCove could not start: …`，它前面的 `[opencove-worker]` 行是 Worker 自己的原因。
+
 ### Electron renderer / GPU 进程崩溃
 
 `Page crashed` / `Target crashed` 是进程退出信号，不能按普通导航失败重试。

@@ -116,12 +116,16 @@ describe('main process sandbox flags', () => {
 
       vi.doMock('../../../src/app/main/worker/localWorkerManager', () => ({
         hasOwnedLocalWorkerProcess: () => false,
-        startLocalWorker: vi.fn(async () => ({ status: 'stopped', connection: null })),
+        startLocalWorker: vi.fn(async () => ({
+          status: 'running',
+          connection: { hostname: '127.0.0.1', port: 1, token: 'token' },
+        })),
         stopOwnedLocalWorker: vi.fn(async () => true),
       }))
 
       await import('../../../src/app/main/index')
       await app.waitForStartup()
+      expect(app.exit).not.toHaveBeenCalled()
 
       expect(app.commandLine.appendSwitch).toHaveBeenCalledWith('no-sandbox')
       expect(app.commandLine.appendSwitch).toHaveBeenCalledWith('disable-dev-shm-usage')

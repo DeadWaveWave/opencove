@@ -12,6 +12,7 @@ export class LocalWorkerStartError extends Error {
   readonly spawnToReadyMs: number | null
   readonly healthMs: number | null
   readonly exitCode: number | null
+  private readonly readWorkerOutput: () => string
 
   constructor(
     kind: LocalWorkerStartFailureKind,
@@ -20,6 +21,7 @@ export class LocalWorkerStartError extends Error {
       spawnToReadyMs?: number | null
       healthMs?: number | null
       exitCode?: number | null
+      readWorkerOutput?: () => string
     } = {},
   ) {
     super(message)
@@ -28,7 +30,31 @@ export class LocalWorkerStartError extends Error {
     this.spawnToReadyMs = details.spawnToReadyMs ?? null
     this.healthMs = details.healthMs ?? null
     this.exitCode = details.exitCode ?? null
+    this.readWorkerOutput = details.readWorkerOutput ?? (() => '')
   }
+
+  /**
+   * What the Worker said before it ended, or null. It can name files of the user: show it, but keep
+   * it out of logs. Read late, because the exit of a process can arrive before its last output.
+   */
+  workerMessage(): string | null {
+    return lastWorkerMessage(this.readWorkerOutput())
+  }
+}
+
+const WORKER_LINE_PREFIX = '[opencove-worker] '
+
+/** The Worker's own last line; without one (it crashed) the last line that names an error. */
+export function lastWorkerMessage(output: string): string | null {
+  const lines = output
+    .split(/\r?\n/u)
+    .map(line => line.trim())
+    .filter(line => line.length > 0)
+  const line =
+    lines.findLast(candidate => candidate.startsWith(WORKER_LINE_PREFIX)) ??
+    lines.findLast(candidate => /^(?:Uncaught )?\w*Error\b/u.test(candidate)) ??
+    lines.at(-1)
+  return line?.replace(WORKER_LINE_PREFIX, '') ?? null
 }
 
 export function describeStartFailure(error: unknown): string {

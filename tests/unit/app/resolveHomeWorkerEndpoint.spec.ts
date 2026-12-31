@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createAppErrorDescriptor } from '../../../src/shared/errors/appError'
 
 const mocks = vi.hoisted(() => ({
   getPath: vi.fn(() => '/mock/user-data'),
@@ -60,19 +61,30 @@ describe('resolveHomeWorkerEndpoint', () => {
     mocks.resolveControlSurfaceConnectionInfoFromUserData.mockResolvedValue(null)
   })
 
-  it('fails closed to local-without-endpoint when local worker startup throws', async () => {
-    mocks.ensureHomeWorkerConfig.mockResolvedValue({
-      version: 1,
-      mode: 'local',
-      remote: null,
-      webUi: {
-        enabled: false,
-        port: null,
-        exposeOnLan: false,
-        passwordSet: false,
-      },
-      updatedAt: null,
-    })
+  const localConfig = {
+    version: 1,
+    mode: 'local',
+    remote: null,
+    webUi: { enabled: false, port: null, exposeOnLan: false, passwordSet: false },
+    updatedAt: null,
+  }
+
+  it('rejects with the reason when the local Worker does not start', async () => {
+    mocks.ensureHomeWorkerConfig.mockResolvedValue(localConfig)
+    const reason = new Error('worker crashed before ready')
+    mocks.startLocalWorker.mockRejectedValue(reason)
+
+    const { resolveHomeWorkerEndpoint } =
+      await import('../../../src/app/main/worker/resolveHomeWorkerEndpoint')
+
+    await expect(
+      resolveHomeWorkerEndpoint({ allowConfig: true, allowStandaloneMode: false }),
+    ).rejects.toBe(reason)
+    expect(mocks.startLocalWorker).toHaveBeenCalledOnce()
+  })
+
+  it('goes on without a Worker where standalone mode is allowed', async () => {
+    mocks.ensureHomeWorkerConfig.mockResolvedValue(localConfig)
     mocks.startLocalWorker.mockRejectedValue(new Error('worker crashed before ready'))
 
     const { resolveHomeWorkerEndpoint } =
@@ -80,18 +92,78 @@ describe('resolveHomeWorkerEndpoint', () => {
 
     const resolved = await resolveHomeWorkerEndpoint({
       allowConfig: true,
-      allowStandaloneMode: false,
+      allowStandaloneMode: true,
+    })
+    expect(resolved).toMatchObject({ effectiveMode: 'standalone', endpoint: null })
+    expect(resolved.diagnostics).toEqual([
+      'Failed to start local worker: Error: worker crashed before ready',
+      'Home worker mode is local but worker did not start.',
+    ])
+  })
+
+  describe('while another Worker owns the profile', () => {
+    beforeEach(() => {
+      vi.useFakeTimers()
+      mocks.ensureHomeWorkerConfig.mockResolvedValue(localConfig)
+    })
+    afterEach(() => {
+      vi.useRealTimers()
     })
 
-    expect(resolved.config.mode).toBe('local')
-    expect(resolved.effectiveMode).toBe('local')
-    expect(resolved.endpoint).toBeNull()
-    expect(resolved.diagnostics).toEqual(
-      expect.arrayContaining([
-        expect.stringContaining('Failed to start local worker: Error: worker crashed before ready'),
-        'Home worker mode is local but worker did not start.',
-      ]),
-    )
+    // `resetModules` gives the module under test an error class of its own: only the code is shared.
+    const ownerUnreachable = (): Error =>
+      Object.assign(
+        new Error('owner'),
+        createAppErrorDescriptor('worker.external_owner_unreachable'),
+      )
+
+    async function resolveWithTimers(): Promise<{ outcome: unknown; waitedMs: number }> {
+      const { resolveHomeWorkerEndpoint } =
+        await import('../../../src/app/main/worker/resolveHomeWorkerEndpoint')
+      const startedAt = Date.now()
+      let waitedMs = -1
+      const outcome = resolveHomeWorkerEndpoint({ allowConfig: true, allowStandaloneMode: false })
+        .catch((error: unknown) => error)
+        .finally(() => {
+          waitedMs = Date.now() - startedAt
+        })
+      await vi.advanceTimersByTimeAsync(20_000)
+      return { outcome: await outcome, waitedMs }
+    }
+
+    it('waits for one that is leaving and then starts its own', async () => {
+      mocks.startLocalWorker
+        .mockRejectedValueOnce(ownerUnreachable())
+        .mockRejectedValueOnce(ownerUnreachable())
+        .mockResolvedValue({
+          status: 'running',
+          connection: { hostname: '127.0.0.1', port: 7070, token: 'own' },
+        })
+      const { outcome } = await resolveWithTimers()
+      expect(outcome).toMatchObject({ endpoint: { port: 7070, token: 'own' } })
+    })
+
+    it('gives up after ten seconds', async () => {
+      mocks.startLocalWorker.mockImplementation(async () => {
+        throw ownerUnreachable()
+      })
+      const { outcome, waitedMs } = await resolveWithTimers()
+      expect(outcome).toMatchObject({ code: 'worker.external_owner_unreachable' })
+      expect(waitedMs).toBeGreaterThanOrEqual(10_000)
+      expect(waitedMs).toBeLessThan(11_000)
+    })
+
+    it('does not wait for one that stays and cannot be used', async () => {
+      mocks.startLocalWorker.mockRejectedValue(ownerUnreachable())
+      mocks.resolveControlSurfaceConnectionInfoFromUserData.mockResolvedValue({
+        hostname: '127.0.0.1',
+        port: 6060,
+        token: 'other',
+      })
+      const { outcome } = await resolveWithTimers()
+      expect(outcome).toMatchObject({ code: 'worker.external_owner_unreachable' })
+      expect(mocks.startLocalWorker).toHaveBeenCalledOnce()
+    })
   })
 
   it('starts a local worker when config is skipped but desktop still requires worker mode', async () => {

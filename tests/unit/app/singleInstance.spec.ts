@@ -1,15 +1,20 @@
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import ts from 'typescript6'
-import { describe, expect, it, vi } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 
 import { enforceSingleInstance } from '../../../src/app/main/singleInstance'
 
-function createFakeApp(granted: boolean) {
+const root = mkdtempSync(path.join(tmpdir(), 'opencove-single-instance-'))
+afterAll(() => rmSync(root, { recursive: true, force: true }))
+
+function createFakeApp(granted: boolean, userDataPath = root) {
   const listeners = new Map<string, () => void>()
   return {
     listeners,
     requestSingleInstanceLock: vi.fn(() => granted),
+    getPath: vi.fn(() => userDataPath),
     exit: vi.fn(),
     on: vi.fn((event: string, listener: () => void) => {
       listeners.set(event, listener)
@@ -26,6 +31,19 @@ describe('enforceSingleInstance', () => {
     expect(app.exit).toHaveBeenCalledExactlyOnceWith(0)
     expect(app.on).not.toHaveBeenCalled()
     expect(onSecondInstance).not.toHaveBeenCalled()
+    expect(readdirSync(root)).toEqual([])
+  })
+
+  it('fails instead of a silent exit when the profile folder cannot hold a lock', () => {
+    const profile = path.join(root, 'not-a-folder')
+    writeFileSync(profile, '')
+    try {
+      const app = createFakeApp(false, profile)
+      expect(() => enforceSingleInstance(app as never, vi.fn())).toThrow(/ENOTDIR|ENOENT|EEXIST/)
+      expect(app.exit).not.toHaveBeenCalled()
+    } finally {
+      rmSync(profile)
+    }
   })
 
   it('keeps the primary process and forwards second-instance to the callback', () => {
@@ -66,12 +84,14 @@ describe('main entry order', () => {
     })
   }
 
-  it('takes the lock after the profile is chosen and before the crash reporter starts', () => {
+  it('catches failures first, then chooses the profile, takes the lock and starts the crash reporter', () => {
     const profile = topLevelCallIndex('configureAppUserDataPath')
     const lock = topLevelCallIndex('enforceSingleInstance')
     const reporter = topLevelCallIndex('startTestCrashReporter')
 
-    expect(profile).toBeGreaterThanOrEqual(0)
+    const failureHandling = topLevelCallIndex('createDesktopStartup')
+    expect(failureHandling).toBeGreaterThanOrEqual(0)
+    expect(profile).toBeGreaterThan(failureHandling)
     expect(lock).toBeGreaterThan(profile)
     expect(reporter).toBeGreaterThan(lock)
   })

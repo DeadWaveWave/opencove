@@ -372,7 +372,7 @@ runs the native gate separately.
 
 ## Local Worker persistence ownership
 
-- 每个 userData 只有一个 Desktop main（Electron single-instance lock）；第二个进程在 `whenReady` 工作开始前以 0 退出，并通知第一个进程聚焦窗口。
+- 每个 userData 只有一个 Desktop main（Electron single-instance lock）；第二个进程在 `whenReady` 工作开始前以 0 退出，并通知第一个进程聚焦窗口。启动尚未完成时，这个通知不打开窗口。profile 目录无法写入锁时没有第一个进程，这是启动失败，不是第二个实例。
 - I1：一个 userData 最多只有一个进程持有该 profile 持久文件（`opencove.db`、`home-worker.json`）的写入权，即 `opencove-worker-owner.lock.db` SQLite EXCLUSIVE 锁的持有者。Worker 在任何读取或写入前获取并持有到退出；Main 只在修复过期文件或无 Worker 时离线修改 `home-worker.json` 时、经同一进程内闸门短暂获取，busy 时路由到活跃 Worker 或返回 `worker.unavailable`，从不等待。进程死亡由内核释放锁。旧版本 Desktop 仅凭旧的目录 lease 做离线写入时，不与新版本 Worker 的启动串行化（升级时应先停止旧版）。
 - I2：只有 owner 释放自己的锁。永久锁数据库不得删除；`opencove-worker.lock`
   仅是 discovery/upgrade metadata，包含 PID 和每次启动的 `instanceId`。
@@ -384,7 +384,16 @@ runs the native gate separately.
   使用 IPC 请求；Worker 尚未 ready 或 IPC 已关闭时立即终止（无可 drain 的内容）。`opencove worker stop`
   在三个平台都先发送 owner-only 的 `worker.shutdown`（见 CONTROL_SURFACE.md），信号只是请求无法送达或超时后的回退。
 - I5：启动竞争中，持锁的赢家可能尚未发布连接文件。CLI 启动的输家最多等待约 3 秒，轮询赢家连接或锁释放
-  （打印连接并退出 0，或取得锁并启动），超时、连接不可达或不可复用才拒绝（退出 1）。Desktop 与 managed 启动者仍立即拒绝。
+  （打印连接并退出 0，或取得锁并启动），超时、连接不可达或不可复用才拒绝（退出 1）。`startLocalWorker` 与 managed 启动者仍立即拒绝；Desktop 启动时，若 owner
+  没有已发布的连接（上一个 Desktop 被强制结束后 Worker 仍在 drain，或 owner 刚启动），最多重试 10 秒再算失败。
+- I6：Desktop 从第一条语句到第一个窗口之间的失败只有一个出口：`src/app/main/startup/desktopStartup.ts`。
+  本机 Worker 没有启动就是启动失败，不打开窗口。它在 `logs/runtime-diagnostics.log` 写一行 `startup-failed`
+  （错误类型、错误码、Worker 退出码，没有错误消息，因为消息可能含用户内容），再显示原生对话框：原因、日志位置、
+  “重试 / 打开日志文件夹 / 退出”。对话框用系统语言，因为用户的语言设置在文档里，没有 Worker 就读不到。
+  “重试”和“退出”（退出码 1）都先等本进程启动的 Worker 结束；“重试”的新进程在旧进程退出后才启动
+  （`app.relaunch`），因此不会遇到仍被占用的 single-instance lock 或无主的 Worker。`NODE_ENV=test` 时没有对话框：
+  stderr 加退出码 1。只有第一个失败打开对话框，之后的失败只写日志；退出过程中的失败交给退出流程。对话框打开时
+  再次启动应用会把它重新显示在最前（macOS 的对话框同步阻塞主进程，由系统激活应用）。
 
 | State | Class | Owner | Write entry | Restart source |
 | --- | --- | --- | --- | --- |
