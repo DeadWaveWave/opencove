@@ -33,5 +33,6 @@ export function normalizeWorkspaceIdPayload(payload: unknown): PrepareOrReviveSe
   return {
     workspaceId: workspaceIdRaw.trim(),
     ...(nodeIds ? { nodeIds } : {}),
+    ...(payload.startAgain === true ? { startAgain: true } : {}),
   }
 }

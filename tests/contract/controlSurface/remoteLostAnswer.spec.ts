@@ -4,9 +4,15 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as http from '../../../src/app/main/controlSurface/remote/controlSurfaceHttpClient'
 import { toFileUri } from '../../../src/contexts/filesystem/domain/fileUri'
-import type { AppErrorDescriptor } from '../../../src/shared/contracts/dto'
+import type {
+  AppErrorDescriptor,
+  ListMountsResult,
+  PrepareOrReviveSessionInput,
+  PrepareOrReviveSessionResult,
+} from '../../../src/shared/contracts/dto'
 import { startAnswerProxy, type AnswerFate } from '../../support/answerProxy'
 import { FakeTerminalProcessEngine } from '../../support/FakeTerminalProcessEngine'
+import { createMinimalState } from './controlSurfaceHttpServer.sessionStreaming.testUtils'
 import { createFastExitWorkers } from './fastExitWorkers.testUtils'
 
 // A change that Home sends to another Worker, and whose answer is lost: only a refused connection
@@ -141,6 +147,112 @@ describe('a launch whose first request got no answer', () => {
     expect(error.code).toBe('worker.unavailable')
     expect(error.details ?? {}).not.toHaveProperty('outcome')
   })
+})
+
+// What the app asks for when it starts: every window gets its session back.
+describe('the recovery of a window on another Worker', () => {
+  const agentFields = {
+    provider: 'codex',
+    prompt: '',
+    launchMode: 'new',
+    resumeSessionId: null,
+    resumeSessionIdVerified: false,
+    directoryMode: 'workspace',
+  }
+  const conversation = {
+    launchMode: 'resume',
+    resumeSessionId: 'conversation-1',
+    resumeSessionIdVerified: true,
+  }
+  const windows = {
+    'an agent with a conversation': {
+      kind: 'agent',
+      status: 'running',
+      agent: { ...agentFields, prompt: 'hello', ...conversation },
+      sent: 'session.launchAgent',
+    },
+    'a blank agent': {
+      kind: 'agent',
+      status: 'standby',
+      agent: agentFields,
+      sent: 'session.launchAgent',
+    },
+    'a terminal': { kind: 'terminal', status: null, agent: null, sent: 'pty.spawn' },
+  } as const
+
+  async function recover(kind: keyof typeof windows) {
+    const { sent, agent, ...fields } = windows[kind]
+    const directory = {
+      executionDirectory: workers.remoteRoot,
+      expectedDirectory: workers.remoteRoot,
+    }
+    const { mounts } = await workers.call<ListMountsResult>(
+      'mount.list',
+      { projectId: 'project' },
+      'query',
+    )
+    const mount = mounts.find(candidate => candidate.mountId === workers.remoteMountId)!
+    const node = {
+      id: 'window-1',
+      title: 'window',
+      position: { x: 0, y: 0 },
+      width: 520,
+      height: 360,
+      workerBinding: { endpointId: mount.endpointId, mountId: mount.mountId },
+      ...directory,
+      ...fields,
+      agent: agent && { ...agent, ...directory },
+    }
+    const state = createMinimalState(workers.localRoot, 'project', 'space')
+    Object.assign(state.workspaces[0], { nodes: [node] })
+    const { revision } = await workers.call<{ revision: number }>('sync.state', null, 'query')
+    await workers.call('sync.writeState', { state, baseRevision: revision })
+    fateOf = operation => (operation === sent ? 'break' : 'deliver')
+    const { nodes } = await workers.call<PrepareOrReviveSessionResult>('session.prepareOrRevive', {
+      workspaceId: 'project',
+    })
+    return { sent, node, prepared: nodes[0]! }
+  }
+
+  it.each(Object.keys(windows) as Array<keyof typeof windows>)(
+    'starts nothing else while it is not known whether it started: %s',
+    async kind => {
+      const { sent, node, prepared } = await recover(kind)
+      expect(line.lost()).toEqual([sent])
+      expect(engine.spawn).toHaveBeenCalledTimes(1)
+      expect(prepared).toMatchObject({
+        sessionId: '',
+        recoveryIssue: 'session_unconfirmed',
+        lastError: expect.stringContaining('it is not known whether it started'),
+        refusal: { code: 'worker.unavailable', details: lost },
+        workerBinding: node.workerBinding,
+        // The window keeps its conversation, so Retry and the next start resume it.
+        ...(node.agent
+          ? {
+              status: 'standby',
+              endedAt: null,
+              agent: { resumeSessionId: node.agent.resumeSessionId },
+            }
+          : {}),
+      })
+
+      // Another window that opens the project asks for no second start; a person does.
+      fateOf = () => 'deliver'
+      const prepare = async (input: Partial<PrepareOrReviveSessionInput> = {}) =>
+        (
+          await workers.call<PrepareOrReviveSessionResult>('session.prepareOrRevive', {
+            workspaceId: 'project',
+            ...input,
+          })
+        ).nodes[0]
+      expect(await prepare()).toEqual(prepared)
+      expect(engine.spawn).toHaveBeenCalledTimes(1)
+      expect(await prepare({ nodeIds: ['window-1'], startAgain: true })).toMatchObject({
+        sessionId: expect.stringMatching(/./u),
+      })
+      expect(engine.spawn).toHaveBeenCalledTimes(2)
+    },
+  )
 })
 
 describe('a stop on another Worker', () => {

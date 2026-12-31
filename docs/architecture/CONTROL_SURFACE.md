@@ -54,7 +54,8 @@ minute, a refusal is never remembered, so an updated Worker is usable at once. A
 asked is not usable either and gives `worker.unavailable`; a new terminal stream gives this question the
 time that its socket has. The endpoint overview shows the refusal as `version_mismatch` with the
 descriptor in `error`. `session.prepareOrRevive` gives it for every window of such a Worker: the
-descriptor in `refusal`, its English text in `lastError` and no `recoveryIssue`. `opencove worker status`
+descriptor in `refusal`, its English text in `lastError` and no `recoveryIssue`. A start without an answer
+is told the same way, with `recoveryIssue: "session_unconfirmed"`. `opencove worker status`
 and `worker stop` are not checked, so that an old Worker can be stopped.
 
 Every client sends its own version, which no Worker acts on yet; a Worker may refuse clients that are too

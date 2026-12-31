@@ -60,6 +60,7 @@ export async function retryTerminalPreparation(nodeId: string): Promise<void> {
       node,
       agentSettings: useAppStore.getState().agentSettings,
       shouldRequireWorker: true,
+      startAgain: true,
     })
     if (!prepared) {
       throw createAppError('worker.unavailable')

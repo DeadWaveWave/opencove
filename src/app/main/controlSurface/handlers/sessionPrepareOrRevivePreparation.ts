@@ -19,6 +19,7 @@ import type {
   LaunchAgentSessionResult,
   PreparedRuntimeNodeResult,
 } from '../../../../shared/contracts/dto'
+import { readUnknownOutcome } from '../../../../shared/errors/unknownOutcome'
 import { isRemoteNodeWorkerBinding } from '../../../../shared/types/nodeWorkerBinding'
 import type { ControlSurface } from '../controlSurface'
 import type { ControlSurfaceContext } from '../types'
@@ -237,6 +238,40 @@ export async function prepareAgentNode(options: {
       launchContext: agentLaunchContext,
     })
 
+  /** The window without a session: the failure of a local start, or why another Worker has none. */
+  const withoutSession = (
+    error: unknown,
+    failureLabel: string,
+    exitCode: number | null = null,
+  ): PreparedRuntimeNodeResult =>
+    toPreparedNodeResult(node, {
+      recoveryState: 'fallback_terminal',
+      sessionId: '',
+      isLiveSessionReattach: false,
+      profileId: terminalProfileId,
+      runtimeKind: resolveNodeRuntimeKind(node),
+      status: isRemoteLaunchContext ? 'standby' : 'failed',
+      startedAt: node.startedAt,
+      endedAt: isRemoteLaunchContext ? null : ctx.now().toISOString(),
+      exitCode,
+      ...(isRemoteLaunchContext
+        ? remoteNodeNotStarted(error)
+        : { lastError: formatRecoverableError(failureLabel, error), recoveryIssue: null }),
+      scrollback,
+      terminalGeometry: node.terminalGeometry,
+      workerBinding: binding ? node.workerBinding : agentLaunchContext.workerBinding,
+      executionDirectory: agentExecutionDirectory,
+      expectedDirectory: agentExpectedDirectory,
+      agent: {
+        ...sanitizedAgent,
+        executionDirectory: agentExecutionDirectory,
+        expectedDirectory: agentExpectedDirectory,
+      },
+    })
+  // The agent may run on the other Worker, so a fallback would be a second session for this window.
+  const mayHaveStarted = (error: unknown): boolean =>
+    isRemoteLaunchContext && readUnknownOutcome(error) !== null
+
   if (shouldAutoResumeAgent) {
     try {
       const launched =
@@ -287,6 +322,9 @@ export async function prepareAgentNode(options: {
       })
     } catch (error) {
       rethrowManagedClaudeLaunchError(error)
+      if (mayHaveStarted(error)) {
+        return withoutSession(error, 'Agent resume failed', node.exitCode)
+      }
       const isWriterLockConflict = error instanceof CodexWriterLockRecoveryExhaustedError
       try {
         const spawned = await spawnFallback()
@@ -323,36 +361,17 @@ export async function prepareAgentNode(options: {
         })
       } catch (fallbackError) {
         rethrowManagedClaudeLaunchError(fallbackError)
-        const remoteUnavailable = isRemoteLaunchContext && !isWriterLockConflict
-        return toPreparedNodeResult(node, {
-          recoveryState: 'fallback_terminal',
-          sessionId: '',
-          isLiveSessionReattach: false,
-          profileId: terminalProfileId,
-          runtimeKind: resolveNodeRuntimeKind(node),
-          status: isWriterLockConflict || remoteUnavailable ? 'standby' : 'failed',
-          startedAt: node.startedAt,
-          endedAt: isWriterLockConflict || remoteUnavailable ? null : ctx.now().toISOString(),
-          exitCode: node.exitCode,
-          ...(remoteUnavailable
-            ? remoteNodeNotStarted(fallbackError)
-            : {
-                lastError: isWriterLockConflict
-                  ? null
-                  : formatRecoverableError('Agent resume failed', fallbackError),
-                recoveryIssue: isWriterLockConflict ? 'codex_writer_locked' : null,
-              }),
-          scrollback,
-          terminalGeometry: node.terminalGeometry,
-          workerBinding: binding ? node.workerBinding : agentLaunchContext.workerBinding,
-          executionDirectory: agentExecutionDirectory,
-          expectedDirectory: agentExpectedDirectory,
-          agent: {
-            ...sanitizedAgent,
-            executionDirectory: agentExecutionDirectory,
-            expectedDirectory: agentExpectedDirectory,
-          },
-        })
+        const result = withoutSession(fallbackError, 'Agent resume failed', node.exitCode)
+        return isWriterLockConflict
+          ? {
+              ...result,
+              status: 'standby',
+              endedAt: null,
+              lastError: null,
+              refusal: undefined,
+              recoveryIssue: 'codex_writer_locked',
+            }
+          : result
       }
     }
   }
@@ -399,6 +418,9 @@ export async function prepareAgentNode(options: {
       })
     } catch (error) {
       rethrowManagedClaudeLaunchError(error)
+      if (mayHaveStarted(error)) {
+        return withoutSession(error, 'Agent launch failed')
+      }
       try {
         const spawned = await spawnFallback()
         return toPreparedNodeResult(node, {
@@ -431,33 +453,7 @@ export async function prepareAgentNode(options: {
         })
       } catch (fallbackError) {
         rethrowManagedClaudeLaunchError(fallbackError)
-        return toPreparedNodeResult(node, {
-          recoveryState: 'fallback_terminal',
-          sessionId: '',
-          isLiveSessionReattach: false,
-          profileId: terminalProfileId,
-          runtimeKind: resolveNodeRuntimeKind(node),
-          status: isRemoteLaunchContext ? 'standby' : 'failed',
-          startedAt: node.startedAt,
-          endedAt: isRemoteLaunchContext ? null : ctx.now().toISOString(),
-          exitCode: null,
-          ...(isRemoteLaunchContext
-            ? remoteNodeNotStarted(fallbackError)
-            : {
-                lastError: formatRecoverableError('Agent launch failed', fallbackError),
-                recoveryIssue: null,
-              }),
-          scrollback,
-          terminalGeometry: node.terminalGeometry,
-          workerBinding: binding ? node.workerBinding : agentLaunchContext.workerBinding,
-          executionDirectory: agentExecutionDirectory,
-          expectedDirectory: agentExpectedDirectory,
-          agent: {
-            ...sanitizedAgent,
-            executionDirectory: agentExecutionDirectory,
-            expectedDirectory: agentExpectedDirectory,
-          },
-        })
+        return withoutSession(fallbackError, 'Agent launch failed')
       }
     }
   }
@@ -494,32 +490,6 @@ export async function prepareAgentNode(options: {
     })
   } catch (error) {
     rethrowManagedClaudeLaunchError(error)
-    return toPreparedNodeResult(node, {
-      recoveryState: 'fallback_terminal',
-      sessionId: '',
-      isLiveSessionReattach: false,
-      profileId: terminalProfileId,
-      runtimeKind: resolveNodeRuntimeKind(node),
-      status: isRemoteLaunchContext ? 'standby' : 'failed',
-      startedAt: node.startedAt,
-      endedAt: isRemoteLaunchContext ? null : ctx.now().toISOString(),
-      exitCode: null,
-      ...(isRemoteLaunchContext
-        ? remoteNodeNotStarted(error)
-        : {
-            lastError: formatRecoverableError('Terminal launch failed', error),
-            recoveryIssue: null,
-          }),
-      scrollback,
-      terminalGeometry: node.terminalGeometry,
-      workerBinding: binding ? node.workerBinding : agentLaunchContext.workerBinding,
-      executionDirectory: agentExecutionDirectory,
-      expectedDirectory: agentExpectedDirectory,
-      agent: {
-        ...sanitizedAgent,
-        executionDirectory: agentExecutionDirectory,
-        expectedDirectory: agentExpectedDirectory,
-      },
-    })
+    return withoutSession(error, 'Terminal launch failed')
   }
 }

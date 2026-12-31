@@ -391,6 +391,7 @@ export async function prepareRuntimeNode({
   node,
   agentSettings,
   shouldRequireWorker,
+  startAgain = false,
   isCancelled = () => false,
   onNodePrepared,
 }: {
@@ -399,6 +400,8 @@ export async function prepareRuntimeNode({
   node: Node<TerminalNodeData>
   agentSettings: AgentSettings
   shouldRequireWorker: boolean
+  /** A person asks for it: also a start that got no answer is sent again. */
+  startAgain?: boolean
   isCancelled?: () => boolean
   onNodePrepared?: (node: Node<TerminalNodeData>) => void
 }): Promise<Node<TerminalNodeData> | null> {
@@ -413,7 +416,7 @@ export async function prepareRuntimeNode({
         kind: 'command',
         id: 'session.prepareOrRevive',
         clientFeatures: { managedClaudeResumeBindingV1: true },
-        payload: { workspaceId, nodeIds: [node.id] },
+        payload: { workspaceId, nodeIds: [node.id], ...(startAgain ? { startAgain } : {}) },
       })
       const result = prepared.nodes?.find(candidate => candidate.nodeId === node.id)
       if (result) {

@@ -371,7 +371,9 @@ For a cold Agent/Terminal replacement, the node-owned `endpointId + mountId` is 
 Recovery resolves that binding before the owning Space and uses Space `targetMountId` only for legacy
 nodes without a binding. If the persisted remote endpoint or mount is unavailable, recovery returns
 `fallback_terminal` with `remote_worker_unavailable`, retains the binding, and creates no Home PTY. The
-same holds for a Worker that is too old, whose window shows the refusal instead.
+same holds for a Worker that is too old, whose window shows the refusal instead. A start that got no
+answer from that Worker returns `session_unconfirmed`: every window shows that state, and none starts a
+second session for the node by itself.
 
 ## Renderer Cache And Placeholder
 

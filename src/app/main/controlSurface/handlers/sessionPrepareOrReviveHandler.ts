@@ -69,6 +69,30 @@ export function registerSessionPrepareOrReviveHandler(
     inFlightNodes.set(key, { operation, attempt })
     return operation
   }
+  // Every window that opens a project prepares its nodes. A start that another Worker did not answer is
+  // not sent again for that: only a person asks for it again (`startAgain`), or the node has another
+  // session by then. Kept in memory, so after a restart of this Worker the node starts again.
+  const unconfirmedStarts = new Map<
+    string,
+    { result: PreparedRuntimeNodeResult; sessionId: string | null }
+  >()
+  const startUnlessUnconfirmed = async (
+    nodeId: string,
+    sessionId: string | null,
+    startAgain: boolean,
+    start: () => Promise<PreparedRuntimeNodeResult | null>,
+  ): Promise<PreparedRuntimeNodeResult | null> => {
+    const unconfirmed = unconfirmedStarts.get(nodeId)
+    if (unconfirmed && !startAgain && (!sessionId || sessionId === unconfirmed.sessionId)) {
+      return unconfirmed.result
+    }
+    unconfirmedStarts.delete(nodeId)
+    const result = await start()
+    if (result?.recoveryIssue === 'session_unconfirmed') {
+      unconfirmedStarts.set(nodeId, { result, sessionId })
+    }
+    return result
+  }
   registerOperation(controlSurface, sessionPrepareOrReviveOperation, {
     handle: async (ctx, payload): Promise<PrepareOrReviveSessionResult> =>
       await deps.terminalRecoverySpawnAdmission.reconcileWorkspace(
@@ -164,53 +188,62 @@ export function registerSessionPrepareOrReviveHandler(
                     })
                   }
 
-                  const space = resolveOwningSpace(workspace, node.id)
+                  return await startUnlessUnconfirmed(
+                    node.id,
+                    existingSessionId,
+                    payload.startAgain === true,
+                    async () => {
+                      const space = resolveOwningSpace(workspace, node.id)
 
-                  if (node.kind === 'agent') {
-                    const agent = normalizePersistedAgent(node.agent)
-                    if (!agent) {
-                      return null
-                    }
-
-                    const attempt =
-                      ctx.managedClaudePreparation?.attempts.get(node.id) ??
-                      (observed?.binding
-                        ? await ctx.managedClaudePreparation?.reserve(node.id)
-                        : undefined)
-                    const preparationContext = attempt
-                      ? {
-                          ...recoveryContext,
-                          assertActive: () => {
-                            recoveryContext.assertActive?.()
-                            assertManagedClaudeLaunchCurrent()
-                          },
+                      if (node.kind === 'agent') {
+                        const agent = normalizePersistedAgent(node.agent)
+                        if (!agent) {
+                          return null
                         }
-                      : guardUnmanagedLaunchContext(recoveryContext, store, node.id)
-                    const prepare = async () =>
-                      await prepareAgentNode({
+
+                        const attempt =
+                          ctx.managedClaudePreparation?.attempts.get(node.id) ??
+                          (observed?.binding
+                            ? await ctx.managedClaudePreparation?.reserve(node.id)
+                            : undefined)
+                        const preparationContext = attempt
+                          ? {
+                              ...recoveryContext,
+                              assertActive: () => {
+                                recoveryContext.assertActive?.()
+                                assertManagedClaudeLaunchCurrent()
+                              },
+                            }
+                          : guardUnmanagedLaunchContext(recoveryContext, store, node.id)
+                        const prepare = async () =>
+                          await prepareAgentNode({
+                            controlSurface,
+                            ctx: preparationContext,
+                            store,
+                            workspace,
+                            node,
+                            space,
+                            agent,
+                            settings,
+                            ptyRuntime: deps.ptyRuntime,
+                          })
+                        return attempt
+                          ? ctx.managedClaudePreparation!.run(attempt, prepare)
+                          : prepare()
+                      }
+
+                      return await prepareTerminalNode({
                         controlSurface,
-                        ctx: preparationContext,
+                        ctx: recoveryContext,
+                        ptyRuntime: deps.ptyRuntime,
                         store,
                         workspace,
                         node,
                         space,
-                        agent,
                         settings,
-                        ptyRuntime: deps.ptyRuntime,
                       })
-                    return attempt ? ctx.managedClaudePreparation!.run(attempt, prepare) : prepare()
-                  }
-
-                  return await prepareTerminalNode({
-                    controlSurface,
-                    ctx: recoveryContext,
-                    ptyRuntime: deps.ptyRuntime,
-                    store,
-                    workspace,
-                    node,
-                    space,
-                    settings,
-                  })
+                    },
+                  )
                 },
                 ctx.managedClaudePreparation?.attempts.get(node.id),
               ),

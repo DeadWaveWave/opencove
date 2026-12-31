@@ -433,6 +433,8 @@ export interface GetSessionPresentationSnapshotResult extends PresentationSnapsh
 export interface PrepareOrReviveSessionInput {
   workspaceId: string
   nodeIds?: string[] | null
+  /** A person asks again for a window whose start got no answer (`session_unconfirmed`). */
+  startAgain?: boolean
 }
 
 export interface PreparedRuntimeAgentResult {
@@ -460,6 +462,8 @@ export interface PreparedRuntimeAgentResult {
  * Space is bound to a Worker whose mount does not hold the Space's folder; the Worker may be fine, so
  * there is nothing to retry or reconnect, and no Worker binding is written for the node.
  * `directory_outside_worker_mount`: the same for the folder of a window outside every Space.
+ * `session_unconfirmed`: the request to start it (or, on a reload, to end the old session) got no
+ * answer, so it may run: nothing starts in its place, and only a person starts it again.
  */
 export type AgentRecoveryIssue =
   | 'codex_writer_locked'
@@ -467,6 +471,7 @@ export type AgentRecoveryIssue =
   | 'space_outside_worker_mount'
   | 'directory_outside_worker_mount'
   | 'approved_path_required'
+  | 'session_unconfirmed'
 
 export interface PreparedRuntimeNodeResult {
   managedClaudeBinding?: ManagedClaudeBindingObservation
