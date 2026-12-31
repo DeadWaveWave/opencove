@@ -197,6 +197,7 @@ Agent settings 支持 provider 级 executable override：
 - Agent launch 已接入 terminal-profile launch resolver。
 - `gh` 和 workspace path openers 仍有各自探测代码；触达这些路径时应保持诊断清晰，并优先复用统一 resolver。
 - Resolver 不负责安装外部 CLI，也不管理 `nvm`、`asdf`、`mise` 等版本管理器生命周期。
+- Resolver 不检查外部 CLI 的版本。每个工具的最低版本只写在 [Agent Runtime](../agent/README.md#external-tool-versions) 的表里。
 
 ## Review Checklist
 

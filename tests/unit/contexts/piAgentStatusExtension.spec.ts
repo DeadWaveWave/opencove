@@ -153,9 +153,23 @@ describe('launch-scoped Pi status extension', () => {
     h.emit('session_shutdown')
   })
 
-  it('keeps the agent_end idle-check handler for Pi releases without agent_settled', () => {
-    expect(piAgentStatusExtensionSource).toContain("pi.on('agent_end', (_event, ctx) => {")
-    expect(piAgentStatusExtensionSource).toContain("pi.on('agent_settled', (_event, ctx) => {")
+  it('takes only agent_settled, which Pi sends since 0.80.5, as the end of a run', async () => {
+    vi.useFakeTimers()
+    const h = harness()
+    h.emit('session_start')
+    await flush()
+    h.requests[0].finish()
+    h.emit('agent_start')
+    await flush()
+    h.requests[1].finish()
+    h.emit('agent_end')
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(h.requests).toHaveLength(2)
+    h.emit('agent_settled')
+    await flush()
+    expect(h.requests[2].body).toMatchObject({ state: 'standby', hookEventName: 'agent_settled' })
+    h.emit('session_shutdown')
+    expect(vi.getTimerCount()).toBe(0)
   })
 
   it('does nothing without valid loopback credentials, in nested processes, or before session_start', async () => {

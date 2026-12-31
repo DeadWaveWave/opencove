@@ -26,6 +26,29 @@ Agent nodes launch external AI CLIs through the Worker/session runtime. The publ
   untouched spawn: host loopback credentials, host paths, and PowerShell scripts are not injected
   into the Linux guest.
 
+## External Tool Versions
+
+This table is the one place for the minimum version of each tool that OpenCove starts but does not
+ship. A minimum is written only when a test or a published change of the tool proves it. OpenCove
+does not check these versions and does not refuse an older tool.
+
+| Tool | Minimum version | Why |
+| --- | --- | --- |
+| Pi (`pi`) | 0.80.5 | First version with the `agent_settled` event, see [Pi Native Observation Contract](#pi-native-observation-contract) |
+| Claude Code (`claude`) | No minimum known | |
+| Codex (`codex`) | No minimum known | |
+| OpenCode (`opencode`) | No minimum known | |
+| Kimi (`kimi`) | No minimum known | |
+| Antigravity CLI (`agy`) | No minimum known | |
+| Git (`git`) | No minimum known | |
+| GitHub CLI (`gh`) | No minimum known | |
+| OpenSSH client (`ssh`) | No minimum known | |
+
+[Initial prompts](INITIAL_PROMPTS.md) names the agent versions whose argument handling was checked.
+Those are versions that work, not minimums.
+
+## Invocation Registry
+
 The Worker invocation registry is runtime-only. It assigns generations, monotonic source and
 aggregate revisions, retains the current invocation plus at most eight still-live superseded
 invocations and bounded completion tombstones, and lists its owner baseline. `PtyStreamHub` retains
@@ -95,11 +118,14 @@ fork) and ephemeral mode can revoke the previous binding; an unpersisted new con
 not silently resume the old conversation after a cold restart. Claude/Codex identity fences remain
 unchanged. Invocation exit, extension shutdown, and turn completion are separate facts.
 
-`agent_settled` supplies completion; a deferred affirmative `isIdle` check after `agent_end` is the
-compatibility path. Blocking extension UI supplies waiting. Working snapshots renew the existing
-lease every 60 seconds; quiet states do not poll. Delivery permits one active filesystem/network
-operation and one latest pending snapshot, with a one-second HTTP deadline. Shutdown disposes
-requests/timers without emitting a fabricated completion. Monitoring never waits on Pi's event path.
+Pi 0.80.5 or newer is required for a correct status: `agent_settled`, which Pi sends since that
+version, is the only evidence of completion. An older Pi is not refused and works, but its window
+stays on Working after a run, and a wait for the end of that run ends only with its timeout.
+
+Blocking extension UI supplies waiting. Working snapshots renew the existing lease every 60 seconds;
+quiet states do not poll. Delivery permits one active filesystem/network operation and one latest
+pending snapshot, with a one-second HTTP deadline. Shutdown disposes requests/timers without
+emitting a fabricated completion. Monitoring never waits on Pi's event path.
 
 A credential-owned `PiSessionObservationWatcher` watches only the exact current transcript, not
 cwd/time neighbours. Conversation-tagged observations fence stale fallback/replay; unavailable
@@ -124,8 +150,8 @@ OPENCOVE_TEST_REAL_PI=1 OPENCOVE_REAL_PI_EXECUTABLE="$(command -v pi)" \
 
 The real-model test requires POSIX and network access and may incur model usage. It waits for the
 rendered Pi editor as well as the native startup snapshot before typing; native `session_start`
-alone does not establish input readiness. It does not establish older-Pi, Windows, Linux, or full
-reference lifecycle parity.
+alone does not establish input readiness. It does not establish Windows, Linux, or full reference
+lifecycle parity.
 
 ## Antigravity CLI Observation Contract
 

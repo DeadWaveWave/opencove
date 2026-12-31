@@ -185,15 +185,6 @@
       "lastProducer": "unproven: the current version still writes the label.",
       "decidedIn": "#969"
     },
-    "pi-agent-settled-fallback": {
-      "kind": "third-party",
-      "expires": {
-        "until": "0.8.0"
-      },
-      "reason": "Pi releases without the agent_settled event (verified against Pi 0.80.7, which emits it) need an idle check after agent_end, which the generated Pi status extension carries as its agent_end handler. Renewed when 0.7.0 was prepared: Pi releases without the agent_settled event can still be installed.",
-      "lastProducer": "Pi 0.80.3",
-      "decidedIn": "#969"
-    },
     "agent-exit-renderer-writer": {
       "kind": "peer-version",
       "expires": {
