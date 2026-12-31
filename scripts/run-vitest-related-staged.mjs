@@ -7,6 +7,7 @@ import path from 'node:path'
 import { resolveFileReadDependentTests } from './lib/file-read-dependents.mjs'
 import { resolvePnpmCommand } from './lib/pnpm-command.mjs'
 import { isExcludedRepositoryPath } from './lib/repo-files.mjs'
+import { readStagedFiles } from './lib/staged-changes.mjs'
 
 const PNPM_COMMAND = resolvePnpmCommand()
 const WINDOWS_UNSUPPORTED_TEST_GLOBS = [
@@ -33,30 +34,6 @@ const TEST_RELATED_EXTENSIONS = new Set([
   '.css',
 ])
 
-// `--no-renames`: a move is a deletion and an addition, so the area a file left is selected too.
-function resolveFilesFromStaged(diffFilter) {
-  const result = spawnSync(
-    'git',
-    ['diff', '--cached', '--name-only', '--no-renames', `--diff-filter=${diffFilter}`],
-    { encoding: 'utf8' },
-  )
-
-  if (result.status !== 0) {
-    if (result.stderr) {
-      process.stderr.write(result.stderr)
-    } else {
-      process.stderr.write('Failed to list staged files.\n')
-    }
-
-    process.exit(1)
-  }
-
-  return result.stdout
-    .split(/\r\n|\r|\n/)
-    .map(line => line.trim())
-    .filter(line => line.length > 0)
-}
-
 function shouldCheck(filePath) {
   if (isExcludedRepositoryPath(filePath)) {
     return false
@@ -72,10 +49,11 @@ function shouldCheck(filePath) {
 }
 
 const hasExplicitTargets = process.argv.length > 2
-const targetFiles = hasExplicitTargets ? process.argv.slice(2) : resolveFilesFromStaged('ACM')
 // `vitest related` cannot take a deleted path, but a guard that lists the tree notices it is gone.
-const deletedFiles = hasExplicitTargets ? [] : resolveFilesFromStaged('D')
-const changedFiles = [...targetFiles, ...deletedFiles]
+const { files: targetFiles, deleted } = hasExplicitTargets
+  ? { files: process.argv.slice(2), deleted: [] }
+  : readStagedFiles()
+const changedFiles = [...targetFiles, ...deleted]
 const fileReadDependents = resolveFileReadDependentTests(changedFiles)
 const files = [...new Set([...targetFiles.filter(shouldCheck), ...fileReadDependents])]
 // The harness has a Vitest project of its own, which the root configuration does not run.

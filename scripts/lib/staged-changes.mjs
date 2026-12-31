@@ -9,3 +9,15 @@ export function readStagedChanges() {
   }
   return parseStagedE2EChanges(staged.stdout)
 }
+
+/**
+ * What the staged file gates work on. `files` can be read; a deleted path, and the old one of a
+ * move, is only in `deleted`. Nothing at all is staged when both are empty.
+ */
+export function readStagedFiles() {
+  const paths = { files: new Set(), deleted: new Set() }
+  for (const { path, status } of readStagedChanges()) {
+    paths[status === 'D' ? 'deleted' : 'files'].add(path)
+  }
+  return { files: [...paths.files], deleted: [...paths.deleted] }
+}

@@ -113,6 +113,24 @@ describe.each(gates)('$name staged gate', gate => {
     expect(result.stderr).toBe(warningFor(gate.name))
   })
 
+  it('does not take a commit that only deletes files for an empty one', () => {
+    const repository = createRepository()
+    writeFileSync(join(repository.path, gate.fixture.file), gate.fixture.content)
+    runGit(['add', gate.fixture.file], repository.path)
+    const identity = ['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.com']
+    runGit([...identity, 'commit', '-m', 'base'], repository.path)
+    runGit(['rm', gate.fixture.file], repository.path)
+
+    const result = spawnSync(process.execPath, [join(repositoryRoot, 'scripts', gate.script)], {
+      cwd: repository.path,
+      encoding: 'utf8',
+      env: { ...repository.env, OPENCOVE_REQUIRE_STAGED: '1' },
+    })
+
+    expect(result.stderr).toBe('')
+    expect(result.status).toBe(0)
+  })
+
   it('preserves the successful non-empty invocation output', () => {
     const repository = createRepository()
     writeFileSync(join(repository.path, gate.fixture.file), gate.fixture.content)
