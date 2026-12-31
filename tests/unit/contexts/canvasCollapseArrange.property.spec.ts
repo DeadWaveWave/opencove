@@ -102,16 +102,29 @@ function translated(layout: Layout, dx: number, dy: number): Layout {
 }
 
 interface Pressed {
+  spaceId: string
   layout: Layout
   snapshot?: CollapseArrangeSnapshot
   planned: boolean
 }
 
-function press({ layout, snapshot }: Omit<Pressed, 'planned'>): Pressed {
-  const plan = planCollapsedArrangement('s0', layout.nodes, layout.spaces, layout.state, snapshot)
+function press({ spaceId, layout, snapshot }: Omit<Pressed, 'planned'>): Pressed {
+  const plan = planCollapsedArrangement(
+    spaceId,
+    layout.nodes,
+    layout.spaces,
+    layout.state,
+    snapshot,
+  )
   return plan
-    ? { layout: plan, snapshot: plan.snapshot, planned: true }
-    : { layout, snapshot, planned: false }
+    ? { spaceId, layout: plan, snapshot: plan.snapshot, planned: true }
+    : { spaceId, layout, snapshot, planned: false }
+}
+
+/** Any Space of the group: one below the outermost also moves the frames above it. */
+const generatePress = (seed: number, rand: () => number) => {
+  const layout = generate(rand)
+  return { layout, spaceId: layout.spaces[seed % layout.spaces.length].id }
 }
 
 const undo = ({ layout, snapshot }: Pressed) =>
@@ -129,7 +142,7 @@ describe('collapse and arrange, pressed again', () => {
     let replanned = 0
     for (let seed = 1; seed <= 300; seed++) {
       const rand = seededRandom(seed)
-      let pressed = press({ layout: generate(rand) })
+      let pressed = press(generatePress(seed, rand))
       let first = pressed
       for (let again = 0; again < 3; again++) {
         pressed = { ...pressed, layout: withNewStatuses(pressed.layout, rand) }
@@ -160,7 +173,7 @@ describe('collapse and arrange, pressed again', () => {
   it('changes nothing when nothing changed since', () => {
     const replannedSeeds: number[] = []
     for (let seed = 1; seed <= 2000; seed++) {
-      if (press(press({ layout: generate(seededRandom(seed)) })).planned) {
+      if (press(press(generatePress(seed, seededRandom(seed)))).planned) {
         replannedSeeds.push(seed)
       }
     }

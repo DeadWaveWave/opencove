@@ -31,3 +31,14 @@ it('only the task window renders for the locations of a project', () => {
     'src/contexts/workspace/presentation/renderer/store/useProjectMountsStore.ts',
   ])
 })
+
+// A cast takes any path past the type, and a second writer would publish what the Worker, the owner
+// of the locations, never answered.
+it('one function makes a root canvas directory and one hook publishes the locations', () => {
+  expect(callersOf(/\bas RootCanvasDirectory\b/)).toEqual([
+    'src/contexts/space/application/rootCanvasDirectory.ts',
+  ])
+  expect(callersOf(/(?<!function )\bpublishProjectMounts\(/)).toEqual([
+    'src/app/renderer/shell/hooks/useWorkspaceMountRepair.ts',
+  ])
+})
