@@ -2,7 +2,6 @@ import React from 'react'
 import { Checkbox } from '@app/renderer/components/ui/Checkbox'
 import { SegmentedControl } from '@app/renderer/components/ui/SegmentedControl'
 import { useTranslation } from '@app/renderer/i18n'
-import { AI_NAMING_FEATURES } from '@shared/featureFlags/aiNaming'
 import type { BranchMode, SpaceWorktreeViewMode } from './spaceWorktree.shared'
 import { CoveSelect } from '@app/renderer/components/CoveSelect'
 
@@ -10,7 +9,6 @@ export function SpaceWorktreePanels({
   viewMode,
   isBusy,
   isMutating,
-  isSuggesting,
   archiveHasOwnWorktree,
   archiveDescendantWorktrees,
   changedFileCount,
@@ -29,7 +27,6 @@ export function SpaceWorktreePanels({
   onNewBranchNameChange,
   onStartPointChange,
   onExistingBranchNameChange,
-  onSuggestNames,
   onCreate,
   onDeleteWorktreeOnArchiveChange,
   onDeleteBranchOnArchiveChange,
@@ -42,7 +39,6 @@ export function SpaceWorktreePanels({
   viewMode: SpaceWorktreeViewMode
   isBusy: boolean
   isMutating: boolean
-  isSuggesting: boolean
   archiveHasOwnWorktree: boolean
   archiveDescendantWorktrees: Array<{
     spaceId: string
@@ -68,7 +64,6 @@ export function SpaceWorktreePanels({
   onNewBranchNameChange: (value: string) => void
   onStartPointChange: (value: string) => void
   onExistingBranchNameChange: (value: string) => void
-  onSuggestNames: () => void
   onCreate: () => void
   onDeleteWorktreeOnArchiveChange: (checked: boolean) => void
   onDeleteBranchOnArchiveChange: (checked: boolean) => void
@@ -184,17 +179,6 @@ export function SpaceWorktreePanels({
               )}
 
               <div className="workspace-space-worktree__inline-actions workspace-space-worktree__inline-actions--footer">
-                {AI_NAMING_FEATURES.worktreeNameSuggestion ? (
-                  <button
-                    type="button"
-                    className="cove-window__action cove-window__action--secondary"
-                    data-testid="space-worktree-suggest-ai"
-                    disabled={isBusy}
-                    onClick={onSuggestNames}
-                  >
-                    {isSuggesting ? t('common.generating') : t('common.generateByAi')}
-                  </button>
-                ) : null}
                 <button
                   type="button"
                   className="cove-window__action cove-window__action--primary"

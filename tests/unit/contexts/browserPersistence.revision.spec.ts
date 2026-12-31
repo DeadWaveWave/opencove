@@ -80,7 +80,7 @@ it('reports exhausted conflict retries as a typed conflict, not an I/O failure',
 it('normalizes a Settings value that is being typed and merges the save on a conflict', async () => {
   const { withVersion, conflict } = conflictFixture()
   const typed = withVersion('local')
-  typed.settings = { ...typed.settings, terminalFontSize: 30, taskTitleModel: 'opus ' }
+  typed.settings = { ...typed.settings, terminalFontSize: 30, terminalFontFamily: 'Mono ' }
   const invoke = vi.mocked(invokeBrowserControlSurface)
   invoke.mockReset()
   invoke
@@ -102,7 +102,7 @@ it('normalizes a Settings value that is being typed and merges the save on a con
         settings: {
           releaseNotesSeenVersion: 'local',
           terminalFontSize: 22,
-          taskTitleModel: 'opus',
+          terminalFontFamily: 'Mono',
         },
       },
     },
@@ -112,7 +112,7 @@ it('normalizes a Settings value that is being typed and merges the save on a con
 it('does not ask for a refresh after an unconflicted save of a value that has a normal form', async () => {
   const { withVersion } = conflictFixture()
   const typed = withVersion('local')
-  typed.settings = { ...typed.settings, taskTitleModel: 'opus ' }
+  typed.settings = { ...typed.settings, terminalFontFamily: 'Mono ' }
   const invoke = vi.mocked(invokeBrowserControlSurface)
   invoke.mockReset()
   invoke

@@ -138,7 +138,6 @@ async function mountCanvas() {
       },
       workspace: { ensureDirectory: vi.fn(async () => undefined) },
       agent: { launch: vi.fn() },
-      task: { suggestTitle: vi.fn() },
     },
   })
   seedWorkspaceCanvasStore({

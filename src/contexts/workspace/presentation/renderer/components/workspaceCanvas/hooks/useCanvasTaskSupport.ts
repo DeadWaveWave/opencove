@@ -34,7 +34,6 @@ export function useWorkspaceCanvasTaskSupport({
     workspaceId,
     workspacePath,
     environmentVariables,
-    taskTagOptions,
   })
 
   return { taskTagOptions, ...taskActions }

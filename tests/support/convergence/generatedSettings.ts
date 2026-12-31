@@ -36,7 +36,6 @@ export const COMPLETE_AGENT_SETTINGS: AgentSettings = {
     kimi: ['large'],
     antigravity: ['large'],
   },
-  taskTitleModel: 'small',
   taskPromptTemplates: [template('shared')],
   taskPromptTemplatesByWorkspaceId: { project: [template('own')] },
   projectRolesByWorkspaceId: {

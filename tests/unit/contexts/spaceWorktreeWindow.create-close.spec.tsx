@@ -45,12 +45,6 @@ describe('SpaceWorktreeWindow create flow', () => {
           listBranches,
           listWorktrees,
           statusSummary,
-          suggestNames: vi.fn(async () => ({
-            branchName: 'space/demo',
-            worktreeName: 'demo',
-            provider: 'codex',
-            effectiveModel: 'gpt-5.2-codex',
-          })),
           create,
           remove: vi.fn(async () => ({
             deletedBranchName: null,

@@ -167,15 +167,6 @@
       "lastProducer": "v0.2.0-nightly.20260711.1",
       "decidedIn": "#969"
     },
-    "ai-naming-temporary-flag": {
-      "kind": "kill-switch",
-      "expires": {
-        "until": "0.8.0"
-      },
-      "reason": "Temporary switches that keep task title generation and worktree name suggestion off until the AI naming flows are rebuilt. Renewed when 0.6.0 was prepared: the rebuild has not started, so both flows stay off.",
-      "lastProducer": "unproven: the switches are constants in this repository; no version writes them.",
-      "decidedIn": "#951"
-    },
     "codex-legacy-notify-bridge": {
       "kind": "third-party",
       "expires": {

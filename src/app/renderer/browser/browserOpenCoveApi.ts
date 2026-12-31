@@ -353,12 +353,6 @@ export function installBrowserOpenCoveApi(): void {
           id: 'gitWorktree.renameBranch',
           payload,
         }),
-      suggestNames: async payload =>
-        await invokeBrowserControlSurface({
-          kind: 'query',
-          id: 'gitWorktree.suggestNames',
-          payload,
-        }),
     },
     integration: {
       github: {
@@ -398,15 +392,6 @@ export function installBrowserOpenCoveApi(): void {
     },
     agent: {
       ...createBrowserAgentApi(),
-    },
-    task: {
-      suggestTitle: async payload => ({
-        title: payload.requirement.split('\n')[0]?.trim() || 'Task',
-        priority: 'medium',
-        tags: [],
-        provider: payload.provider,
-        effectiveModel: payload.model ?? null,
-      }),
     },
     system: createBrowserSystemApi(),
     worker: {

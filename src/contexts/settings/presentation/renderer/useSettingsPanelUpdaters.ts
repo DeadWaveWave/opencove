@@ -9,7 +9,6 @@ import type {
   CanvasBackgroundStyle,
   PixelEffectToggle,
   StandardWindowSizeBucket,
-  TaskTitleProvider,
   UiLanguage,
   UiTheme,
 } from '@contexts/settings/domain/agentSettings'
@@ -94,9 +93,6 @@ export function createSettingsPanelUpdaters({
     updateAgentFullAccess: (enabled: boolean): void => updateSetting('agentFullAccess', enabled),
     updateDefaultTerminalProfileId: (profileId: string | null): void =>
       updateSetting('defaultTerminalProfileId', profileId),
-    updateTaskTitleProvider: (provider: TaskTitleProvider): void =>
-      updateSetting('taskTitleProvider', provider),
-    updateTaskTitleModel: (model: string): void => updateSetting('taskTitleModel', model),
     updateViewportTransition: (effect: AgentSettings['viewportTransition']): void =>
       updateSetting('viewportTransition', effect),
     updateFocusNodeOnClick: (enabled: boolean): void => updateSetting('focusNodeOnClick', enabled),

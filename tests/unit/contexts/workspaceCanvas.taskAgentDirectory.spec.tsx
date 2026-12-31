@@ -123,13 +123,6 @@ describe('WorkspaceCanvas task agent directory', () => {
         agent: {
           launch,
         },
-        task: {
-          suggestTitle: vi.fn(async () => ({
-            title: 't',
-            provider: 'codex',
-            effectiveModel: null,
-          })),
-        },
       },
     })
 

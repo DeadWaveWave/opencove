@@ -191,7 +191,7 @@ describe('settingsSearchIndex', () => {
     }
   })
 
-  it('provides exact provider destinations while hiding unavailable feature gates', () => {
+  it('provides exact provider destinations', () => {
     const entries = createSettingsSearchEntries({
       t: createTranslator(en),
       workspaces: [],
@@ -206,7 +206,6 @@ describe('settingsSearchIndex', () => {
         entry => entry.id === 'agent.codex.models',
       ),
     ).toBe(true)
-    expect(entries.some(entry => entry.id === 'tasks.title-generation')).toBe(false)
     expect(entries.find(entry => entry.id === 'tasks.tags')?.pageId).toBe('task-configuration')
   })
 })

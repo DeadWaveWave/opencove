@@ -1,6 +1,5 @@
 import React from 'react'
 import { useTranslation } from '@app/renderer/i18n'
-import { AI_NAMING_FEATURES } from '@shared/featureFlags/aiNaming'
 import type { TaskPriority } from '../../../types'
 import { TASK_PRIORITY_OPTIONS } from '../constants'
 import { normalizeTaskTagSelection } from '../helpers'
@@ -10,7 +9,6 @@ import { CoveSelect } from '@app/renderer/components/CoveSelect'
 import { FileTextIcon } from '@app/renderer/components/ui/pixelIcons'
 import { TaskPromptTemplatesMenu } from '@contexts/task/presentation/renderer/components/promptTemplates/TaskPromptTemplatesMenu'
 import { useAppState } from '@app/renderer/appStatePort/appStatePort'
-import { Checkbox } from '@app/renderer/components/ui/Checkbox'
 import { Chip } from '@app/renderer/components/ui/Chip'
 import { Dialog } from '@app/renderer/components/ui/Dialog'
 import { IconButton } from '@app/renderer/components/ui/IconButton'
@@ -19,30 +17,23 @@ import { WindowHeading } from '@app/renderer/components/WindowHeading'
 
 interface TaskEditorWindowProps {
   taskEditor: TaskEditorState | null
-  taskTitleProviderLabel: string
-  taskTitleModelLabel: string
   taskTagOptions: string[]
   update: (recipe: (current: TaskEditorState) => TaskEditorState) => void
   closeTaskEditor: () => void
-  generateTaskEditorTitle: () => Promise<void>
-  saveTaskEdits: () => Promise<void>
+  saveTaskEdits: () => void
 }
 
 export function TaskEditorWindow({
   taskEditor,
-  taskTitleProviderLabel,
-  taskTitleModelLabel,
   taskTagOptions,
   update,
   closeTaskEditor,
-  generateTaskEditorTitle,
   saveTaskEdits,
 }: TaskEditorWindowProps): React.JSX.Element | null {
   const { t } = useTranslation()
   const titleRef = React.useRef<HTMLInputElement | null>(null)
   const tagsLabelId = React.useId()
   const workspaceId = useAppState(state => state.activeWorkspaceId)
-  const isTaskAiNamingEnabled = AI_NAMING_FEATURES.taskTitleGeneration
   const [promptTemplatesMenuAnchor, setPromptTemplatesMenuAnchor] = React.useState<{
     x: number
     y: number
@@ -67,43 +58,26 @@ export function TaskEditorWindow({
       aria-label={t('taskWindow.editTask')}
       initialFocusRef={titleRef}
       focusOutsideSelectors={['.task-prompt-template-menu']}
-      dismissOnEscape={!taskEditor.isSaving && !taskEditor.isGeneratingTitle}
-      dismissOnPointerDownOutside={!taskEditor.isSaving && !taskEditor.isGeneratingTitle}
       onDismiss={closeTaskEditor}
     >
       <WindowHeading
         title={t('taskWindow.editTask')}
         icon={<FileTextIcon size={18} />}
         onClose={closeTaskEditor}
-        disabled={taskEditor.isSaving || taskEditor.isGeneratingTitle}
       />
-      {isTaskAiNamingEnabled ? (
-        <p className="workspace-task-creator__meta">
-          {t('taskWindow.autoTaskProvider', {
-            provider: taskTitleProviderLabel,
-            model: taskTitleModelLabel,
-          })}
-        </p>
-      ) : null}
 
       <TextField
         ref={titleRef}
         id="workspace-task-editor-title"
         data-testid="workspace-task-editor-title"
-        label={isTaskAiNamingEnabled ? t('taskWindow.taskNameOptional') : t('taskWindow.taskName')}
+        label={t('taskWindow.taskName')}
         value={taskEditor.title}
-        disabled={taskEditor.isSaving || taskEditor.isGeneratingTitle}
-        placeholder={
-          isTaskAiNamingEnabled
-            ? t('taskWindow.leaveEmptyAutoGenerate')
-            : t('taskWindow.enterTaskName')
-        }
+        placeholder={t('taskWindow.enterTaskName')}
         onChange={event => {
           const nextValue = event.target.value
           update(current => ({
             ...current,
             title: nextValue,
-            titleGeneratedInEditor: false,
             error: null,
           }))
         }}
@@ -118,7 +92,6 @@ export function TaskEditorWindow({
             ref={promptTemplatesTriggerRef}
             label={t('taskPromptTemplates.openMenu')}
             data-testid="workspace-task-editor-open-prompt-templates"
-            disabled={taskEditor.isSaving || taskEditor.isGeneratingTitle}
             onClick={event => {
               event.stopPropagation()
 
@@ -138,7 +111,6 @@ export function TaskEditorWindow({
           </IconButton>
         }
         value={taskEditor.requirement}
-        disabled={taskEditor.isSaving || taskEditor.isGeneratingTitle}
         placeholder={t('taskWindow.requirementPlaceholder')}
         onChange={event => {
           const nextValue = event.target.value
@@ -177,7 +149,6 @@ export function TaskEditorWindow({
             id="workspace-task-editor-priority"
             testId="workspace-task-editor-priority"
             value={taskEditor.priority}
-            disabled={taskEditor.isSaving || taskEditor.isGeneratingTitle}
             options={TASK_PRIORITY_OPTIONS.map(option => ({
               value: option.value,
               label: getTaskPriorityLabel(t, option.value),
@@ -206,7 +177,6 @@ export function TaskEditorWindow({
                   key={tag}
                   data-testid={`workspace-task-editor-tag-option-${tag}`}
                   selected={taskEditor.selectedTags.includes(tag)}
-                  disabled={taskEditor.isSaving || taskEditor.isGeneratingTitle}
                   onSelectedChange={selected => {
                     update(current => {
                       const nextSelected = selected
@@ -232,19 +202,6 @@ export function TaskEditorWindow({
         </div>
       </div>
 
-      {isTaskAiNamingEnabled ? (
-        <Checkbox
-          data-testid="workspace-task-editor-auto-generate-title"
-          checked={taskEditor.autoGenerateTitle}
-          disabled={taskEditor.isSaving || taskEditor.isGeneratingTitle}
-          onCheckedChange={autoGenerateTitle => {
-            update(current => ({ ...current, autoGenerateTitle }))
-          }}
-        >
-          {t('taskWindow.autoGenerateWhenEmpty')}
-        </Checkbox>
-      ) : null}
-
       {taskEditor.error ? (
         <p className="cove-window__error workspace-task-creator__error">{taskEditor.error}</p>
       ) : null}
@@ -254,36 +211,21 @@ export function TaskEditorWindow({
           type="button"
           className="cove-window__action cove-window__action--ghost workspace-task-creator__action workspace-task-creator__action--ghost"
           data-testid="workspace-task-edit-cancel"
-          disabled={taskEditor.isSaving || taskEditor.isGeneratingTitle}
           onClick={() => {
             closeTaskEditor()
           }}
         >
           {t('common.cancel')}
         </button>
-        {isTaskAiNamingEnabled ? (
-          <button
-            type="button"
-            className="cove-window__action cove-window__action--secondary workspace-task-creator__action workspace-task-creator__action--secondary"
-            data-testid="workspace-task-edit-generate-title"
-            disabled={taskEditor.isSaving || taskEditor.isGeneratingTitle}
-            onClick={() => {
-              void generateTaskEditorTitle()
-            }}
-          >
-            {taskEditor.isGeneratingTitle ? t('common.generating') : t('common.generateByAi')}
-          </button>
-        ) : null}
         <button
           type="button"
           className="cove-window__action cove-window__action--primary workspace-task-creator__action workspace-task-creator__action--primary"
           data-testid="workspace-task-edit-submit"
-          disabled={taskEditor.isSaving || taskEditor.isGeneratingTitle}
           onClick={() => {
-            void saveTaskEdits()
+            saveTaskEdits()
           }}
         >
-          {taskEditor.isSaving ? t('common.saving') : t('common.save')}
+          {t('common.save')}
         </button>
       </div>
     </Dialog>

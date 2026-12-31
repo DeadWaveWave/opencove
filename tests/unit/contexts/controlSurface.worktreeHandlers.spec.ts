@@ -92,12 +92,6 @@ describe('control surface worktree handlers', () => {
           directoryCleanupError: null,
         }),
         renameBranch: async () => undefined,
-        suggestNames: async () => ({
-          branchName: 'feature-a',
-          worktreeName: 'worktree',
-          provider: 'codex',
-          effectiveModel: null,
-        }),
       },
     })
 
@@ -174,12 +168,6 @@ describe('control surface worktree handlers', () => {
           directoryCleanupError: null,
         }),
         renameBranch: async () => undefined,
-        suggestNames: async () => ({
-          branchName: 'feature-a',
-          worktreeName: 'worktree',
-          provider: 'codex',
-          effectiveModel: null,
-        }),
       },
     })
 
@@ -336,12 +324,6 @@ describe('control surface worktree handlers', () => {
           directoryCleanupError: null,
         }),
         renameBranch: async () => undefined,
-        suggestNames: async () => ({
-          branchName: 'feature-a',
-          worktreeName: 'worktree',
-          provider: 'codex',
-          effectiveModel: null,
-        }),
       },
     })
 
@@ -391,12 +373,6 @@ describe('control surface worktree handlers', () => {
           directoryCleanupError: null,
         }),
         renameBranch: async () => undefined,
-        suggestNames: async () => ({
-          branchName: 'feature-a',
-          worktreeName: 'worktree',
-          provider: 'codex',
-          effectiveModel: null,
-        }),
       },
     })
 

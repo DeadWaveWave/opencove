@@ -84,9 +84,9 @@
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/windows/RoleCreatorWindow.tsx": 2,
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/windows/SpaceTargetMountPickerWindow.tsx": 2,
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/windows/SpaceWorktreeMismatchDropWarningWindow.tsx": 2,
-    "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/windows/TaskEditorWindow.tsx": 3,
+    "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/windows/TaskEditorWindow.tsx": 2,
     "src/contexts/worktree/presentation/renderer/windows/SpaceWorktreeGuardWindow.tsx": 3,
-    "src/contexts/worktree/presentation/renderer/windows/SpaceWorktreePanels.tsx": 5,
+    "src/contexts/worktree/presentation/renderer/windows/SpaceWorktreePanels.tsx": 4,
     "src/contexts/worktree/presentation/renderer/windows/SpaceWorktreeWindowDialog.tsx": 1
   },
   "native-checkbox": {},

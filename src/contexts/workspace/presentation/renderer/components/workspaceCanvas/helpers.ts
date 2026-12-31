@@ -14,9 +14,8 @@ import {
   type OutsideMountMessageKey,
 } from '@shared/errors/terminalSpawnError'
 import type { CanvasDirectories } from '../../store/useProjectMountsStore'
-import type { Point, Size, TaskPriority, TerminalNodeData, WorkspaceSpaceState } from '../../types'
+import type { Point, Size, TerminalNodeData, WorkspaceSpaceState } from '../../types'
 import { providerTitlePrefix } from '../../utils/agentTitle'
-import { TASK_PRIORITIES } from './constants'
 import { isOtherDirectory, resolveWindowDirectories } from './windowDirectory'
 import type { TrackpadGestureAction, TrackpadGestureTarget } from './types'
 
@@ -279,17 +278,6 @@ export function normalizeTaskTagOptions(raw: unknown): string[] {
   }
 
   return normalized
-}
-
-export function normalizeTaskPriority(value: unknown): TaskPriority {
-  if (typeof value !== 'string') {
-    return 'medium'
-  }
-
-  const normalized = value.trim().toLowerCase()
-  return TASK_PRIORITIES.includes(normalized as TaskPriority)
-    ? (normalized as TaskPriority)
-    : 'medium'
 }
 
 export function isAgentWorking(status: TerminalNodeData['status']): boolean {

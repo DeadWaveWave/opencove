@@ -75,5 +75,3 @@ export const TASK_PRIORITY_OPTIONS: Array<{ value: TaskPriority; label: string }
   { value: 'high', label: 'High' },
   { value: 'urgent', label: 'Urgent' },
 ]
-
-export const TASK_PRIORITIES: TaskPriority[] = TASK_PRIORITY_OPTIONS.map(option => option.value)

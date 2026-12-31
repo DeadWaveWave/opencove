@@ -3,9 +3,6 @@ import {
   DEFAULT_AGENT_SETTINGS,
   normalizeAgentSettings,
   resolveAgentModel,
-  resolveTaskTitleModel,
-  resolveTaskTitleProvider,
-  resolveWorktreeNameSuggestionProvider,
 } from '../../../src/contexts/settings/domain/agentSettings'
 
 describe('agent settings normalization', () => {
@@ -69,8 +66,6 @@ describe('agent settings normalization', () => {
         'claude-code': ['claude-opus-4-6', 'claude-sonnet-4-5-20250929'],
         codex: ['gpt-5.2-codex', 'gpt-5.2-codex'],
       },
-      taskTitleProvider: 'claude-code',
-      taskTitleModel: 'claude-opus-4-6',
       taskTagOptions: ['feature', 'bug', 'feature', ''],
       focusNodeOnClick: false,
       focusNodeTargetZoom: 1.25,
@@ -100,8 +95,6 @@ describe('agent settings normalization', () => {
       'claude-sonnet-4-5-20250929',
     ])
     expect(result.customModelOptionsByProvider.codex).toEqual(['gpt-5.2-codex'])
-    expect(result.taskTitleProvider).toBe('claude-code')
-    expect(result.taskTitleModel).toBe('claude-opus-4-6')
     expect(result.taskTagOptions).toEqual(['feature', 'bug'])
     expect(result.focusNodeOnClick).toBe(false)
     expect(result.focusNodeTargetZoom).toBe(1.25)
@@ -117,8 +110,6 @@ describe('agent settings normalization', () => {
     expect(result.uiFontSize).toBe(21)
     expect(result.updatePolicy).toBe('prompt')
     expect(result.updateChannel).toBe('nightly')
-    expect(resolveTaskTitleProvider(result)).toBe('claude-code')
-    expect(resolveTaskTitleModel(result)).toBe('claude-opus-4-6')
     expect(resolveAgentModel(result, 'claude-code')).toBe('claude-opus-4-6')
     expect(resolveAgentModel(result, 'codex')).toBeNull()
   })
@@ -138,8 +129,6 @@ describe('agent settings normalization', () => {
         'claude-code': ['  claude-opus-4-6  ', ''],
         codex: ['  gpt-5.2-codex  '],
       },
-      taskTitleProvider: 'default',
-      taskTitleModel: '   ',
       taskTagOptions: ['  ops ', 'ops', ''],
     })
 
@@ -147,8 +136,6 @@ describe('agent settings normalization', () => {
     expect(result.customModelByProvider.codex).toBe('gpt-5.2-codex')
     expect(result.customModelOptionsByProvider['claude-code']).toEqual(['claude-opus-4-6'])
     expect(result.customModelOptionsByProvider.codex).toEqual(['gpt-5.2-codex'])
-    expect(result.taskTitleProvider).toBe('default')
-    expect(result.taskTitleModel).toBe('')
     expect(result.taskTagOptions).toEqual(['ops'])
     expect(result.focusNodeOnClick).toBe(true)
     expect(result.focusNodeTargetZoom).toBe(1)
@@ -160,8 +147,6 @@ describe('agent settings normalization', () => {
     expect(result.updateChannel).toBe('stable')
     expect(resolveAgentModel(result, 'claude-code')).toBeNull()
     expect(resolveAgentModel(result, 'codex')).toBe('gpt-5.2-codex')
-    expect(resolveTaskTitleProvider(result)).toBe('claude-code')
-    expect(resolveTaskTitleModel(result)).toBeNull()
   })
 
   it('falls back to auto canvas input mode when input is invalid', () => {
@@ -272,19 +257,5 @@ describe('agent settings normalization', () => {
       focusNodeTargetZoom: 0.001,
     })
     expect(minResult.focusNodeTargetZoom).toBe(0.1)
-  })
-
-  it('falls back to codex for task titles when default provider cannot name tasks', () => {
-    expect(
-      resolveTaskTitleProvider({
-        ...DEFAULT_AGENT_SETTINGS,
-        defaultProvider: 'opencode',
-        taskTitleProvider: 'default',
-      }),
-    ).toBe('codex')
-  })
-
-  it('falls back to codex for worktree naming when default provider cannot suggest names', () => {
-    expect(resolveWorktreeNameSuggestionProvider('opencode')).toBe('codex')
   })
 })

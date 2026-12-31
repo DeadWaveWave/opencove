@@ -4,7 +4,6 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { DEFAULT_AGENT_SETTINGS } from '../../../src/contexts/settings/domain/agentSettings'
 import { resolveDefaultTaskWindowSize } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/constants'
-import type { SuggestTaskTitleResult } from '../../../src/shared/contracts/dto/task'
 import type { TerminalNodeData } from '../../../src/contexts/workspace/presentation/renderer/types'
 import { WorkspaceCanvas } from '../../../src/contexts/workspace/presentation/renderer/components/WorkspaceCanvas'
 import {
@@ -116,18 +115,8 @@ vi.mock('../../../src/contexts/workspace/presentation/renderer/components/TaskNo
   }
 })
 
-describe('WorkspaceCanvas task creation async enrichment', () => {
-  it('creates an editable task node directly without triggering AI enrichment', async () => {
-    const suggestTitle = vi.fn(
-      async (): Promise<SuggestTaskTitleResult> => ({
-        title: 'Auto: Login Retry',
-        priority: 'high',
-        tags: ['auth'],
-        provider: 'codex',
-        effectiveModel: 'gpt-5.2-codex',
-      }),
-    )
-
+describe('WorkspaceCanvas task creation from the menu', () => {
+  it('creates an editable task node directly with the default title', async () => {
     Object.defineProperty(window, 'opencoveApi', {
       configurable: true,
       writable: true,
@@ -147,9 +136,6 @@ describe('WorkspaceCanvas task creation async enrichment', () => {
           }),
           resolveResumeSessionId: vi.fn(async () => ({ sessionId: null, source: 'missing' })),
         },
-        task: {
-          suggestTitle,
-        },
       },
     })
 
@@ -167,6 +153,7 @@ describe('WorkspaceCanvas task creation async enrichment', () => {
           workspacePath="/tmp/repo"
           worktreesRoot=""
           activeSpaceId={null}
+          onChangePreserveWindowSizesOnArrange={vi.fn()}
           {...agentSettingsProps({
             ...DEFAULT_AGENT_SETTINGS,
             defaultProvider: 'codex',
@@ -182,8 +169,6 @@ describe('WorkspaceCanvas task creation async enrichment', () => {
               ...DEFAULT_AGENT_SETTINGS.customModelOptionsByProvider,
               codex: ['gpt-5.2-codex'],
             },
-            taskTitleProvider: 'codex',
-            taskTitleModel: 'gpt-5.2-codex',
             taskTagOptions: ['auth', 'retry'],
           })}
         />
@@ -200,7 +185,6 @@ describe('WorkspaceCanvas task creation async enrichment', () => {
     fireEvent.click(await screen.findByTestId('workspace-context-new-task'))
 
     await waitFor(() => {
-      expect(suggestTitle).not.toHaveBeenCalled()
       expect(screen.queryByTestId('workspace-task-creator')).toBeNull()
       expect(screen.getByTestId('task-node')).toBeInTheDocument()
     })

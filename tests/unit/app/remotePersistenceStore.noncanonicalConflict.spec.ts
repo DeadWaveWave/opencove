@@ -192,7 +192,7 @@ describe('remote persistence conflict validation', () => {
   it.each([
     ['an out-of-range number', { terminalFontSize: 30 }, { terminalFontSize: 22 }],
     ['an emptied number', { uiFontSize: 0 }, { uiFontSize: 14 }],
-    ['text being typed', { taskTitleModel: 'opus ' }, { taskTitleModel: 'opus' }],
+    ['text being typed', { terminalFontFamily: 'Mono ' }, { terminalFontFamily: 'Mono' }],
     ['a value of another release', { language: 'unknown' }, { language: 'en' }],
   ])('normalizes %s and merges the save on a conflict', async (_label, typed, stored) => {
     const initialState = createMergeState(0, 'initial')

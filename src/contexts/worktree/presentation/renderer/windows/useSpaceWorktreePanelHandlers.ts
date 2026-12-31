@@ -10,7 +10,6 @@ export function useSpaceWorktreePanelHandlers({
   setNewBranchName,
   setStartPoint,
   setExistingBranchName,
-  handleSuggestNames,
   handleCreate,
   handleArchive,
 }: {
@@ -22,7 +21,6 @@ export function useSpaceWorktreePanelHandlers({
   setNewBranchName: React.Dispatch<React.SetStateAction<string>>
   setStartPoint: React.Dispatch<React.SetStateAction<string>>
   setExistingBranchName: React.Dispatch<React.SetStateAction<string>>
-  handleSuggestNames: () => Promise<void>
   handleCreate: () => Promise<void>
   handleArchive: (saveArchiveRecord: boolean) => Promise<void>
 }): {
@@ -30,7 +28,6 @@ export function useSpaceWorktreePanelHandlers({
   onNewBranchNameChange: (value: string) => void
   onStartPointChange: (value: string) => void
   onExistingBranchNameChange: (value: string) => void
-  onSuggestNames: () => void
   onCreate: () => void
   onDeleteWorktreeOnArchiveChange: (checked: boolean) => void
   onDeleteBranchOnArchiveChange: (checked: boolean) => void
@@ -55,9 +52,6 @@ export function useSpaceWorktreePanelHandlers({
       onExistingBranchNameChange: (value: string) => {
         setExistingBranchName(value)
         setError(null)
-      },
-      onSuggestNames: () => {
-        void handleSuggestNames()
       },
       onCreate: () => {
         void handleCreate()
@@ -84,7 +78,6 @@ export function useSpaceWorktreePanelHandlers({
     [
       handleArchive,
       handleCreate,
-      handleSuggestNames,
       setBranchMode,
       setDeleteWorktreeOnArchive,
       setDeleteBranchOnArchive,

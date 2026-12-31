@@ -7,7 +7,6 @@ import { registerPtyIpcHandlers } from '../../../contexts/terminal/presentation/
 import { createPtyRuntime } from '../../../contexts/terminal/presentation/main-ipc/runtime'
 import { createMainTerminalProcessEngine } from '../terminal/mainTerminalProcessEngineFactory'
 import { createPtyRuntimePorts } from '../terminal/ptyRuntimePorts'
-import { registerTaskIpcHandlers } from '../../../contexts/task/presentation/main-ipc/register'
 import { registerClipboardIpcHandlers } from '../../../contexts/clipboard/presentation/main-ipc/register'
 import { registerWorkspaceIpcHandlers } from '../../../contexts/workspace/presentation/main-ipc/register'
 import { createApprovedWorkspaceStore } from '../../../contexts/workspace/infrastructure/approval/ApprovedWorkspaceStore'
@@ -18,7 +17,6 @@ import {
 } from '../../../contexts/workspace/infrastructure'
 import { createGitWorktreePort } from '../../../contexts/worktree/infrastructure'
 import { createGitHubPullRequestPort } from '../../../contexts/integration/infrastructure'
-import { createTaskTitlePort } from '../../../contexts/task/infrastructure'
 import { resolve } from 'node:path'
 import { registerWorktreeIpcHandlers } from '../../../contexts/worktree/presentation/main-ipc/register'
 import { registerIntegrationIpcHandlers } from '../../../contexts/integration/presentation/main-ipc/register'
@@ -294,7 +292,6 @@ export function registerIpcHandlers(deps?: {
             appVersion: readRuntimeAppVersion(),
           }),
         ),
-    registerTaskIpcHandlers(guardedApprovedWorkspaces, createTaskTitlePort()),
     registerSystemIpcHandlers({
       reportNotificationFailure: error =>
         createMainRuntimeDiagnosticsLogger('main-app').error(

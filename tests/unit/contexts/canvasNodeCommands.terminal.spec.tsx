@@ -319,7 +319,6 @@ function stubOpencoveApi({ hold = false } = {}): Api {
       },
       workspace: { ensureDirectory: vi.fn(async () => undefined) },
       agent: { launch },
-      task: { suggestTitle: vi.fn() },
     },
   })
   return { launch, kill, release }

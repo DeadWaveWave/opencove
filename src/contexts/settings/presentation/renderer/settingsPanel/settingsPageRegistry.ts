@@ -149,7 +149,7 @@ export const SETTINGS_PAGE_REGISTRY: Readonly<
   },
   'task-configuration': {
     canonicalPageId: 'agent',
-    scrollTargetId: 'settings-section-task-configuration',
+    scrollTargetId: 'settings-section-task-tags',
   },
   integrations: { canonicalPageId: 'worker', scrollTargetId: 'settings-section-integrations' },
   diagnostics: { canonicalPageId: 'advanced', scrollTargetId: 'settings-section-diagnostics' },

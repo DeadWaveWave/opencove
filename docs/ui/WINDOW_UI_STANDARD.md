@@ -45,7 +45,7 @@ Popover 内的 Select、日期选择等 Portal 子层必须登记为同一 trans
 
 ### 2.4 Action Buttons
 - `ghost`：取消、关闭
-- `secondary`：辅助动作（如 Generate by AI）
+- `secondary`：辅助动作（如 Execute & Close）
 - `primary`：提交动作（Create / Save / Apply / Run）
 - `danger`：不可逆动作（Delete）
 

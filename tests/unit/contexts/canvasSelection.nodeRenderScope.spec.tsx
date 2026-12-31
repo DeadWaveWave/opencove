@@ -168,7 +168,6 @@ function stubOpencoveApi(): void {
       },
       workspace: { ensureDirectory: vi.fn(async () => undefined) },
       agent: { launch: vi.fn() },
-      task: { suggestTitle: vi.fn() },
     },
   })
 }

@@ -52,7 +52,6 @@ export function useWorkspaceCanvasTaskUi({
   const taskWindows = useWorkspaceCanvasTaskWindows({
     workspaceId,
     taskTagOptions: taskSupport.taskTagOptions,
-    suggestTaskTitle: taskSupport.suggestTaskTitle,
     standardWindowSizeBucket,
     createTaskNode,
     closeNode,

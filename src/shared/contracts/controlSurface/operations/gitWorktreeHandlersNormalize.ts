@@ -7,7 +7,6 @@ import {
   normalizeListGitWorktreesPayload,
   normalizeRemoveGitWorktreePayload,
   normalizeRenameGitBranchPayload,
-  normalizeSuggestWorktreeNamesPayload,
 } from './gitWorktreeNormalize'
 
 export const normalizeGitWorktreeListBranches = normalizeListGitBranchesPayload
@@ -36,4 +35,3 @@ export const normalizeGitWorktreeGetDefaultBranch = normalizeGetGitDefaultBranch
 export const normalizeGitWorktreeCreate = normalizeCreateGitWorktreePayload
 export const normalizeGitWorktreeRemove = normalizeRemoveGitWorktreePayload
 export const normalizeGitWorktreeRenameBranch = normalizeRenameGitBranchPayload
-export const normalizeGitWorktreeSuggestNames = normalizeSuggestWorktreeNamesPayload

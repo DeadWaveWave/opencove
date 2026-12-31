@@ -1,7 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import {
   AGENT_PROVIDERS,
-  resolveTaskTitleProvider,
   type AgentProvider,
   type AgentSettings,
 } from '@contexts/settings/domain/agentSettings'
@@ -114,8 +113,6 @@ export function useSettingsPanelActions({
     setAddModelInputByProvider(prev => ({ ...prev, [provider]: '' }))
   }
 
-  const effectiveTaskTitleProvider = useMemo(() => resolveTaskTitleProvider(settings), [settings])
-
   return {
     ...updaters,
     updateAgentControlLevel,
@@ -129,6 +126,5 @@ export function useSettingsPanelActions({
     removeCustomModelOption,
     updateAddModelInput,
     addCustomModelOption,
-    effectiveTaskTitleProvider,
   }
 }

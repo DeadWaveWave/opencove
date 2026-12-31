@@ -81,7 +81,6 @@ export const OPERATION_REACH = {
   'gitWorktree.renameBranchInMount': 'canvas',
   'gitWorktree.statusSummary': 'host',
   'gitWorktree.statusSummaryInMount': 'canvas',
-  'gitWorktree.suggestNames': 'host',
   'integration.github.resolvePullRequests': 'host',
   'integration.github.resolvePullRequestsInMount': 'canvas',
   'mount.create': 'canvas',

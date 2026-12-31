@@ -103,7 +103,7 @@ describe('settingsPageRegistry', () => {
       endpoints: 'settings-section-endpoints',
       'quick-menu': 'settings-section-quick-commands',
       shortcuts: 'settings-section-shortcuts',
-      'task-configuration': 'settings-section-task-configuration',
+      'task-configuration': 'settings-section-task-tags',
       'agent-permissions': 'settings-section-agent-permissions',
       notifications: 'settings-section-notifications',
       integrations: 'settings-section-integrations',

@@ -92,8 +92,7 @@
   color: var(--cove-text);
 }
 
-.cove-window__meta,
-.workspace-task-creator__meta {
+.cove-window__meta {
   font-size: calc(12px * var(--cove-ui-font-scale));
   color: var(--cove-text-faint);
   padding-bottom: 8px;
@@ -316,15 +315,13 @@
   margin-right: auto;
 }
 
-.cove-window__action--secondary,
-.workspace-task-creator__action--secondary {
+.cove-window__action--secondary {
   border: 1px solid var(--cove-border-subtle);
   background: var(--cove-field);
   color: var(--cove-text);
 }
 
-.cove-window__action--secondary:hover:not(:disabled),
-.workspace-task-creator__action--secondary:hover:not(:disabled) {
+.cove-window__action--secondary:hover:not(:disabled) {
   background: var(--cove-surface-hover);
 }
 

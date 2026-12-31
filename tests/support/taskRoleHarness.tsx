@@ -245,7 +245,6 @@ export function renderTaskActions(documents?: Documents, { stable = true }: Rend
       launchAgentInNode,
       workspaceId: 'workspace',
       workspacePath: '/repo',
-      taskTagOptions: EMPTY_TAGS,
     })
     useLayoutEffect(() => {
       refs.run.ref.current = actions.runTaskAgent
@@ -332,7 +331,6 @@ export function renderEditor(documents?: Documents, { stable = true }: RenderOpt
   const open = recordingRef<(nodeId: string) => void>()
   const rendered = renderInTwoWorkspaces(() => {
     const editor = useWorkspaceCanvasTaskEditor({
-      suggestTaskTitle: vi.fn(),
       taskTagOptions: EMPTY_TAGS,
     })
     // What the canvas hands to its commands (S7, PR 7): the function of each render is recorded.

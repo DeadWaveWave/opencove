@@ -405,13 +405,6 @@ export const zhCNSettingsPanel = {
   },
   tasks: {
     title: '任务配置',
-    titleProviderLabel: '标题提供方',
-    titleProviderHelp: 'OpenCove 为新任务生成标题时使用的提供方。',
-    followDefaultAgent: '跟随默认 Agent（{{provider}}）',
-    titleModelLabel: '标题模型',
-    titleModelHelp: '任务标题生成的可选模型覆盖。',
-    effectiveProviderLabel: '生效提供方',
-    effectiveProviderHelp: '应用默认回退后的最终提供方。',
     tagsLabel: '任务标签',
     tagsHelp: '用于分类和筛选任务的常用标签。',
     addTagPlaceholder: '添加标签',

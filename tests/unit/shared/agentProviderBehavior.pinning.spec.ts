@@ -56,45 +56,32 @@ describe('agent provider behavior (pinned)', () => {
   it('keeps the capability flags', () => {
     const flags = Object.fromEntries(
       PROVIDERS.map(provider => {
-        const { taskTitle, worktreeNameSuggestion, runtimeObservation, experimental } =
-          AGENT_PROVIDER_CAPABILITIES[provider]
-        return [provider, { taskTitle, worktreeNameSuggestion, runtimeObservation, experimental }]
+        const { runtimeObservation, experimental } = AGENT_PROVIDER_CAPABILITIES[provider]
+        return [provider, { runtimeObservation, experimental }]
       }),
     )
     expect(flags).toEqual({
       'claude-code': {
-        taskTitle: true,
-        worktreeNameSuggestion: true,
         runtimeObservation: 'jsonl',
         experimental: false,
       },
       codex: {
-        taskTitle: true,
-        worktreeNameSuggestion: true,
         runtimeObservation: 'jsonl',
         experimental: false,
       },
       opencode: {
-        taskTitle: false,
-        worktreeNameSuggestion: false,
         runtimeObservation: 'provider-api',
         experimental: false,
       },
       pi: {
-        taskTitle: false,
-        worktreeNameSuggestion: false,
         runtimeObservation: 'jsonl',
         experimental: false,
       },
       kimi: {
-        taskTitle: false,
-        worktreeNameSuggestion: false,
         runtimeObservation: 'jsonl',
         experimental: false,
       },
       antigravity: {
-        taskTitle: false,
-        worktreeNameSuggestion: false,
         runtimeObservation: 'program-status',
         experimental: true,
       },

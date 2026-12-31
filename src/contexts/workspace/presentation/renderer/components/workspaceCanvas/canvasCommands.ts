@@ -147,8 +147,7 @@ export interface CanvasSelectionCommands {
 
 export interface CanvasTaskWindowCommands {
   closeEditor(): void
-  generateEditorTitle(): Promise<void>
-  saveEdits(): Promise<void>
+  saveEdits(): void
   confirmDelete(): Promise<void>
 }
 

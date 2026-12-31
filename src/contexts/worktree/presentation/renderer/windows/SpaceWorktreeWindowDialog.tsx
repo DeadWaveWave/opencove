@@ -18,7 +18,6 @@ export function SpaceWorktreeWindowDialog({
   viewMode,
   isBusy,
   isMutating,
-  isSuggesting,
   branches,
   branchesWithWorktrees,
   currentBranch,
@@ -44,7 +43,6 @@ export function SpaceWorktreeWindowDialog({
   onNewBranchNameChange,
   onStartPointChange,
   onExistingBranchNameChange,
-  onSuggestNames,
   onCreate,
   onDeleteWorktreeOnArchiveChange,
   onDeleteBranchOnArchiveChange,
@@ -61,7 +59,6 @@ export function SpaceWorktreeWindowDialog({
   viewMode: SpaceWorktreeViewMode
   isBusy: boolean
   isMutating: boolean
-  isSuggesting: boolean
   branches: string[]
   branchesWithWorktrees: ReadonlySet<string>
   currentBranch: string | null
@@ -94,7 +91,6 @@ export function SpaceWorktreeWindowDialog({
   onNewBranchNameChange: (value: string) => void
   onStartPointChange: (value: string) => void
   onExistingBranchNameChange: (value: string) => void
-  onSuggestNames: () => void
   onCreate: () => void
   onDeleteWorktreeOnArchiveChange: (checked: boolean) => void
   onDeleteBranchOnArchiveChange: (checked: boolean) => void
@@ -200,7 +196,6 @@ export function SpaceWorktreeWindowDialog({
           viewMode={viewMode}
           isBusy={isBusy}
           isMutating={isMutating}
-          isSuggesting={isSuggesting}
           archiveHasOwnWorktree={archiveHasOwnWorktree}
           archiveDescendantWorktrees={archiveDescendantWorktrees}
           changedFileCount={changedFileCount}
@@ -219,7 +214,6 @@ export function SpaceWorktreeWindowDialog({
           onNewBranchNameChange={onNewBranchNameChange}
           onStartPointChange={onStartPointChange}
           onExistingBranchNameChange={onExistingBranchNameChange}
-          onSuggestNames={onSuggestNames}
           onCreate={onCreate}
           onDeleteWorktreeOnArchiveChange={onDeleteWorktreeOnArchiveChange}
           onDeleteBranchOnArchiveChange={onDeleteBranchOnArchiveChange}

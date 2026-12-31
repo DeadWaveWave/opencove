@@ -79,7 +79,6 @@ export const enSettingsPanelLayout = {
       permissions: 'Permissions',
     },
     tasksShortcuts: {
-      taskTitles: 'Task Titles',
       taskTags: 'Task Tags',
       contextMenu: 'Context Menu',
       keyboard: 'Keyboard Shortcuts',

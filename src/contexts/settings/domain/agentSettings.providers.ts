@@ -9,26 +9,15 @@ export {
   resolveSelectableAgentProvider,
   type SelectableAgentProvider,
 } from '../../../shared/contracts/agentProviderSelection'
-export {
-  WORKTREE_NAME_SUGGESTION_PROVIDERS,
-  isWorktreeNameSuggestionProvider,
-  type WorktreeNameSuggestionAgentProvider,
-} from '../../../shared/contracts/worktreeNameSuggestionProviders'
 import { AGENT_PROVIDER_IDS, isAgentProviderId } from '../../../shared/contracts/dto/agent'
 
 export const AGENT_PROVIDERS = AGENT_PROVIDER_IDS
-export const TASK_TITLE_PROVIDERS = ['claude-code', 'codex'] as const
 export const EXPERIMENTAL_AGENT_PROVIDERS = [] as const
 
 export type AgentProvider = (typeof AGENT_PROVIDERS)[number]
-export type TaskTitleAgentProvider = (typeof TASK_TITLE_PROVIDERS)[number]
 
 export function isValidProvider(value: unknown): value is AgentProvider {
   return isAgentProviderId(value)
-}
-
-export function isTaskTitleAgentProvider(value: unknown): value is TaskTitleAgentProvider {
-  return typeof value === 'string' && TASK_TITLE_PROVIDERS.includes(value as TaskTitleAgentProvider)
 }
 
 export function normalizeAgentProviderOrder(value: unknown): AgentProvider[] {

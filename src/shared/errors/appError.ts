@@ -81,7 +81,6 @@ function createMessageMap(): Record<AppErrorCode, string> {
     'worktree.remove_uncommitted_changes':
       'This worktree has uncommitted changes. Commit or stash them before archiving.',
     'worktree.rename_branch_failed': 'Unable to rename the branch.',
-    'worktree.suggest_names_failed': 'Unable to suggest worktree names.',
     'worktree.remove_branch_cleanup_failed':
       'The worktree was archived, but the branch could not be deleted.',
     'worktree.remove_directory_cleanup_failed':
@@ -117,7 +116,6 @@ function createMessageMap(): Record<AppErrorCode, string> {
     'agent.final_message_unavailable': 'No retained hook message is available for this turn.',
     'agent.read_last_message_failed': 'Unable to read the last agent message.',
     'agent.resume_session_resolve_failed': 'Unable to resolve the previous agent session.',
-    'task.suggest_title_failed': 'Unable to generate task details.',
     'persistence.unavailable': 'Storage is unavailable; changes will not be saved.',
     'persistence.quota_exceeded': 'Storage quota was exceeded.',
     'persistence.payload_too_large': 'Workspace state is too large to save.',

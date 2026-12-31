@@ -597,8 +597,6 @@ async function seedWorkspaceStateOnDisk(userDataDir) {
       codex: provider === 'codex' ? ['gpt-5.4'] : [],
       opencode: [],
     },
-    taskTitleProvider: 'default',
-    taskTitleModel: '',
     taskTagOptions: ['feature', 'bug', 'refactor', 'docs', 'test'],
     taskPromptTemplates: [],
     taskPromptTemplatesByWorkspaceId: {},

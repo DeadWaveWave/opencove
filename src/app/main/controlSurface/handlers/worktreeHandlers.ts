@@ -31,7 +31,6 @@ import {
   renameGitBranch,
 } from '../../../../contexts/worktree/infrastructure/git/GitWorktreeService'
 import { getGitDefaultBranch } from '../../../../contexts/worktree/infrastructure/git/GitWorktreeDefaultBranch'
-import { suggestWorktreeNames } from '../../../../contexts/worktree/infrastructure/git/WorktreeNameSuggester'
 import { resolveWorktreesRoot } from '../../../../contexts/worktree/application/resolveWorktreesRoot'
 import { randomUUID } from 'node:crypto'
 import { toNodeControlStateStore } from './nodeControlStateStore'
@@ -77,7 +76,6 @@ function createDefaultGitWorktreePort(): GitWorktreePort {
     createWorktree: async input => await createGitWorktree(input),
     removeWorktree: async input => await removeGitWorktree(input),
     renameBranch: async input => await renameGitBranch(input),
-    suggestNames: async input => await suggestWorktreeNames(input),
   }
 }
 

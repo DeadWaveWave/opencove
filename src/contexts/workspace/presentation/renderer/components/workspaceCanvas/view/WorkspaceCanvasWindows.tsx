@@ -1,10 +1,4 @@
 import React from 'react'
-import { useTranslation } from '@app/renderer/i18n'
-import {
-  AGENT_PROVIDER_LABEL,
-  resolveTaskTitleModel,
-  resolveTaskTitleProvider,
-} from '@contexts/settings/domain/agentSettings'
 import {
   useCanvasDocumentCommands,
   useCanvasUi,
@@ -41,9 +35,6 @@ export function WorkspaceCanvasWindows({
   WorkspaceCanvasViewProps,
   'taskTagOptions' | 'spaces' | 'nodes' | 'workspacePath' | 'worktreesRoot' | 'agentSettings'
 >): React.JSX.Element {
-  const { t } = useTranslation()
-  const taskTitleProviderLabel = AGENT_PROVIDER_LABEL[resolveTaskTitleProvider(agentSettings)]
-  const taskTitleModelLabel = resolveTaskTitleModel(agentSettings) ?? t('common.defaultModel')
   const ui = useCanvasUiCommands()
   const workspaceId = useCanvasWorkspaceId()
   const { roles, tasks, spaces: spaceCommands, worktrees, drops, shell } = useCanvasCommands()
@@ -68,12 +59,9 @@ export function WorkspaceCanvasWindows({
 
       <TaskEditorWindow
         taskEditor={taskEditor}
-        taskTitleProviderLabel={taskTitleProviderLabel}
-        taskTitleModelLabel={taskTitleModelLabel}
         taskTagOptions={taskTagOptions}
         update={recipe => ui.updateDialog('taskEditor', recipe)}
         closeTaskEditor={tasks.closeEditor}
-        generateTaskEditorTitle={tasks.generateEditorTitle}
         saveTaskEdits={tasks.saveEdits}
       />
 

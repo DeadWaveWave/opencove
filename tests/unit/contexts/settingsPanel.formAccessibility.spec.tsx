@@ -208,15 +208,8 @@ describe('Settings form accessible names', () => {
     render(
       <>
         <TaskConfigurationSection
-          showTaskTitleGeneration
-          defaultProvider="codex"
-          taskTitleProvider="default"
-          taskTitleModel=""
-          effectiveTaskTitleProvider="codex"
           tags={['bug']}
           addTaskTagInput=""
-          onChangeTaskTitleProvider={noop}
-          onChangeTaskTitleModel={noop}
           onChangeAddTaskTagInput={noop}
           onAddTag={noop}
           onRemoveTag={noop}
@@ -234,11 +227,6 @@ describe('Settings form accessible names', () => {
       </>,
     )
 
-    expectNamedTestId(
-      'settings-task-title-provider-trigger',
-      'Title Provider Follow Default Agent (Codex)',
-    )
-    expectNamedTestId('settings-task-title-model', 'Title Model')
     expectNamedTestId('settings-task-tag-add-input', 'Add tag')
     expectNamedTestId(
       'settings-website-window-default-mode-trigger',

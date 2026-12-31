@@ -7,7 +7,6 @@ import {
   gitWorktreeCreateOperation,
   gitWorktreeRemoveOperation,
   gitWorktreeRenameBranchOperation,
-  gitWorktreeSuggestNamesOperation,
 } from '../../../../shared/contracts/controlSurface/operations/domains/gitWorktree'
 import { registerOperation } from '../registerOperation'
 import type { ControlSurface } from '../controlSurface'
@@ -22,7 +21,6 @@ import {
   listGitWorktreesUseCase,
   removeGitWorktreeUseCase,
   renameGitBranchUseCase,
-  suggestWorktreeNamesUseCase,
 } from '../../../../contexts/worktree/application/usecases'
 import {
   createGitWorktree,
@@ -34,7 +32,6 @@ import {
   renameGitBranch,
 } from '../../../../contexts/worktree/infrastructure/git/GitWorktreeService'
 import { getGitDefaultBranch } from '../../../../contexts/worktree/infrastructure/git/GitWorktreeDefaultBranch'
-import { suggestWorktreeNames } from '../../../../contexts/worktree/infrastructure/git/WorktreeNameSuggester'
 import { createAppError } from '../../../../shared/errors/appError'
 
 function createDefaultGitWorktreePort(): GitWorktreePort {
@@ -47,7 +44,6 @@ function createDefaultGitWorktreePort(): GitWorktreePort {
     createWorktree: async input => await createGitWorktree(input),
     removeWorktree: async input => await removeGitWorktree(input),
     renameBranch: async input => await renameGitBranch(input),
-    suggestNames: async input => await suggestWorktreeNames(input),
   }
 }
 
@@ -181,19 +177,5 @@ export function registerGitWorktreeHandlers(
       await renameGitBranchUseCase(gitWorktreePort, payload)
     },
     defaultErrorCode: 'worktree.rename_branch_failed',
-  })
-
-  registerOperation(controlSurface, gitWorktreeSuggestNamesOperation, {
-    handle: async (_ctx, payload) => {
-      const isApproved = await deps.approvedWorkspaces.isPathApproved(payload.cwd)
-      if (!isApproved) {
-        throw createAppError('common.approved_path_required', {
-          debugMessage: 'gitWorktree.suggestNames cwd is outside approved roots',
-        })
-      }
-
-      return await suggestWorktreeNamesUseCase(gitWorktreePort, payload)
-    },
-    defaultErrorCode: 'worktree.suggest_names_failed',
   })
 }

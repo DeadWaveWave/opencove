@@ -8,8 +8,8 @@ Agent nodes launch external AI CLIs through the Worker/session runtime. The publ
   removed; its saved agent windows load as plain terminal windows)
   (the Antigravity CLI, `agy`; experimental).
 - Provider executable discovery uses `AgentExecutableResolver`.
-- Provider model list, session discovery, and AI helper CLI paths use host executable
-  diagnostics from `AgentExecutableResolver`.
+- Provider model list and session discovery use host executable diagnostics from
+  `AgentExecutableResolver`.
 - Interactive agent launch uses the selected terminal profile, matching terminal shell
   startup semantics for PowerShell, Git Bash, and WSL.
 - Provider-level executable override is passed to both diagnostics/model-list paths and

@@ -151,13 +151,6 @@ describe('WorkspaceCanvas agent launch guard', () => {
         controlSurface: {
           invoke: controlSurfaceInvoke,
         },
-        task: {
-          suggestTitle: vi.fn(async () => ({
-            title: 't',
-            provider: 'codex',
-            effectiveModel: null,
-          })),
-        },
       },
     })
 
@@ -316,13 +309,6 @@ describe('WorkspaceCanvas agent launch guard', () => {
         },
         controlSurface: {
           invoke: controlSurfaceInvoke,
-        },
-        task: {
-          suggestTitle: vi.fn(async () => ({
-            title: 't',
-            provider: 'codex',
-            effectiveModel: null,
-          })),
         },
       },
     })

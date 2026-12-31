@@ -133,7 +133,7 @@ Options:
   --prefix <domain>       Filter by operation domain, such as node or filesystem
   --kind <query|command>  Filter by operation kind
 
-The full catalog is large, about 35 KB: start with --domains (rows: domain, operations, schema, commandOperations), then --prefix or --search with --fields. Inside OpenCove access is your Worker policy: allowed, denied or constrained; offline it is unknown.
+The full catalog is large, about 34 KB: start with --domains (rows: domain, operations, schema, commandOperations), then --prefix or --search with --fields. Inside OpenCove access is your Worker policy: allowed, denied or constrained; offline it is unknown.
 
 Result: {id, kind, contract, summary, cliCommand, scope, access, allowed, reason, policyVersion, rejectedFields, class}; -o table
 
@@ -157,7 +157,7 @@ Options:
   --prefix <domain>       Filter by operation domain, such as node or filesystem
   --kind <query|command>  Filter by operation kind
 
-The full catalog is large, about 35 KB: start with --domains (rows: domain, operations, schema, commandOperations), then --prefix or --search with --fields. Inside OpenCove access is your Worker policy: allowed, denied or constrained; offline it is unknown.
+The full catalog is large, about 34 KB: start with --domains (rows: domain, operations, schema, commandOperations), then --prefix or --search with --fields. Inside OpenCove access is your Worker policy: allowed, denied or constrained; offline it is unknown.
 
 Result: {id, kind, contract, summary, cliCommand, scope, access, allowed, reason, policyVersion, rejectedFields, class}; -o table
 

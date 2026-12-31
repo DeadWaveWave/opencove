@@ -60,8 +60,6 @@ export const DEFAULT_AGENT_SETTINGS: AgentSettings = {
     kimi: [],
     antigravity: [],
   },
-  taskTitleProvider: 'default',
-  taskTitleModel: '',
   taskTagOptions: ['feature', 'bug', 'refactor', 'docs', 'test'],
   taskPromptTemplates: [],
   taskPromptTemplatesByWorkspaceId: {},

@@ -61,10 +61,6 @@ import type {
   SnapshotTerminalResult,
   SpawnTerminalInput,
   SpawnTerminalResult,
-  SuggestTaskTitleInput,
-  SuggestTaskTitleResult,
-  SuggestWorktreeNamesInput,
-  SuggestWorktreeNamesResult,
   SetWindowChromeThemeInput,
   WindowFocusState,
   WindowFullScreenState,
@@ -303,7 +299,6 @@ export interface OpenCoveApi {
     create: (payload: CreateGitWorktreeInput) => Promise<CreateGitWorktreeResult>
     remove: (payload: RemoveGitWorktreeInput) => Promise<RemoveGitWorktreeResult>
     renameBranch: (payload: RenameGitBranchInput) => Promise<void>
-    suggestNames: (payload: SuggestWorktreeNamesInput) => Promise<SuggestWorktreeNamesResult>
   }
   integration: {
     github: {
@@ -357,9 +352,6 @@ export interface OpenCoveApi {
     resolveResumeSessionId: (
       payload: ResolveAgentResumeSessionInput,
     ) => Promise<ResolveAgentResumeSessionResult>
-  }
-  task: {
-    suggestTitle: (payload: SuggestTaskTitleInput) => Promise<SuggestTaskTitleResult>
   }
   system: {
     listFonts: () => Promise<ListSystemFontsResult>
