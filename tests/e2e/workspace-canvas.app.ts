@@ -160,7 +160,10 @@ function resolveElectronLaunchArgs({
     deviceScaleFactor > 0
       ? [`--force-device-scale-factor=${deviceScaleFactor}`]
       : []),
-    ...(softwareWebgl && process.platform === 'linux' ? ['--enable-unsafe-swiftshader'] : []),
+    ...((softwareWebgl || isTruthyEnv(process.env['OPENCOVE_E2E_SOFTWARE_WEBGL'])) &&
+    process.platform === 'linux'
+      ? ['--enable-unsafe-swiftshader']
+      : []),
   ]
 
   return [...chromiumArgs, electronAppPath]

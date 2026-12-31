@@ -1,6 +1,7 @@
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { expect, test, type ElectronApplication } from '@playwright/test'
+import { readTerminalText } from './terminal-text.helpers'
 import { clearAndSeedWorkspace, launchApp, readCanvasViewport } from './workspace-canvas.helpers'
 import {
   closeWebsiteTestServer,
@@ -404,7 +405,7 @@ test.describe('Workspace Canvas - Website Window', () => {
       await terminal.locator('.xterm').click()
       await expect(terminalInput).toBeFocused()
       await window.keyboard.type('echo before')
-      await expect(terminal.locator('.xterm-rows')).toContainText('echo before')
+      await expect.poll(() => readTerminalText(window, 'close-terminal')).toContain('echo before')
 
       expect(await readWebsiteRuntimeState(electronApp, 'close-website')).toMatchObject({
         lifecycle: 'active',
@@ -422,7 +423,9 @@ test.describe('Workspace Canvas - Website Window', () => {
       await expect.poll(() => readKeyboardOwner(launched.electronApp)).toBe('canvas')
       await expect(terminalInput).toBeFocused()
       await window.keyboard.type(' after')
-      await expect(terminal.locator('.xterm-rows')).toContainText('echo before after')
+      await expect
+        .poll(() => readTerminalText(window, 'close-terminal'))
+        .toContain('echo before after')
     } finally {
       if (electronApp) {
         await electronApp.close()

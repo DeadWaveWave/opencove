@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { buildNodeEvalCommand, clearAndSeedWorkspace, launchApp } from './workspace-canvas.helpers'
 
 test('WebGL loss preserves the live terminal buffer, selection and scrolled viewport', async () => {
-  const { electronApp, window } = await launchApp({ windowMode: 'inactive' })
+  const { electronApp, window } = await launchApp({ windowMode: 'inactive', softwareWebgl: true })
   const nodeId = 'context-loss-continuity'
   const marker = 'CONTEXT_LOSS_READY'
   try {

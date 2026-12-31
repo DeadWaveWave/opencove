@@ -81,12 +81,13 @@
 
 ### 测试闸门 (Test Gates)
 
-`pnpm test-gates:check`（属于 `pnpm verify:repo`，因此在 `verify:checks` 与 CI 的 `Repository checks` 步骤中运行）扫描已跟踪的 `tests/**/*.ts(x)` 与 `src/**/*.{spec,test}.ts(x)`，用 TypeScript 解析器识别调用，字符串和注释里的 `test.only` 不算（issue #683）。三条规则：
+`pnpm test-gates:check`（属于 `pnpm verify:repo`，因此在 `verify:checks` 与 CI 的 `Repository checks` 步骤中运行）扫描已跟踪的 `tests/**/*.ts(x)` 与 `src/**/*.{spec,test}.ts(x)`，用 TypeScript 解析器识别调用，字符串和注释里的 `test.only` 不算（issue #683）。四条规则：
 
 | 规则 | 类型 | 内容 |
 | --- | --- | --- |
 | `platform-gate-suffix` | 硬零 | 只在一个非 Linux 平台运行的用例（`it.skipIf` / `it.runIf` / `test.skip(cond, …)` / `test.describe.skip(cond)` / `cond ? it : it.skip`，以及 `it` / `test`（含 `.each`）回调顶层的 `if (cond) return`——它在其他平台上不断言就通过；条件沿用同文件内的 `const` 间接引用）必须写在文件名带 `.windows.` 或 `.mac.` 的 spec 文件里；helper 文件（非 `*.spec.*`）不在范围内；无法求值的条件被忽略，`--verbose` 会列出所有这类闸门 |
 | `focused-test` | 硬零 | 不允许 `test.only`、`it.only`、`describe.only`、`test.describe.only`；三个 Playwright 配置同时设置 `forbidOnly: !!process.env.CI` |
+| `renderer-bound-text` | 硬零 | `tests/e2e/` 的文件读取 `.xterm-rows` 时，必须在同一文件里断言渲染器（`data-cove-terminal-renderer`）。这个节点只在 DOM 渲染时存在：Linux runner 用 DOM，macOS 与 Windows 用 WebGL，否则用例在 PR 上通过、合并后才在 `main` 失败。读终端文字用 `readTerminalText`（`tests/e2e/terminal-text.helpers.ts`） |
 | `unconditional-skip` | 棘轮 | 无条件跳过的声明（`test.skip('标题', fn)`、`test.describe.skip`、`it.skip`、`*.fixme`、`test.skip()`、`test.skip(true, …)`，含 `.skip.each` / `.fixme.each`；`.only.each` 同样算 `focused-test`）按文件计数，冻结在 `scripts/test-gates-ratchet.json`，只减不增 |
 
 平台专属用例写在 `*.windows.spec.ts` / `*.mac.spec.ts` 里：CI 的 Windows 与 macOS job 用 Vitest 的文件名过滤（位置参数 `".windows.spec."` / `".mac.spec."` 是子串过滤，不是 glob，所以 `tests/e2e` 不会被选中）选择这些文件，新增文件无需改 CI 列表。Windows 步骤唯一的排除项是 `windowsNativeArguments.windows.spec.ts`（它有自己的 Electron + WSL 步骤）；其他排除必须在步骤上方的注释里写出文件名和 issue 编号，由 `tests/unit/scripts/ci-platform-vitest.spec.ts` 检查，该测试还要求两个步骤没有 `if:` 与 `continue-on-error`、命令不被 `-t` 之类的参数收窄。移动一个用例时：保留原来的闸门，共享夹具移到 `*.helpers.ts`，E2E 用例还要执行 `pnpm e2e:budget:update --reason "…"`。完整的 CI 命令行见[CI 与 E2E 说明](docs/development/CI_AND_E2E_NOTES.md#平台专属-vitest-步骤)。
@@ -275,6 +276,7 @@ CI 的 job 组成、分片规划、容量重跑、`ci-red`、nightly 与发布 s
     -   说明：`pnpm test:e2e` 已包含构建步骤，默认使用 `offscreen` 后台窗口模式；检测到 Electron 崩溃特征时，会按窗口模式链路自动降级并重跑失败用例（例如 `hidden -> offscreen`、`offscreen -> inactive`）。
     -   可通过 `OPENCOVE_E2E_WINDOW_MODE` 指定窗口模式（`inactive / offscreen / hidden`，禁止 `normal` 以避免抢占焦点）。
     -   如需关闭自动降级，可设置 `OPENCOVE_E2E_DISABLE_CRASH_FALLBACK=1`。
+    -   Linux 默认用 DOM 渲染终端，macOS 与 Windows 用 WebGL。设置 `OPENCOVE_E2E_SOFTWARE_WEBGL=1` 可在 Linux 上用 WebGL（软件渲染，较慢）运行任意用例，本地复现只在 `ci-macos` 出现的终端失败。
     -   成功路径的诊断截图与 viewport screencast 默认关闭；设置 `OPENCOVE_E2E_DIAGNOSTICS=1` 恢复采集。失败保留可用的最终截图与已采集指标，断言读取的图像和 Playwright 的 failure screenshot / trace 策略不变。
     -   `pnpm pre-commit` 与 CI 的 required Electron/Web continuity gates 固定使用 `OPENCOVE_E2E_RETRIES=0` 且关闭 crash fallback，例外只有两处，都只在合并后 `main` 与手动 run 上各重试一次：`ci-macos` 分片与 Windows E2E 步骤（pull request 上一律不重试，见“快速迭代与完整回归”的“合并后”一行）；本地诊断命令可以显式覆盖，但 retry/fallback 结果不能作为合并证据（原文见[CI 与 E2E 说明](docs/development/CI_AND_E2E_NOTES.md#e2e-重试例外原文)）。
     -   若需单独执行 Playwright（如 `pnpm exec playwright test tests/e2e/xxx.spec.ts`），必须先执行 `pnpm build`，否则可能仍会使用旧的 `out/` 产物，导致结果与当前源码不一致。
