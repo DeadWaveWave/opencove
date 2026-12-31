@@ -8,9 +8,6 @@ import { resolveBrowserWindowScaleFactor } from './websiteWindowScaleFactor'
 import { openExternalIfSafe } from './websiteWindowSecurity'
 import { resolveWebsiteNavigationUrl } from './websiteWindowUrl'
 
-/** A load that was stopped or superseded: the page before it stays. */
-const ERR_ABORTED = -3
-
 let nextFindRequestId = 1
 
 function resolveWebsiteOwnerWindowScaleFactor(contents: WebContents): number {
@@ -179,18 +176,22 @@ export function registerWebsiteWebContentsRuntimeListeners({
     })
   }
 
-  const handleFailLoad = (
+  // An error page replaces the document without a `did-navigate`. `did-fail-load` is no sign of
+  // that: it also reports a document that stays but did not load to its end.
+  const handleErrorPage = (
     _event: Electron.Event,
-    errorCode: number,
-    errorDescription: string,
+    _errorCode: number,
+    _errorDescription: string,
     _validatedUrl: string,
     isMainFrame: boolean,
   ) => {
-    runtime.snapshotDocumentReady = false
-    // An error page replaces the document without a `did-navigate`.
-    if (isMainFrame && errorCode !== ERR_ABORTED) {
+    if (isMainFrame) {
       onDocumentEnd()
     }
+  }
+
+  const handleFailLoad = (_event: Electron.Event, _errorCode: number, errorDescription: string) => {
+    runtime.snapshotDocumentReady = false
     emit({ type: 'error', nodeId, message: errorDescription || 'Page load failed' })
     publishState()
   }
@@ -211,6 +212,7 @@ export function registerWebsiteWebContentsRuntimeListeners({
   contents.on('page-favicon-updated', handleFaviconUpdated)
   contents.on('found-in-page', handleFoundInPage)
   contents.on('before-input-event', handleBeforeInputEvent)
+  contents.on('did-fail-provisional-load', handleErrorPage)
   contents.on('did-fail-load', handleFailLoad)
   contents.on('zoom-changed', handleZoomChanged)
   contents.on('render-process-gone', onDocumentEnd)
@@ -227,6 +229,7 @@ export function registerWebsiteWebContentsRuntimeListeners({
     contents.removeListener('page-favicon-updated', handleFaviconUpdated)
     contents.removeListener('found-in-page', handleFoundInPage)
     contents.removeListener('before-input-event', handleBeforeInputEvent)
+    contents.removeListener('did-fail-provisional-load', handleErrorPage)
     contents.removeListener('did-fail-load', handleFailLoad)
     contents.removeListener('zoom-changed', handleZoomChanged)
     contents.removeListener('render-process-gone', onDocumentEnd)

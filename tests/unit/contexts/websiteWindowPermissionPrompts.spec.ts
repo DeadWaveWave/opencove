@@ -319,12 +319,15 @@ describe('website permission prompts', () => {
     expect(shown('a')).toEqual([])
   })
 
+  /** A load that ends in an error page. Electron reports it with both events, in this order. */
+  const failToOpen = (page: Page, url: string, isMainFrame: boolean) => {
+    page.emit('did-fail-provisional-load', {}, -105, 'ERR_NAME_NOT_RESOLVED', url, isMainFrame)
+    page.emit('did-fail-load', {}, -105, 'ERR_NAME_NOT_RESOLVED', url, isMainFrame)
+  }
+
   const endings: [string, (page: Page) => void][] = [
     ['the page navigates or reloads', page => page.emit('did-navigate', {}, `${SITE}/next`)],
-    [
-      'an error page replaces it',
-      page => page.emit('did-fail-load', {}, -105, 'ERR_NAME_NOT_RESOLVED', `${SITE}/next`, true),
-    ],
+    ['an error page replaces it', page => failToOpen(page, `${SITE}/next`, true)],
     ['the page crashes', page => page.emit('render-process-gone', {}, { reason: 'crashed' })],
     ['its contents are destroyed', page => page.emit('destroyed')],
     [
@@ -376,11 +379,10 @@ describe('website permission prompts', () => {
 
   it.each<[string, (page: Page) => void]>([
     ['moves within the document', page => page.emit('did-navigate-in-page', {}, `${SITE}/#top`)],
-    [
-      'fails to load a frame',
-      page => page.emit('did-fail-load', {}, -105, 'ERR_NAME_NOT_RESOLVED', SITE, false),
-    ],
-    ['stops loading', page => page.emit('did-fail-load', {}, -3, 'ERR_ABORTED', SITE, true)],
+    ['fails to load a frame', page => failToOpen(page, SITE, false)],
+    // The document stays and still waits; it only did not load to its end.
+    ['stops loading', page => page.emit('did-fail-load', {}, -3, '', SITE, true)],
+    ['loses its connection halfway', page => page.emit('did-fail-load', {}, -355, '', SITE, true)],
     ['changes its title', page => page.emit('page-title-updated', {}, 'New title')],
   ])('keeps the prompt while the page %s', async (_reason, change) => {
     const page = open('a')
