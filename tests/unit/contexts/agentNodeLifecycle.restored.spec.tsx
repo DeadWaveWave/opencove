@@ -8,6 +8,7 @@ import { mergeHydratedNode } from '../../../src/app/renderer/shell/hooks/useHydr
 import { DEFAULT_AGENT_SETTINGS } from '../../../src/contexts/settings/domain/agentSettings'
 import { toPersistedState } from '../../../src/contexts/workspace/presentation/renderer/utils/persistence/toPersistedState'
 import { DEFAULT_AGENT_ENV_BY_PROVIDER } from '../../../src/contexts/settings/domain/agentEnv'
+import { resolveAgentPresentation } from '../../../src/contexts/workspace/presentation/renderer/utils/agentPresentation'
 import { useWorkspaceCanvasAgentNodeLifecycle } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useAgentNodeLifecycle'
 import type { TerminalNodeData } from '../../../src/contexts/workspace/presentation/renderer/types'
 import { createAgentSettingsReader } from '../../support/agentSettingsReader'
@@ -66,8 +67,13 @@ const launchErrors = {
 }
 
 /** Reloads the window while the Worker restores it; a restored session arrives before the answer. */
-async function reloadWhileRestored(launchAnswer: LaunchAnswer, { isRestored = true } = {}) {
-  const harness = createCanvasDocumentHarness({ nodes: [agent] })
+async function reloadWhileRestored(
+  launchAnswer: LaunchAnswer,
+  { isRestored = true, window: fields = {} as Partial<TerminalNodeData> } = {},
+) {
+  const harness = createCanvasDocumentHarness({
+    nodes: [{ ...agent, data: { ...agent.data, ...fields } }],
+  })
   const launched = Promise.withResolvers<unknown>()
   const kill = vi.fn(async (_input: { sessionId: string }) => undefined)
   const launch = vi.fn(() => launched.promise)
@@ -160,4 +166,24 @@ describe('an agent window that is reloaded while its session is restored', () =>
 
     expect(nodes[0].data.sessionId).toBe('of-another-client')
   })
+})
+
+it('shows the state of the new session after a reload, not the end of the old one', async () => {
+  const { ended, data } = await reloadWhileRestored('started', {
+    isRestored: false,
+    window: {
+      sessionId: 'old',
+      runtimeSessionBinding: undefined,
+      agentRuntimeObservation: {
+        status: 'exited',
+        source: 'session_file',
+        hookInstallState: null,
+        degraded: false,
+      },
+    },
+  })
+
+  expect(ended).toEqual(['old'])
+  expect(data.sessionId).toBe('reloaded')
+  expect(resolveAgentPresentation(data).status).toBe('standby')
 })

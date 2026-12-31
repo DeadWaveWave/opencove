@@ -397,6 +397,7 @@ export function useWorkspaceCanvasAgentNodeLifecycle({
                   ...runtimeData,
                   sessionId: launched.sessionId,
                   runtimeSessionBinding: undefined,
+                  agentRuntimeObservation: null,
                   profileId: launched.profileId,
                   runtimeKind: launched.runtimeKind,
                   terminalGeometry: launched.terminalGeometry,
