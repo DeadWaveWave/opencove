@@ -307,8 +307,8 @@ and conflicts with `--until`, multiple nodes and `--any`.
 
 `lastEndedTurn` in the public snapshot retains the latest end's identity, outcome
 and time while a newer turn runs. Older Workers omit it; the CLI treats it as null
-and uses subscribed ended-turn events or local `agent.finalMessage` history when the turn
-is no longer active. A `provider_sent_no_message` response also proves an end and
+and asks local `agent.finalMessage` history for the end when the turn is no longer
+active. A `provider_sent_no_message` response also proves an end and
 carries content-free `details.outcome` and `details.endedAt` (older Workers without
 outcome report unknown). History fallback uses the existing interact scope.
 `wait --until idle` remains available for node-level readiness, without selecting a turn.
