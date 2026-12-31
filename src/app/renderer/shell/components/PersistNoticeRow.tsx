@@ -20,7 +20,6 @@ export function PersistNoticeRow({
     <section
       className={`persist-notice-row persist-notice-row--${notice.tone}`}
       aria-label={t('sidebar.persistence')}
-      aria-live="polite"
       data-testid="persist-notice-row"
     >
       <strong>{t('sidebar.persistence')}</strong>

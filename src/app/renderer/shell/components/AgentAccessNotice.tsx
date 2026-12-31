@@ -53,7 +53,6 @@ function Notice({ onOpenSettings }: AgentAccessNoticeProps): React.JSX.Element |
     <section
       className="agent-access-notice"
       aria-label={t('agentAccessNotice.label')}
-      aria-live="polite"
       data-testid="agent-access-notice"
     >
       <p className="agent-access-notice__text">{t('agentAccessNotice.text')}</p>

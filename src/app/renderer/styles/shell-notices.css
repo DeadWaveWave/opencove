@@ -1,5 +1,5 @@
 /*
- * What the shell has to say for longer than a moment (PersistNoticeRow, AgentAccessNotice): a row of
+ * What the shell has to say for longer than a moment (shell/components/ShellNotices.tsx): a row of
  * the shell's grid under the sidebar and the canvas, so the canvas ends above it and nothing on it
  * is covered, native website views included.
  */
