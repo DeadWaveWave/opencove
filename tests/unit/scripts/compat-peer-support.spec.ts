@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -77,10 +78,15 @@ describe('compat check: the oldest supported peer (rule g)', () => {
     expect(result.stderr).toContain('The registry needs `peerSupport`')
   })
 
-  it('is stated once in this repository', () => {
+  it('is stated once in the source of this repository', () => {
     const registry = JSON.parse(readFileSync(resolve(repositoryRoot, REGISTRY), 'utf8')) as {
       peerSupport: { oldest: string }
     }
-    expect(registry.peerSupport.oldest).toMatch(/^\d+\.\d+\.0$/)
+    const { oldest: number } = registry.peerSupport
+    const found = execFileSync('git', ['grep', '-lE', `['"\`]${number}['"\`]`, '--', 'src'], {
+      cwd: repositoryRoot,
+      encoding: 'utf8',
+    })
+    expect(found.trim().split('\n')).toEqual([REGISTRY])
   })
 })

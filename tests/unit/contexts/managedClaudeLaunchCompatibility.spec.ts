@@ -175,8 +175,12 @@ it('does not reserve a preparation after the caller retires during store readine
   }
 })
 
-it('stops a launch without a binding when another launch takes the node over', async () => {
-  const f = compatibilityFixture()
+it.each([
+  { change: 'another launch takes the node over', reason: 'conflict' },
+  { change: 'the window is closed', reason: 'nodeGone' },
+])('stops a launch without a binding when $change', async ({ reason }) => {
+  const node = { retired: false }
+  const f = compatibilityFixture(node)
   try {
     const launching = f.runtime.run(
       context,
@@ -185,19 +189,23 @@ it('stops a launch without a binding when another launch takes the node over', a
       async () => ({ nodeId: 'agent', projectId: 'workspace', spaceId: '' }),
       async admitted => {
         admitted.assertActive?.()
-        await f.store.activateManagedClaudeRuntime({
-          nodeId: 'agent',
-          activationId: 'other',
-          runtimeSessionId: 'other',
-          tuple: absent.tuple,
-        })
+        if (reason === 'nodeGone') {
+          node.retired = true
+        } else {
+          await f.store.activateManagedClaudeRuntime({
+            nodeId: 'agent',
+            activationId: 'other',
+            runtimeSessionId: 'other',
+            tuple: absent.tuple,
+          })
+        }
         admitted.assertActive?.()
         return f.spawn()
       },
     )
     await expect(launching).rejects.toMatchObject({
       code: 'agent.managed_launch_rejected',
-      details: { nodeId: 'agent', reason: 'conflict' },
+      details: { nodeId: 'agent', reason },
     })
     expect(f.spawn).not.toHaveBeenCalled()
   } finally {
