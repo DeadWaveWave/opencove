@@ -37,6 +37,11 @@ export interface RelaunchAgentNodeOptions extends AgentNodeLaunchOverrides {
   startedAtOverride?: string
 }
 
+/** A request of the relaunch got no answer: the window says so, and `unanswered` is its error. */
+export interface UnansweredRelaunch {
+  unanswered: unknown
+}
+
 export interface AgentRuntimeLaunchResult {
   managedClaudeLifecycle?: ManagedClaudeLifecycleReceipt
   sessionId: string

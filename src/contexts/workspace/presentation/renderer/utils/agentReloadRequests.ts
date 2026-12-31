@@ -1,6 +1,5 @@
 import type { AgentReloadClaimResult } from '@shared/contracts/dto/agentReload'
 import type { WindowIntentOutcome } from '@shared/contracts/dto/windowIntent'
-import type { TerminalNodeData } from '../types'
 
 /** A mounted canvas that can run the header's Reload session for its own agent nodes. */
 export interface AgentReloadExecutor {
@@ -57,18 +56,13 @@ export function registerAgentReloadExecutor(
  * The reload's outcome as the node shows it afterwards: the header's Reload session reports a
  * failure only on the node, never by throwing. A session that started clears `lastError`; one that
  * was refused before the old session ended sets it and leaves the status of the agent that runs on.
- * Null when a request of the reload got no answer: it is not known whether the agent restarted.
+ * It is not asked about a reload with a request that got no answer.
  */
 export function readAgentReloadOutcome(
-  node: {
-    data: Pick<TerminalNodeData, 'status' | 'lastError' | 'recoveryIssue'>
-  } | null,
-): WindowIntentOutcome | null {
+  node: { data: { status: string | null; lastError: string | null } } | null,
+): WindowIntentOutcome {
   if (!node) {
     return { ok: false, message: 'The agent window was closed before it restarted.' }
-  }
-  if (node.data.recoveryIssue === 'session_unconfirmed') {
-    return null
   }
   const reason = node.data.lastError?.trim()
   if (reason || node.data.status === 'failed') {

@@ -52,6 +52,7 @@ import {
   type AgentNodeLaunchOverrides,
   type AgentRuntimeNode,
   type RelaunchAgentNodeOptions,
+  type UnansweredRelaunch,
 } from './useAgentNodeLifecycle.support'
 
 interface UseAgentNodeLifecycleParams {
@@ -141,7 +142,9 @@ export function useWorkspaceCanvasAgentNodeLifecycle({
       resumeSessionId,
       startedAtOverride,
       intent: explicitIntent,
-    }: RelaunchAgentNodeOptions): Promise<ManagedClaudeLifecycleReceipt | undefined> => {
+    }: RelaunchAgentNodeOptions): Promise<
+      ManagedClaudeLifecycleReceipt | UnansweredRelaunch | undefined
+    > => {
       const node = findAgentNode(nodeId, readDocument().nodes)
       if (!node) {
         return undefined
@@ -241,9 +244,9 @@ export function useWorkspaceCanvasAgentNodeLifecycle({
             { oldSessionEnded: false },
             updateNodes,
           )
-        } else {
-          refuseRelaunch(node, toErrorMessage(error))
+          return { unanswered: error }
         }
+        refuseRelaunch(node, toErrorMessage(error))
         return undefined
       }
 
@@ -442,7 +445,9 @@ export function useWorkspaceCanvasAgentNodeLifecycle({
             { oldSessionEnded: !binding },
             updateNodes,
           )
-        } else if (isOldSessionKept) {
+          return { unanswered: error }
+        }
+        if (isOldSessionKept) {
           setAgentRelaunchRefusal(nodeId, toErrorMessage(error), updateNodes, node.data)
         } else {
           setAgentNodeFailure(
@@ -479,21 +484,23 @@ export function useWorkspaceCanvasAgentNodeLifecycle({
   )
 
   const reloadAgentNode = useCallback(
-    async (nodeId: string) => {
+    async (nodeId: string): Promise<UnansweredRelaunch | undefined> => {
       const node = findAgentNode(nodeId, readDocument().nodes)
       if (!node) {
-        return
+        return undefined
       }
 
       try {
         const binding = await readManagedClaudeBinding(nodeId, node.data.agent.provider)
-        await relaunchAgentNode({
+        const result = await relaunchAgentNode({
           nodeId,
           mode: binding || isResumeSessionBindingVerified(node.data.agent) ? 'resume' : 'new',
           ...(binding ? { intent: { kind: 'resumeCurrent' } } : {}),
         })
+        return result && 'unanswered' in result ? result : undefined
       } catch (error) {
         refuseRelaunch(node, toErrorMessage(error))
+        return undefined
       }
     },
     [readDocument, relaunchAgentNode, refuseRelaunch],

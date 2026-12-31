@@ -71,8 +71,10 @@ export function useWorkspaceCanvasLaunchFeatures({
       registerAgentReloadExecutor(workspaceId, {
         hasAgentNode: nodeId => findAgentNode(nodeId, readDocument().nodes) !== null,
         reload: async nodeId => {
-          await reloadAgentNode(nodeId)
-          return readAgentReloadOutcome(findAgentNode(nodeId, readDocument().nodes))
+          const unanswered = await reloadAgentNode(nodeId)
+          return unanswered
+            ? null
+            : readAgentReloadOutcome(findAgentNode(nodeId, readDocument().nodes))
         },
       }),
     [workspaceId, readDocument, reloadAgentNode],

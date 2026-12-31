@@ -3,16 +3,17 @@ import { act, render, screen } from '@testing-library/react'
 import type { Node } from '@xyflow/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { translate } from '@app/renderer/i18n'
-import { DEFAULT_AGENT_ENV_BY_PROVIDER } from '../../../src/contexts/settings/domain/agentEnv'
+import { DEFAULT_AGENT_SETTINGS } from '../../../src/contexts/settings/domain/agentSettings'
 import { TerminalNodeNotices } from '../../../src/contexts/workspace/presentation/renderer/components/terminalNode/TerminalNodeNotices'
-import { useWorkspaceCanvasAgentNodeLifecycle } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useAgentNodeLifecycle'
+import { useWorkspaceCanvasLaunchFeatures } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useCanvasLaunchFeatures'
 import type { TerminalNodeData } from '../../../src/contexts/workspace/presentation/renderer/types'
-import { readAgentReloadOutcome } from '../../../src/contexts/workspace/presentation/renderer/utils/agentReloadRequests'
+import { handleAgentReloadRequest } from '../../../src/contexts/workspace/presentation/renderer/utils/agentReloadRequests'
 import { hostsRunningAgent } from '../../../src/contexts/workspace/domain/workspaceNodeRuntimeStatus'
+import type { WindowIntentOutcome } from '../../../src/shared/contracts/dto/windowIntent'
 import { createAppError } from '../../../src/shared/errors/appError'
 import { RendererTransportError } from '../../../src/shared/errors/rendererTransportError'
 import { unknownOutcomeDetails } from '../../../src/shared/errors/unknownOutcome'
-import { createAgentSettingsReader } from '../../support/agentSettingsReader'
+import { agentSettingsProps } from '../../support/agentSettingsReader'
 import {
   createCanvasDocumentHarness,
   renderInCanvasDocument,
@@ -104,34 +105,52 @@ beforeEach(() => {
   } as unknown as typeof window.opencoveApi
 })
 
-async function reload(node: Node<TerminalNodeData>): Promise<TerminalNodeData> {
-  const harness = createCanvasDocumentHarness({
-    workspaceId: 'project',
-    nodes: [node],
-    spaces: [],
-  })
-  const view = renderInCanvasDocument(
+function openCanvas(node: Node<TerminalNodeData>) {
+  const document = createCanvasDocumentHarness({ workspaceId: 'project', nodes: [node] })
+  const settings = agentSettingsProps({ ...DEFAULT_AGENT_SETTINGS, defaultTerminalProfileId: null })
+  const nodeStore = {
+    bumpAgentLaunchToken: () => 1,
+    isAgentLaunchTokenCurrent: () => true,
+    createNodeForSession: vi.fn(),
+    createTaskNode: vi.fn(),
+    closeNode: vi.fn(),
+    createRoleNode: vi.fn(),
+    updateRoleInput: vi.fn(),
+    appendRoleRunRecord: vi.fn(),
+  }
+  const { result } = renderInCanvasDocument(
     () =>
-      useWorkspaceCanvasAgentNodeLifecycle({
-        workspaceId: 'project',
-        workspacePath: '/repo',
-        bumpAgentLaunchToken: () => 1,
-        isAgentLaunchTokenCurrent: () => true,
-        readAgentSettings: createAgentSettingsReader({
-          agentFullAccess: true,
-          codexReuseRunningAppServer: false,
-          defaultTerminalProfileId: null,
-          terminalFontSize: 13,
-          agentEnvByProvider: DEFAULT_AGENT_ENV_BY_PROVIDER,
-        }),
-        readTerminalDisplayCalibration: () => null,
+      useWorkspaceCanvasLaunchFeatures({
+        config: { workspaceId: 'project', workspacePath: '/repo', ...settings },
+        nodeStore,
       }),
-    { workspaceId: () => 'project' },
+    { workspaceId: 'project' },
   )
+  return { agentSupport: () => result.current.agentSupport, data: () => readData(document) }
+}
+
+const readData = (document: ReturnType<typeof createCanvasDocumentHarness>): TerminalNodeData =>
+  document.readStoreDocument().nodes[0]!.data
+
+/** What `opencove agent restart` learns from this window, or null when the window reports nothing. */
+async function reload(
+  node: Node<TerminalNodeData>,
+): Promise<{ data: TerminalNodeData; reported: WindowIntentOutcome | null }> {
+  const canvas = openCanvas(node)
+  const complete = vi.fn<(...input: [string, string, WindowIntentOutcome]) => Promise<void>>()
+  complete.mockResolvedValue(undefined)
   await act(async () => {
-    await view.result.current.reloadAgentNode(NODE_ID)
+    await handleAgentReloadRequest(
+      { requestId: 'request', projectId: 'project', nodeId: NODE_ID, revision: 0 },
+      {
+        claim: async () => ({ granted: true, nodeId: NODE_ID, claimId: 'claim' }),
+        decline: async () => undefined,
+        complete,
+        appliedRevision: () => 0,
+      },
+    )
   })
-  return harness.readStoreDocument().nodes[0]!.data
+  return { data: canvas.data(), reported: complete.mock.calls[0]?.[2] ?? null }
 }
 
 function showNotice(data: TerminalNodeData): void {
@@ -176,11 +195,10 @@ describe('a reload that was refused before the session ended', () => {
     },
   ])('says that the session goes on: $name', async ({ agent, arrange }) => {
     arrange()
-    const data = await reload(agentNode(agent))
+    const { data, reported } = await reload(agentNode(agent))
     expect(data).toMatchObject({ sessionId: 'session-old', status: 'running', endedAt: null })
     expect(data.lastError).toBeTruthy()
-    // `opencove agent restart` still ends with the reason.
-    expect(readAgentReloadOutcome({ data })).toEqual({ ok: false, message: data.lastError })
+    expect(reported).toEqual({ ok: false, message: data.lastError })
 
     showNotice(data)
     expect(screen.getByText('The agent was not reloaded')).toBeVisible()
@@ -209,7 +227,7 @@ describe('a reload whose session ended and that started no other', () => {
     },
   ])('says that the agent could not start: $name', async ({ agent, arrange }) => {
     arrange()
-    const data = await reload(agentNode(agent))
+    const { data } = await reload(agentNode(agent))
     expect(data).toMatchObject({ status: 'failed', recoveryIssue: null })
     showNotice(data)
     expect(screen.getByText('The agent could not start')).toBeVisible()
@@ -240,15 +258,68 @@ describe('a reload with a request that got no answer', () => {
     },
   ])('does not know whether the agent runs: $name', async ({ arrange, expected }) => {
     arrange()
-    const data = await reload(agentNode({}))
+    const { data, reported } = await reload(agentNode({}))
     expect(data).toMatchObject({ ...expected, recoveryIssue: 'session_unconfirmed' })
     expect(data.lastError).toContain(outcome)
-    expect(readAgentReloadOutcome({ data })).toBeNull()
+    expect(reported).toBeNull()
 
     showNotice(data)
     expect(screen.getByText('It is not known whether the agent is running')).toBeVisible()
     expect(screen.queryByText('Its session goes on.')).toBeNull()
     // The text says to check first; after that, only this button starts the agent again.
     expect(screen.getByTestId('terminal-node-agent-error-retry')).toBeVisible()
+  })
+})
+
+describe('an agent of which an earlier request got no answer', () => {
+  const unconfirmed = (agent: Partial<NonNullable<TerminalNodeData['agent']>>) => {
+    const node = agentNode(agent)
+    return {
+      ...node,
+      data: {
+        ...node.data,
+        sessionId: '',
+        status: 'standby' as const,
+        lastError: 'no clear answer',
+        recoveryIssue: 'session_unconfirmed' as const,
+      },
+    }
+  }
+
+  it('gives the reason of a reload that was refused, and is still not known to run', async () => {
+    const node = unconfirmed({ resumeSessionId: null, resumeSessionIdVerified: false })
+    const { data, reported } = await reload(node)
+    expect(launch).not.toHaveBeenCalled()
+    expect(data).toMatchObject({ sessionId: '', recoveryIssue: 'session_unconfirmed' })
+    expect(reported).toEqual({ ok: false, message: 'Agent prompt cannot be empty.' })
+  })
+
+  it('stays unknown when the reload gets no answer either', async () => {
+    launch.mockRejectedValue(new RendererTransportError())
+    expect((await reload(unconfirmed({}))).reported).toBeNull()
+  })
+})
+
+describe('a switch to another session with a request that got no answer', () => {
+  it('rejects with that, not with a session that was not opened', async () => {
+    const lost = createAppError('worker.unavailable', {
+      details: unknownOutcomeDetails('home_to_worker'),
+    })
+    launch.mockRejectedValue(lost)
+    const canvas = openCanvas(agentNode({}))
+    await act(async () => {
+      await expect(
+        canvas.agentSupport().switchAgentNodeSession(NODE_ID, {
+          provider: 'codex',
+          sessionId: 'conversation-2',
+          cwd: '/repo',
+          startedAt: null,
+          updatedAt: null,
+          title: 'Other',
+          source: 'codex-file',
+        }),
+      ).rejects.toBe(lost)
+    })
+    expect(canvas.data()).toMatchObject({ recoveryIssue: 'session_unconfirmed' })
   })
 })
