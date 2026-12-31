@@ -11,7 +11,7 @@ import {
   resetCanonicalRefresh,
   getCanonicalRefreshDemand,
 } from './canonicalRefresh'
-import type { PublicationRetryState } from './publicationRetry'
+import { retryDelayMs, type PublicationRetryState } from './publicationRetry'
 
 export interface PendingPublication {
   publicationId: number
@@ -289,6 +289,15 @@ export function isPublicationBlocked(
     value?.unknownOutcome === true ||
     value?.blockedReason === 'conflict'
   )
+}
+/**
+ * Milliseconds until the pending publication is due again, or null when no time is owed. A blocked
+ * one has no due time: what ends the block, a refresh, schedules it.
+ */
+export function owedRetryDelayMs(
+  value: PendingPublication | null = getPendingPublication(),
+): number | null {
+  return isPublicationBlocked(value) ? null : retryDelayMs(value?.retry)
 }
 export function retainBlockedPublicationDraft(state: PersistedAppState): void {
   if (!isPublicationBlocked(pending) || !pending) {

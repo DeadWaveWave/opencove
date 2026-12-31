@@ -11,6 +11,7 @@ import {
 import {
   getPendingPublication,
   persistenceScope,
+  setPublicationConnectionError,
 } from '../../../src/contexts/workspace/presentation/renderer/utils/persistence/publicationState'
 import {
   flushScheduledPersistedStateWriteAsync,
@@ -386,6 +387,24 @@ describe('publication retry timer', () => {
     // Unchanged state: the stall short-circuits, no write is issued.
     expect(await writeSharedPersistedState(candidate)).toMatchObject({ ok: false })
     expect(write).toHaveBeenCalledTimes(6)
+  })
+
+  it('arms no timer while the connection is refused, and keeps the edit pending', async () => {
+    const write = vi.fn(async () => io)
+    installStore(write)
+    const change = { ...draft(), settings: { ...DEFAULT_AGENT_SETTINGS, uiFontSize: 20 } }
+    const produce = vi.fn(() => change)
+    schedulePersistedStateWrite(produce, { delayMs: 0 })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(getPendingPublication()?.retry).toMatchObject({ status: 'backoff', cause: 'io' })
+
+    setPublicationConnectionError({ code: 'persistence.saved_by_newer_version' })
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(write).toHaveBeenCalledTimes(1)
+    // The backoff that was already armed ran out once; nothing asks again after it.
+    expect(produce).toHaveBeenCalledTimes(2)
+    expect(vi.getTimerCount()).toBe(0)
+    expect(getPendingPublication()?.retry).toMatchObject({ status: 'backoff', cause: 'io' })
   })
 
   it('does not fire a retry for a pending of a replaced persistence scope', async () => {
