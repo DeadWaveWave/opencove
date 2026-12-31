@@ -184,7 +184,7 @@
 | 每轮修改 | 运行能复现本轮不变量的最低层测试；用户可感知变化再跑已有对应 E2E，新增条件见上文；不要对累计暂存的整个功能反复跑全量 |
 | 本地提交 | `pnpm verify:quick` 或 `pnpm pre-commit`：静态检查、staged 相关测试、native recovery contracts、固定核心 E2E 与受影响模块的代表场景 |
 | 按需本地完整检查 | 暂存后运行 `pnpm verify:full`：静态检查、完整 Vitest、native contracts、完整 Electron E2E |
-| PR 合并前 | 最终提交必须通过 PR 的 CI。唯一的 required check 是 `PR checks`，没有 bypass；PR 的 job 一律不重试，失败的用例直接使 job 失败。macOS 在 PR 上只运行一个平台 job。新增或修改的 `tests/e2e/**/*.spec.ts` 在分片通过后再重复运行两次 |
+| PR 合并前 | 最终提交必须通过 PR 的 CI。唯一的 required check 是 `PR checks`，没有 bypass；PR 的 job 一律不重试，失败的用例直接使 job 失败。macOS 在 PR 上只运行一个平台 job。新增或修改的 `tests/e2e/**/*.spec.ts` 在分片通过后再重复运行两次，并在 macOS 平台 job 中运行一次（超过 10 个时不运行） |
 | 合并后 | `main` 的 push run 运行完整 macOS E2E，必须为绿。红 run 自动打开带 `ci-red` 标签的 issue（不要手动开关），由合并者负责；issue 未关闭期间，下一次合并必须是修复或回滚 |
 
 - **合并前手动触发完整 run**：改动终端与 PTY 层、窗口生命周期、文件系统路径、原生菜单与快捷键、字体与渲染时，先在 Actions 中对 `CI` 使用 `workflow_dispatch` 并选择该分支。不要选 `main`：它与 push run 共用队列，可能顶替一个正在排队的 push run。
@@ -282,6 +282,7 @@ CI 的 job 组成、分片规划、容量重跑、`ci-red`、nightly 与发布 s
     -   可通过 `OPENCOVE_E2E_WINDOW_MODE` 指定窗口模式（`inactive / offscreen / hidden`，禁止 `normal` 以避免抢占焦点）。
     -   如需关闭自动降级，可设置 `OPENCOVE_E2E_DISABLE_CRASH_FALLBACK=1`。
     -   Linux 默认用 DOM 渲染终端，macOS 与 Windows 用 WebGL。设置 `OPENCOVE_E2E_SOFTWARE_WEBGL=1` 可在 Linux 上用 WebGL（软件渲染，较慢）运行任意用例，本地复现只在 `ci-macos` 出现的终端失败。
+    -   macOS 只把键盘给活动应用，而 E2E 窗口从不抢占焦点：在那里 `webContents.getFocusedWebContents()` 为 `null`。要断言键盘归属，先调用 `takeKeyboard`（`tests/e2e/workspace-canvas.website-window.shared.ts`），并把按键直接发给目标 `webContents`。
     -   成功路径的诊断截图与 viewport screencast 默认关闭；设置 `OPENCOVE_E2E_DIAGNOSTICS=1` 恢复采集。失败保留可用的最终截图与已采集指标，断言读取的图像和 Playwright 的 failure screenshot / trace 策略不变。
     -   `pnpm pre-commit` 与 CI 的 required Electron/Web continuity gates 固定使用 `OPENCOVE_E2E_RETRIES=0` 且关闭 crash fallback，例外只有两处，都只在合并后 `main` 与手动 run 上各重试一次：`ci-macos` 分片与 Windows E2E 步骤（pull request 上一律不重试，见“快速迭代与完整回归”的“合并后”一行）；本地诊断命令可以显式覆盖，但 retry/fallback 结果不能作为合并证据（原文见[CI 与 E2E 说明](docs/development/CI_AND_E2E_NOTES.md#e2e-重试例外原文)）。
     -   若需单独执行 Playwright（如 `pnpm exec playwright test tests/e2e/xxx.spec.ts`），必须先执行 `pnpm build`，否则可能仍会使用旧的 `out/` 产物，导致结果与当前源码不一致。

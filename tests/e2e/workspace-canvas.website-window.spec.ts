@@ -7,9 +7,10 @@ import {
   closeWebsiteTestServer,
   enableWebsiteWindowPolicy,
   focusWebsitePage,
-  pressCloseShortcutInFocusedContents,
+  pressCloseShortcutInPage,
   readKeyboardOwner,
   readWebsiteRuntimeState,
+  takeKeyboard,
 } from './workspace-canvas.website-window.shared'
 
 test.describe('Workspace Canvas - Website Window', () => {
@@ -413,14 +414,20 @@ test.describe('Workspace Canvas - Website Window', () => {
       })
 
       // The user clicks into the page: only main sees that the keyboard moved.
+      const hasKeyboard = await takeKeyboard(electronApp)
+      test.info().annotations.push({ type: 'app-has-keyboard', description: String(hasKeyboard) })
       await focusWebsitePage(electronApp, 'close-website')
-      await expect.poll(() => readKeyboardOwner(launched.electronApp)).toBe('close-website')
+      await expect
+        .poll(() => readKeyboardOwner(launched.electronApp))
+        .toBe(hasKeyboard ? 'close-website' : null)
       await expect(terminalInput).toBeFocused()
-      await pressCloseShortcutInFocusedContents(electronApp)
+      await pressCloseShortcutInPage(electronApp, 'close-website')
 
       await expect(website).toHaveCount(0)
       await expect(terminal).toBeVisible()
-      await expect.poll(() => readKeyboardOwner(launched.electronApp)).toBe('canvas')
+      await expect
+        .poll(() => readKeyboardOwner(launched.electronApp))
+        .toBe(hasKeyboard ? 'canvas' : null)
       await expect(terminalInput).toBeFocused()
       await window.keyboard.type(' after')
       await expect

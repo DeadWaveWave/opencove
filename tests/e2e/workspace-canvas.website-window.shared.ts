@@ -85,8 +85,31 @@ export async function focusWebsitePage(
 ): Promise<void> {
   await electronApp.evaluate(({ BrowserWindow }, targetNodeId) => {
     const manager = BrowserWindow.getAllWindows()[0].__opencoveWebsiteWindowManager
-    manager.runtimeByNodeId.get(targetNodeId).view.webContents.focus()
+    manager.runtimeByNodeId.get(targetNodeId)!.view!.webContents.focus()
   }, nodeId)
+}
+
+/**
+ * Whether the app window gets the keyboard of the machine. macOS gives it to the active app only,
+ * and an E2E never takes it from the person at a Mac, so there this activates the app on CI alone.
+ */
+export async function takeKeyboard(electronApp: ElectronApplication): Promise<boolean> {
+  if (process.platform !== 'darwin') {
+    return true
+  }
+  if (process.env.CI) {
+    await electronApp.evaluate(({ app, BrowserWindow }) => {
+      app.focus({ steal: true })
+      BrowserWindow.getAllWindows()[0].focus()
+    })
+  }
+  for (const deadline = Date.now() + 5_000; Date.now() < deadline; ) {
+    if (await electronApp.evaluate(e => e.BrowserWindow.getAllWindows()[0].isFocused())) {
+      return true
+    }
+    await new Promise(resolve => setTimeout(resolve, 100))
+  }
+  return false
 }
 
 /** Which contents receive real key presses: 'canvas', the node id of a page, or null for none. */
@@ -109,18 +132,18 @@ export async function readKeyboardOwner(electronApp: ElectronApplication): Promi
   })
 }
 
-export async function pressCloseShortcutInFocusedContents(
+/** The close shortcut as the page of a website window gets it from the keyboard. */
+export async function pressCloseShortcutInPage(
   electronApp: ElectronApplication,
+  nodeId: string,
 ): Promise<void> {
-  await electronApp.evaluate(({ webContents }) => {
-    const contents = webContents.getFocusedWebContents()
-    if (!contents) {
-      throw new Error('No contents have the keyboard')
-    }
+  await electronApp.evaluate(({ BrowserWindow }, targetNodeId) => {
+    const manager = BrowserWindow.getAllWindows()[0].__opencoveWebsiteWindowManager
+    const contents = manager.runtimeByNodeId.get(targetNodeId)!.view!.webContents
     const modifiers: ('meta' | 'control')[] = [process.platform === 'darwin' ? 'meta' : 'control']
     contents.sendInputEvent({ type: 'keyDown', keyCode: 'w', modifiers })
     contents.sendInputEvent({ type: 'keyUp', keyCode: 'w', modifiers })
-  })
+  }, nodeId)
 }
 
 export async function enableWebsiteWindowPolicy(window: Page): Promise<void> {
