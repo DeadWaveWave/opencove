@@ -122,6 +122,25 @@ it('follows the setting again once a store without a document can be read', asyn
   }
 })
 
+it('stays in the language that the document named while its Worker is updated', async () => {
+  vi.spyOn(navigator, 'language', 'get').mockReturnValue('en-US')
+  const readAppState = vi.fn().mockRejectedValue(createAppError('worker.unavailable'))
+  readAppState.mockRejectedValueOnce(newerDocumentError(newerDocument()))
+  window.opencoveApi = {
+    persistence: { readAppState, writeAppState: vi.fn() },
+  } as unknown as typeof window.opencoveApi
+  const view = render(<Harness />)
+  try {
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('未知的窗口类型'))
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'))
+    })
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Worker 不可用。'))
+  } finally {
+    view.unmount()
+  }
+})
+
 it.each([
   ['a document of a newer version', newerDocumentError(newerDocument())],
   ['the Worker on this computer when it is too old', unsupportedWorkerError(null, '0.5.3')],
