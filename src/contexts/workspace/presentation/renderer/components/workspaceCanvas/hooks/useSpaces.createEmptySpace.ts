@@ -3,7 +3,7 @@ import { useSpaceCreationLifetime } from './useSpaces.creationLifetime'
 import { useTranslation } from '@app/renderer/i18n'
 import type { useWorkspaceCanvasCreateSpace } from './useSpaces.createSpace'
 import type { WorkspaceSpaceRect, WorkspaceSpaceState } from '../../../types'
-import { sanitizeSpaces } from '../helpers'
+import { sanitizeSpaces, toMountBindingFailureMessage } from '../helpers'
 import {
   createTopLevelSpaceRecord,
   emptySpaceSize,
@@ -49,8 +49,7 @@ export function useCreateEmptySpace({
         })
       } catch (error) {
         if (shown()) {
-          const message = error instanceof Error ? error.message : String(error)
-          onShowMessage?.(t('messages.mountListFailed', { message }), 'error')
+          onShowMessage?.(toMountBindingFailureMessage(error, t), 'error')
         }
         return null
       }

@@ -101,7 +101,7 @@ describe('remote project agent launch', () => {
   it('rejects a missing default mount instead of launching from a local placeholder', async () => {
     mockMounts([])
     await expect(resolveWorkspaceAgentLaunchBinding(projectOptions)).rejects.toThrow(
-      'No default mount',
+      'Project has no mounts yet',
     )
   })
 

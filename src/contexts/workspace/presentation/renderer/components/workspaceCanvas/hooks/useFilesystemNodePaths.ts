@@ -8,7 +8,7 @@ import type { TerminalNodeData, WorkspaceSpaceState } from '../../../types'
 import type { ShowWorkspaceCanvasMessage } from '../types'
 import { useReadCanvasDocument } from '../../../store/canvasStoreContext'
 import { resolveFilesystemNodeMountId } from '../filesystemNodeBinding'
-import { toErrorMessage } from '../helpers'
+import { toErrorMessage } from '@app/renderer/shell/utils/format'
 import {
   copyExplorerAbsolutePath,
   copyExplorerRelativePath,

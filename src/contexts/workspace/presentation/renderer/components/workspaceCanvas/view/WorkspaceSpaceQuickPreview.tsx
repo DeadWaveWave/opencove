@@ -9,7 +9,7 @@ import type { CanvasUiState } from '../../../store/canvasStore.ui'
 import { useCanvasUi } from '../../../store/canvasStoreContext'
 import { useCanvasCommands } from '../canvasCommands.context'
 import { useWorkspaceCanvasSpaceExplorerQuickPreviewDismiss } from '../hooks/useSpaceExplorer.quickPreviewDismiss'
-import { toErrorMessage } from '../helpers'
+import { toErrorMessage } from '@app/renderer/shell/utils/format'
 import { selectViewportTransform } from './WorkspaceSpaceExplorerOverlay.helpers'
 import { resolveFilesystemApiForMount } from '../../../utils/mountAwareFilesystemApi'
 

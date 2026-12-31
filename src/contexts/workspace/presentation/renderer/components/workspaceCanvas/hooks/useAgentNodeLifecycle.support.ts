@@ -1,5 +1,5 @@
 import { assertProviderInitialPrompt } from '@contexts/agent/domain/providerInitialPromptPolicy'
-import { toErrorMessage } from '../helpers'
+import { toErrorMessage } from '@app/renderer/shell/utils/format'
 import type {
   ManagedClaudeLaunchIntent,
   ManagedClaudeLifecycleReceipt,

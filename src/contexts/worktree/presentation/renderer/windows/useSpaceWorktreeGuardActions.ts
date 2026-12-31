@@ -6,7 +6,7 @@ import type {
   PendingOperation,
   UpdateSpaceDirectoryOptions,
 } from './spaceWorktree.shared'
-import { toErrorMessage } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/helpers'
+import { toErrorMessage } from '@app/renderer/shell/utils/format'
 
 export function useSpaceWorktreeGuardActions({
   guard,

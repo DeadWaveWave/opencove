@@ -1,5 +1,6 @@
 import React from 'react'
 import { useTranslation } from '@app/renderer/i18n'
+import { toFailureMessage } from '@app/renderer/shell/utils/format'
 import { OPEN_TARGET_FAILURE_REASONS } from '@shared/contracts/dto/workspace'
 import type { OpenTargetFailureReason } from '@shared/contracts/dto'
 import { OpenCoveAppError } from '@shared/errors/appError'
@@ -209,10 +210,12 @@ export function WorkspaceCanvasMenus({
             const reason = readOpenTargetFailureReason(error) ?? 'start_failed'
 
             shell.showMessage?.(
-              t('messages.openTargetFailed', {
-                name: opener.label,
-                reason: t(`messages.openTargetFailure.${reason}`),
-              }),
+              toFailureMessage(error, () =>
+                t('messages.openTargetFailed', {
+                  name: opener.label,
+                  reason: t(`messages.openTargetFailure.${reason}`),
+                }),
+              ),
               'error',
             )
           }

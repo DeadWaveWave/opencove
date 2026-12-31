@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest'
+import { RendererTransportError } from '@shared/errors/rendererTransportError'
 import { reviveRendererAppError } from '@shared/errors/rendererAppError'
 import { pluginErrorMessage } from '@contexts/plugins/presentation/renderer/pluginErrorMessage'
 
@@ -25,6 +26,11 @@ it('bounds diagnostics and falls back to the catalog for absent or unrecognized 
     'Plugin operation failed.',
   )
   expect(pluginErrorMessage({ debugMessage: 'SECRET' })).toBe('Plugin operation failed.')
+})
+it('does not call an operation failed whose answer was lost', () => {
+  expect(pluginErrorMessage(new RendererTransportError())).toBe(
+    'OpenCove got no clear answer. The change may have been made: check before you repeat it.',
+  )
 })
 it('never restores OpenCove internal debug text', () => {
   const error = reviveRendererAppError({ code: 'worker.unavailable', debugMessage: 'SECRET' })

@@ -4,7 +4,7 @@ import type {
   TerminalNodeData,
 } from '@contexts/workspace/presentation/renderer/types'
 import { translate } from '@app/renderer/i18n'
-import { toAgentNodeTitle, toErrorMessage } from '@app/renderer/shell/utils/format'
+import { toAgentNodeTitle, toFailureMessage } from '@app/renderer/shell/utils/format'
 import {
   clearResumeSessionBinding,
   isResumeSessionBindingVerified,
@@ -79,7 +79,9 @@ async function fallbackToFailedAgentTerminal({
         exitCode: null,
         lastError: [
           errorMessage,
-          translate('messages.fallbackTerminalFailed', { message: toErrorMessage(fallbackError) }),
+          toFailureMessage(fallbackError, message =>
+            translate('messages.fallbackTerminalFailed', { message }),
+          ),
         ].join(' '),
         scrollback: node.data.scrollback,
         agent,
@@ -239,7 +241,9 @@ export async function hydrateAgentNode({
         agent: sanitizedAgent,
         profileId: terminalProfileId,
         geometry,
-        errorMessage: translate('messages.agentResumeFailed', { message: toErrorMessage(error) }),
+        errorMessage: toFailureMessage(error, message =>
+          translate('messages.agentResumeFailed', { message }),
+        ),
       })
     }
   }
@@ -294,7 +298,9 @@ export async function hydrateAgentNode({
         agent: sanitizedAgent,
         profileId: terminalProfileId,
         geometry,
-        errorMessage: translate('messages.agentLaunchFailed', { message: toErrorMessage(error) }),
+        errorMessage: toFailureMessage(error, message =>
+          translate('messages.agentLaunchFailed', { message }),
+        ),
       })
     }
   }
@@ -325,7 +331,9 @@ export async function hydrateAgentNode({
       agent: sanitizedAgent,
       profileId: terminalProfileId,
       geometry,
-      errorMessage: translate('messages.terminalLaunchFailed', { message: toErrorMessage(error) }),
+      errorMessage: toFailureMessage(error, message =>
+        translate('messages.terminalLaunchFailed', { message }),
+      ),
     })
   }
 }

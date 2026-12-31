@@ -3,6 +3,7 @@ import type { ListMountsResult } from '@shared/contracts/dto'
 import type { Node, ReactFlowInstance } from '@xyflow/react'
 import type { TerminalNodeData, WorkspaceSpaceRect } from '../../../types'
 import type { ShowWorkspaceCanvasMessage } from '../types'
+import { toMountBindingFailureMessage } from '../helpers'
 import type { CanvasSelectionState } from '../../../store/canvasStore.selection'
 import type { CanvasUiCommands } from '../../../store/canvasStore.ui'
 
@@ -130,8 +131,7 @@ export function createSpaceFromSelectedNodesWithMounts({
         ui.closeContextMenu()
         ui.cancelSpaceRename()
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error)
-        onShowMessage?.(t('messages.mountListFailed', { message }), 'error')
+        onShowMessage?.(toMountBindingFailureMessage(error, t), 'error')
         ui.closeContextMenu()
         ui.cancelSpaceRename()
       }

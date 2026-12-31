@@ -21,7 +21,8 @@ import {
   resolveLaunchedAgentResumeBinding,
 } from '../../../utils/agentResumeBinding'
 import { invalidateCachedTerminalScreenState } from '../../terminalNode/screenStateCache'
-import { toErrorMessage, toMountBindingFailureMessage } from '../helpers'
+import { toErrorMessage, toFailureMessage } from '@app/renderer/shell/utils/format'
+import { toMountBindingFailureMessage } from '../helpers'
 import {
   resolveWorkspaceAgentLaunchBinding,
   type WorkspaceAgentLaunchBinding,
@@ -416,7 +417,7 @@ export function useWorkspaceCanvasAgentNodeLifecycle({
 
         setAgentNodeFailure(
           nodeId,
-          t('messages.agentLaunchFailed', { message: toErrorMessage(error) }),
+          toFailureMessage(error, message => t('messages.agentLaunchFailed', { message })),
         )
         return undefined
       }

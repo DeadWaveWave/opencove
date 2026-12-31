@@ -10,7 +10,8 @@ import {
 } from '@contexts/settings/domain/agentSettings'
 import type { RoleNodeData, TerminalNodeData } from '../../../types'
 import { resolveLaunchedAgentResumeBinding } from '../../../utils/agentResumeBinding'
-import { toErrorMessage, toMountBindingFailureMessage } from '../helpers'
+import { toErrorMessage, toFailureMessage } from '@app/renderer/shell/utils/format'
+import { toMountBindingFailureMessage } from '../helpers'
 import type { CreateNodeInput, ShowWorkspaceCanvasMessage } from '../types'
 import { resolveDefaultAgentLaunchGeometry } from './agentLaunchGeometry'
 import { assignNodeToSpaceAndExpand } from './useInteractions.spaceAssignment'
@@ -295,9 +296,9 @@ export async function runRoleNodeAction(
       { syncLayout: false, flush: true },
     )
   } catch (error) {
-    const message = context.t('messages.agentLaunchFailed', {
-      message: toErrorMessage(error),
-    })
+    const message = toFailureMessage(error, message =>
+      context.t('messages.agentLaunchFailed', { message }),
+    )
     setRoleNodeLastError({ nodeId, message, updateNodes: context.updateNodes, flush: true })
     context.onShowMessage?.(message, 'error')
   }

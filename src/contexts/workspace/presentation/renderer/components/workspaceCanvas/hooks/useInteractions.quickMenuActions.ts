@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { translate } from '@app/renderer/i18n'
-import { toErrorMessage } from '../helpers'
+import { toFailureMessage } from '@app/renderer/shell/utils/format'
 import { resolvePaneNodeCreationAnchor } from './useInteractions.creationAnchor'
 import type { QuickCommand, QuickPhrase } from '@contexts/settings/domain/agentSettings'
 import {
@@ -141,7 +141,9 @@ export function useWorkspaceCanvasQuickMenuActions(
       } catch (error) {
         if (launchScope.active) {
           onShowMessage?.(
-            translate('messages.terminalLaunchFailed', { message: toErrorMessage(error) }),
+            toFailureMessage(error, message =>
+              translate('messages.terminalLaunchFailed', { message }),
+            ),
             'error',
           )
         }

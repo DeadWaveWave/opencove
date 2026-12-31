@@ -79,7 +79,10 @@ vi.mock(
 // `t` keeps its identity, as in the app: a new one on every render would rebuild a callback that
 // lists it and hide a reader that is missing from the same list.
 const translation = vi.hoisted(() => ({ t: (key: string) => key }))
-vi.mock('@app/renderer/i18n', () => ({ useTranslation: () => translation }))
+vi.mock('@app/renderer/i18n', () => ({
+  useTranslation: () => translation,
+  translate: translation.t,
+}))
 
 const launch = vi.hoisted(() => ({
   binding: vi.fn(),

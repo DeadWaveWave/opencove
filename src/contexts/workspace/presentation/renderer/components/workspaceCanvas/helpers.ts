@@ -1,19 +1,13 @@
 import type { Node, ReactFlowInstance } from '@xyflow/react'
-import { translate, type TranslateFn } from '@app/renderer/i18n'
+import type { TranslateFn } from '@app/renderer/i18n'
+import { toFailureMessage } from '@app/renderer/shell/utils/format'
 import type { AgentProvider } from '@contexts/settings/domain/agentSettings'
 import { resolveSpaceDirectory } from '@contexts/space/application'
 import { useAppState } from '@app/renderer/appStatePort/appStatePort'
 import {
-  formatAppErrorMessage,
-  isAppErrorDescriptor,
-  OpenCoveAppError,
-} from '@shared/errors/appError'
-import { unansweredRequestMessageKey } from '@shared/errors/unansweredRequestMessage'
-import {
   outsideMountMessageKey,
   type OutsideMountMessageKey,
 } from '@shared/errors/terminalSpawnError'
-import { readWorkerTooOld, translateWorkerTooOld } from '@shared/errors/workerTooOldError'
 import type { CanvasDirectories } from '../../store/useProjectMountsStore'
 import type { Point, Size, TerminalNodeData, WorkspaceSpaceState } from '../../types'
 import { providerTitlePrefix } from '../../utils/agentTitle'
@@ -370,72 +364,9 @@ export function toMountBindingFailureMessage(
   ) => string,
 ): string {
   const refusal = outsideMountMessageKey(error)
-  return refusal ? t(refusal) : t('messages.mountListFailed', { message: toErrorMessage(error) })
-}
-
-export function toErrorMessage(error: unknown): string {
-  const unansweredKey = unansweredRequestMessageKey(error)
-  if (unansweredKey) {
-    return translate(unansweredKey)
-  }
-  const workerTooOld = readWorkerTooOld(error)
-  if (workerTooOld) {
-    return translateWorkerTooOld(workerTooOld, translate)
-  }
-  if (error instanceof OpenCoveAppError || isAppErrorDescriptor(error)) {
-    const outsideMountKey = outsideMountMessageKey(error)
-    if (outsideMountKey) {
-      return translate(outsideMountKey)
-    }
-    if (error.code === 'agent.managed_launch_commit_failed') {
-      return translate('messages.managedAgentLaunchUncertain')
-    }
-    if (error.code === 'agent.managed_launch_rejected') {
-      const details = error.details as { reason?: string } | undefined
-      return translate(
-        details?.reason === 'resumeBindingDrainExpired'
-          ? 'messages.managedAgentClearSaveUnconfirmed'
-          : details?.reason === 'clientUpgradeRequired'
-            ? 'messages.managedAgentClientUpgradeRequired'
-            : /* @compat managed-claude-paused-worker */ details?.reason === 'writesDisabled'
-              ? 'messages.managedAgentWritesDisabled'
-              : details?.reason === 'resumeUnavailable'
-                ? 'messages.managedAgentResumeUnavailable'
-                : 'messages.managedAgentChanged',
-      )
-    }
-  }
-  if (
-    (error instanceof OpenCoveAppError || isAppErrorDescriptor(error)) &&
-    error.code === 'persistence.owned_node_identity_conflict'
-  ) {
-    return translate('messages.managedAgentChanged')
-  }
-  if (error instanceof OpenCoveAppError) {
-    if (error.code === 'terminal.runtime_not_ready') {
-      return translate('common.terminalRuntimeNotReady')
-    }
-
-    return formatAppErrorMessage(error)
-  }
-
-  if (isAppErrorDescriptor(error)) {
-    if (error.code === 'terminal.runtime_not_ready') {
-      return translate('common.terminalRuntimeNotReady')
-    }
-
-    return formatAppErrorMessage(error)
-  }
-
-  if (error instanceof Error && error.message) {
-    return error.message
-  }
-
-  if (typeof error === 'string' && error.length > 0) {
-    return error
-  }
-
-  return translate('common.unknownError')
+  return refusal
+    ? t(refusal)
+    : toFailureMessage(error, message => t('messages.mountListFailed', { message }))
 }
 
 export function normalizeDirectoryPath(workspacePath: string, customDirectory: string): string {

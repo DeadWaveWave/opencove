@@ -6,7 +6,10 @@ import { nodeParentErrorPresentation } from '@shared/errors/nodeParentError'
 import { newerDocumentErrorPresentation } from '@shared/errors/newerDocumentError'
 import { initialPromptErrorPresentation } from '@shared/errors/initialPromptFeedback'
 import { getActiveUiLanguage, translate } from '@app/renderer/i18n'
-import { unansweredRequestMessageKey } from '@shared/errors/unansweredRequestMessage'
+import {
+  isOutcomeUnknown,
+  unansweredRequestMessageKey,
+} from '@shared/errors/unansweredRequestMessage'
 import { outsideMountMessageKey } from '@shared/errors/terminalSpawnError'
 import { readWorkerTooOld, translateWorkerTooOld } from '@shared/errors/workerTooOldError'
 import {
@@ -64,6 +67,9 @@ export function toErrorMessage(error: unknown): string {
     const outsideMountKey = outsideMountMessageKey(error)
     if (outsideMountKey) {
       return translate(outsideMountKey)
+    }
+    if (error.code === 'worker.unavailable') {
+      return translate('messages.workerUnavailable')
     }
     if (error.code === 'common.invalid_input') {
       const reason = (error.details as { reason?: string } | undefined)?.reason
@@ -169,6 +175,15 @@ export function toErrorMessage(error: unknown): string {
   }
 
   return translate('common.unknownError')
+}
+
+/**
+ * The message for an action that failed: `sentence` names the action and gets the reason. When it is not
+ * known what became of the action, the reason stands alone: "… failed" would contradict it.
+ */
+export function toFailureMessage(error: unknown, sentence: (message: string) => string): string {
+  const message = toErrorMessage(error)
+  return isOutcomeUnknown(error) ? message : sentence(message)
 }
 
 export function toAgentNodeTitle(provider: AgentProvider, model: string | null): string {

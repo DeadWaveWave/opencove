@@ -8,9 +8,9 @@ import {
 } from '@contexts/settings/domain/agentSettings'
 import type { AgentNodeData, Point, TerminalNodeData } from '../../../types'
 import { resolveLaunchedAgentResumeBinding } from '../../../utils/agentResumeBinding'
+import { toFailureMessage } from '@app/renderer/shell/utils/format'
 import {
   resolveNodePlacementAnchorFromViewportCenter,
-  toErrorMessage,
   toMountBindingFailureMessage,
 } from '../helpers'
 import type { CreateNodeInput, ShowWorkspaceCanvasMessage, WorkspaceCanvasProps } from '../types'
@@ -211,7 +211,7 @@ export function useWorkspaceCanvasAgentLauncher({
         documentCommands.requestPersistFlush()
       } catch (error) {
         onShowMessage?.(
-          t('messages.agentLaunchFailed', { message: toErrorMessage(error) }),
+          toFailureMessage(error, message => t('messages.agentLaunchFailed', { message })),
           'error',
         )
       } finally {

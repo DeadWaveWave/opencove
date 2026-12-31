@@ -1,4 +1,6 @@
 import { approveWorkspaceRoot } from '@contexts/workspace/presentation/renderer'
+import { translate } from '@app/renderer/i18n'
+import { createAppError } from '@shared/errors/appError'
 import { mapWithConcurrency } from '@shared/utils/mapWithConcurrency'
 import { useAppStore, type AppStoreState } from '../store/useAppStore'
 import { placePreparedNode } from './placePreparedNode'
@@ -60,12 +62,14 @@ export async function retryTerminalPreparation(nodeId: string): Promise<void> {
       shouldRequireWorker: true,
     })
     if (!prepared) {
-      throw new Error('The Worker is not available to start this window.')
+      throw createAppError('worker.unavailable')
     }
     // A Worker that could not be reached says nothing about the window: it keeps what it had and
     // the caller is told why.
     if (prepared.data.runtimeSessionBinding?.phase === 'preparing') {
-      throw new Error(prepared.data.lastError ?? 'The Worker could not be reached.')
+      throw prepared.data.lastError
+        ? new Error(prepared.data.lastError)
+        : createAppError('worker.unavailable')
     }
 
     await placePreparedNode({
@@ -105,7 +109,7 @@ export async function approveTerminalFolder(nodeId: string, folder: string): Pro
   const located = locateNode(null, nodeId)
   const named = located ? nodeFolder(located.node) : ''
   if (!located || named.length === 0 || named !== folder.trim()) {
-    throw new Error('This window no longer names that folder.')
+    throw new Error(translate('messages.windowFolderChanged'))
   }
 
   await approveWorkspaceRoot(named)

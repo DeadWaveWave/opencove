@@ -27,6 +27,7 @@ export const enMessages = {
     'The launch settings contain a null character. Remove null characters and try again.',
   wslArgumentsUnsupported:
     'WSL cannot use these launch settings. Choose a distribution name without spaces or quotes, and paths without quotes.',
+  workerUnavailable: 'Worker is unavailable.',
   workerRequestTimedOut:
     'The Worker did not answer in time. Try again, or check the connection to it.',
   workerRequestOutcomeUnknown:
@@ -146,6 +147,8 @@ export const enMessages = {
   childSpaceCreateFailed: 'Failed to create Space.',
   childSpaceRequiresSelection: 'Select windows inside one space first.',
   childSpaceRequiresParent: 'Space can only be created from windows inside one parent space.',
+  pluginOperationFailed: 'Plugin operation failed.',
+  windowFolderChanged: 'This window is no longer in that folder. Nothing was approved.',
   projectHasNoMounts: 'Project has no mounts yet. Add a mount first.',
   spaceNodeHasNoDirectory: 'The selected node has no usable directory.',
   spaceDirectoryOutsideMounts: 'This directory is not inside any project mount.',

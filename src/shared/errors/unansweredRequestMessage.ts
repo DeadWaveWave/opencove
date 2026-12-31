@@ -12,9 +12,8 @@ const MESSAGE_KEYS = {
 
 /**
  * The translation key of a request without a clear answer, of a file above the size a read carries, or
- * of a workspace that cannot be read or saved; null for any other error. The app's and the canvas'
- * `toErrorMessage` read this one mapping: the registry text and the text of the error itself are
- * English only (#999).
+ * of a workspace that cannot be read or saved; null for any other error. The registry text and the
+ * text of the error itself are English only (#999).
  */
 export function unansweredRequestMessageKey(
   error: unknown,
@@ -37,4 +36,17 @@ export function unansweredRequestMessageKey(
   return error.code.startsWith('filesystem.read_file_') && error.params?.reason === 'too_large'
     ? MESSAGE_KEYS.tooLarge
     : null
+}
+
+/**
+ * Whether the text for this error says that nobody knows what became of the change. A window never puts
+ * "… failed" in front of such a text, and starts nothing in place of what may be running.
+ */
+export function isOutcomeUnknown(error: unknown): boolean {
+  const key = unansweredRequestMessageKey(error)
+  return (
+    key === MESSAGE_KEYS.unknownChange ||
+    key === MESSAGE_KEYS.timedOutChange ||
+    (error as { code?: unknown } | null | undefined)?.code === 'agent.managed_launch_commit_failed'
+  )
 }

@@ -61,14 +61,11 @@
     "src/contexts/workspace/presentation/renderer/worktreeInfo/useWorktreeInfo.ts": 1,
     "src/contexts/worktree/presentation/main-ipc/register.ts": 1,
     "src/contexts/worktree/presentation/renderer/windows/resolveSpaceArchiveGitSnapshot.ts": 1,
-    "src/contexts/worktree/presentation/renderer/windows/spaceWorktreeErrorMessage.ts": 1,
     "src/contexts/worktree/presentation/renderer/windows/SpaceWorktreeWindow.types.ts": 2,
     "src/contexts/worktree/presentation/renderer/windows/SpaceWorktreeWindowDialog.tsx": 1,
     "src/contexts/worktree/presentation/renderer/windows/spaceWorktreeWindowState.ts": 1,
     "src/contexts/worktree/presentation/renderer/windows/useSpaceWorktreeArchiveState.ts": 2,
-    "src/contexts/worktree/presentation/renderer/windows/useSpaceWorktreeDerivedState.ts": 1,
-    "src/contexts/worktree/presentation/renderer/windows/useSpaceWorktreeGuardActions.ts": 1,
-    "src/contexts/worktree/presentation/renderer/windows/useSpaceWorktreeRefresh.ts": 1
+    "src/contexts/worktree/presentation/renderer/windows/useSpaceWorktreeDerivedState.ts": 1
   },
   "architecture.contextPublicEntry": {
     "src/app/main/contextMenu/registerQuickPhrasesContextMenu.ts": 1,

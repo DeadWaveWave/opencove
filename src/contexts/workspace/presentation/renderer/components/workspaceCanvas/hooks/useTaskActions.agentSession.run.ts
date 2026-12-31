@@ -9,7 +9,8 @@ import {
   resolveLaunchedAgentResumeBinding,
 } from '../../../utils/agentResumeBinding'
 import { isSameScopePath } from '@shared/utils/mountPathScope'
-import { toErrorMessage, toMountBindingFailureMessage } from '../helpers'
+import { toErrorMessage, toFailureMessage } from '@app/renderer/shell/utils/format'
+import { toMountBindingFailureMessage } from '../helpers'
 import {
   assignAgentNodeToTaskSpace,
   clearStaleTaskLinkedAgent,
@@ -364,7 +365,9 @@ export async function runTaskAgentAction(
   } catch (error) {
     setTaskLastError({
       taskNodeId,
-      message: context.t('messages.agentLaunchFailed', { message: toErrorMessage(error) }),
+      message: toFailureMessage(error, message =>
+        context.t('messages.agentLaunchFailed', { message }),
+      ),
       updateNodes: context.updateNodes,
       flush: true,
     })

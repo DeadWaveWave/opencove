@@ -13,7 +13,8 @@ import type {
   WorkerWebAccessRuntimeStatusDto,
 } from '@shared/contracts/dto'
 import { isAppErrorDescriptor, OpenCoveAppError } from '@shared/errors/appError'
-import { toErrorMessage } from './workerSectionUtils'
+import { toErrorMessage } from '@app/renderer/shell/utils/format'
+import { isOutcomeUnknown } from '@shared/errors/unansweredRequestMessage'
 import { SettingsGroup, SettingsGroupBody, SettingsModule } from './SettingsGroup'
 import {
   readWorkerConfigurationSnapshot,
@@ -36,22 +37,14 @@ export function ExperimentalWorkerWebUiSection(): React.JSX.Element {
     (error: unknown): string => {
       const code =
         error instanceof OpenCoveAppError || isAppErrorDescriptor(error) ? error.code : null
-      if (
-        code !== null ||
-        (error instanceof Error &&
-          (error.message === 'Worker is unavailable.' ||
-            error.message === 'The request was invalid.'))
-      ) {
-        return t(
-          code === 'common.invalid_input' ||
-            (code === null &&
-              error instanceof Error &&
-              error.message === 'The request was invalid.')
-            ? 'settingsPanel.experimental.workerWebUi.errors.invalidConfig'
-            : 'settingsPanel.experimental.workerWebUi.errors.applyFailed',
-        )
+      if (code === null || isOutcomeUnknown(error)) {
+        return toErrorMessage(error)
       }
-      return toErrorMessage(error)
+      return t(
+        code === 'common.invalid_input'
+          ? 'settingsPanel.experimental.workerWebUi.errors.invalidConfig'
+          : 'settingsPanel.experimental.workerWebUi.errors.applyFailed',
+      )
     },
     [t],
   )

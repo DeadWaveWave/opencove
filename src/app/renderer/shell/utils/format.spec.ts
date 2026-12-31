@@ -1,15 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_UI_LANGUAGE } from '@contexts/settings/domain/agentSettings'
 import { applyUiLanguage } from '@app/renderer/i18n'
-import { toErrorMessage as toCanvasErrorMessage } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/helpers'
-import { toErrorMessage as toSettingsErrorMessage } from '@contexts/settings/presentation/renderer/settingsPanel/workerSectionUtils'
 import { unsupportedWorkerError } from '@shared/compat/peerVersion'
 import { OWN_VERSION } from '@shared/contracts/controlSurface/clientVersion'
 import { createAppError } from '@shared/errors/appError'
 import { toRendererAppErrorDescriptor } from '@shared/errors/rendererAppError'
 import { RendererTransportError } from '@shared/errors/rendererTransportError'
 import { unknownOutcomeDetails } from '@shared/errors/unknownOutcome'
-import { toAgentNodeTitle, toErrorMessage, toRelativeTime } from './format'
+import { toAgentNodeTitle, toErrorMessage, toFailureMessage, toRelativeTime } from './format'
 
 // #999: a Worker that ran out of time was reported as unavailable, in English only.
 const workerErrors = [
@@ -70,12 +68,12 @@ describe('format', () => {
   it.each(workerErrors)('names what stopped a request in both languages: %j', async (...row) => {
     const [descriptor, en, zh] = row
     await applyUiLanguage('en')
-    expect([toErrorMessage(descriptor), toCanvasErrorMessage(createAppError(descriptor))]).toEqual([
+    expect([toErrorMessage(descriptor), toErrorMessage(createAppError(descriptor))]).toEqual([
       en,
       en,
     ])
     await applyUiLanguage('zh-CN')
-    expect([toErrorMessage(createAppError(descriptor)), toCanvasErrorMessage(descriptor)]).toEqual([
+    expect([toErrorMessage(createAppError(descriptor)), toErrorMessage(descriptor)]).toEqual([
       zh,
       zh,
     ])
@@ -87,10 +85,14 @@ describe('format', () => {
       await applyUiLanguage('en')
       const en =
         'OpenCove got no clear answer. The change may have been made: check before you repeat it.'
-      expect([toErrorMessage(create()), toCanvasErrorMessage(create())]).toEqual([en, en])
+      const failed = (message: string) => `It failed: ${message}`
+      expect(toErrorMessage(create())).toBe(en)
+      // "It failed" would contradict it, so the sentence stands alone.
+      expect(toFailureMessage(create(), failed)).toBe(en)
       await applyUiLanguage('zh-CN')
       const zh = '未收到明确答复。更改可能已经生效：请先确认，再决定是否重复操作。'
-      expect([toErrorMessage(create()), toCanvasErrorMessage(create())]).toEqual([zh, zh])
+      expect(toErrorMessage(create())).toBe(zh)
+      expect(toFailureMessage(create(), failed)).toBe(zh)
     },
   )
 
@@ -105,17 +107,11 @@ describe('format', () => {
     // The app shows the sentences that the CLI prints.
     expect(toErrorMessage(error)).toBe(refusal.message)
     expect(toErrorMessage(error)).toContain(`OpenCove ${OWN_VERSION}`)
-    expect(toCanvasErrorMessage(error)).toBe(toErrorMessage(error))
     await applyUiLanguage('zh-CN')
-    for (const text of [
-      toErrorMessage(error),
-      toCanvasErrorMessage(error),
-      toSettingsErrorMessage(error),
-    ]) {
-      expect(text).toContain(`${zh} OpenCove 0.5.3。`)
-      expect(text).toContain(`当前 OpenCove 是 ${OWN_VERSION}`)
-      expect(text).not.toContain('{{')
-    }
+    const text = toErrorMessage(error)
+    expect(text).toContain(`${zh} OpenCove 0.5.3。`)
+    expect(text).toContain(`当前 OpenCove 是 ${OWN_VERSION}`)
+    expect(text).not.toContain('{{')
     expect(toErrorMessage(unsupportedWorkerError(worker, null))).toContain('（未知版本）')
   })
 
@@ -126,17 +122,24 @@ describe('format', () => {
     await applyUiLanguage(language)
     const error = createAppError('persistence.unavailable')
     // The sidebar gets the descriptor, a failed action the error.
-    for (const value of [error, error.toDescriptor()]) {
-      expect([toErrorMessage(value), toCanvasErrorMessage(value)]).toEqual([text, text])
-    }
+    expect([toErrorMessage(error), toErrorMessage(error.toDescriptor())]).toEqual([text, text])
   })
 
-  it('calls a Worker that was not reached unavailable', async () => {
-    await applyUiLanguage('en')
+  it('calls a Worker that was not reached unavailable, and the action failed', async () => {
     const error = createAppError('worker.unavailable')
-    expect([toErrorMessage(error), toCanvasErrorMessage(error)]).toEqual([
-      'Worker is unavailable.',
-      'Worker is unavailable.',
-    ])
+    const failed = (message: string) => `It failed: ${message}`
+    await applyUiLanguage('en')
+    expect(toErrorMessage(error)).toBe('Worker is unavailable.')
+    expect(toFailureMessage(error, failed)).toBe('It failed: Worker is unavailable.')
+    await applyUiLanguage('zh-CN')
+    expect(toErrorMessage(error)).toBe('Worker 不可用。')
+  })
+
+  it('does not call a launch failed whose commit could not be confirmed', async () => {
+    await applyUiLanguage('en')
+    const error = createAppError('agent.managed_launch_commit_failed')
+    expect(toFailureMessage(error, message => `Agent launch failed: ${message}`)).toBe(
+      'The agent launch could not be confirmed. Check the session before trying again.',
+    )
   })
 })

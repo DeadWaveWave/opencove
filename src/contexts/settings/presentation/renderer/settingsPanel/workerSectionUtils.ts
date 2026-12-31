@@ -1,19 +1,3 @@
-import { translate } from '@app/renderer/i18n'
-import { readWorkerTooOld, translateWorkerTooOld } from '@shared/errors/workerTooOldError'
-
-export function toErrorMessage(error: unknown): string {
-  const workerTooOld = readWorkerTooOld(error)
-  if (workerTooOld) {
-    return translateWorkerTooOld(workerTooOld, translate)
-  }
-
-  if (error instanceof Error) {
-    return error.message
-  }
-
-  return String(error)
-}
-
 export function toBaseUrl(connection: { hostname: string; port: number }): string {
   return `http://${connection.hostname}:${connection.port}`
 }

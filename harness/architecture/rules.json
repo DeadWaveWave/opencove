@@ -488,6 +488,28 @@
         "pattern": "\\bsetWorkspaces\\b|useAppStore\\s*\\.\\s*setState",
         "allowedPatterns": ["src/app/renderer/shell/hooks/workerSync/workerConnectionState.ts"],
         "doc": "docs/architecture/ARCHITECTURE.md#workspace-store-writers"
+      },
+      {
+        "id": "architecture.windowErrorMessage",
+        "severity": "error",
+        "codeOnly": true,
+        "scope": ["src/app/renderer/**", "src/contexts/*/presentation/renderer/**"],
+        "pattern": "\\b(\\w+)\\s+instanceof\\s+Error\\b(?:(?!\\binstanceof\\b)[^;]){0,120}?\\b\\1\\.message\\b|\\bt(?:ranslate)?\\([^()]*\\btoErrorMessage\\(",
+        "message": "The text of an error is English or technical, and \"… failed\" is wrong for an unknown outcome.",
+        "expected": "Show toErrorMessage(error), or toFailureMessage(error, message => t(key, { message })) with a sentence in front.",
+        "allowedPatterns": [
+          "src/app/renderer/bootstrap/desktopAcceptanceHarness.ts",
+          "src/app/renderer/performanceDiagnostics/rendererDiagnosticsEngine.ts",
+          "src/app/renderer/shell/hooks/usePersistedAppState.ts",
+          "src/app/renderer/shell/utils/format.ts",
+          "src/contexts/workspace/presentation/renderer/components/terminalNode/createRuntimeTerminalInputBridge.ts",
+          "src/contexts/workspace/presentation/renderer/components/terminalNode/renderServiceSafety.ts",
+          "src/contexts/workspace/presentation/renderer/components/terminalNode/useCommittedTerminalGeometry.ts",
+          "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/terminalLaunchDiagnostics.ts",
+          "src/contexts/workspace/presentation/renderer/utils/agentReloadRequests.ts",
+          "src/contexts/workspace/presentation/renderer/websiteWindowApi.ts"
+        ],
+        "doc": "docs/architecture/ARCHITECTURE.md#error-messages-in-a-window"
       }
     ],
     "rendererBridge": {

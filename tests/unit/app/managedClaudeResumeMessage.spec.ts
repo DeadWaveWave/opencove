@@ -1,5 +1,5 @@
 import { reviveRendererAppError } from '@shared/errors/rendererAppError'
-import { toErrorMessage as toCanvasErrorMessage } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/helpers'
+
 import { afterEach, expect, it } from 'vitest'
 import { applyUiLanguage } from '@app/renderer/i18n'
 import { toErrorMessage } from '@app/renderer/shell/utils/format'
@@ -50,8 +50,8 @@ it.each([
   })
   await applyUiLanguage('en')
   expect(toErrorMessage(error)).toBe(english)
-  expect(toCanvasErrorMessage(error)).toBe(english)
+  expect(toErrorMessage(error)).toBe(english)
   await applyUiLanguage('zh-CN')
   expect(toErrorMessage(error)).toBe(chinese)
-  expect(toCanvasErrorMessage(error)).toBe(chinese)
+  expect(toErrorMessage(error)).toBe(chinese)
 })

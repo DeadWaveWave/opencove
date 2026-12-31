@@ -4,7 +4,8 @@ import type { StandardWindowSizeBucket } from '@contexts/settings/domain/agentSe
 import type { Node, ReactFlowInstance } from '@xyflow/react'
 import type { TerminalNodeData, WorkspaceSpaceRect, WorkspaceSpaceState } from '../../../types'
 import type { ShowWorkspaceCanvasMessage } from '../types'
-import { sanitizeSpaces, validateSpaceTransfer } from '../helpers'
+import { createAppError } from '@shared/errors/appError'
+import { sanitizeSpaces, toMountBindingFailureMessage, validateSpaceTransfer } from '../helpers'
 import { expectDirectoryForNodes } from '../windowDirectory'
 import { resolveTopLevelSpaceDirectoryFromNode } from './useFilesystemNodePaths'
 import { listProjectMounts, resolveBestMount } from './spaceMountLaunchContext'
@@ -294,8 +295,7 @@ export function useWorkspaceCanvasCreateSpace({
           mounts = await listProjectMounts(workspaceId)
         } catch (error) {
           if (shown()) {
-            const message = error instanceof Error ? error.message : String(error)
-            onShowMessage?.(t('messages.mountListFailed', { message }), 'error')
+            onShowMessage?.(toMountBindingFailureMessage(error, t), 'error')
           }
           return
         }
@@ -305,9 +305,7 @@ export function useWorkspaceCanvasCreateSpace({
         }
         if (!mounts) {
           onShowMessage?.(
-            t('messages.mountListFailed', {
-              message: 'Control surface unavailable while resolving mounts.',
-            }),
+            toMountBindingFailureMessage(createAppError('worker.unavailable'), t),
             'error',
           )
           return

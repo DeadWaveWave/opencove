@@ -1,5 +1,6 @@
 import { isResumableTaskAgentSession } from '@contexts/workspace/domain/taskAgentSessionRecord'
-import { toErrorMessage, toMountBindingFailureMessage } from '../helpers'
+import { toFailureMessage } from '@app/renderer/shell/utils/format'
+import { toMountBindingFailureMessage } from '../helpers'
 import {
   assignAgentNodeToTaskSpace,
   createTaskAgentAnchor,
@@ -213,7 +214,9 @@ export async function resumeTaskAgentSessionAction(
   } catch (error) {
     setTaskLastError({
       taskNodeId,
-      message: context.t('messages.agentResumeFailed', { message: toErrorMessage(error) }),
+      message: toFailureMessage(error, message =>
+        context.t('messages.agentResumeFailed', { message }),
+      ),
       updateNodes: context.updateNodes,
       flush: true,
     })

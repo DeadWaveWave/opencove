@@ -2,6 +2,7 @@ import { useState, type JSX } from 'react'
 import { Button } from '@app/renderer/components/ui/Button'
 import { CopyIcon, PowerIcon, WarningIcon } from '@app/renderer/components/ui/pixelIcons'
 import { useTranslation } from '@app/renderer/i18n'
+import { toErrorMessage } from '@app/renderer/shell/utils/format'
 import { copyTextToClipboard } from './inputBridge'
 
 /** Errors longer than this, or on more than one line, start folded to their first lines. */
@@ -135,7 +136,7 @@ export function TerminalNodeAgentEndedBar({
               () => setIsStartingNew(false),
               (error: unknown) => {
                 setIsStartingNew(false)
-                setFailure(error instanceof Error ? error.message : String(error))
+                setFailure(toErrorMessage(error))
               },
             )
           }}
@@ -156,7 +157,7 @@ export function TerminalNodeAgentEndedBar({
               () => setIsContinuing(false),
               (error: unknown) => {
                 setIsContinuing(false)
-                setFailure(error instanceof Error ? error.message : String(error))
+                setFailure(toErrorMessage(error))
               },
             )
           }}

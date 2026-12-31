@@ -157,6 +157,12 @@ hook 与组件之间只交换 DOM 元素句柄、值、命名回调和命令，�
 workspace 列表和画布文档（节点、Space、活动 Space、归档记录、视口、小地图开关）只经 `src/contexts/workspace/presentation/renderer/store/workspaceDocumentCommands.ts` 的命令写入；不得用 `useAppStore.setState` 或 `setWorkspaces`（已从 store 类型中删除）直接写 `workspaces`。
 `architecture.workspaceStoreWriter`（`forbiddenText`，`error`）匹配这两个写能力，只放行一个文件：`workerConnectionState.ts`（写连接状态，不是 workspace）。规则只读代码（`codeOnly`：注释和字符串先被替换成空白），`useAppStore` 与 `.setState` 之间的换行也会被发现。
 
+### Error messages in a window
+
+窗口里显示的错误只有一个来源：`src/app/renderer/shell/utils/format.ts` 的 `toErrorMessage(error)`。它把错误翻译成用户的语言；`error.message` 是给日志的英文或技术文本，不直接显示。
+需要在原因前面说明是哪个操作时，用 `toFailureMessage(error, message => t(key, { message }))`：结果未知的更改（`isOutcomeUnknown`）只显示它自己的那一句，因为“……失败”会与“更改可能已经生效”矛盾。
+`architecture.windowErrorMessage`（`forbiddenText`，`error`）在 renderer 代码里匹配 `x instanceof Error … x.message` 与 `t(key, { message: toErrorMessage(…) })`。放行的文件要么写日志或诊断，要么把文本交给 CLI，要么（`usePersistedAppState.ts`）自己已按结果选择整句。
+
 ## 9. Main / IPC 规则
 
 - `main-ipc` 只做校验、映射、调用 usecase。

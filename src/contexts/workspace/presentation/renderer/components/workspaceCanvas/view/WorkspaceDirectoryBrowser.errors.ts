@@ -1,6 +1,6 @@
 import type { TranslateFn } from '@app/renderer/i18n'
 import { toAppErrorDescriptor } from '@shared/errors/appError'
-import { toErrorMessage } from '../helpers'
+import { toErrorMessage } from '@app/renderer/shell/utils/format'
 
 /** What an explorer read failure says, and the one action that can help: none, retry, or approve. */
 export type ExplorerReadError = { message: string; kind: 'retry' | 'approve' | 'none' }

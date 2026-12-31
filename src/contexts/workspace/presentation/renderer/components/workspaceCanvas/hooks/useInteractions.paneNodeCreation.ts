@@ -17,9 +17,9 @@ import {
   resolveDefaultTerminalWindowSize,
   resolveDefaultWebsiteWindowSize,
 } from '../constants'
+import { toFailureMessage } from '@app/renderer/shell/utils/format'
 import {
   resolveNodePlacementAnchorFromViewportCenter,
-  toErrorMessage,
   toMountBindingFailureMessage,
 } from '../helpers'
 import {
@@ -193,7 +193,7 @@ export async function createTerminalNodeAtFlowPosition({
           })
   } catch (error) {
     onShowMessage?.(
-      translate('messages.terminalLaunchFailed', { message: toErrorMessage(error) }),
+      toFailureMessage(error, message => translate('messages.terminalLaunchFailed', { message })),
       'error',
     )
     return null

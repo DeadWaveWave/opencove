@@ -280,7 +280,10 @@ function findTextViolations({ relativePath, source, sourceFile, config }) {
   const violations = []
   let code = null
   for (const rule of config.checks?.forbiddenText ?? []) {
-    if (matchesAnyPattern(relativePath, rule.allowedPatterns ?? [])) {
+    if (
+      (rule.scope && !matchesAnyPattern(relativePath, rule.scope)) ||
+      matchesAnyPattern(relativePath, rule.allowedPatterns ?? [])
+    ) {
       continue
     }
     const violation = (line, found) =>
@@ -291,8 +294,9 @@ function findTextViolations({ relativePath, source, sourceFile, config }) {
         line,
         found,
         expected:
+          rule.expected ??
           'Route this access through an explicit boundary adapter or add a documented allowlist path.',
-        message: 'Forbidden boundary global usage detected.',
+        message: rule.message ?? 'Forbidden boundary global usage detected.',
         doc: rule.doc,
       })
     if (rule.codeOnly === true) {

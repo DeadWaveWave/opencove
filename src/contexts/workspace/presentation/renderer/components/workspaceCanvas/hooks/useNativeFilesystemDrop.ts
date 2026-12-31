@@ -15,7 +15,7 @@ import {
   readNativeDroppedFiles,
   toNativeFilesystemEntry,
 } from '../nativeFilesystemDrop'
-import { toErrorMessage } from '../helpers'
+import { toFailureMessage } from '@app/renderer/shell/utils/format'
 import type { ShowWorkspaceCanvasMessage } from '../types'
 import { findContainingSpaceByAnchor } from './useInteractions.spaceAssignment'
 
@@ -119,7 +119,7 @@ export function useNativeFilesystemDrop({
           } catch (error) {
             if (isCurrent()) {
               onShowMessage?.(
-                t('spaceExplorer.openFailed', { message: toErrorMessage(error) }),
+                toFailureMessage(error, message => t('spaceExplorer.openFailed', { message })),
                 'error',
               )
             }

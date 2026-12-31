@@ -1,8 +1,7 @@
-import {
-  formatAppErrorMessage,
-  isAppErrorDescriptor,
-  OpenCoveAppError,
-} from '@shared/errors/appError'
+import { translate } from '@app/renderer/i18n'
+import { toErrorMessage } from '@app/renderer/shell/utils/format'
+import { isAppErrorDescriptor, OpenCoveAppError } from '@shared/errors/appError'
+import { isOutcomeUnknown } from '@shared/errors/unansweredRequestMessage'
 
 /** The producer and transport boundary own privacy; plugin author diagnostics remain visible. */
 export function pluginErrorMessage(error: unknown): string {
@@ -19,5 +18,8 @@ export function pluginErrorMessage(error: unknown): string {
   ) {
     return descriptor.debugMessage.slice(0, 2000)
   }
-  return formatAppErrorMessage(descriptor ?? { code: 'plugin.operation_failed' })
+  const isKnownFailure = descriptor !== undefined && descriptor.code !== 'plugin.operation_failed'
+  return isKnownFailure || isOutcomeUnknown(error)
+    ? toErrorMessage(error)
+    : translate('messages.pluginOperationFailed')
 }

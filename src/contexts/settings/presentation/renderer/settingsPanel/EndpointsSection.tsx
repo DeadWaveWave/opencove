@@ -21,7 +21,7 @@ import {
 import { parseOptionalManagedSshPort } from '../../../../topology/domain/managedSshPort'
 import { EndpointsRegisterDialog } from './EndpointsRegisterDialog'
 import { EndpointRemoveDialog } from './EndpointRemoveDialog'
-import { toErrorMessage } from './workerSectionUtils'
+import { toErrorMessage } from '@app/renderer/shell/utils/format'
 import { SettingsGroup, SettingsGroupBody } from './SettingsGroup'
 
 type EndpointDialogState = { kind: 'create' } | { kind: 'edit'; endpointId: string }

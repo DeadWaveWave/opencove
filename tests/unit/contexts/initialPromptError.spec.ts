@@ -5,7 +5,7 @@ import {
   terminalSpawnApplicationDescriptor,
   publicTerminalSpawnApplicationError,
 } from '../../../src/shared/errors/terminalSpawnErrorReasons'
-import { toErrorMessage as toCanvasErrorMessage } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/helpers'
+
 import { createAppError } from '../../../src/shared/errors/appError'
 
 it('keeps fixed recovery guidance across public errors and both UI languages', async () => {
@@ -98,11 +98,11 @@ it.each([
     const descriptor = terminalSpawnApplicationDescriptor(reason)
     const error = createAppError(descriptor)
     await applyUiLanguage('zh-CN')
-    expect(toCanvasErrorMessage(error)).toBe(translate(key))
-    expect(toCanvasErrorMessage(error)).toContain(zh)
-    expect(toCanvasErrorMessage(error.toDescriptor())).toContain(zh)
+    expect(toErrorMessage(error)).toBe(translate(key))
+    expect(toErrorMessage(error)).toContain(zh)
+    expect(toErrorMessage(error.toDescriptor())).toContain(zh)
     await applyUiLanguage('en')
-    expect(toCanvasErrorMessage(error)).toBe(translate(key))
+    expect(toErrorMessage(error)).toBe(translate(key))
     expect(translate(key)).toBe(descriptor.debugMessage)
   },
 )

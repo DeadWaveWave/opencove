@@ -51,7 +51,7 @@ vi.mock(
 
 vi.mock('@app/renderer/i18n', () => {
   const translation = { t: (key: string) => key }
-  return { useTranslation: () => translation }
+  return { useTranslation: () => translation, translate: translation.t }
 })
 
 const launch = vi.hoisted(() => ({

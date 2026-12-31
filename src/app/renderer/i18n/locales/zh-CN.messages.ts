@@ -25,6 +25,7 @@ export const zhCNMessages = {
   invalidSpawnArguments: '启动设置中包含空字符。请删除空字符后重试。',
   wslArgumentsUnsupported:
     'WSL 无法使用这些启动设置。请选择名称不含空格或引号的发行版，并使用不含引号的路径。',
+  workerUnavailable: 'Worker 不可用。',
   workerRequestTimedOut: 'Worker 未在规定时间内响应。请重试，或检查与它的连接。',
   workerRequestOutcomeUnknown:
     'Worker 未在规定时间内响应。更改可能已经生效：请先确认，再决定是否重复操作。',
@@ -129,6 +130,8 @@ export const zhCNMessages = {
   childSpaceCreateFailed: '创建 Space 失败。',
   childSpaceRequiresSelection: '请先选择同一个 Space 内的窗口。',
   childSpaceRequiresParent: '只能用同一个父 Space 内的窗口创建 Space。',
+  pluginOperationFailed: '插件操作失败。',
+  windowFolderChanged: '此窗口已不在该文件夹中，未批准任何文件夹。',
   projectHasNoMounts: '该项目还没有 mounts，请先添加一个 mount。',
   spaceNodeHasNoDirectory: '所选节点没有可用的目录。',
   spaceDirectoryOutsideMounts: '该目录不在任何项目 mount 范围内。',

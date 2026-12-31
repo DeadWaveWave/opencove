@@ -1,4 +1,4 @@
-import { toErrorMessage } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/helpers'
+import { toErrorMessage } from '@app/renderer/shell/utils/format'
 import { OpenCoveAppError } from '@shared/errors/appError'
 import type { TranslateFn } from '@app/renderer/i18n'
 

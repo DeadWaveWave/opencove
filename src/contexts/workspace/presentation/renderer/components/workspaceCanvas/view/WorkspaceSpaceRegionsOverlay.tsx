@@ -5,7 +5,7 @@ import { useAppState } from '@app/renderer/appStatePort/appStatePort'
 import { resolveGitWorktreeApiForMount } from '@contexts/worktree/presentation/renderer/windows/mountAwareGitWorktreeApi'
 import type { WorkspaceSpaceRect } from '../../../types'
 import type { SpaceVisual } from '../types'
-import { toErrorMessage } from '../helpers'
+import { toErrorMessage } from '@app/renderer/shell/utils/format'
 import {
   getBranchNameValidationError,
   getWorktreeApiMethod,

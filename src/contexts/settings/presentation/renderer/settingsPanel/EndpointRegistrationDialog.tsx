@@ -12,7 +12,7 @@ import {
 import { parseOptionalManagedSshPort } from '../../../../topology/domain/managedSshPort'
 import { notifyTopologyChanged } from '@app/renderer/shell/utils/topologyEvents'
 import { EndpointsRegisterDialog } from './EndpointsRegisterDialog'
-import { toErrorMessage } from './workerSectionUtils'
+import { toErrorMessage } from '@app/renderer/shell/utils/format'
 
 function parseRequiredPort(value: string): number | null {
   const trimmed = value.trim()

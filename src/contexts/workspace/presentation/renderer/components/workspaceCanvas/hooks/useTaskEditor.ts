@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import { useTranslation } from '@app/renderer/i18n'
-import { normalizeTaskTagSelection, toErrorMessage } from '../helpers'
+import { toFailureMessage } from '@app/renderer/shell/utils/format'
+import { normalizeTaskTagSelection } from '../helpers'
 import {
   useCanvasUiCommands,
   useReadCanvasDocument,
@@ -118,7 +119,7 @@ export function useWorkspaceCanvasTaskEditor({ taskTagOptions }: UseTaskEditorPa
     } catch (error) {
       ui.updateDialog('taskEditor', current => ({
         ...current,
-        error: t('messages.taskUpdateFailed', { message: toErrorMessage(error) }),
+        error: toFailureMessage(error, message => t('messages.taskUpdateFailed', { message })),
       }))
     }
   }, [readUi, t, taskTagOptions, ui, updateNodes])

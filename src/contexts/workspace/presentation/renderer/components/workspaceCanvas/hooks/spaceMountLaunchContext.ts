@@ -5,6 +5,8 @@ import {
   spellSpaceDirectory,
 } from '@contexts/space/application/resolveSpaceMountContext'
 import { resolveLaunchLocation, type LaunchRequest } from '@contexts/space/application'
+import { translate } from '@app/renderer/i18n'
+import { createAppError } from '@shared/errors/appError'
 import { createTerminalSpawnApplicationError } from '@shared/errors/terminalSpawnError'
 import { isAllocateProjectPlaceholderPath } from '@shared/utils/projectPlaceholderPath'
 import type { ListMountsResult, MountDto } from '@shared/contracts/dto'
@@ -140,7 +142,7 @@ export async function resolveWindowLaunchLocation({
 }): Promise<WindowLaunchLocation> {
   const mounts = await listProjectMounts(workspaceId)
   if (!mounts && isAllocateProjectPlaceholderPath(workspacePath, workspaceId)) {
-    throw new Error('Control surface unavailable while resolving mounts.')
+    throw createAppError('worker.unavailable')
   }
 
   const location = resolveLaunchLocation({
@@ -152,7 +154,7 @@ export async function resolveWindowLaunchLocation({
   })
   if (location.status === 'refused') {
     throw location.reason === 'no_default_location'
-      ? new Error('No default mount available for this project.')
+      ? new Error(translate('messages.projectHasNoMounts'))
       : createTerminalSpawnApplicationError(location.reason)
   }
 

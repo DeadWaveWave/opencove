@@ -1,4 +1,5 @@
 import React, { useState, type JSX } from 'react'
+import { toErrorMessage } from '@app/renderer/shell/utils/format'
 import type { AgentRecoveryIssue } from '@shared/contracts/dto'
 import { TerminalNodeAgentErrorNotice } from './TerminalNodeAgentLifecycle'
 
@@ -37,7 +38,7 @@ function RecoveryAction({
         // A failed action says why, in the window; it is never a swallowed promise.
         void onAction().then(
           () => onFailure?.(''),
-          (error: unknown) => onFailure?.(error instanceof Error ? error.message : String(error)),
+          (error: unknown) => onFailure?.(toErrorMessage(error)),
         )
       }}
     >
