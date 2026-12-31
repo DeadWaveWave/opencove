@@ -2,7 +2,12 @@ import { useMemo } from 'react'
 import { MarkerType, type Edge, type Node } from '@xyflow/react'
 import { useTranslation } from '@app/renderer/i18n'
 import type { TerminalNodeData } from '../../../types'
-import { isAgentWorking } from '../helpers'
+import { resolveAgentPresentation } from '../../../utils/agentPresentation'
+
+/** The line flows while the task card and the agent's window say that the Agent works. */
+function agentWorks(agent: Node<TerminalNodeData>): boolean {
+  return resolveAgentPresentation(agent.data).status === 'running'
+}
 
 export function resolveWorkspaceCanvasAgentEdges({
   nodes,
@@ -25,7 +30,7 @@ export function resolveWorkspaceCanvasAgentEdges({
         return []
       }
 
-      const isActive = isAgentWorking(linkedAgentNode.data.status)
+      const isActive = agentWorks(linkedAgentNode)
       const edgeClassName = isActive
         ? 'workspace-task-agent-edge workspace-task-agent-edge--active'
         : 'workspace-task-agent-edge workspace-task-agent-edge--idle'
@@ -67,7 +72,7 @@ export function resolveWorkspaceCanvasAgentEdges({
         return []
       }
 
-      const isActive = isAgentWorking(linkedAgentNode.data.status)
+      const isActive = agentWorks(linkedAgentNode)
       const edgeClassName = isActive
         ? 'workspace-role-agent-edge workspace-role-agent-edge--active'
         : 'workspace-role-agent-edge workspace-role-agent-edge--idle'

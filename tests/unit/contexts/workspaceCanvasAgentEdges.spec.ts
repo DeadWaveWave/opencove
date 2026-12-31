@@ -79,4 +79,38 @@ describe('resolveWorkspaceCanvasAgentEdges', () => {
       label: 'Role run: Product Manager',
     })
   })
+
+  // The line says what the task card and the agent window say: it flows only while the agent works.
+  describe('flows only while the agent works', () => {
+    const edgeOf = (kind: 'task' | 'role', agent: Partial<TerminalNodeData>) => {
+      const source = {
+        ...createBaseData(kind),
+        [kind]: { linkedAgentNodeId: 'agent-1', runHistory: [] },
+      } as unknown as TerminalNodeData
+      return resolveWorkspaceCanvasAgentEdges({
+        nodes: [
+          createNode('source', source),
+          createNode('agent-1', { ...createBaseData('agent'), ...agent }),
+        ],
+        formatRoleEdgeLabel: roleName => roleName,
+      })[0]
+    }
+    const observed = (status: 'running' | 'waiting' | 'standby') =>
+      ({ status }) as TerminalNodeData['agentRuntimeObservation']
+
+    it.each([
+      ['works, started without a prompt', 'standby', observed('running'), true],
+      ['works, not observed yet', 'running', null, true],
+      ['waits for an answer', 'running', observed('waiting'), false],
+      ['is idle, started with a prompt', 'running', observed('standby'), false],
+      ['is being restored', 'restoring', null, false],
+      ['ended with a stale observation', 'exited', observed('running'), false],
+    ] as const)('an agent that %s', (_name, status, agentRuntimeObservation, flows) => {
+      for (const kind of ['task', 'role'] as const) {
+        const edge = edgeOf(kind, { status, agentRuntimeObservation })
+        expect(edge.animated).toBe(flows)
+        expect(edge.className).toContain(flows ? '--active' : '--idle')
+      }
+    })
+  })
 })

@@ -104,6 +104,9 @@ test.describe('Workspace Canvas - Claude hook channel', () => {
       const taskSessions = window.locator('.task-node').getByTestId('task-node-agent-sessions')
       const taskLight = (tone: string) =>
         taskSessions.locator(`.task-node__session--linked .task-node__session-light--${tone}`)
+      // The line from the task to its agent flows only while the agent works.
+      const taskLine = (state: 'active' | 'idle') =>
+        window.locator(`.workspace-task-agent-edge--${state}`)
 
       await waitForInitialHookWorkingSignal(window, sessionId, agentNode)
       await expect(agentNode).toHaveAttribute('data-agent-state-source', 'claude_hook')
@@ -113,6 +116,7 @@ test.describe('Workspace Canvas - Claude hook channel', () => {
       await expect(agentNode).toHaveAttribute('data-agent-state-source', 'claude_hook')
 
       await expect(taskLight('working')).toHaveCount(1)
+      await expect(taskLine('active')).toHaveCount(1)
       await expect(taskSessions).toContainText('1 running')
 
       const headerActivity = window.getByTestId('app-header-agent-activity')
@@ -146,6 +150,7 @@ test.describe('Workspace Canvas - Claude hook channel', () => {
       await expect(status).toHaveText('Needs approval')
       await expect(sidebarStatus).toHaveText('Needs approval')
       await expect(taskLight('waiting')).toHaveCount(1)
+      await expect(taskLine('idle')).toHaveCount(1)
       await expect(taskSessions).toContainText('Needs your answer')
       await expect(taskSessions).not.toContainText('running')
       // The top bar summarizes it too; its list names the agent, and the line reaches it.
