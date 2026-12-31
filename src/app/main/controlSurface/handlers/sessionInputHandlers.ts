@@ -81,12 +81,16 @@ export function registerSessionInputHandlers(
     },
     defaultErrorCode: 'terminal.kill_failed',
   })
+  const sessionChanged = () =>
+    createAppError('common.invalid_input', {
+      debugMessage: 'Node session changed before input; read it again.',
+    })
   registerOperation(control, sessionWriteNodeOperation, {
     async handle(ctx, input) {
       const sessionId = input.sessionId
       const store = await deps.getPersistenceStore()
       if ((await binding(input.nodeId, store)).sessionId !== sessionId) {
-        throw new Error('Node session changed before input; read it again.')
+        throw sessionChanged()
       }
       await deps.ptyStreamHub.writeAutomation({
         sessionId,
@@ -97,12 +101,12 @@ export function registerSessionInputHandlers(
         },
         validateBinding: async () => {
           if ((await binding(input.nodeId, store)).sessionId !== sessionId) {
-            throw new Error('Node session changed before input; read it again.')
+            throw sessionChanged()
           }
         },
       })
       return { nodeId: input.nodeId, sessionId, accepted: true }
     },
-    defaultErrorCode: 'common.invalid_input',
+    defaultErrorCode: 'terminal.write_failed',
   })
 }

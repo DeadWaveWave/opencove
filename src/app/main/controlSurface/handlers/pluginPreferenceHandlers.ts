@@ -1,5 +1,4 @@
-import type { ControlSurfaceHandler } from '../types'
-import { registerOperation } from '../registerOperation'
+import { registerOperation, type OperationHandler } from '../registerOperation'
 import {
   pluginViewPreferencesSetOperation,
   pluginViewPreferencesGetOperation,
@@ -16,10 +15,7 @@ export function registerPluginPreferenceHandlers(
 ): void {
   for (const view of [false, true]) {
     for (const write of [false, true]) {
-      const handler: Pick<
-        ControlSurfaceHandler<{ id: string; key: string; value: unknown }, unknown>,
-        'handle' | 'defaultErrorCode'
-      > = {
+      const handler: OperationHandler<{ id: string; key: string; value: unknown }, unknown> = {
         handle: async (_ctx, input) => {
           try {
             if (view) {
@@ -38,7 +34,7 @@ export function registerPluginPreferenceHandlers(
             })
           }
         },
-        defaultErrorCode: 'common.invalid_input',
+        defaultErrorCode: 'plugin.operation_failed',
       }
       if (view) {
         if (write) {

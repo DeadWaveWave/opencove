@@ -50,6 +50,17 @@ test('refused input exits 2 and names the problem; a refusal of the operation ex
 
     const failed = await call(worker, 'filesystem.readDirectory', { uri: missing })
     expect(failed.exit, failed.stderr).toBe(1)
+
+    // The input is right, the terminal has ended: nothing to correct in the input.
+    await worker.seed('project')
+    const terminal = await worker.createTerminal('project')
+    await worker.invoke('session.stopNode', terminal)
+    await expect
+      .poll(async () => {
+        const typed = await call(worker, 'session.writeNode', { ...terminal, data: 'x' })
+        return { exit: typed.exit, code: typed.stderr && JSON.parse(typed.stderr).error.code }
+      })
+      .toEqual({ exit: 1, code: 'terminal.write_failed' })
   })
 })
 

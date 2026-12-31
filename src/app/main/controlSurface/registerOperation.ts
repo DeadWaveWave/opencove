@@ -65,6 +65,15 @@ function refusedInput(error: unknown, invalidInputCode: () => AppErrorCode): unk
     : error
 }
 
+/**
+ * What an operation does with accepted input. `defaultErrorCode` is for a failure that it did not
+ * foresee: that never says that the input is at fault, or that nothing was changed.
+ */
+export type OperationHandler<Input, Result> = Pick<
+  ControlSurfaceHandler<Input, Result>,
+  'handle'
+> & { defaultErrorCode: Exclude<AppErrorCode, 'common.invalid_input'> }
+
 export function registerOperation<
   Id extends string,
   Kind extends ControlSurfaceOperationKind,
@@ -74,8 +83,7 @@ export function registerOperation<
 >(
   controlSurface: ControlSurface,
   operation: SchemaOperation<Id, Kind, Wire, Input>,
-  handler: Pick<ControlSurfaceHandler<Input, Result>, 'handle' | 'defaultErrorCode'> &
-    RawBytesNeedTheEncoder<Id, Result>,
+  handler: OperationHandler<Input, Result> & RawBytesNeedTheEncoder<Id, Result>,
 ): void {
   controlSurface.register(operation.id, {
     ...handler,

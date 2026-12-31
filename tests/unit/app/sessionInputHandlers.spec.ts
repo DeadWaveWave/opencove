@@ -7,13 +7,19 @@ import {
 } from '../../contract/controlSurface/controlSurfaceHttpServer.sessionStreaming.testUtils'
 import type { PtyStreamHub } from '../../../src/app/main/controlSurface/ptyStream/ptyStreamHub'
 
-it('refuses input to a replacement session when the host captured an older binding', async () => {
+const sessionChanged = {
+  code: 'common.invalid_input',
+  debugMessage: 'Node session changed before input; read it again.',
+}
+
+/** Types into the session that the caller read; the node has the session `bound` now. */
+async function typeInto(bound: string, writeAutomation: () => Promise<void>) {
   const store = createInMemoryPersistenceStore()
   const state = createMinimalState('/repo', 'project', 'space')
   state.workspaces[0].nodes = [
     {
       id: 'node',
-      sessionId: 'new',
+      sessionId: bound,
       title: 'Terminal',
       kind: 'terminal',
       position: { x: 0, y: 0 },
@@ -31,14 +37,13 @@ it('refuses input to a replacement session when the host captured an older bindi
     },
   ]
   await store.writeAppState(state)
-  const writeAutomation = vi.fn()
   const control = createControlSurface()
   registerSessionInputHandlers(control, {
     getPersistenceStore: async () => store,
     ptyRuntime: { kill: vi.fn() },
     ptyStreamHub: { writeAutomation } as unknown as PtyStreamHub,
   })
-  const result = await control.invoke(
+  return control.invoke(
     { now: () => new Date() },
     {
       id: 'session.writeNode',
@@ -46,8 +51,21 @@ it('refuses input to a replacement session when the host captured an older bindi
       payload: { nodeId: 'node', sessionId: 'old', data: 'unexpected' },
     },
   )
-  expect(result.ok).toBe(false)
+}
+
+it('refuses input to a replacement session when the host captured an older binding', async () => {
+  const writeAutomation = vi.fn()
+
+  expect(await typeInto('new', writeAutomation)).toMatchObject({ ok: false, error: sessionChanged })
   expect(writeAutomation).not.toHaveBeenCalled()
+})
+
+it('does not blame the input for a terminal that cannot take it', async () => {
+  const result = await typeInto('old', async () => {
+    throw new Error('Terminal session is no longer running.')
+  })
+
+  expect(result).toMatchObject({ ok: false, error: { code: 'terminal.write_failed' } })
 })
 
 describe('queued node binding validation', () => {
@@ -95,7 +113,7 @@ describe('queued node binding validation', () => {
         payload: { nodeId: 'node', sessionId: 'old', data: 'unexpected' },
       },
     )
-    expect(result.ok).toBe(false)
+    expect(result).toMatchObject({ ok: false, error: sessionChanged })
     expect(writeAutomation).toHaveBeenCalledTimes(1)
   })
 })

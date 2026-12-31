@@ -364,7 +364,7 @@ export const sessionWriteNodeOperation = defineOperation({
     data: z.string().describe('Terminal input, at most 32 KiB'),
   }),
   normalize: normalizeWriteNode,
-  errors: ['session.not_found'],
+  errors: ['session.not_found', 'terminal.write_failed'],
   id: 'session.writeNode',
   kind: 'command',
   scope: 'interact',

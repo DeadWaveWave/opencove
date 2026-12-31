@@ -37,11 +37,16 @@ time out with `retryable: true`; `terminal send --until` and `terminal run --wai
 with `retryable: false`, since running them again types or starts again. Their `next` is the
 `terminal wait …` that continues the wait.
 
-A refusal exits 2 when the input was refused before the operation started, and 1 when the operation
-itself refused or failed (not found, wrong state, conflict): correct the input in the first case, look
-at the state in the second. A refused permission exits 4. The same holds for `api call`, where the
-Worker checks the input: whatever code the operation uses for bad input, the error then is
-`common.invalid_input` or lists the problems in `details.issues` (`path`, `code`, `message`).
+Exit 2 means that the input was refused and nothing was changed, exit 1 that the operation itself
+refused or failed (not found, wrong state, conflict): correct the input in the first case, look at the
+state in the second. A refused permission exits 4. `api call` always exits 2 when the Worker refuses
+the input before the operation starts: whatever code the operation uses for bad input, the error then
+is `common.invalid_input` or lists the problems in `details.issues` (`path`, `code`, `message`). A
+Worker older than 0.8.0 does not mark every such refusal, so some exit 1 there.
+
+Some operations also answer `common.invalid_input`, so exit 2, when the input does not fit what they
+find: `mountId` names no mount, the node has another session by now, or the target is your own node and
+the request does not include it. Nothing was changed then either, and `message` says what does not fit.
 
 `cli.usage` and `common.invalid_input` both exit 2 and nothing was changed: `cli.usage` means that the
 command line is wrong, `common.invalid_input` that the operation refused the input, so scripts should

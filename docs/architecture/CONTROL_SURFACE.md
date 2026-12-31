@@ -59,10 +59,15 @@ leaves the right one missing. The CLI checks payloads with the same function
 `registerOperation` answers a plain `Error` of it with the same code and one issue at the root
 (`path: []`, `code: "custom"`, the sentence as `message`). It adds that issue as well to a refusal
 that has a code other than `common.invalid_input` and no details (`plugin.operation_failed`), and
-leaves one with details of its own as it is. A caller therefore always sees refused input in the code
-`common.invalid_input` or in `details.issues`, and the CLI exits with 2 for either and with 1 for what
-the operation itself refuses. An error of another class (`TypeError`) is a fault of the check, not a
-refusal: the next paragraph applies to it.
+leaves one with details of its own as it is. The CLI exits with 2 for the code `common.invalid_input`
+and for any error with `details.issues`. An error of another class (`TypeError`) is a fault of the
+check, not a refusal: it is answered as any other exception, as described below.
+
+A new handler does not answer `common.invalid_input` for what it finds (not found, wrong state,
+conflict), so that the CLI exits with 1. Older handlers that do so keep the code, because callers read
+it, and may use it only before they change anything. The default code of a handler cannot be
+`common.invalid_input`: a failure that nobody foresaw is not the fault of the input, and the type of
+`registerOperation` refuses it.
 
 A handler answers a known failure with an application error. For any other exception the caller gets
 the handler's default code, and `invoke` writes one `[opencove] unexpected operation error` line to

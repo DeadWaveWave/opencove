@@ -68,3 +68,15 @@ describe('raw bytes in an operation result', () => {
     expect(() => z.toJSONSchema(contract, { io: 'input', unrepresentable: 'throw' })).toThrow()
   })
 })
+
+it('lets no operation call its own failure invalid input', () => {
+  const surface = createControlSurface()
+
+  registerOperation(surface, operation('test.failure'), {
+    // @ts-expect-error -- exit 2 of the CLI and "nothing was changed" are for refused input only
+    defaultErrorCode: 'common.invalid_input',
+    handle: async () => ({ name: 'a' }),
+  })
+
+  expect(surface.hasOperation('test.failure')).toBe(true)
+})
