@@ -44,6 +44,18 @@ export async function actsForAgent(
   )
 }
 
+/**
+ * Who may end the hold of `holder` on a task, by its status or by a release: whoever acts for that
+ * agent, and the person from their own shell on the canvas, which is a grant too.
+ */
+export async function mayEndHold(
+  store: NodeControlAppStateStore,
+  authority: NodeMutationAuthority | undefined,
+  holder: NodeControlNode | undefined,
+): Promise<boolean> {
+  return authority?.personShell === true || (await actsForAgent(store, authority, holder?.id))
+}
+
 export function isOperatorAgent(authority: NodeMutationAuthority | undefined): boolean {
   return Boolean(authority?.anyProject && authority.nodeId)
 }
@@ -109,8 +121,7 @@ export async function settleTaskHolder(options: {
     holder &&
     from === 'doing' &&
     task.status !== 'doing' &&
-    authority?.personShell !== true &&
-    !(await actsForAgent(options.store, authority, holder.id))
+    !(await mayEndHold(options.store, authority, holder))
   ) {
     throw heldByAnother(before, holder, String(task.status), authority)
   }

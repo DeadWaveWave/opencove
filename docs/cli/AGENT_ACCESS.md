@@ -60,8 +60,8 @@ terminal, as a person's own CLI does. At every level agents are messaged with `a
 
 A person's own shell (a canvas terminal the person opened, known to run no agent) is not
 bound by the creation-tree rule: it ends and restarts any session in its own project, and it takes
-a task there out of `doing` whichever agent holds it. It still acts at Collaborator (writes only in
-its own project, claims and releases tasks only for agents it started) and types only into
+a task there out of `doing` and releases it whichever agent holds it. It still acts at Collaborator
+(writes only in its own project, claims tasks only for agents it started) and types only into
 terminals it started.
 "Hosts an agent" has one meaning for every rule: an agent window, or a terminal whose agent run
 state is anything but exited (unknown included); when OpenCove cannot tell, the terminal counts
@@ -135,9 +135,9 @@ Within an allowed class some operations carry extra limits, for example:
 - Agents create other agents at most three generations deep and with at most six live
   descendants (`opencove whoami --tree`).
 - `note append` reaches only notes in the caller's project; `task claim` and `task release`
-  act only for the caller's own agents or agents it started. At the Operator level an agent
-  claims and releases tasks for any agent, as a person can; one task per agent and the same
-  Space still apply.
+  act only for the caller's own agents or agents it started (a person's own shell releases the
+  task of any agent). At the Operator level an agent claims and releases tasks for any agent, as a
+  person can; one task per agent and the same Space still apply.
 - The status of a task that an agent holds in `doing` is that agent's: another agent does not
   change it with `task done` or `--status`. A Collaborator is refused (`not_current_holder`); an
   Operator is stopped with exit 1 (`task.already_claimed`) and the `task release` that does it on

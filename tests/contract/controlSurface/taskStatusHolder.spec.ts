@@ -150,6 +150,28 @@ describe('who may take a held task out of doing', () => {
     }
   })
 
+  it('a release from that shell follows the same rule', async () => {
+    const f = await held('unrelated')
+    const release = (personShell: boolean | undefined) =>
+      f.invokeAs(
+        { level: 'collaborator', setting: 'operator', hostsAgent: false, personShell },
+        'task.release',
+        { taskNodeId: 'task', status: 'todo' },
+      )
+    for (const personShell of [false, undefined]) {
+      // eslint-disable-next-line no-await-in-loop
+      expect(await release(personShell)).toMatchObject({
+        ok: false,
+        error: { code: 'common.forbidden', details: { reason: 'not_current_holder' } },
+      })
+    }
+    expect(await release(true)).toMatchObject({
+      ok: true,
+      value: { changed: true, status: { from: 'doing', to: 'todo' } },
+    })
+    expect(taskOf(f)).toMatchObject({ status: 'todo', linkedAgentNodeId: null })
+  })
+
   it('a preview is refused as the write is', async () => {
     const f = await held('sibling')
     expect(await update(f, 'collaborator', { status: 'done' }, { dryRun: true })).toMatchObject({

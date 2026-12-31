@@ -9,7 +9,13 @@ import type {
 } from '../../../../shared/contracts/dto/taskMutation'
 import { createAppError } from '../../../../shared/errors/appError'
 import { findNodeForNodeControl, toCanvasNodeDetail } from './nodeDtos'
-import { actsForAgent, holderDetails, holderOf, isOperatorAgent } from './nodeTaskHolder'
+import {
+  actsForAgent,
+  holderDetails,
+  holderOf,
+  isOperatorAgent,
+  mayEndHold,
+} from './nodeTaskHolder'
 import {
   replaceNodeControlWorkspace,
   type NodeControlAppStateStore,
@@ -237,7 +243,7 @@ export async function releaseTask(
       const holder = holderOf(target.workspace, target.node)
       if (
         !isOperatorAgent(options.authority) &&
-        !(await actsForAgent(options.store, options.authority, holder?.id))
+        !(await mayEndHold(options.store, options.authority, holder))
       ) {
         throw grantTargetRefusal(
           taskHolderRefusalKind('release', options.authority?.hostsAgent),

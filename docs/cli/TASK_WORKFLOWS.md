@@ -38,7 +38,9 @@ or the reciprocal link update `updatedAt`. Another holder produces
 `details.holder: {nodeId, title}`. Choose another task or ask for a release. There
 is no force claim.
 
-Release is available to the current holder, any caller that started the holder (directly or transitively), or a user with mutation access. It
+Release is available to the current holder, any caller that started the holder (directly or transitively), or a
+person, from their own CLI or their own shell on the canvas
+([Agent access](AGENT_ACCESS.md#agent-control-level)). It
 clears the task link and the former agent’s reciprocal link only when that link
 still names the task. Release defaults to `todo`; `ai_done` means ready for
 review, and `done` means finished. `doing` is not a release status. Release works
@@ -51,9 +53,9 @@ grant may release any holder's task.
 
 `task done`, `task update --status …` and `node update --status …` write the status. While an
 agent holds a task that is in `doing`, only the holder, an agent that started the holder
-(directly or through others) or a person takes it out of `doing`. A person's own shell on the
-canvas ([Agent access](AGENT_ACCESS.md#agent-control-level)) counts as the person here; a terminal
-that an agent started counts as another agent at the Collaborator level. For any other agent the
+(directly or through others) or a person takes it out of `doing`: the callers that may release it.
+A person's own shell on the canvas counts as the person here; a terminal that an agent started
+counts as another agent at the Collaborator level. For any other agent the
 call, or its preview, changes nothing and names the holder:
 
 - At the Collaborator level it is a permission the caller does not have: exit 4 with
