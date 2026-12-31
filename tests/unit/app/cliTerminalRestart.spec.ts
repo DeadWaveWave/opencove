@@ -386,6 +386,28 @@ describe('terminal restart', () => {
     expect(f.steps()).toEqual(['node.delete(dryRun)', 'session.stopNode'])
   })
 
+  it('when another restart removed the old terminal before the stop, answers superseded', async () => {
+    const winner = { ...terminalNode(NEW, OLD_FRAME, {}), id: 'node-winner' }
+    const f = fixture({
+      handlers: {
+        // The Worker looks the session up through its node, which the other restart deleted.
+        'session.stopNode': () => {
+          f.world.deleted = true
+          return failure(404, { code: 'session.not_found' })
+        },
+        'node.list': () => ({ projectId: who.projectId, spaceId: who.spaceId, nodes: [winner] }),
+      },
+    })
+    expect(await run(['terminal', 'restart', OLD, '-o', 'json'], f.io)).toBe(1)
+    expect(f.error()).toMatchObject({
+      code: 'terminal.restart_superseded',
+      message: expect.stringContaining('this restart started nothing'),
+      details: { reason: 'old_terminal_gone', replacedNodeId: OLD, nodeId: 'node-winner' },
+      next: ['opencove terminal get --node node-winner'],
+    })
+    expect(f.steps()).toEqual(['node.delete(dryRun)', 'session.stopNode'])
+  })
+
   it('a failed create says the old terminal was stopped and is still there', async () => {
     const f = fixture({
       handlers: {
