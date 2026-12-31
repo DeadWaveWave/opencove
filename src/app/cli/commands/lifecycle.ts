@@ -19,6 +19,7 @@ import {
   WorkerLifecycleError,
 } from '../workerLifecycle.mjs'
 import { option } from './remote'
+import { firstLineOf, WORKER_LAUNCH_OPTIONS, workerStartOutcome } from './workerStartOutcome'
 
 async function childCommand(ctx: CommandContext, worker: boolean, action: string) {
   const runtime = resolveCliRuntime()
@@ -51,15 +52,7 @@ async function childCommand(ctx: CommandContext, worker: boolean, action: string
     if (profile !== undefined) {
       args.push(`--user-data=${profile}`)
     }
-    for (const key of [
-      'hostname',
-      'advertise-hostname',
-      'port',
-      'token',
-      'web-ui-password',
-      'web-ui-password-hash',
-      'approve-root',
-    ]) {
+    for (const key of WORKER_LAUNCH_OPTIONS) {
       const value = ctx.options[key]
       if (value !== undefined) {
         for (const item of Array.isArray(value) ? value : [value]) {
@@ -86,6 +79,7 @@ async function childCommand(ctx: CommandContext, worker: boolean, action: string
     }),
   })
   let output = ''
+  const firstLine = firstLineOf()
   // Retain only a bounded tail; plain child diagnostics must not corrupt JSON stderr.
   let diagnostics = ''
   let diagnosticsTruncated = false
@@ -100,6 +94,7 @@ async function childCommand(ctx: CommandContext, worker: boolean, action: string
   child.stdout!.setEncoding('utf8')
   child.stdout!.on('data', (text: string) => {
     if (worker || action === 'prepare') {
+      firstLine.add(text)
       diagnostic(text)
     } else {
       output += text
@@ -150,7 +145,7 @@ async function childCommand(ctx: CommandContext, worker: boolean, action: string
       )
     }
     return worker
-      ? { status: 'stopped' }
+      ? workerStartOutcome(ctx, firstLine.read())
       : action === 'prepare'
         ? { status: 'prepared' }
         : JSON.parse(output)
@@ -182,10 +177,10 @@ export const lifecycleCommands = [
       hostname: option('Listen on this host', 'host'),
       'advertise-hostname': option('Advertise this reachable host', 'host'),
       port: option('Listen on this port', 'port', false, 'number'),
-      'web-ui-password': option('Protect the web UI with this password', 'password'),
+      'web-ui-password': option('Set the web UI password', 'password'),
       'web-ui-password-hash': option('Use this web UI password hash', 'hash'),
       'approve-root': {
-        ...option('Approve a filesystem root for the worker', 'path'),
+        ...option('Approve this filesystem root', 'path'),
         multiple: true,
       },
     },

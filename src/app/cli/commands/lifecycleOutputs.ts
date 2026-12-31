@@ -12,7 +12,7 @@ const buildFields = [
   'dataSchemaVersion',
 ]
 export const lifecycleOutputs = {
-  start: declaredOutput(['status'], { status: 'stopped' }),
+  start: declaredOutput(['status', 'started', 'reason', 'worker'], { status: 'stopped' }),
   status: declaredOutput(
     [
       'pid',

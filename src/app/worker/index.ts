@@ -43,6 +43,7 @@ import {
 import { createWorkerShutdown } from './workerShutdown'
 import { getRuntimeBuildIdentity } from '../../shared/runtime/runtimeBuildIdentity'
 import { configureWorkerEnvironment } from './environment'
+import type { WorkerReadyLine } from '../../shared/contracts/dto'
 import { surviveLostOutputReader } from '../../shared/runtime/lostOutputReader'
 
 surviveLostOutputReader()
@@ -140,7 +141,8 @@ async function main(): Promise<void> {
           sleep: ms => new Promise(done => setTimeout(done, ms)),
         })
   if (settled.status === 'reuse') {
-    process.stdout.write(`${JSON.stringify(settled.info)}\n`)
+    const line: WorkerReadyLine = { ...settled.info, alreadyRunning: true }
+    process.stdout.write(`${JSON.stringify(line)}\n`)
     process.stderr.write(
       '[opencove-worker] Local Worker already running for this user data; printed existing connection info.\n',
     )

@@ -42,14 +42,20 @@ too old from `0.10.0` on; none does now.
 
 ## Local Worker lifecycle
 
-`worker start` runs in the foreground with the resolved profile and prints a status
-result when it ends. `worker status` lists every known profile; `worker stop` acts inside
+`worker start` runs in the foreground with the resolved profile and prints
+`{"status":"stopped"}` when that Worker has ended. When a Worker already runs for the profile it
+starts none: it prints `{"status":"running","started":false,"reason":"already_running","worker":{…}}`
+with the `pid`, address, `startedBy` and `appVersion` of that Worker, never its token, and exits 0,
+because the state asked for is there. With an option that only a new Worker could take over
+(`--hostname`, `--advertise-hostname`, `--port`, `--token`, `--web-ui-password`,
+`--web-ui-password-hash`, `--approve-root`) it fails with `worker.already_running` (exit 1), and
+`details.notApplied` names those options. `worker status` lists every known profile; `worker stop` acts inside
 the resolved profile only and refuses a managed Worker (`startedBy: "managed"`) without
 `--force`. `worker stop` first asks the Worker to shut down through its control surface,
 on every platform, and falls back to `SIGTERM` (`--force`: `SIGKILL`) only when the
 request cannot be delivered or the Worker does not exit in time. A CLI-started Worker
 that loses a start race waits up to about 3 seconds: if the other Worker publishes its
-connection, the CLI prints it and exits 0; otherwise it starts or refuses (exit 1).
+connection, that Worker already runs, as above; otherwise it starts or refuses (exit 1).
 `worker status` and `worker stop` do not accept `--endpoint`.
 
 `runtime prepare` reads a managed deployment JSON on stdin and returns

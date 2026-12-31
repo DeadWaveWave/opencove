@@ -108,6 +108,7 @@ test('a Worker that loses the start race waits for the winner and prints its con
       hostname: '127.0.0.1',
       token: 'winner-token',
       pid: winner.child.pid,
+      alreadyRunning: true,
     })
     expect(winner.child.exitCode).toBeNull()
   } finally {
