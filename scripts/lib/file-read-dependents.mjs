@@ -31,6 +31,11 @@ export const FILE_READ_DEPENDENTS = [
     tests: ['tests/unit/scripts/pnpm-toolchain.spec.ts'],
   },
   {
+    // It looks up the names in the documents that scripts/lib/impact/read-first.mjs lists.
+    matches: /^docs\/.*\.md$/,
+    tests: ['tests/unit/scripts/readFirstNames.guard.spec.ts'],
+  },
+  {
     // Every spec must have a runner, and an entry here if it lists a top-level directory.
     matches: /\.spec\.tsx?$/,
     tests: [

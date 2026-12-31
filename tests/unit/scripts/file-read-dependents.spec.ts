@@ -55,6 +55,7 @@ describe('specs that read source files instead of importing them', () => {
     ['.github/pull_request_template.md', 'tests/unit/scripts/pr-template-ratchet-cli.spec.ts'],
     ['DEVELOPMENT.md', 'tests/unit/scripts/pnpm-toolchain.spec.ts'],
     ['DEVELOPMENT.md', 'tests/unit/scripts/impact.readFirst.spec.ts'],
+    ['docs/architecture/CANVAS_STATE_RULES.md', 'tests/unit/scripts/readFirstNames.guard.spec.ts'],
     ['electron.vite.config.ts', 'tests/unit/scripts/build-config-imports.guard.spec.ts'],
     ['playwright.config.ts', 'tests/unit/scripts/e2e-workers.spec.ts'],
     ['scripts/lib/build-entries.mjs', 'tests/unit/scripts/build-config-imports.guard.spec.ts'],
