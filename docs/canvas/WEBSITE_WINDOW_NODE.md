@@ -170,6 +170,7 @@ Pinned nodes and `keepAliveHosts` influence discard behavior but do not make bro
 - `tests/unit/contexts/websiteWindowPermissionPrompts.spec.ts`
 - `tests/e2e/workspace-canvas.website-window.permission-state.spec.ts` (what a page reads after each answer, with the real Electron)
 - `tests/e2e/workspace-canvas.website-window.device-pixel-ratio.spec.ts`
+- `tests/e2e/workspace-canvas.website-window.sidebar-clip.mac.spec.ts` (macOS only: photographs the screen, because the numbers can be right while the page still paints over the sidebar)
 - `tests/e2e/workspace-canvas.website-window.iframe.spec.ts`
 - `tests/e2e/workspace-canvas.website-window.cli.spec.ts` (CLI navigate and reload reach the live page; see `docs/cli/WEBSITE.md`)
 - `src/app/main/websiteWindow/WebsiteWindowManager.ts`
