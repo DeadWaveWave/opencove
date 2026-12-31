@@ -79,6 +79,10 @@ Renderer 按节点请求恢复，最多同时发出四个请求，并立即应�
 超时不能丢弃其他节点的结果。Worker 对同一 workspace/node 的并发准备请求共享正在执行
 的操作，避免重复 spawn。界面卸载后停止提交结果和启动排队请求。
 
+准备期间窗口还没有 session，关闭窗口或重新启动它都无法结束正在准备的 session。没有窗口接收的
+结果由请求它的 renderer 结束（`placePreparedNode`，首次恢复与 Retry 共用）。恢复前就在运行的
+session 只在窗口已不存在时结束。
+
 占位节点的空 `sessionId` 只表示尚未验证、不能输入。Renderer 用临时
 `runtimeSessionBinding` 的 `preparing` 阶段保留上次 durable binding，持久化和同步不能把
 等待验证解释为解绑。Worker preparation 结果进入 `publishing` 阶段：绑定及其 runtime
@@ -488,8 +492,9 @@ unknown outcome 保留 runtime 与 reconciliation obligation，未到 clean tran
 Unowned 启动先保留 candidate attempt，确认 local managed execution 后才启用等待、token fence 和
 managed error 语义；跨目录 unowned switch 不 adoption，owned replacement 仍拒绝目录变更。
 Remote execution 不接管，已有 owned row 仍拒绝 remote replacement。
-不接管的启动（`unmanaged`：其他 provider、remote、跨目录或没有 intent）执行期间，节点被删除时以
-`nodeGone` 拒绝，被另一次启动接管时以 `conflict` 拒绝。
+不接管的启动（`unmanaged`：其他 provider、remote、跨目录或没有 intent）执行期间，曾有 binding 的
+节点被删除时以 `nodeGone` 拒绝，被另一次启动接管时以 `conflict` 拒绝。从未有 binding 的节点没有
+retirement 记录，不会被拒绝：窗口在启动期间关闭时，由请求启动的 renderer 结束返回的 session。
 Ownership 读取失败时拒绝操作，不能把 persistence failure 当作无主。
 Owned fallback shell 的 node runtime 与 null ledger runtime 不同；确认新 managed runtime activation
 后，owner 才对捕获的旧 shell ID 执行 reference-checked cleanup，unknown outcome 不触发此清理。
