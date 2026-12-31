@@ -113,6 +113,15 @@
       "lastProducer": "unproven: clients and Workers up to and including v0.7.0, the current release when this was written.",
       "decidedIn": "#947"
     },
+    "file-content-without-feature": {
+      "kind": "peer-version",
+      "expires": {
+        "until": "0.9.0"
+      },
+      "reason": "An operation that reads the bytes of a file answers a caller that does not declare fileContentV1 (a Home, Desktop or CLI from before 0.8.0, or another program) with one JSON key per byte; a Worker from before 0.8.0 answers everybody that way. When it expires, give every caller the short form or renew it.",
+      "lastProducer": "unproven: clients and Workers up to and including v0.7.0, the current release when this was written.",
+      "decidedIn": "#999"
+    },
     "managed-claude-bindings-kill-switch": {
       "kind": "kill-switch",
       "expires": {

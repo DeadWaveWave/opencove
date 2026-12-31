@@ -1,3 +1,4 @@
+import { createAppError } from '../../../shared/errors/appError'
 import { fileSystemOperation } from './fileSystemOperation'
 import type {
   FileSystemPort,
@@ -42,10 +43,19 @@ export async function moveEntryUseCase(port: FileSystemPort, input: MoveEntryInp
 export async function readFileBytesUseCase(
   port: FileSystemPort,
   input: ReadFileBytesInput,
+  limits: { maxBytes?: number } = {},
 ): Promise<ReadFileBytesResult> {
-  return await fileSystemOperation('filesystem.read_file_bytes_failed', () =>
-    port.readFileBytes(input),
-  )
+  const code = 'filesystem.read_file_bytes_failed'
+  return await fileSystemOperation(code, async () => {
+    if (limits.maxBytes !== undefined) {
+      // A file that cannot be asked for its size cannot be read either: the read names the cause.
+      const stat = await port.stat({ uri: input.uri }).catch(() => null)
+      if ((stat?.sizeBytes ?? 0) > limits.maxBytes) {
+        throw createAppError(code, { params: { reason: 'too_large' } })
+      }
+    }
+    return await port.readFileBytes(input)
+  })
 }
 
 export async function readFileTextUseCase(

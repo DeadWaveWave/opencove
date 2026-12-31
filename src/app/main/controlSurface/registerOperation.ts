@@ -5,9 +5,38 @@ import {
   inputIssuesText,
 } from '../../../shared/contracts/controlSurface/operations/inputIssues'
 import type { ControlSurfaceOperationKind } from '../../../shared/contracts/controlSurface'
+import type { FileBytesOperationId } from '../../../shared/contracts/controlSurface/fileContent'
 import { createAppError } from '../../../shared/errors/appError'
 import type { ControlSurface } from './controlSurface'
 import type { ControlSurfaceHandler } from './types'
+
+/** Whether a result holds raw bytes anywhere. `unknown` says nothing about its content. */
+export type HoldsRawBytes<T, Depth extends unknown[] = []> = Depth['length'] extends 12
+  ? false
+  : unknown extends T
+    ? false
+    : T extends ArrayBufferView | ArrayBufferLike | Blob
+      ? true
+      : T extends (...args: never[]) => unknown
+        ? false
+        : T extends readonly (infer Item)[]
+          ? HoldsRawBytes<Item, [...Depth, unknown]>
+          : T extends object
+            ? HoldsRawBytes<T[keyof T], [...Depth, unknown]>
+            : false
+
+/**
+ * JSON.stringify writes bytes as one key per byte (#999). Only the transports' encoder may write
+ * them, and it knows the operations of FILE_BYTES_OPERATIONS: any other is refused here.
+ */
+export type RawBytesNeedTheEncoder<Id extends string, Result> =
+  true extends HoldsRawBytes<Result>
+    ? Id extends FileBytesOperationId
+      ? unknown
+      : {
+          rawBytesInResult: 'List the operation in FILE_BYTES_OPERATIONS and return ReadFileBytesResult'
+        }
+    : unknown
 
 export function registerOperation<
   Id extends string,
@@ -18,7 +47,8 @@ export function registerOperation<
 >(
   controlSurface: ControlSurface,
   operation: SchemaOperation<Id, Kind, Wire, Input>,
-  handler: Pick<ControlSurfaceHandler<Input, Result>, 'handle' | 'defaultErrorCode'>,
+  handler: Pick<ControlSurfaceHandler<Input, Result>, 'handle' | 'defaultErrorCode'> &
+    RawBytesNeedTheEncoder<Id, Result>,
 ): void {
   controlSurface.register(operation.id, {
     ...handler,

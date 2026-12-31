@@ -17,7 +17,8 @@ import {
 
 type InvokeRequest = { kind: 'query' | 'command'; id: string; payload: unknown }
 
-async function startServer(label: string) {
+/** One real Worker with its own token and data folder. */
+export async function startServer(label: string) {
   const token = `${label}-token`
   const userDataPath = await mkdtemp(join(tmpdir(), `opencove-symlinked-root-${label}-`))
   const connectionFileName = 'control-surface.symlinked-root.test.json'

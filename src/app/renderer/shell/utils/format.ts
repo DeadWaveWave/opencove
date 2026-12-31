@@ -5,6 +5,7 @@ import { agentSpawnErrorPresentation } from '@shared/errors/agentSpawnError'
 import { nodeParentErrorPresentation } from '@shared/errors/nodeParentError'
 import { initialPromptErrorPresentation } from '@shared/errors/initialPromptFeedback'
 import { getActiveUiLanguage, translate } from '@app/renderer/i18n'
+import { fileRequestMessageKey } from '@shared/errors/fileRequestError'
 import { spaceOutsideWorkerMountMessageKey } from '@shared/errors/terminalSpawnError'
 import {
   formatAppErrorMessage,
@@ -53,6 +54,10 @@ export function toErrorMessage(error: unknown): string {
     const outsideWorkerMountKey = spaceOutsideWorkerMountMessageKey(error)
     if (outsideWorkerMountKey) {
       return translate(outsideWorkerMountKey)
+    }
+    const fileRequestKey = fileRequestMessageKey(error)
+    if (fileRequestKey) {
+      return translate(fileRequestKey)
     }
     if (error.code === 'common.invalid_input') {
       const reason = (error.details as { reason?: string } | undefined)?.reason

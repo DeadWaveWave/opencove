@@ -4,6 +4,10 @@ import type {
   ControlSurfaceInvokeRequest,
   ControlSurfaceInvokeResult,
 } from '../../../../shared/contracts/controlSurface'
+import {
+  askForFileContent,
+  decodeFileBytes,
+} from '../../../../shared/contracts/controlSurface/fileContent'
 
 export interface ControlSurfaceRemoteEndpoint {
   hostname: string
@@ -56,7 +60,7 @@ export async function invokeControlSurface(
                 })(),
               },
             }
-          : request,
+          : askForFileContent(request),
       ),
       signal: callerSignal ? AbortSignal.any([controller.signal, callerSignal]) : controller.signal,
     })
@@ -69,7 +73,7 @@ export async function invokeControlSurface(
       parsed &&
       typeof parsed === 'object' &&
       (parsed as Record<string, unknown>).__opencoveControlEnvelope === true
-        ? (parsed as ControlSurfaceInvokeResult<unknown>)
+        ? decodeFileBytes(request.id, parsed as ControlSurfaceInvokeResult<unknown>)
         : null
 
     return { httpStatus: response.status, result }

@@ -66,6 +66,25 @@ Desktop main, the Worker and the PTY host outlive the reader of their output, so
 `surviveLostOutputReader()` at its start. Node reports a failed write to stdout or stderr as an
 `error` event, which no `try/catch` sees and which ends a process that does not listen to it.
 
+### File Content In Answers
+
+`filesystem.readFileBytes` and `filesystem.readFileBytesInMount` are the only operations whose result
+holds raw bytes (`FILE_BYTES_OPERATIONS` in `shared/contracts/controlSurface/fileContent.ts`). JSON has
+no bytes, so a transport encodes them (#999):
+
+- A caller that sends `clientFeatures: { fileContentV1: true }` gets `{ "bytes": { "base64": "…" } }`. The
+  Worker writes it in slices, so it neither holds the text of the whole file nor stops its terminals
+  meanwhile. Home, Desktop, the Web client and the CLI ask for it and hand on a `Uint8Array`.
+- Any other caller gets the earlier form, one key per byte (`{ "bytes": { "0": 137, "1": 80 } }`): about
+  ten times the file, and above about 36 MB more text than the runtime can build (compatibility path
+  `file-content-without-feature`). `opencove api call` prints this form whatever crossed the line.
+- A file above 256 MiB is refused before it is read: `filesystem.read_file_bytes_failed` with
+  `params.reason: "too_large"`.
+
+A handler returns a `Uint8Array` and never encodes it. `registerOperation` refuses, by type, a result that
+holds bytes when its operation is not listed; a result typed `unknown` is not seen by that check. An input
+cannot hold bytes, because they have no JSON Schema.
+
 ### Runtime And Listener Lifecycle
 
 Desktop 管理的本机 Worker 把长期运行的 `ControlSurfaceRuntime` 与 HTTP listen socket 分开：
@@ -293,7 +312,8 @@ Current code has some handlers that directly orchestrate persistence/topology be
    superRefine, preprocess or custom types. Pure `normalize` owns trimming, defaults, truncation,
    cross-field rules, enum fallbacks and URI checks; reject with `common.invalid_input`.
    What an operation accepts, including its permissive fields, only changes in a versioned change.
-4. Register schema operations through Main's `registerOperation`; retain handler authorization,
+4. Register schema operations through Main's `registerOperation` with a result of plain JSON values
+   (for bytes see [File Content In Answers](#file-content-in-answers)); retain handler authorization,
    lifecycle fences and default error codes. Registry metadata does not grant authorization.
 5. Add strict export and real composition registration tests before adding CLI/IPC/Web mappings, and
    valid payloads for the operation to `operationInputContract.cases.ts`. The contract test changes one

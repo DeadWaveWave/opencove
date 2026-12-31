@@ -4,6 +4,7 @@ import type {
   ControlSurfaceInvokeRequest,
   ControlSurfaceInvokeResult,
 } from '@shared/contracts/controlSurface'
+import { askForFileContent, decodeFileBytes } from '@shared/contracts/controlSurface/fileContent'
 
 function resolveQueryToken(): string | null {
   if (typeof window === 'undefined') {
@@ -28,7 +29,7 @@ const inFlightQueries = new Map<string, Promise<{ raw: string; status: number }>
 function fetchInvokeResponse(
   request: ControlSurfaceInvokeRequest,
 ): Promise<{ raw: string; status: number }> {
-  const body = JSON.stringify(request)
+  const body = JSON.stringify(askForFileContent(request))
   if (request.kind !== 'query') {
     inFlightQueries.clear()
     return postInvoke(body)
@@ -83,7 +84,7 @@ export async function invokeBrowserControlSurface<TValue>(
     typeof parsed === 'object' &&
     Object.hasOwn(parsed, '__opencoveControlEnvelope') &&
     (parsed as Record<string, unknown>).__opencoveControlEnvelope === true
-      ? (parsed as ControlSurfaceInvokeResult<TValue>)
+      ? decodeFileBytes(request.id, parsed as ControlSurfaceInvokeResult<TValue>)
       : null
 
   if (!result) {

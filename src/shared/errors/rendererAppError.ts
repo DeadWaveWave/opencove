@@ -69,6 +69,7 @@ const filesystemReasons = [
   'not_empty',
   'not_directory',
   'is_directory',
+  'too_large',
   'forbidden',
   'unavailable',
 ]

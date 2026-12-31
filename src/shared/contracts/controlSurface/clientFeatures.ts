@@ -7,13 +7,20 @@ export type ControlSurfaceClientFeatures = {
    * and exit code from the session. Without it the caller gets `terminal.spawn_failed` (#947).
    */
   completedSpawnV1?: true
+  /**
+   * The bytes of a file arrive as `{ base64: "…" }`. Without it they arrive as an object with one key
+   * per byte, about ten times as long (#999).
+   */
+  fileContentV1?: true
 }
 export const MANAGED_CLAUDE_CLIENT_FEATURES = { managedClaudeResumeBindingV1: true } as const
 export const COMPLETED_SPAWN_CLIENT_FEATURES = { completedSpawnV1: true } as const
+export const FILE_CONTENT_CLIENT_FEATURES = { fileContentV1: true } as const
 
 const CLIENT_FEATURES = {
   ...MANAGED_CLAUDE_CLIENT_FEATURES,
   ...COMPLETED_SPAWN_CLIENT_FEATURES,
+  ...FILE_CONTENT_CLIENT_FEATURES,
 } as const satisfies Required<ControlSurfaceClientFeatures>
 
 export function normalizeClientFeatures(value: unknown): ControlSurfaceClientFeatures | undefined {

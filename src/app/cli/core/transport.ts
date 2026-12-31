@@ -1,5 +1,9 @@
 import { taskClaimErrorPresentation } from '../../../shared/errors/taskClaimError'
 import { clientFeaturesForOperation } from '../../../shared/contracts/controlSurface/clientFeatures'
+import {
+  askForFileContent,
+  decodeFileBytes,
+} from '../../../shared/contracts/controlSurface/fileContent'
 import { agentSpawnErrorPresentation } from '../../../shared/errors/agentSpawnError'
 import { isConnectionRefused } from '../../../shared/errors/connectionRefused'
 import { isPromptDeliveryResult, normalizePromptDeliveryResult } from './promptTransport'
@@ -76,7 +80,9 @@ export async function invoke(
         'content-type': 'application/json',
         'x-opencove-protocol': String(CONTROL_SURFACE_PROTOCOL_VERSION),
       },
-      body: JSON.stringify({ ...request, clientFeatures: clientFeaturesForOperation(request.id) }),
+      body: JSON.stringify(
+        askForFileContent({ ...request, clientFeatures: clientFeaturesForOperation(request.id) }),
+      ),
       signal: controller.signal,
     })
     const authStatus = [401, 403].includes(response.status)
@@ -246,7 +252,10 @@ export async function invoke(
     if (!response.ok || result?.ok !== true || (prompt && !isPromptDeliveryResult(result.value))) {
       throw new CliError('transport.invalid_response', 1, 'Invalid control surface response')
     }
-    return prompt ? normalizePromptDeliveryResult(result.value) : result.value
+    // The bytes of a file are printed as they always were: JSON writes a Uint8Array with one key per byte.
+    return prompt
+      ? normalizePromptDeliveryResult(result.value)
+      : decodeFileBytes(request.id, result).value
   } catch (error) {
     if (options.signal?.aborted) {
       if (prompt) {

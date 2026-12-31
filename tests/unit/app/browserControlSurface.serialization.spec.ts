@@ -59,3 +59,25 @@ it('rejects a missing required persistence read without classifying it as an app
     name: 'RendererTransportError',
   })
 })
+it('asks for the bytes of a file in their short form and returns them as bytes', async () => {
+  const bytes = Uint8Array.from({ length: 256 }, (_, index) => index)
+  const fetch = vi.fn(async (_url: string, _init: RequestInit) =>
+    serialized({
+      __opencoveControlEnvelope: true,
+      ok: true,
+      value: { bytes: { base64: Buffer.from(bytes).toString('base64') } },
+    }),
+  )
+  vi.stubGlobal('fetch', fetch)
+
+  const result = await invokeBrowserControlSurface<{ bytes: Uint8Array }>({
+    kind: 'query',
+    id: 'filesystem.readFileBytes',
+    payload: { uri: 'file:///example/picture.png' },
+  })
+
+  expect(result.bytes).toEqual(bytes)
+  expect(JSON.parse(String(fetch.mock.calls[0][1].body)).clientFeatures).toMatchObject({
+    fileContentV1: true,
+  })
+})

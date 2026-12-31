@@ -25,8 +25,12 @@ export async function readJsonBody(req: IncomingMessage): Promise<unknown> {
   })
 }
 
-export function sendJson(res: ServerResponse, status: number, body: unknown): void {
+export function beginJson(res: ServerResponse, status: number): void {
   res.statusCode = status
   res.setHeader('content-type', 'application/json; charset=utf-8')
+}
+
+export function sendJson(res: ServerResponse, status: number, body: unknown): void {
+  beginJson(res, status)
   res.end(`${JSON.stringify(body)}\n`)
 }

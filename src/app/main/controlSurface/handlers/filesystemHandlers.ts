@@ -15,6 +15,7 @@ import {
   filesystemStatOperation,
   filesystemWriteFileTextOperation,
 } from '../../../../shared/contracts/controlSurface/operations/domains/filesystem'
+import { MAX_FILE_BYTES_IN_ANSWER } from '../../../../shared/contracts/controlSurface/fileContent'
 import { FILE_MUTATION_CAPABILITIES } from '../../../../contexts/filesystem/domain'
 import { fileURLToPath } from 'node:url'
 import type { ControlSurface } from '../controlSurface'
@@ -91,7 +92,7 @@ export function registerFilesystemHandlers(
   registerOperation(controlSurface, filesystemReadFileBytesOperation, {
     handle: async (_ctx, payload): Promise<ReadFileBytesResult> => {
       await assertApprovedUri(payload.uri, 'filesystem.readFileBytes uri is outside approved roots')
-      return await readFileBytesUseCase(port, payload)
+      return await readFileBytesUseCase(port, payload, { maxBytes: MAX_FILE_BYTES_IN_ANSWER })
     },
     defaultErrorCode: 'common.unexpected',
   })

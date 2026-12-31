@@ -22,6 +22,7 @@ import type {
   ReadFileTextResult,
   StatInput,
 } from '../../../../shared/contracts/dto'
+import { MAX_FILE_BYTES_IN_ANSWER } from '../../../../shared/contracts/controlSurface/fileContent'
 import { normalizeReadFileBytesResult } from '../../../../shared/contracts/dto/filesystemBytes'
 import type { ControlSurface } from '../controlSurface'
 import type { WorkerTopologyStore } from '../topology/topologyStore'
@@ -40,7 +41,9 @@ export function registerFilesystemMountReadHandlers(
       filesystemReadFileBytesInMountOperation.id,
       async (_ctx, { target, input }): Promise<ReadFileBytesResult> => {
         if (target.endpointId === 'local') {
-          return await readFileBytesUseCase(deps.port, input satisfies ReadFileBytesInput)
+          return await readFileBytesUseCase(deps.port, input satisfies ReadFileBytesInput, {
+            maxBytes: MAX_FILE_BYTES_IN_ANSWER,
+          })
         }
 
         const result = await invokeRemoteValue<unknown>({
