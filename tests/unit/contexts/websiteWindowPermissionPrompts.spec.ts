@@ -18,11 +18,18 @@ type PermissionHandler = (
   contents: unknown,
   permission: string,
   callback: (granted: boolean) => void,
-  details: { requestingUrl: string },
+  details: { requestingUrl: string; mediaTypes?: string[] },
 ) => void
+type PermissionCheckHandler = (
+  contents: unknown,
+  permission: string,
+  requestingOrigin: string,
+  details: { mediaType?: string },
+) => boolean
 
 const electron = vi.hoisted(() => ({
   handlerByPartition: new Map<string, unknown>(),
+  checkHandlerByPartition: new Map<string, unknown>(),
   createPage: null as null | ((partition: string) => unknown),
 }))
 
@@ -49,7 +56,9 @@ vi.mock('electron', () => {
     session: {
       fromPartition: (partition: string) => ({
         on: () => undefined,
-        setPermissionCheckHandler: () => undefined,
+        setPermissionCheckHandler: (handler: unknown) => {
+          electron.checkHandlerByPartition.set(partition, handler)
+        },
         setPermissionRequestHandler: (handler: unknown) => {
           electron.handlerByPartition.set(partition, handler)
         },
@@ -95,6 +104,7 @@ beforeEach(() => {
   decisions = new Map()
   openStore = async () => undefined
   electron.handlerByPartition.clear()
+  electron.checkHandlerByPartition.clear()
   electron.createPage = partition => {
     const page = createPage(partition)
     pages.push(page)
@@ -152,15 +162,29 @@ function open(nodeId: string, sessionMode: WebsiteWindowSessionMode = 'shared'):
   return pages.at(-1) as Page
 }
 
-function ask(page: Page, permission = PERSIST, origin = SITE) {
+function ask(page: Page, permission = PERSIST, origin = SITE, mediaTypes?: string[]) {
   const callback = vi.fn<(granted: boolean) => void>()
   callbacks.push(callback)
   const handler = electron.handlerByPartition.get(page.partition) as PermissionHandler
   handler(page as unknown as WebContents, permission, callback, {
-    requestingUrl: `${origin}/some/page`,
+    requestingUrl: origin === 'null' ? 'about:srcdoc' : `${origin}/some/page`,
+    mediaTypes,
   })
   return callback
 }
+
+/** What the page reads when it looks at its permission. */
+function look(
+  page: Page,
+  permission = PERSIST,
+  { origin = SITE, mediaType, byWorker = false }: Look = {},
+): boolean {
+  const handler = electron.checkHandlerByPartition.get(page.partition) as PermissionCheckHandler
+  return handler(byWorker ? null : page, permission, origin === '' ? '' : `${origin}/`, {
+    mediaType,
+  })
+}
+type Look = { origin?: string; mediaType?: string; byWorker?: boolean }
 
 /** What the renderer shows for a node. */
 const shown = (nodeId: string) =>
@@ -172,26 +196,26 @@ const answer = (promptId: string, decision: 'allow' | 'deny', remember: boolean)
 describe('website permission prompts', () => {
   it('shows the oldest question first and settles only the answered one', async () => {
     const page = open('a')
-    const media = ask(page, 'media')
+    const location = ask(page, 'geolocation')
     const persist = ask(page)
     await settle()
     expect(shown('a')).toMatchObject([
-      { origin: SITE, permission: 'media' },
-      { origin: SITE, permission: PERSIST },
+      { origin: SITE, permissions: ['geolocation'], canRemember: true },
+      { origin: SITE, permissions: [PERSIST], canRemember: true },
     ])
 
     answer(shown('a')[0].promptId, 'allow', false)
-    expect(media).toHaveBeenCalledExactlyOnceWith(true)
+    expect(location).toHaveBeenCalledExactlyOnceWith(true)
     expect(persist).not.toHaveBeenCalled()
-    expect(shown('a')).toMatchObject([{ permission: PERSIST }])
+    expect(shown('a')).toMatchObject([{ permissions: [PERSIST] }])
     expect(decisions.size).toBe(0)
   })
 
-  it('takes the prompt away when the page stops waiting after 30 seconds', async () => {
+  it('takes the prompt away when the page stops waiting after 5 minutes', async () => {
     const callback = ask(open('a'))
     await settle()
     const [{ promptId }] = shown('a')
-    await vi.advanceTimersByTimeAsync(29_999)
+    await vi.advanceTimersByTimeAsync(5 * 60_000 - 1)
     expect(callback).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(1)
     expect(callback).toHaveBeenCalledExactlyOnceWith(false)
@@ -207,7 +231,7 @@ describe('website permission prompts', () => {
     ask(page)
     await settle()
     const [{ promptId }] = shown('a')
-    await vi.advanceTimersByTimeAsync(30_000)
+    await vi.advanceTimersByTimeAsync(5 * 60_000)
     const again = ask(page)
     await settle()
 
@@ -225,14 +249,18 @@ describe('website permission prompts', () => {
   it('settles every waiting request for the same session, site and permission once remembered', async () => {
     const [first, second, incognito] = [open('a'), open('b'), open('c', 'incognito')]
     const same = [ask(first), ask(second)]
-    const other = [ask(first, 'media'), ask(second, PERSIST, 'https://other.test'), ask(incognito)]
+    const other = [
+      ask(first, 'geolocation'),
+      ask(second, PERSIST, 'https://other.test'),
+      ask(incognito),
+    ]
     await settle()
 
     answer(shown('a')[0].promptId, 'allow', true)
     await settle()
     same.forEach(callback => expect(callback).toHaveBeenCalledExactlyOnceWith(true))
     other.forEach(callback => expect(callback).not.toHaveBeenCalled())
-    expect(shown('a')).toMatchObject([{ permission: 'media' }])
+    expect(shown('a')).toMatchObject([{ permissions: ['geolocation'] }])
     expect(shown('b')).toMatchObject([{ origin: 'https://other.test' }])
     expect(shown('c')).toHaveLength(1)
 
@@ -251,26 +279,91 @@ describe('website permission prompts', () => {
     expect(shown('b')).toHaveLength(1)
   })
 
-  it('stores nothing in a private session, so its next request asks again', async () => {
-    const page = open('a', 'incognito')
-    ask(page)
+  it('never remembers an answer in a private session, whatever the caller sends', async () => {
+    const [page, otherPage] = [open('a', 'incognito'), open('b', 'incognito')]
+    const [first, second] = [ask(page), ask(otherPage)]
     await settle()
+    expect(shown('a')).toMatchObject([{ canRemember: false }])
+
     answer(shown('a')[0].promptId, 'allow', true)
     await settle()
+    expect(first).toHaveBeenCalledExactlyOnceWith(true)
     expect(decisions.size).toBe(0)
+    // Both windows share one session, but a yes counts only where it was given.
+    expect(second).not.toHaveBeenCalled()
+    expect(shown('b')).toHaveLength(1)
+
     ask(page)
     await settle()
     expect(shown('a')).toHaveLength(1)
   })
 
-  it('joins repeated requests of a page, and each still waits 30 seconds at most', async () => {
+  it('does not remember an answer for a page without an origin, which every site can make', async () => {
+    const page = open('a')
+    ask(page, PERSIST, 'null')
+    await settle()
+    expect(shown('a')).toMatchObject([{ canRemember: false }])
+    answer(shown('a')[0].promptId, 'allow', true)
+    await settle()
+    expect(decisions.size).toBe(0)
+  })
+
+  it('asks for camera and microphone by name, and an answer about one leaves the other open', async () => {
+    const [first, second] = [open('a'), open('b')]
+    const microphone = ask(first, 'media', SITE, ['audio'])
+    const both = ask(second, 'media', SITE, ['audio', 'video'])
+    await settle()
+    expect(shown('a')).toMatchObject([{ permissions: ['microphone'] }])
+    expect(shown('b')).toMatchObject([{ permissions: ['camera', 'microphone'] }])
+
+    answer(shown('a')[0].promptId, 'allow', true)
+    await settle()
+    expect(microphone).toHaveBeenCalledExactlyOnceWith(true)
+    expect(both).not.toHaveBeenCalled()
+
+    // What is decided already is not asked again.
+    const later = ask(first, 'media', SITE, ['audio', 'video'])
+    await settle()
+    expect(shown('a')).toMatchObject([{ permissions: ['camera'] }])
+    answer(shown('a')[0].promptId, 'allow', true)
+    await settle()
+    expect(later).toHaveBeenCalledExactlyOnceWith(true)
+    expect(both).toHaveBeenCalledExactlyOnceWith(true)
+    expect([...decisions]).toEqual([
+      [`shared ${SITE} microphone`, 'allow'],
+      [`shared ${SITE} camera`, 'allow'],
+    ])
+  })
+
+  it('refuses camera and microphone together once one of them is denied', async () => {
+    const page = open('a')
+    const [both, camera] = [
+      ask(page, 'media', SITE, ['audio', 'video']),
+      ask(page, 'media', SITE, ['video']),
+    ]
+    await settle()
+    answer(shown('a')[1].promptId, 'deny', true)
+    await settle()
+    expect(camera).toHaveBeenCalledExactlyOnceWith(false)
+    expect(both).toHaveBeenCalledExactlyOnceWith(false)
+    expect(shown('a')).toEqual([])
+  })
+
+  it('asks again where an older version remembered only "media", which names no device', async () => {
+    decisions.set(`shared ${SITE} media`, 'allow')
+    ask(open('a'), 'media', SITE, ['video'])
+    await settle()
+    expect(shown('a')).toMatchObject([{ permissions: ['camera'] }])
+  })
+
+  it('joins repeated requests of a page, and each still waits 5 minutes at most', async () => {
     const page = open('a')
     const first = ask(page)
     await settle()
     const prompts = shown('a')
-    await vi.advanceTimersByTimeAsync(20_000)
+    await vi.advanceTimersByTimeAsync(4 * 60_000)
     const [second, third] = [ask(page), ask(page)]
-    await vi.advanceTimersByTimeAsync(10_000)
+    await vi.advanceTimersByTimeAsync(60_000)
     expect(first).toHaveBeenCalledExactlyOnceWith(false)
     expect(second).not.toHaveBeenCalled()
     // The renderer keeps the very list it has: nothing changed for it.
@@ -393,6 +486,111 @@ describe('website permission prompts', () => {
     expect(callback).not.toHaveBeenCalled()
     expect(prompts).toHaveLength(1)
     expect(shown('a')).toBe(prompts)
+  })
+
+  it('tells a page that it is allowed only after a person said so, and until the page is gone', async () => {
+    const page = open('a')
+    await settle()
+    expect(look(page)).toBe(false)
+
+    ask(page)
+    await settle()
+    expect(look(page)).toBe(false)
+    answer(shown('a')[0].promptId, 'allow', false)
+    expect(look(page)).toBe(true)
+    expect(look(page, 'geolocation')).toBe(false)
+
+    // The next request is a new question, and its answer is the one that counts.
+    ask(page)
+    await settle()
+    answer(shown('a')[0].promptId, 'deny', false)
+    expect(look(page)).toBe(false)
+
+    ask(page)
+    await settle()
+    answer(shown('a')[0].promptId, 'allow', false)
+    page.emit('did-navigate', {}, `${SITE}/next`)
+    expect(look(page)).toBe(false)
+  })
+
+  it('tells every page of the site in the session what is remembered, and nobody else', async () => {
+    const [page, sameSite, incognito] = [open('a'), open('b'), open('c', 'incognito')]
+    manager.activate({
+      nodeId: 'd',
+      url: `${SITE}/`,
+      pinned: false,
+      sessionMode: 'profile',
+      profileId: 'work',
+    })
+    const profile = pages.at(-1) as Page
+    ask(page)
+    await settle()
+    answer(shown('a')[0].promptId, 'allow', true)
+    await settle()
+
+    page.emit('did-navigate', {}, `${SITE}/next`)
+    expect(look(page)).toBe(true)
+    expect(look(sameSite)).toBe(true)
+    expect(look(sameSite, PERSIST, { byWorker: true })).toBe(true)
+    // A frame of another site in this page, and a frame without an origin.
+    expect(look(page, PERSIST, { origin: 'https://other.test' })).toBe(false)
+    expect(look(page, PERSIST, { origin: '' })).toBe(false)
+    expect(look(incognito)).toBe(false)
+    expect(look(incognito, PERSIST, { byWorker: true })).toBe(false)
+    expect(look(profile)).toBe(false)
+
+    ask(page, 'geolocation')
+    await settle()
+    answer(shown('a')[0].promptId, 'deny', true)
+    await settle()
+    expect(look(page, 'geolocation')).toBe(false)
+  })
+
+  it('keeps an answer in a private window to the page that got it', async () => {
+    const [page, otherPage] = [open('a', 'incognito'), open('b', 'incognito')]
+    ask(page)
+    await settle()
+    answer(shown('a')[0].promptId, 'allow', true)
+    expect(look(page)).toBe(true)
+    expect(look(page, PERSIST, { origin: 'https://other.test' })).toBe(false)
+    expect(look(otherPage)).toBe(false)
+    expect(look(page, PERSIST, { byWorker: true })).toBe(false)
+  })
+
+  it('tells a page about the device it was allowed, not about the other one', async () => {
+    const page = open('a')
+    ask(page, 'media', SITE, ['audio'])
+    await settle()
+    answer(shown('a')[0].promptId, 'allow', false)
+    expect(look(page, 'media', { mediaType: 'audio' })).toBe(true)
+    expect(look(page, 'media', { mediaType: 'video' })).toBe(false)
+    // Turning and zooming the camera: no question names it.
+    expect(look(page, 'media')).toBe(false)
+  })
+
+  it('never says yes for a file: that answer alone would let the page overwrite it', async () => {
+    decisions.set(`shared ${SITE} fileSystem`, 'allow')
+    const page = open('a')
+    ask(page, 'fileSystem')
+    await settle()
+    expect(look(page, 'fileSystem')).toBe(false)
+    expect(look(page, 'fileSystem', { byWorker: true })).toBe(false)
+  })
+
+  it('shows the notifications of a page that may show them without a question for each', async () => {
+    const page = open('a', 'incognito')
+    ask(page, 'notifications')
+    await settle()
+    answer(shown('a')[0].promptId, 'allow', false)
+    const shownByPage = ask(page, 'notifications')
+    await settle()
+    expect(shownByPage).toHaveBeenCalledExactlyOnceWith(true)
+    expect(shown('a')).toEqual([])
+
+    page.emit('did-navigate', {}, `${SITE}/next`)
+    ask(page, 'notifications')
+    await settle()
+    expect(shown('a')).toHaveLength(1)
   })
 
   it('does not bring a closed node back', async () => {

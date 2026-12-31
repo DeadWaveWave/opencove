@@ -84,11 +84,6 @@
   cursor: pointer;
 }
 
-.website-node__panel-action--primary {
-  border-color: var(--cove-accent);
-  background: color-mix(in srgb, var(--cove-accent) 20%, var(--cove-field));
-}
-
 .website-node__panel-action--home {
   margin-left: auto;
 }

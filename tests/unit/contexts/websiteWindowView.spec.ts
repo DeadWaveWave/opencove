@@ -28,10 +28,12 @@ describe('websiteWindowView', () => {
     const onPermissionRequest = vi.fn()
     const onDownload = vi.fn()
     const configuredSessions = new WeakSet()
+    const scope = { sessionMode: 'shared', profileId: null } as const
 
     configureWebsiteSessionPermissions({
       configuredSessions,
       session: session as Parameters<typeof configureWebsiteSessionPermissions>[0]['session'],
+      scope,
       onPermissionCheck,
       onPermissionRequest,
       onDownload,
@@ -39,23 +41,37 @@ describe('websiteWindowView', () => {
     configureWebsiteSessionPermissions({
       configuredSessions,
       session: session as Parameters<typeof configureWebsiteSessionPermissions>[0]['session'],
+      scope,
     })
 
     expect(setPermissionCheckHandler).toHaveBeenCalledTimes(1)
     expect(setPermissionRequestHandler).toHaveBeenCalledTimes(1)
     expect(on).toHaveBeenCalledTimes(1)
     expect(
-      setPermissionCheckHandler.mock.calls[0][0](contents, 'media', 'https://example.test'),
+      setPermissionCheckHandler.mock.calls[0][0](contents, 'media', 'https://example.test', {
+        mediaType: 'video',
+      }),
     ).toBe(true)
+    expect(onPermissionCheck).toHaveBeenCalledWith({
+      contents,
+      scope,
+      permission: 'media',
+      mediaType: 'video',
+      requestingOrigin: 'https://example.test',
+    })
 
     const permissionCallback = vi.fn()
-    setPermissionRequestHandler.mock.calls[0][0](contents, 'media', permissionCallback, {})
-    expect(onPermissionRequest).toHaveBeenCalledWith(
+    setPermissionRequestHandler.mock.calls[0][0](contents, 'media', permissionCallback, {
+      mediaTypes: ['audio'],
+    })
+    expect(onPermissionRequest).toHaveBeenCalledWith({
       contents,
-      'media',
-      'https://example.test/page',
-      permissionCallback,
-    )
+      scope,
+      permission: 'media',
+      mediaTypes: ['audio'],
+      requestingUrl: 'https://example.test/page',
+      callback: permissionCallback,
+    })
 
     const item = { getURL: () => 'https://example.test/file.zip' }
     on.mock.calls[0][1](null, item, contents)

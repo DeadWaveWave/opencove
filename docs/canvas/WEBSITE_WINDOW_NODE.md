@@ -89,10 +89,26 @@ renderer shows the first entry of `permissionPrompts` and keeps no state of its 
 
 - A prompt is `waiting -> allowed | denied | cancelled`, once. It exists only while the page now loaded in the node waits for the answer.
 - The prompt is a bar between the toolbar and the page, which moves down while a question is open.
-- Repeated requests of one page for the same origin and permission share one prompt. Each request is denied after 30 seconds.
+- The bar names the permission in plain words (`websiteNode.permissions` in both languages). Electron calls the camera and the microphone `media`; main tells them apart by the media types of the request, and each has its own answer. A request for both is one prompt, and asks only for what is not decided yet.
+- Repeated requests of one page for the same origin and permission share one prompt. Each request is denied after 5 minutes: no answer never grants anything.
 - A prompt is cancelled (denied) when its page navigates, reloads, is replaced by an error page, crashes, or its view is given up (session change, discard, close). In-page navigation keeps it.
 - A remembered answer is stored first and then settles every waiting request with the same Electron session, origin and permission, in all nodes. It is stored even when its request has just ended.
-- Private sessions store nothing, so their next request asks again.
+- Private sessions store nothing. The bar offers no "Remember" there (`canRemember`), and main treats every answer as not remembered, whatever the caller sends: it settles only the question of its page, and the next request asks again. The same holds for a page without an origin of its own.
+
+### What A Page Reads About Its Permissions
+
+A page can look at a permission without asking for it (`navigator.permissions.query`, `Notification.permission`). `check` of the same registry gives the answer:
+
+| What a person did                                      | The page reads                                                                   |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| Nothing yet, no answer in time, or Deny                | `denied`                                                                         |
+| Allow, not remembered                                  | `granted` for this origin in this page, until the page is gone                   |
+| Allow, remembered                                      | `granted` in every page and service worker of the origin in this Electron session |
+
+- **A true answer is more than words.** In Electron 45 it alone, without a request, opens the names of the cameras, microphones and speakers, notifications, idle detection, the fonts of the computer and files the page holds. So it is true only for a permission that a person allowed by that name, and nothing else becomes true with it. A page never asks for the fonts, so they stay closed.
+- **Files are never `granted`.** That check is about one file, and a yes lets the page read and overwrite it.
+- The origin is the one of the frame that looks. A frame of another site gets its own answer, and a frame without an origin always reads `denied`.
+- Electron knows only yes and no here, so a page that has not asked reads `denied`, not `prompt`. A site that gives up at `denied` without asking still shows no question.
 
 ## Durable State
 
@@ -152,6 +168,7 @@ Pinned nodes and `keepAliveHosts` influence discard behavior but do not make bro
 - `tests/e2e/workspace-canvas.website-window.freeze.spec.ts`
 - `tests/e2e/workspace-canvas.website-window.project-switch.spec.ts` (also the remembered permission answer)
 - `tests/unit/contexts/websiteWindowPermissionPrompts.spec.ts`
+- `tests/e2e/workspace-canvas.website-window.permission-state.spec.ts` (what a page reads after each answer, with the real Electron)
 - `tests/e2e/workspace-canvas.website-window.device-pixel-ratio.spec.ts`
 - `tests/e2e/workspace-canvas.website-window.iframe.spec.ts`
 - `tests/e2e/workspace-canvas.website-window.cli.spec.ts` (CLI navigate and reload reach the live page; see `docs/cli/WEBSITE.md`)

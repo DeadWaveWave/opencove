@@ -237,7 +237,7 @@ test.describe('Website native presentation ownership', () => {
     try {
       await seedWebsiteProjects(window, `http://127.0.0.1:${address.port}/`)
       const prompt = window.locator('.website-node__permission')
-      await expect(prompt).toContainText('persistent-storage')
+      await expect(prompt).toContainText('Keep its data on this computer')
       await expectTitle('visit 1: asking')
       await expect(prompt.getByRole('checkbox')).toBeChecked()
       await expectAbovePage(prompt)

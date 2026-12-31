@@ -1,9 +1,23 @@
 import React from 'react'
+import type { Session } from 'electron'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { applyUiLanguage } from '@app/renderer/i18n'
+import { enWebsiteNode } from '@app/renderer/i18n/locales/en.websiteNode'
+import { zhCNWebsiteNode } from '@app/renderer/i18n/locales/zh-CN.websiteNode'
 import { WebsiteNodeBrowserTools } from '@contexts/workspace/presentation/renderer/components/WebsiteNode.browserTools'
 import { useWebsiteWindowStore } from '@contexts/workspace/presentation/renderer/store/useWebsiteWindowStore'
 import type { WebsiteWindowPermissionPrompt } from '@shared/contracts/dto'
+
+type RequestHandler = NonNullable<Parameters<Session['setPermissionRequestHandler']>[0]>
+/** Not for a website window: this one needs `enableDeprecatedPaste`. */
+type NeverAsked = 'media' | 'unknown' | 'deprecated-sync-clipboard-read'
+type ElectronPermission = Exclude<Parameters<RequestHandler>[1], NeverAsked>
+// A new Electron may ask for more. This stops compiling until both languages have words for it.
+const WORDS = [enWebsiteNode, zhCNWebsiteNode].map(
+  ({ permissions }) =>
+    permissions satisfies Record<ElectronPermission | 'camera' | 'microphone', string>,
+)
 
 function Tools() {
   const runtime = useWebsiteWindowStore(state => state.runtimeByNodeId['website-1'])
@@ -46,12 +60,18 @@ function report(permissionPrompts: WebsiteWindowPermissionPrompt[]): void {
   })
 }
 
-const prompt = (promptId: string, permission: string): WebsiteWindowPermissionPrompt => ({
+const prompt = (
+  promptId: string,
+  permissions: string[],
+  canRemember = true,
+): WebsiteWindowPermissionPrompt => ({
   promptId,
   origin: 'https://example.test',
-  permission,
+  permissions,
+  canRemember,
 })
 const respondPermission = vi.fn().mockResolvedValue(undefined)
+const question = () => screen.getByRole('dialog').textContent
 
 beforeEach(() => {
   respondPermission.mockClear()
@@ -59,6 +79,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  void applyUiLanguage('en')
   vi.unstubAllGlobals()
   useWebsiteWindowStore.getState().clearAll()
 })
@@ -66,9 +87,9 @@ afterEach(() => {
 describe('website permission prompt', () => {
   it('shows what main reports, also after the window is mounted again', () => {
     const view = render(<Tools />)
-    report([prompt('p1', 'persistent-storage'), prompt('p2', 'media')])
-    expect(screen.getByRole('dialog').textContent).toContain('persistent-storage')
-    expect(screen.getByRole('dialog').textContent).not.toContain('media')
+    report([prompt('p1', ['geolocation']), prompt('p2', ['camera'])])
+    expect(question()).toContain('https://example.test · Location')
+    expect(question()).not.toContain('Camera')
 
     fireEvent.click(screen.getByRole('button', { name: 'Allow' }))
     expect(respondPermission).toHaveBeenCalledExactlyOnceWith({
@@ -77,8 +98,8 @@ describe('website permission prompt', () => {
       remember: true,
     })
 
-    report([prompt('p2', 'media')])
-    expect(screen.getByRole('dialog').textContent).toContain('media')
+    report([prompt('p2', ['camera'])])
+    expect(question()).toContain('Camera')
     report([])
     expect(screen.queryByRole('dialog')).toBeNull()
 
@@ -89,9 +110,38 @@ describe('website permission prompt', () => {
 
   it('does not carry the focus of an answered prompt to the next one', () => {
     render(<Tools />)
-    report([prompt('p1', 'persistent-storage'), prompt('p2', 'media')])
+    report([prompt('p1', ['geolocation']), prompt('p2', ['camera'])])
     screen.getByRole('button', { name: 'Allow' }).focus()
-    report([prompt('p2', 'media')])
+    report([prompt('p2', ['camera'])])
     expect(document.activeElement).toBe(document.body)
+  })
+
+  it('offers to remember only where main keeps the answer', () => {
+    render(<Tools />)
+    report([prompt('p1', ['notifications'], false)])
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Allow' }))
+    expect(respondPermission).toHaveBeenCalledExactlyOnceWith({
+      promptId: 'p1',
+      decision: 'allow',
+      remember: false,
+    })
+
+    report([prompt('p2', ['notifications'])])
+    expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(true)
+  })
+
+  it('names the permission in the words of the language, camera and microphone apart', () => {
+    render(<Tools />)
+    report([prompt('p1', ['microphone'])])
+    expect(question()).toContain('· Microphone')
+    report([prompt('p2', ['camera', 'microphone'])])
+    expect(question()).toContain('· Camera + Microphone')
+    void applyUiLanguage('zh-CN')
+    report([prompt('p3', ['camera', 'microphone'])])
+    expect(question()).toContain('· 摄像头 + 麦克风')
+    report([prompt('p4', ['something-new'])])
+    expect(question()).toContain('· 其他权限（something-new）')
+    expect(WORDS.every(words => Object.values(words).every(word => word.length > 0))).toBe(true)
   })
 })

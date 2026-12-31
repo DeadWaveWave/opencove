@@ -1,5 +1,8 @@
 import type { DownloadItem, Session, WebContents, WebContentsView } from 'electron'
-import type { WebsiteWindowSessionMode } from '../../../shared/contracts/dto'
+import type {
+  BrowserProfileScopeInput,
+  WebsiteWindowSessionMode,
+} from '../../../shared/contracts/dto'
 import { resolveWebsiteSession, resolveWebsiteSessionPartition } from './websiteWindowSessions'
 
 const WEBSITE_VIEW_BORDER_RADIUS = 13
@@ -31,22 +34,41 @@ export function resolveWebsiteViewPartition({
   return { partition, session: resolveWebsiteSession({ sessionMode, profileId }) }
 }
 
+/** A frame of a page looks at its permission. */
+export interface WebsitePermissionCheck {
+  /** Null when no page asks, for example for a service worker. */
+  contents: WebContents | null
+  scope: BrowserProfileScopeInput
+  permission: string
+  mediaType?: string
+  /** The origin of the frame itself, empty when it is opaque. */
+  requestingOrigin: string
+}
+
+/** A frame of a page wants to use a permission. */
+export interface WebsitePermissionRequest {
+  contents: WebContents
+  scope: BrowserProfileScopeInput
+  permission: string
+  mediaTypes?: readonly string[]
+  requestingUrl: string
+  callback: (granted: boolean) => void
+}
+
 export function configureWebsiteSessionPermissions({
   configuredSessions,
   session,
+  scope,
   onPermissionCheck,
   onPermissionRequest,
   onDownload,
 }: {
   configuredSessions: WeakSet<Session>
   session: Session
-  onPermissionCheck?: (contents: WebContents | null, permission: string, origin: string) => boolean
-  onPermissionRequest?: (
-    contents: WebContents,
-    permission: string,
-    origin: string,
-    callback: (granted: boolean) => void,
-  ) => void
+  /** Whose answers count in this session. */
+  scope: BrowserProfileScopeInput
+  onPermissionCheck?: (check: WebsitePermissionCheck) => boolean
+  onPermissionRequest?: (request: WebsitePermissionRequest) => void
   onDownload?: (contents: WebContents, item: DownloadItem) => void
 }): void {
   if (configuredSessions.has(session)) {
@@ -55,17 +77,21 @@ export function configureWebsiteSessionPermissions({
 
   configuredSessions.add(session)
 
-  session.setPermissionCheckHandler((contents, permission, requestingOrigin) => {
-    return onPermissionCheck?.(contents, permission, requestingOrigin) === true
+  session.setPermissionCheckHandler((contents, permission, requestingOrigin, details) => {
+    const { mediaType } = details
+    return (
+      onPermissionCheck?.({ contents, scope, permission, mediaType, requestingOrigin }) === true
+    )
   })
 
   session.setPermissionRequestHandler((contents, permission, callback, details) => {
-    const origin =
+    const requestingUrl =
       typeof details.requestingUrl === 'string' && details.requestingUrl.length > 0
         ? details.requestingUrl
         : contents.getURL()
     if (onPermissionRequest) {
-      onPermissionRequest(contents, permission, origin, callback)
+      const mediaTypes = 'mediaTypes' in details ? details.mediaTypes : undefined
+      onPermissionRequest({ contents, scope, permission, mediaTypes, requestingUrl, callback })
       return
     }
 

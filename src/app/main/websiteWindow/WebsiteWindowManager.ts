@@ -424,6 +424,7 @@ export class WebsiteWindowManager {
       runtime.lifecycle = 'active'
     }
 
+    void this.permissionPrompts.openStore().catch(() => undefined)
     ensureWebsiteWindowView({
       runtime,
       configuredSessions: this.configuredSessions,
@@ -431,11 +432,8 @@ export class WebsiteWindowManager {
       emit: payload => this.emit(payload),
       flushPendingSnapshot: nextRuntime => this.flushPendingSnapshot(nextRuntime),
       recordHistoryVisit: nextRuntime => this.browserIntegration.recordHistoryVisit(nextRuntime),
-      onPermissionCheck: (contents, permission, origin) =>
-        this.browserIntegration.handlePermissionCheck(contents, permission, origin),
-      onPermissionRequest: (contents, permission, origin, callback) => {
-        void this.permissionPrompts.request(contents, permission, origin, callback)
-      },
+      onPermissionCheck: check => this.permissionPrompts.check(check),
+      onPermissionRequest: request => void this.permissionPrompts.request(request),
       onDocumentEnd: contents => this.permissionPrompts.endDocument(contents),
       onDownload: (contents, item) => this.browserIntegration.handleDownload(contents, item),
     })

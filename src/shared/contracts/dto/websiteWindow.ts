@@ -78,7 +78,10 @@ export interface CaptureWebsiteWindowSnapshotInput {
 export interface WebsiteWindowPermissionPrompt {
   promptId: string
   origin: string
-  permission: string
+  /** What the page asks for: at least one name, and `camera` and `microphone` apart. */
+  permissions: string[]
+  /** False when main keeps no answer: in a private session, and for a page without an origin. */
+  canRemember: boolean
 }
 
 export interface WebsiteWindowStateEvent {
