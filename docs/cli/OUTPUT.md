@@ -164,6 +164,13 @@ rows). A row whose read fails keeps its list fields; the result adds
 `warnings: ["detail_unavailable"]` and `detailUnavailable: [<node ids>]`, and the command still
 exits 0.
 
+`node list` and `tree` leave out a window of a kind this version does not know (a newer OpenCove
+saved it), because no command here can work with it. When there is one in the scope that was asked
+for, the result adds `unlistedNodes: [{id, kind, title, spaceId}]`, also with `--fields` on
+`node list`, and one stderr notice names the first three. The key is absent otherwise, and with
+`--kind`, `--spawned-by` or a kind list such as `note list`. `nodes`, `total` and `nodeCount` of
+`tree` never count these windows.
+
 Lists cover the caller's current Space unless `--project`, `--space` or `--root-canvas` is given;
 `tree` covers the whole project. A list result names its `scope` and, when matches exist outside
 it, `elsewhere: n` with a `next` for the wider read; `-o table` prints the same as a footer.

@@ -3,6 +3,7 @@ import { CliError, usage } from '../core/errors'
 import { setOption } from '../core/wordEdits'
 import { shellWord } from '../core/shellWord'
 import { buildTree, treeText, type TreeInput, type TreeResult } from './treeModel'
+import { noticeUnlistedNodes } from './unlistedNodes'
 import type { AgentRunSnapshot } from '../../../shared/contracts/dto/agentRunState'
 import type {
   GetSpaceResult,
@@ -144,7 +145,7 @@ export const treeCommand = defineCommand({
     },
     full: {
       type: 'boolean',
-      description: 'List every node, also over 60 rows',
+      description: 'List every node',
     },
     depth: {
       type: 'number',
@@ -168,6 +169,7 @@ export const treeCommand = defineCommand({
       'project.name',
       'rootNodeCount',
       'otherProjects',
+      'unlistedNodes',
       'rootNodes',
       ...nodeFields.map(field => `rootNodes.${field}`),
       'spaces',
@@ -200,11 +202,14 @@ export const treeCommand = defineCommand({
         .map(({ id, name }) => ({ id, name })),
       spaces: spaces.spaces,
       nodes: nodes.nodes,
+      unlistedNodes: nodes.unlistedNodes,
       agents,
       selfNodeId: identity && identity.projectId === project.id ? identity.nodeId : null,
       spaceId: ctx.options.space as string | undefined,
       depth: ctx.options.depth as number | undefined,
     }
-    return buildTree(input)
+    const tree = buildTree(input)
+    noticeUnlistedNodes(ctx, tree.unlistedNodes ?? [])
+    return tree
   },
 })

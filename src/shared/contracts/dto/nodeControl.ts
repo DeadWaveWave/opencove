@@ -203,12 +203,22 @@ export interface ListNodesInput {
   kind?: ReadableCanvasNodeKind | null
 }
 
+/** A window of a kind this version does not know: a newer OpenCove saved it. */
+export interface UnlistedNodeDto {
+  id: string
+  kind: string
+  title: string
+  spaceId: string | null
+}
+
 export interface ListNodesResult {
   projectId: string | null
   spaceId: string | null
   /** App state revision the list was read at; absent on older Workers. */
   revision?: number
   nodes: CanvasNodeSummaryDto[]
+  /** The windows `nodes` leaves out for their kind; absent without any and with a kind or lineage filter. */
+  unlistedNodes?: UnlistedNodeDto[]
 }
 
 export interface GetNodeInput {
