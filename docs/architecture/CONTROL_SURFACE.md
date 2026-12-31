@@ -98,7 +98,10 @@ Worker.
 `worker.request_timeout`: `details.reason: "read_timeout"` for a query, `details.outcome: "unknown"` for a
 command, which may have been applied. `worker.unavailable` stays the code of a Worker that cannot be
 reached, and of terminal, session and endpoint operations for both cases, because their callers decide on
-it. Desktop Main gives a query to its own Worker that ran out of time the same new code.
+it. Desktop Main starts its own 15 s before Home starts its, so in the Desktop window Main speaks first: a
+query gets the same new code, and a command stays a `RendererTransportError`, which has no code because
+nothing proves what became of it, and asks to check. `details.outcome: "unknown"` reaches the Web client and
+the CLI.
 
 ### Runtime And Listener Lifecycle
 

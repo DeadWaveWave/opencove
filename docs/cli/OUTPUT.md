@@ -58,11 +58,13 @@ Never resend a prompt to recover a delivery result or reply.
 A write that was sent and got no answer says so: the error carries `details.outcome: "unknown"`
 and the hint `The Worker may have applied this request: read the current state before sending it
 again.` That covers a timeout (`transport.timeout`, exit 124), a connection that broke after the
-request left (`context.unreachable`, exit 3), a Worker behind Home that did not answer it in time
-(`worker.request_timeout`, exit 124), an answer that cannot be read
+request left (`context.unreachable`, exit 3), a Worker behind Home that did not answer a file or Git
+operation in time (`worker.request_timeout`, exit 124), an answer that cannot be read
 (`transport.invalid_response`) and an interrupt after the request was sent (`cli.interrupted`,
 exit 130). A refused connection, an interrupt before the request left and every read carry no
-such marker: nothing was sent, or nothing could change. `agent prompt` keeps its own
+such marker: nothing was sent, or nothing could change. A terminal or session operation that a Worker
+behind Home did not answer in time carries no marker either, although it may have been applied there.
+`agent prompt` keeps its own
 `details.deliveryOutcome: "unknown"`. Treat the marker as "it may have happened", never as
 "nothing happened": read the state, then decide.
 
