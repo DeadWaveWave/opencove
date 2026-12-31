@@ -38,7 +38,7 @@ function setup(platform: NodeJS.Platform = 'darwin') {
   const mouse = (
     type: MouseInputEvent['type'],
     [x, y]: [number, number],
-    { button = 'none', frame = { x: 0, y: 0 } } = {},
+    { button = 'none', frame = { x: 0, y: 0 }, ranOn = 0 } = {},
   ): boolean => {
     const preventDefault = vi.fn()
     contents.emit(
@@ -49,7 +49,7 @@ function setup(platform: NodeJS.Platform = 'darwin') {
         button,
         x: x - PAGE.x - frame.x,
         y: y - PAGE.y - frame.y,
-        globalX: x + WINDOW.x,
+        globalX: x + WINDOW.x + ranOn,
         globalY: y + WINDOW.y,
       },
     )
@@ -131,6 +131,21 @@ describe('mouse over a page that the app covers', () => {
 
     expect(mouse('mouseMove', SHOWN)).toBe(true)
     expect(mouse('mouseDown', SHOWN, { button: 'left' })).toBe(true)
+  })
+
+  // Chromium adds the movement to the last screen position then: 250 points to the left is the sidebar.
+  it('leaves the mouse to a page that holds the pointer, wherever the screen position runs', () => {
+    const { sent, focused, mouse } = setup()
+    mouse('mouseMove', SHOWN)
+
+    expect(mouse('mouseMove', SHOWN, { ranOn: -90 })).toBe(true)
+    expect(mouse('mouseMove', SHOWN, { ranOn: -250 })).toBe(true)
+    expect(mouse('mouseDown', SHOWN, { button: 'left', ranOn: -250 })).toBe(true)
+    expect(mouse('mouseUp', SHOWN, { button: 'left', ranOn: -250 })).toBe(true)
+    expect([sent, focused]).toEqual([[], []])
+
+    expect(mouse('mouseMove', STRIP)).toBe(false)
+    expect(sent.at(-1)).toEqual(['app', 'mouseMove', 200, 200])
   })
 
   it('does nothing after its end, or where the system cuts the view itself', () => {

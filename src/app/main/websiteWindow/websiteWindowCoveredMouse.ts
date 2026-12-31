@@ -31,6 +31,8 @@ export function returnCoveredMouseToApp({
 
   let pressBeganIn: Side | null = null
   let pointerIn: Side = 'page'
+  let last: MouseInputEvent | null = null
+  let isPointerHeld = false
 
   const onMouse = (event: Electron.Event, mouse: MouseInputEvent) => {
     const window = BrowserWindow.fromWebContents(contents)
@@ -38,6 +40,13 @@ export function returnCoveredMouseToApp({
     if (mouse.type === 'mouseLeave' || !window || window.isDestroyed() || !visible) {
       return
     }
+
+    // While a page holds the pointer (pointer lock) it stands still, and the position on the screen
+    // runs on by each movement. It is over the page then, wherever that position is.
+    const standsStill = last?.x === mouse.x && last.y === mouse.y
+    const ranOn = last?.globalX !== mouse.globalX || last?.globalY !== mouse.globalY
+    isPointerHeld = standsStill && (isPointerHeld || ranOn)
+    last = mouse
 
     // A frame of another site counts `x` and `y` from its own corner. Only the screen is common.
     const content = window.getContentBounds()
@@ -50,7 +59,7 @@ export function returnCoveredMouseToApp({
       at.y >= visible.y &&
       at.x < visible.x + visible.width &&
       at.y < visible.y + visible.height
-    const place: Side = isVisible ? 'page' : 'app'
+    const place: Side = isVisible || isPointerHeld ? 'page' : 'app'
 
     if (mouse.type === 'mouseDown') {
       pressBeganIn ??= place
