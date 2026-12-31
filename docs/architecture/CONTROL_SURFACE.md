@@ -76,7 +76,7 @@ no bytes, so a transport encodes them (#999):
   Worker writes it in slices, so it neither holds the text of the whole file nor stops its terminals
   meanwhile. Home, Desktop, the Web client and the CLI ask for it and hand on a `Uint8Array`.
 - Any other caller gets the earlier form, one key per byte (`{ "bytes": { "0": 137, "1": 80 } }`): about
-  ten times the file, and above about 36 MB more text than the runtime can build (compatibility path
+  13 times the file, and above about 36 MB more text than the runtime can build (compatibility path
   `file-content-without-feature`). `opencove api call` prints this form whatever crossed the line.
 - A file above 256 MiB is refused before it is read: `filesystem.read_file_bytes_failed` with
   `params.reason: "too_large"`.

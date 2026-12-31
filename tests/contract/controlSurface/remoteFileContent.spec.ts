@@ -5,6 +5,10 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import * as http from '../../../src/app/main/controlSurface/remote/controlSurfaceHttpClient'
+import { invokeRemoteValue } from '../../../src/app/main/controlSurface/handlers/filesystemMountSupport'
+import type { MountUri } from '../../../src/app/main/controlSurface/topology/fileUriScope'
+import type { WorkerTopologyStore } from '../../../src/app/main/controlSurface/topology/topologyStore'
+import { createAppError } from '../../../src/shared/errors/appError'
 import { MAX_FILE_BYTES_IN_ANSWER } from '../../../src/shared/contracts/controlSurface/fileContent'
 import {
   startRemoteFileContentFixture,
@@ -66,7 +70,8 @@ describe('a file on a remote Worker', () => {
 
     const answer = await fixture.post(fixture.home, readBytes(fixture.remoteMountId, uri))
 
-    expect(answer.text.slice(0, 200)).toContain('"ok":true')
+    // This caller declares nothing: it gets the answer without a blank before it, as ever.
+    expect(answer.text.slice(0, 200)).toMatch(/^\{.*"ok":true/)
   })
 
   it('arrives as text although the transfer takes longer than the limit', async () => {
@@ -134,16 +139,19 @@ describe('a file on a remote Worker', () => {
 
   it('still counts the limit of any other operation from the request', async () => {
     limitRemoteRequests(400)
-    const uri = await fixture.write('note.txt', 'text')
-    // The answer of about 300 bytes needs two seconds.
-    fixture.line.state.bytesPerSecond = 150
+    const [uri] = await Promise.all(
+      Array.from({ length: 100 }, (_, index) => fixture.write(`entry-${index}.txt`, 'text')),
+    )
+    // The list of about 10 kB has begun long before the limit and ends long after it.
+    fixture.line.state.bytesPerSecond = 8_000
 
     const answer = await fixture.post(fixture.home, {
-      id: 'filesystem.statInMount',
-      payload: { mountId: fixture.remoteMountId, uri },
+      id: 'filesystem.readDirectoryInMount',
+      payload: { mountId: fixture.remoteMountId, uri: uri.slice(0, uri.lastIndexOf('/')) },
     })
 
-    expect(JSON.parse(answer.text).error.code).toBe('worker.request_timeout')
+    expect(fixture.line.state.received).toBeGreaterThan(1_000)
+    expect(JSON.parse(answer.text).error?.code).toBe('worker.request_timeout')
   })
 
   it('stops crossing the line when its caller leaves', async () => {
@@ -166,6 +174,35 @@ describe('a file on a remote Worker', () => {
     expect(fixture.line.state.received).toBe(received)
     expect(received).toBeLessThan(bytes.length)
   })
+})
+
+it('a transfer whose caller loses its access says so, not that the Worker is unavailable', async () => {
+  const uri = await fixture.write('large.png', randomBytes(1_000_000))
+  fixture.line.state.bytesPerSecond = 500_000
+  const access = new AbortController()
+
+  const read = invokeRemoteValue({
+    topology: {
+      resolveRemoteEndpointConnection: async () => ({
+        hostname: '127.0.0.1',
+        port: fixture.line.port,
+        token: fixture.remote.token,
+      }),
+    } as unknown as WorkerTopologyStore,
+    endpointId: 'remote',
+    kind: 'query',
+    id: 'filesystem.readFileBytes',
+    payload: { uri: uri as MountUri },
+    signal: access.signal,
+    assertActive: () => {
+      if (access.signal.aborted) {
+        throw createAppError('control_surface.unauthorized')
+      }
+    },
+    onData: () => access.abort(),
+  })
+
+  await expect(read).rejects.toMatchObject({ code: 'control_surface.unauthorized' })
 })
 
 describe('the bytes of a file in an answer', () => {

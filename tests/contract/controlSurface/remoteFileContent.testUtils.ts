@@ -3,6 +3,7 @@ import { createServer, connect, type AddressInfo, type Socket } from 'node:net'
 import { randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 import { toFileUri } from '../../../src/contexts/filesystem/domain/fileUri'
 import type { MountDto } from '../../../src/shared/contracts/dto'
 import { startServer } from './mountSymlinkedRoot.testUtils'
@@ -21,17 +22,24 @@ async function startLine(target: number) {
     client.on('data', chunk => upstream.write(chunk))
     client.on('close', () => upstream.destroy())
     upstream.on('close', () => client.end())
-    upstream.on('data', chunk => {
+    upstream.on('data', async (chunk: Buffer) => {
       if (state.silent) {
         return
       }
-      state.received += chunk.length
       upstream.pause()
-      const delay = state.bytesPerSecond ? (chunk.length / state.bytesPerSecond) * 1000 : 0
-      setTimeout(() => {
-        client.write(chunk)
-        upstream.resume()
-      }, delay)
+      // A slow line hands on 50 ms of data at a time: an answer trickles in, as on a real one.
+      const size = Math.ceil(state.bytesPerSecond / 20) || chunk.length
+      for (let start = 0; start < chunk.length && !client.destroyed; start += size) {
+        const piece = chunk.subarray(start, start + size)
+        if (state.bytesPerSecond) {
+          // The pieces cross the line one after the other.
+          // eslint-disable-next-line no-await-in-loop
+          await delay((piece.length / state.bytesPerSecond) * 1000)
+        }
+        state.received += piece.length
+        client.write(piece)
+      }
+      upstream.resume()
     })
   })
   await new Promise<void>(resolve => line.listen(0, '127.0.0.1', resolve))

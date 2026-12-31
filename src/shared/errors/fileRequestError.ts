@@ -8,8 +8,8 @@ const MESSAGE_KEYS = {
 
 /**
  * The translation key of a request that ran out of time at another Worker, or of a file above the
- * size a read carries; null for any other error. Every renderer error formatter reads this one
- * mapping: the registry text is English only (#999).
+ * size a read carries; null for any other error. The app's and the canvas' `toErrorMessage` read this
+ * one mapping: the registry text is English only (#999).
  */
 export function fileRequestMessageKey(
   error: Pick<AppErrorDescriptor, 'code' | 'params' | 'details'>,

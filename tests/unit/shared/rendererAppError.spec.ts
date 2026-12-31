@@ -65,6 +65,14 @@ describe('public renderer errors', () => {
       toRendererAppErrorDescriptor({ code: 'common.invalid_input', details: { reason: 'other' } }),
     ).toEqual({ code: 'common.invalid_input' })
   })
+  // #999: without the outcome a change that may have been made reads as one to try again.
+  it.each([
+    { code: 'worker.request_timeout', details: { reason: 'read_timeout' } },
+    { code: 'worker.request_timeout', details: { outcome: 'unknown' } },
+    { code: 'filesystem.read_file_bytes_failed', params: { reason: 'too_large' } },
+  ])('keeps what stopped a request to another Worker or a file read: %j', descriptor => {
+    expect(toRendererAppErrorDescriptor(descriptor)).toEqual(descriptor)
+  })
   it('recognizes only the exact legacy revision diagnostic', () => {
     expect(
       toRendererAppErrorDescriptor({

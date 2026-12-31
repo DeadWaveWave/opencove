@@ -6,6 +6,7 @@ import {
 } from '../../../shared/contracts/controlSurface/operations/inputIssues'
 import type { ControlSurfaceOperationKind } from '../../../shared/contracts/controlSurface'
 import type { FileBytesOperationId } from '../../../shared/contracts/controlSurface/fileContent'
+import type { ReadFileBytesResult } from '../../../shared/contracts/dto'
 import { createAppError } from '../../../shared/errors/appError'
 import type { ControlSurface } from './controlSurface'
 import type { ControlSurfaceHandler } from './types'
@@ -27,11 +28,11 @@ export type HoldsRawBytes<T, Depth extends unknown[] = []> = Depth['length'] ext
 
 /**
  * JSON.stringify writes bytes as one key per byte (#999). Only the transports' encoder may write
- * them, and it knows the operations of FILE_BYTES_OPERATIONS: any other is refused here.
+ * them, and it reads `bytes` in the results of FILE_BYTES_OPERATIONS: anything else is refused here.
  */
 export type RawBytesNeedTheEncoder<Id extends string, Result> =
   true extends HoldsRawBytes<Result>
-    ? Id extends FileBytesOperationId
+    ? [Id, Result] extends [FileBytesOperationId, ReadFileBytesResult]
       ? unknown
       : {
           rawBytesInResult: 'List the operation in FILE_BYTES_OPERATIONS and return ReadFileBytesResult'

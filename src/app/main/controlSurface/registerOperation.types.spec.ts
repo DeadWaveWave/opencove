@@ -34,6 +34,12 @@ describe('raw bytes in an operation result', () => {
       // @ts-expect-error -- the same, inside a list and next to other fields (#999)
       { defaultErrorCode: 'common.unexpected', handle: () => ({ rows: [{ name: 'a', bytes }] }) },
     )
+    registerOperation(
+      surface,
+      operation('filesystem.readFileBytesInMount'),
+      // @ts-expect-error -- a listed operation, but the encoder reads `bytes` only (#999)
+      { defaultErrorCode: 'common.unexpected', handle: async () => ({ content: bytes }) },
+    )
     registerOperation(surface, operation('filesystem.readFileBytes'), {
       defaultErrorCode: 'common.unexpected',
       handle: async () => ({ bytes }),
