@@ -4,6 +4,7 @@ import type { WebsiteWindowRuntime } from './websiteWindowRuntime'
 
 type Side = 'app' | 'page'
 
+/** What `sendInputEvent` knows. It makes a press of any other button, such as back, a left click. */
 const BUTTONS: ReadonlySet<string | undefined> = new Set(['left', 'middle', 'right'])
 
 /**
@@ -86,6 +87,9 @@ export function returnCoveredMouseToApp({
     }
 
     event.preventDefault()
+    if (mouse.type !== 'mouseMove' && !BUTTONS.has(mouse.button)) {
+      return
+    }
     if (mouse.type === 'mouseDown') {
       app.focus()
     }

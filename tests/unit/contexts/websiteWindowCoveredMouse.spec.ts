@@ -125,6 +125,17 @@ describe('mouse over a page that the app covers', () => {
     expect(app.sent.at(-1)).toEqual(['app', 'mouseLeave', 450, 200])
   })
 
+  // Electron takes every name but left, middle and right for the left button.
+  it.each(['back', 'forward'])('keeps the %s button from being a left click in the app', button => {
+    const { sent, focused, mouse } = setup()
+    mouse('mouseMove', STRIP)
+    sent.length = 0
+
+    expect(mouse('mouseDown', STRIP, { button })).toBe(false)
+    expect(mouse('mouseUp', STRIP, { button })).toBe(false)
+    expect([sent, focused]).toEqual([[], []])
+  })
+
   it('forgets a press whose end it never heard', () => {
     const { mouse } = setup()
     mouse('mouseDown', STRIP, { button: 'left' })
