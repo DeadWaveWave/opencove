@@ -305,25 +305,12 @@ test.describe('Workspace Canvas - Website Window', () => {
         )
       }
 
-      const panUntilClipped = async (attemptsRemaining: number): Promise<void> => {
-        if (attemptsRemaining <= 0) {
-          return
-        }
-
-        if (await isClipped()) {
-          return
-        }
-
-        await window.mouse.wheel(600, 0)
-        await window.waitForTimeout(80)
-        await panUntilClipped(attemptsRemaining - 1)
-      }
-
-      await panUntilClipped(3)
+      // Once: a pan moves the canvas by this distance, and a second one takes the page out of sight.
+      await window.mouse.wheel(600, 0)
 
       await expect
         .poll(async () => (await readCanvasViewport(window)).x)
-        .toBeLessThan(viewportBeforePan.x)
+        .toBe(viewportBeforePan.x - 600)
       expect((await readCanvasViewport(window)).zoom).toBe(viewportBeforePan.zoom)
 
       await expect.poll(async () => await isClipped(), { timeout: 30_000 }).toBe(true)
