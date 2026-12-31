@@ -6,6 +6,8 @@ import type {
   WorkspaceState,
 } from '../../../src/contexts/workspace/presentation/renderer/types'
 
+const RUNNING = { status: 'running', endedAt: null, exitCode: null }
+
 const persistedWorkspace = {
   id: 'workspace-1',
   name: 'Workspace',
@@ -127,5 +129,42 @@ describe('worker sync transient recovery state', () => {
     const merged = toShellWorkspaceStateForSync(persisted, withLocalRecoveryIssue('fallback-shell'))
 
     expect(merged.nodes[0]?.data).toMatchObject({ status: 'standby', exitCode: null })
+  })
+
+  describe('a window without a session, of which another client changes the stored one', () => {
+    const storedWith = (sessionId: string) => withPersistedExit(sessionId, RUNNING)
+    const held = () => {
+      const local = withLocalRecoveryIssue('')
+      return {
+        ...local,
+        nodes: local.nodes.map(node => ({
+          ...node,
+          data: {
+            ...node.data,
+            recoveryIssue: 'session_unconfirmed' as const,
+            lastError: 'no answer',
+          },
+        })),
+      } satisfies WorkspaceState
+    }
+
+    it('shows the session that the other client started, without its own issue', () => {
+      const merged = toShellWorkspaceStateForSync(storedWith('started'), held(), storedWith(''))
+      expect(merged.nodes[0]?.data).toMatchObject({
+        sessionId: 'started',
+        status: 'running',
+        lastError: null,
+        recoveryIssue: null,
+      })
+    })
+
+    it('keeps its issue while the stored session is the one that it could not get back', () => {
+      const merged = toShellWorkspaceStateForSync(storedWith('old'), held(), storedWith('old'))
+      expect(merged.nodes[0]?.data).toMatchObject({
+        status: 'standby',
+        lastError: 'no answer',
+        recoveryIssue: 'session_unconfirmed',
+      })
+    })
   })
 })

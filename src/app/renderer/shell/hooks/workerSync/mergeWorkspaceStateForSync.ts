@@ -26,7 +26,7 @@ import {
 function mergeRuntimeNode(
   persistedNode: Node<TerminalNodeData>,
   existingNode: Node<TerminalNodeData> | undefined,
-  hasAcceptedBase: boolean,
+  baseNode: PersistedWorkspaceState['nodes'][number] | undefined,
 ): Node<TerminalNodeData> {
   if (!existingNode) {
     return persistedNode
@@ -37,7 +37,17 @@ function mergeRuntimeNode(
   // together with the overlay until the explicit terminal lifecycle clears both.
   const activeTerminalOverlay =
     kind === 'terminal' ? (existingNode.data.agentOverlay ?? null) : null
-  const activeRecoveryIssue = existingNode.data.recoveryIssue ?? null
+  // The issue is about the session that this window holds or could not get back. It ends when another
+  // client gives the node a session.
+  const storedSessionId = persistedNode.data.sessionId.trim()
+  const hasSessionOfAnotherClient =
+    baseNode !== undefined &&
+    storedSessionId !== '' &&
+    storedSessionId !== (baseNode.sessionId?.trim() ?? '') &&
+    storedSessionId !== existingNode.data.sessionId.trim()
+  const activeRecoveryIssue = hasSessionOfAnotherClient
+    ? null
+    : (existingNode.data.recoveryIssue ?? null)
   // The Worker recorded how the session this renderer holds ended; a recovery issue guards a newer
   // incarnation, so it never masks an exit of the same session.
   const persistedExitWins = hasRecordedAgentExit(persistedNode.data, existingNode.data.sessionId)
@@ -66,7 +76,7 @@ function mergeRuntimeNode(
           }
         : {}),
       ...mergeRuntimeSessionBinding(persistedNode.data, existingNode.data, {
-        preserveUnacknowledgedAgentBinding: !hasAcceptedBase,
+        preserveUnacknowledgedAgentBinding: baseNode === undefined,
       }),
     },
   }
@@ -89,7 +99,7 @@ export function toShellWorkspaceStateForSync(
   baseWorkspace?: PersistedWorkspaceState,
 ): WorkspaceState {
   const existingNodes = existingWorkspace?.nodes ?? []
-  const baseNodeIds = new Set(baseWorkspace?.nodes.map(node => node.id) ?? [])
+  const baseNodeById = new Map(baseWorkspace?.nodes.map(node => [node.id, node] as const) ?? [])
   const rebasedWorkspace = rebaseGuardedNodesForSync(workspace, existingWorkspace, baseWorkspace)
   const persistedNodes = toRuntimeNodes(rebasedWorkspace).map(repairRuntimeNodeFrame)
   const existingNodeById = new Map(existingNodes.map(node => [node.id, node] as const))
@@ -100,7 +110,7 @@ export function toShellWorkspaceStateForSync(
     const mergedNode = mergeRuntimeNode(
       node,
       existingNodeById.get(node.id),
-      baseNodeIds.has(node.id),
+      baseNodeById.get(node.id),
     )
     mergedNodeById.set(node.id, mergedNode)
     return mergedNode
@@ -110,7 +120,7 @@ export function toShellWorkspaceStateForSync(
     node =>
       !isRetiredManagedNode(node.id) &&
       !persistedNodeIds.has(node.id) &&
-      !baseNodeIds.has(node.id) &&
+      !baseNodeById.has(node.id) &&
       isNodeGuardedFromSyncOverwrite(node.id),
   )
   const extraRuntimeNodeIds = new Set(extraRuntimeNodes.map(node => node.id))
