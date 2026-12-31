@@ -118,7 +118,7 @@ describe('TerminalNodeFrame recovery issue', () => {
     [
       'terminal',
       'directory_outside_worker_mount',
-      "This folder is outside the Worker's mounted folder, so terminals and agents can't start in it here. Start a new window, or add the folder to the project as a location.",
+      "This folder is outside the Worker's mounted folder, so terminals and agents can't start in it here. Start a new window, or add the folder to the project as a location, and move this one out if it is in a Space.",
     ],
   ] as const)(
     'presents the outside-mount sentence for a %s node with %s and no retry',

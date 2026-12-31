@@ -36,9 +36,9 @@ export const enMessages = {
   spaceOutsideWorkerMount:
     "This Space's folder is outside the Worker's mounted folder, so terminals and agents can't start in it. Add a mount for it on the Worker, or move the Space into a mounted folder.",
   directoryOutsideWorkerMount:
-    "This folder is outside the Worker's mounted folder, so terminals and agents can't start in it here. Start a new window, or add the folder to the project as a location.",
+    "This folder is outside the Worker's mounted folder, so terminals and agents can't start in it here. Start a new window, or add the folder to the project as a location, and move this one out if it is in a Space.",
   directoryOutsideLocalMount:
-    "This folder is outside the mounted folder on this computer, so terminals and agents can't start in it here. Start a new window, or add the folder to the project as a location.",
+    "This folder is outside the mounted folder on this computer, so terminals and agents can't start in it here. Start a new window, or move this one out of the Space.",
   invalidSpawnEnvironment:
     'The launch environment contains a null character. Remove null characters from environment variable names and values, then try again.',
   initialPromptUnsupported:

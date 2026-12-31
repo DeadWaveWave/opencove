@@ -24,12 +24,12 @@ const APPLICATION_REASONS = {
   directory_outside_worker_mount: {
     code: 'common.invalid_input',
     message:
-      "This folder is outside the Worker's mounted folder, so terminals and agents can't start in it here. Start a new window, or add the folder to the project as a location.",
+      "This folder is outside the Worker's mounted folder, so terminals and agents can't start in it here. Start a new window, or add the folder to the project as a location, and move this one out if it is in a Space.",
   },
   directory_outside_local_mount: {
     code: 'common.invalid_input',
     message:
-      "This folder is outside the mounted folder on this computer, so terminals and agents can't start in it here. Start a new window, or add the folder to the project as a location.",
+      "This folder is outside the mounted folder on this computer, so terminals and agents can't start in it here. Start a new window, or move this one out of the Space.",
   },
   invalid_spawn_environment: {
     code: 'common.invalid_input',

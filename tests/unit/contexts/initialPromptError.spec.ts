@@ -66,6 +66,23 @@ it('translates the outside-mount refusal in full, with no mount-list prefix', as
   await applyUiLanguage('en')
 })
 
+// The location of a Space decides, so another location of the project does not help a window in it.
+it.each([
+  ['directory_outside_local_mount', /move this one out of the Space\.$/, /移出该 Space。$/],
+  [
+    'directory_outside_worker_mount',
+    /add the folder to the project as a location, and move this one out if it is in a Space\.$/,
+    /添加为项目的位置；如果此窗口在 Space 中，还要把它移出该 Space。$/,
+  ],
+] as const)('says for %s what helps a window in a Space', async (reason, en, zh) => {
+  const error = createAppError(terminalSpawnApplicationDescriptor(reason))
+  await applyUiLanguage('en')
+  expect(toErrorMessage(error)).toMatch(en)
+  await applyUiLanguage('zh-CN')
+  expect(toErrorMessage(error)).toMatch(zh)
+  await applyUiLanguage('en')
+})
+
 // B8: the canvas formatter says it in the UI language too, never the English registry text.
 it.each([
   ['space_outside_worker_mount', 'messages.spaceOutsideWorkerMount', '不在 Worker 的挂载目录内'],
