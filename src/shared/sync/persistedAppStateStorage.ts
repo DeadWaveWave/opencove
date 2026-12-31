@@ -20,7 +20,7 @@ import {
 } from './durableWorkspace'
 import { normalizeManagedClaudeResumeBindingOwnership } from './managedClaudeResumeProjection'
 import { isRecord } from './persistedStateValidationPrimitives'
-export { normalizeScrollback, normalizeTerminalGeometry } from './durableFields'
+export { normalizeScrollback } from './durableFields'
 
 /**
  * What the Worker stores. It guarantees the columns (types, ids, limits) with the shared field rules,
