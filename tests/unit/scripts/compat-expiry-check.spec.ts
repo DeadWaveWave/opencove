@@ -120,7 +120,13 @@ describe('compat expiry check: registry rules', () => {
   })
 
   it('(a) expires `dataBefore` entries only when the floor reaches them', () => {
-    const entries = { 'old-data': entry({ kind: 'user-data', expires: { dataBefore: '0.3.0' } }) }
+    const entries = {
+      'old-data': entry({
+        kind: 'user-data',
+        expires: { dataBefore: '0.3.0' },
+        lastProducer: 'v0.2.0',
+      }),
+    }
     const files = { 'src/migrate.ts': '// @compat-file old-data\nexport const migrate = 1\n' }
     expect(run(createFixture({ entries, files, version: '0.9.0', reviewBy: '1.0.0' })).status).toBe(
       0,
@@ -439,9 +445,29 @@ describe('compat expiry check: scope and limits', () => {
   )
 
   it.each(['user-data', 'machine-residue'])('allows `dataBefore` on a %s entry', kind => {
-    const entries = { 'old-wire': entry({ kind, expires: { dataBefore: '0.3.0' } }) }
+    const entries = {
+      'old-wire': entry({ kind, expires: { dataBefore: '0.3.0' }, lastProducer: 'v0.2.0' }),
+    }
     expect(run(createFixture({ entries })).status).toBe(0)
   })
+
+  it.each(['v0.4.0', 'v0.4.0-nightly.20261111.1', 'v0.4.1'])(
+    'rejects data from before 0.4.0 whose last producer is %s, so the floor cannot expire it early',
+    lastProducer => {
+      const dataBefore = (version: string) => ({
+        'old-wire': entry({
+          kind: 'user-data',
+          expires: { dataBefore: version },
+          lastProducer,
+        }),
+      })
+      const result = run(createFixture({ entries: dataBefore('0.4.0') }))
+      expect(result.status).toBe(1)
+      expect(result.stderr).toContain('[invalid-expiry] (old-wire)')
+      expect(result.stderr).toContain(`later than its last producer ${lastProducer}`)
+      expect(run(createFixture({ entries: dataBefore('0.5.0') })).status).toBe(0)
+    },
+  )
 
   it('measures that distance from package.json, not from --at', () => {
     const far = { 'old-wire': entry({ expires: { until: '0.9.0' } }) }

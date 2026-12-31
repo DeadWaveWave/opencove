@@ -23,6 +23,11 @@ const RELEASE_TAG_PATTERN = /^v(\d+\.\d+\.\d+)(?:-nightly\.\d{8}\.\d+)?$/
 const TOOL_VERSION_PATTERN = /^[A-Z][\w.-]*(?: [A-Z][\w.-]*)* \d+(?:\.\d+)+$/
 const UNPROVEN_PATTERN = /^unproven: (\S.*)$/
 
+/** The x.y.z of the release that the last producer names, or `undefined`. */
+function lastProducerVersion(entry) {
+  return RELEASE_TAG_PATTERN.exec(entry.lastProducer)?.[1]
+}
+
 /** Why the last producer of `entry` is unproven, or `null` when it names a version. */
 export function unprovenReason(entry) {
   return UNPROVEN_PATTERN.exec(entry.lastProducer)?.[1] ?? null
@@ -80,11 +85,11 @@ function lastProducerProblem(entry, baseVersion) {
       ? null
       : `must be an external tool and its version like "Pi 0.80.3", or "unproven: <why>"`
   }
-  const release = parseVersion(RELEASE_TAG_PATTERN.exec(value)?.[1])
-  if (!release) {
+  const release = lastProducerVersion(entry)
+  if (parseVersion(release) === null) {
     return `must be a release tag like "v0.4.0", or "unproven: <why>"`
   }
-  return compareVersions(release.join('.'), baseVersion) < 0
+  return compareVersions(release, baseVersion) < 0
     ? null
     : `names the current release or a later one (${baseVersion}): code whose old state that version still produces is not a compatibility path; when only an unreleased change ended it, write "unproven: <why>"`
 }
@@ -175,6 +180,17 @@ export function validateRegistry(registry, issues, baseVersion) {
         rule: 'invalid-expiry',
         id,
         message: `${where} uses \`dataBefore\`, which only \`${DATA_BEFORE_KINDS.join('` and `')}\` entries may use; a ${entry.kind} entry needs \`until\`.`,
+      })
+      ok = false
+    }
+    // The floor names the oldest version whose data still upgrades, so data of the last producer
+    // itself is only out of support once the floor is above it. A nightly counts as its release.
+    const produced = ok && expires.dataBefore !== undefined ? lastProducerVersion(entry) : undefined
+    if (produced !== undefined && compareVersions(expires.dataBefore, produced) <= 0) {
+      issues.push({
+        rule: 'invalid-expiry',
+        id,
+        message: `${where} covers data written before ${expires.dataBefore}, which must be later than its last producer ${entry.lastProducer}: an upgrade floor of ${expires.dataBefore} would expire the path while data that version wrote is still supported.`,
       })
       ok = false
     }

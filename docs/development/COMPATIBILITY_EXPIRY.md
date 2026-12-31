@@ -36,7 +36,7 @@
 - **没有 `never`。** 每条路径要么绑定一个版本，要么绑定 floor。
 - `until` 最多只能比 `package.json` 当前版本大 3 个 minor（当前 `0.5.x` 时最晚 `0.8.0`），防止用一个遥远的版本让条目永不到期；超出会以 `invalid-expiry` 失败。不接受“下一个主版本 `.0.0`”之类不受距离限制的值：那会让 `1.0.0` 成为所有条目最省事的写法，等于取消这条限制；结束时间确实更远的条目，到期时续期即可，每次续期都是一次有记录的决定。`dataBefore` 只允许 `user-data` 和 `machine-residue` 两种 kind 使用，其他 kind 一律用 `until`，否则同样以 `invalid-expiry` 失败。
 - 运行时与 wire 兼容（混合版本的 Worker / 客户端 / endpoint、旧 Control Surface 输入处理、旧 PTY 几何 revision）默认 `until` 为两个 minor 之后；当前默认是 `0.7.0`。
-- 数据迁移（`user-data`、`machine-residue`）用 `dataBefore`，只有 owner 提高 floor 才会到期，**不会**因为随手写的日期到期。floor 每个发布周期复查一次（`reviewBy`）。
+- 数据迁移（`user-data`、`machine-residue`）用 `dataBefore`，只有 owner 提高 floor 才会到期，**不会**因为随手写的日期到期。floor 每个发布周期复查一次（`reviewBy`）。`dataBefore` 必须晚于 `lastProducer` 的版本（nightly 按它的稳定版计）：floor 等于 `lastProducer` 时，那个版本写下的数据仍受支持；否则以 `invalid-expiry` 失败。
 - **`lastProducer` 必须写成下面三种形式之一**，检查只读提交里的文件，不查 tag 是否存在，所以填写前要自己用 `git grep <旧写法> <tag>` 证明：
   - release tag，例如 `v0.5.3`：最后一个仍产生旧状态的稳定版；没有任何稳定版产生过时，写最后一个产生它的 nightly tag（`v0.2.0-nightly.20260327.1`）。
   - 外部工具和版本，例如 `Pi 0.80.3`：只用于 `third-party`，并且 `third-party` 不能写 OpenCove 的 tag。
